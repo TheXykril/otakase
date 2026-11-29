@@ -45,3 +45,27 @@ func TestProbeStreamFollowsPlaylistToFirstSegment(t *testing.T) {
 		t.Fatal("a missing file passed")
 	}
 }
+
+func TestProbeStreamCarriesSignedHostToken(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("token") != "t" {
+			http.Error(w, "no token", http.StatusForbidden)
+			return
+		}
+		switch r.URL.Path {
+		case "/pl":
+			_, _ = w.Write([]byte("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n/pl/hd\n"))
+		case "/pl/hd":
+			_, _ = w.Write([]byte("#EXTM3U\n#EXTINF:4,\n/content/seg0\n"))
+		}
+	}))
+	t.Cleanup(server.Close)
+	s := stream{URL: server.URL + "/pl?token=t", HLS: true}
+	if err := probeStream(server.Client(), s); err == nil {
+		t.Fatal("an unsigned probe passed a host that wants the token")
+	}
+	s.signed = true
+	if err := probeStream(server.Client(), s); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -783,6 +783,7 @@ PlayRequest titlePlay(
       await pulled;
       return playableOf(p);
     },
+    onPlaying: (source) => unawaited(movies.rememberSource(title, source)),
     otherLanguages: (playing, scope) => movies.otherLanguages(
       title,
       season: season,

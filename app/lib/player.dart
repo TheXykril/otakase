@@ -2372,6 +2372,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       // A download has no source.
       if (name.isEmpty) return;
       key = 'movie:$name';
+      if (status == 'Working') request?.onPlaying?.call(name);
     } else {
       final provider = source?.provider ?? '';
       if (provider.isEmpty) return;

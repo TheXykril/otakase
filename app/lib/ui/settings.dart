@@ -824,11 +824,12 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
       } on CoreFailure catch (e) {
         // A network that hides the source says so, so the viewer knows a
         // setting or another network can fix it.
+        // The reason shows under the source, so a network that hides it
+        // says so and the viewer knows a setting or another network can fix
+        // it.
         widget.services.store.health(
           provider,
-          e.message.contains('may block')
-              ? 'Unavailable (${failureReason(e)})'
-              : 'Unavailable',
+          'Unavailable (${failureReason(e)})',
         );
       } catch (_) {
         widget.services.store.health(provider, 'Unavailable');
@@ -855,6 +856,54 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
         hiddenHosts = hidden;
       });
     }
+  }
+
+  /// One source's row. "Unavailable (timed out)": the word stays on the
+  /// right and the reason goes under the name, so a long reason never
+  /// squeezes the name on a phone.
+  Widget sourceRow(
+    BuildContext context, {
+    Key? key,
+    required String number,
+    required String name,
+    required String? health,
+  }) {
+    final status = health ?? 'Not checked';
+    final reason = RegExp(r'^(.*?) \((.+)\)$').firstMatch(status);
+    return Container(
+      key: key,
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: line)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(number, style: uiStyle(context, color: muted)),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: uiStyle(context)),
+                if (reason != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    reason.group(2)!,
+                    style: uiStyle(context, size: 15, color: muted),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            reason?.group(1) ?? status,
+            style: uiStyle(context, size: 15, color: muted),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -919,118 +968,39 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
           const SizedBox(height: 32),
           const SectionLabel('Anime sources'),
           const SizedBox(height: 12),
+          // Sources are never named to the viewer.
           for (var i = 0; i < sources.length; i++)
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: line)),
-              ),
-              child: Row(
-                children: [
-                  Text(
-                    '${i + 1}'.padLeft(2, '0'),
-                    style: uiStyle(context, color: muted),
-                  ),
-                  const SizedBox(width: 20),
-                  // Sources are never named to the viewer.
-                  Expanded(
-                    child: Text('Source ${i + 1}', style: uiStyle(context)),
-                  ),
-                  Text(
-                    widget.services.store.providerHealth[sources[i]] ??
-                        'Not checked',
-                    style: uiStyle(context, size: 15, color: muted),
-                  ),
-                ],
-              ),
+            sourceRow(
+              context,
+              number: '${i + 1}'.padLeft(2, '0'),
+              name: 'Source ${i + 1}',
+              health: widget.services.store.providerHealth[sources[i]],
             ),
           if (widget.services.store.adultAllowed)
             for (final source in adultSources)
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: line)),
-                ),
-                child: Row(
-                  children: [
-                    Text('18', style: uiStyle(context, color: muted)),
-                    const SizedBox(width: 20),
-                    Expanded(
-                      child: Text('18+ source', style: uiStyle(context)),
-                    ),
-                    Text(
-                      widget.services.store.providerHealth[source] ??
-                          'Not checked',
-                      style: uiStyle(context, size: 15, color: muted),
-                    ),
-                  ],
-                ),
+              sourceRow(
+                context,
+                number: '18',
+                name: '18+ source',
+                health: widget.services.store.providerHealth[source],
               ),
           if (movieSources.isNotEmpty) ...[
             const SizedBox(height: 32),
             const SectionLabel('Movie & show sources'),
             const SizedBox(height: 12),
+            // Named by language only, like the anime sources.
             for (var i = 0; i < movieSources.length; i++)
-              Container(
+              sourceRow(
+                context,
                 key: ValueKey('movie-source-$i'),
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: line)),
-                ),
-                child: Builder(
-                  builder: (context) {
-                    // "Unavailable (timed out)": the word stays on the
-                    // right and the reason goes under the name, so a long
-                    // reason never squeezes the name on a phone.
-                    final health =
-                        widget
-                            .services
-                            .store
-                            .providerHealth['movie:${movieSources[i].name}'] ??
-                        'Not checked';
-                    final reason = RegExp(r'^(.*?) \((.+)\)$')
-                        .firstMatch(health);
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${i + 1}'.padLeft(2, '0'),
-                          style: uiStyle(context, color: muted),
-                        ),
-                        const SizedBox(width: 20),
-                        // Named by language only, like the anime sources.
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Source ${i + 1} · '
-                                '${languageTitle(movieSources[i].languageName)}',
-                                style: uiStyle(context),
-                              ),
-                              if (reason != null) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  reason.group(2)!,
-                                  style: uiStyle(
-                                    context,
-                                    size: 15,
-                                    color: muted,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          reason?.group(1) ?? health,
-                          style: uiStyle(context, size: 15, color: muted),
-                        ),
-                      ],
-                    );
-                  },
-                ),
+                number: '${i + 1}'.padLeft(2, '0'),
+                name:
+                    'Source ${i + 1} · '
+                    '${languageTitle(movieSources[i].languageName)}',
+                health: widget
+                    .services
+                    .store
+                    .providerHealth['movie:${movieSources[i].name}'],
               ),
           ],
         ],

@@ -234,3 +234,63 @@ func TestTransportStreamStart(t *testing.T) {
 }
 
 var timeZero time.Time
+
+func TestRelaySignedSourceTokenReachesEveryAddress(t *testing.T) {
+	var other *httptest.Server
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("token") != "abc" {
+			http.Error(w, "no token", http.StatusForbidden)
+			return
+		}
+		switch r.URL.Path {
+		case "/pl/master":
+			io.WriteString(w, "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n/pl/master/hd\n")
+		case "/pl/master/hd":
+			// The second segment lives on another host with its own query.
+			io.WriteString(w, "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\n/content/seg1\n#EXTINF:4,\n"+other.URL+"/seg2?sig=1\n#EXT-X-ENDLIST\n")
+		case "/content/seg1":
+			w.Write(tsPackets(2, 1))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer upstream.Close()
+	other = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.RawQuery != "sig=1" {
+			http.Error(w, "query changed", http.StatusForbidden)
+			return
+		}
+		w.Write(tsPackets(2, 2))
+	}))
+	defer other.Close()
+
+	r := newTestRelay(t)
+	stream := r.ServeSigned(upstream.URL+"/pl/master?token=abc", nil)
+	_, master := get(t, stream.Playlist)
+	variant := strings.TrimSpace(strings.Split(master, "\n")[2])
+	resp, media := get(t, variant)
+	if resp.StatusCode != 200 {
+		t.Fatalf("variant %d", resp.StatusCode)
+	}
+	var segments []string
+	for _, l := range strings.Split(media, "\n") {
+		if strings.Contains(l, "/x/s/") {
+			segments = append(segments, l)
+		}
+	}
+	if len(segments) != 2 {
+		t.Fatalf("segments: %s", media)
+	}
+	for _, seg := range segments {
+		if resp, body := get(t, seg); resp.StatusCode != 200 || len(body) != 2*188 {
+			t.Fatalf("segment %s: %d %d", seg, resp.StatusCode, len(body))
+		}
+	}
+	// An ordinary source keeps the addresses as the playlist names them.
+	plain := r.Serve(upstream.URL+"/pl/master?token=abc", nil)
+	_, master = get(t, plain.Playlist)
+	variant = strings.TrimSpace(strings.Split(master, "\n")[2])
+	if resp, _ := get(t, variant); resp.StatusCode == 200 {
+		t.Fatal("token added to an ordinary source")
+	}
+}

@@ -30,6 +30,10 @@ func probeStream(client *http.Client, s stream) error {
 		headers["Referer"] = s.Referrer
 	}
 	address := s.URL
+	signHost, signQuery := "", ""
+	if u, err := url.Parse(s.URL); err == nil && s.signed {
+		signHost, signQuery = u.Host, u.RawQuery
+	}
 	// A master playlist names its variants; the variant names segments.
 	for range 3 {
 		body, err := probeGet(client, address, headers, false)
@@ -42,6 +46,12 @@ func probeStream(client *http.Client, s stream) error {
 		next, master, err := firstPlaylistEntry(address, body)
 		if err != nil {
 			return err
+		}
+		// A signed host wants its token on each address, as the relay
+		// playback goes through adds it.
+		if u, err := url.Parse(next); err == nil && signQuery != "" && u.Host == signHost && u.RawQuery == "" {
+			u.RawQuery = signQuery
+			next = u.String()
 		}
 		address = next
 		if !master {

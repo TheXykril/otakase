@@ -418,3 +418,27 @@ func TestPickMovieStreamSkipsByListedServer(t *testing.T) {
 		t.Fatalf("all skipped: err = %v, want no stream", err)
 	}
 }
+
+// Some video hosts refuse a player's own name, and a host that wants its
+// token on every address plays through the relay that adds it.
+func TestPickMovieStreamNamesBrowserAndMarksSignedHost(t *testing.T) {
+	sources := []movies.Source{
+		{Server: "server 1", Resolve: func() (movies.Stream, error) {
+			return movies.Stream{URL: "https://a.example/pl/x?token=t", HLS: true, Referrer: "https://p.example/", SignedQuery: true}, nil
+		}},
+	}
+	s, err := pickMovieStream(sources, nil)
+	if err != nil || s.Headers["User-Agent"] != movies.BrowserUserAgent || s.Headers["Referer"] != "https://p.example/" || !s.signed {
+		t.Fatalf("got %+v, %v", s, err)
+	}
+	c := NewCore()
+	t.Cleanup(c.Close)
+	stop := c.bypassBlockedHost(t.Context(), &s.stream)
+	if stop == nil {
+		t.Fatal("signed stream not relayed")
+	}
+	defer stop()
+	if !strings.HasPrefix(s.URL, "http://127.0.0.1:") || len(s.Headers) != 0 {
+		t.Fatalf("relayed stream %+v", s.stream)
+	}
+}

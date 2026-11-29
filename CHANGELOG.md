@@ -4,6 +4,19 @@
 
 ### Fixed
 
+- **The English movie and show sources play again.** One of them hands out
+  a token its video server wants on every request, which the player left
+  off after the first one; the app now adds it. The other refused the
+  player by name; the app now asks it as a browser. Diagnostics showed
+  both as "site answered 403".
+- **Films and series start from your movie language again.** A source
+  was remembered for a title as soon as a copy was found, even one that
+  then never played, and went before your Movie languages from then on.
+  A source is now remembered only after it has played, and the old
+  choices are forgotten once.
+- **Diagnostics says why an anime source is unavailable**, under the
+  source, as it already did for movie and show sources.
+
 - **Movies and shows play on older Android TVs.** A TV on an older
   Android found a copy but its player could not load the video, because
   the device does not know the certificates many video hosts now use. The

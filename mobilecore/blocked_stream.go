@@ -18,25 +18,34 @@ const blockedLookupLimit = 6 * time.Second
 // looks hosts up itself and would fail; the relay fetches through the core,
 // which finds the host's public address. It returns the relay's stop, or nil
 // when s plays as it is.
+//
+// A signed stream (one whose host wants its token on every address) always
+// plays through the relay, which adds the token the player would leave out.
 func (c *Core) bypassBlockedHost(ctx context.Context, s *stream) func() {
 	address, err := url.Parse(s.URL)
 	if err != nil || (address.Scheme != "http" && address.Scheme != "https") {
 		return nil
 	}
-	check, cancel := context.WithTimeout(ctx, blockedLookupLimit)
-	defer cancel()
-	if !dnsfallback.Default().Blocked(check, address.Hostname()) {
-		return nil
+	if !s.signed {
+		check, cancel := context.WithTimeout(ctx, blockedLookupLimit)
+		defer cancel()
+		if !dnsfallback.Default().Blocked(check, address.Hostname()) {
+			return nil
+		}
 	}
 	relay, err := cast.NewLocalRelay(&http.Client{Transport: c.transport})
 	if err != nil {
 		return nil
 	}
-	served := relay.Serve(s.URL, s.Headers)
+	served := relay.Serve
+	if s.signed {
+		served = relay.ServeSigned
+	}
+	relayed := served(s.URL, s.Headers)
 	if s.HLS {
-		s.URL = served.Playlist
+		s.URL = relayed.Playlist
 	} else {
-		s.URL = served.File
+		s.URL = relayed.File
 	}
 	// The relay sends the source's headers itself.
 	s.Headers = map[string]string{}

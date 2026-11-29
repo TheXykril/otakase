@@ -133,6 +133,9 @@ type stream struct {
 	// Torrent marks a stream that downloads while it plays; its progress
 	// is available from the torrent operation.
 	Torrent bool `json:"torrent,omitempty"`
+	// signed marks a stream whose host wants its query on every address
+	// (movies.Stream.SignedQuery); it always plays through a relay.
+	signed bool
 }
 
 // NewCore sets non-interactive, quiet providerhost hooks once. No provider

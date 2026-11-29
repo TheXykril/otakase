@@ -55,7 +55,12 @@ class PlayRequest {
     this.count = 0,
     this.otherLanguages,
     this.openLanguage,
+    this.onPlaying,
   });
+
+  /// Called with the source's name once a copy from it has really played,
+  /// so the title starts from that source next time.
+  final void Function(String source)? onPlaying;
   final String title, subtitle;
 
   /// Art for the phone remote while this plays on a TV.

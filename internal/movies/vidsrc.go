@@ -376,7 +376,9 @@ func (v *Vidsrc) withToken(link, apiToken, playerOrigin string) (Stream, error) 
 	default:
 		link += "?token=" + jwt
 	}
-	stream := Stream{URL: link, HLS: true, AudioLanguage: "en,eng"}
+	// The host's playlists name variants and segments without the token,
+	// and it refuses each of them without it.
+	stream := Stream{URL: link, HLS: true, AudioLanguage: "en,eng", SignedQuery: true}
 	if playerOrigin != "" {
 		stream.Referrer = playerOrigin + "/"
 	}

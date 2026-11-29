@@ -86,8 +86,11 @@ void main() {
     final m = playableOf(p);
     expect(m.language, 'lithuanian');
     expect(m.copy, '8filmai:server 3');
-    // The source that played is tried first next time, so the next
-    // episode stays in the picked language.
+    // Found is not yet played: the viewer's order stays.
+    expect((await movies.sourcesFor(film)).first.name, 'vidsrc');
+    // The source that played (the player says so) is tried first next
+    // time, so the next episode stays in the picked language.
+    await movies.rememberSource(film, '8filmai');
     expect((await movies.sourcesFor(film)).first.name, '8filmai');
     core.missing.addAll({'8filmai', 'filmukas'});
     await expectLater(
