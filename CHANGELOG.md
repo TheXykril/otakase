@@ -22,6 +22,9 @@
   remote, keys and skip buttons too, and quick skips add up: three
   presses read "+30 s" (or "−30 s" back) and start over after a short
   pause.
+- **The player controls stay hidden after a reconnect.** When the video
+  dropped and came back, the controls popped up and took a while to go
+  away. Now they only show when you reach for them.
 
 - **Movies and shows play on older Android TVs.** A TV on an older
   Android found a copy but its player could not load the video, because

@@ -364,7 +364,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       }),
       player.stream.playing.listen((playing) {
         if (mounted) {
-          showControls();
+          if (!quiet) showControls();
           watchForStall();
           if (isTitle && !busy && !casting && started) {
             scrobble(playing ? 'start' : 'pause');
@@ -703,7 +703,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       error = '';
       skips.reset();
       finished = false;
-      overlay = true;
+      // A reconnect while the controls were hidden keeps them hidden: they
+      // come back only when the viewer reaches for them.
+      quietUntil = streamDropped && !overlay ? DateTime(9999) : null;
+      overlay = quietUntil == null;
       duration = Duration.zero;
       position = Duration.zero;
       if (streamDropped) {
@@ -910,7 +913,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       unawaited(loadEpisodes(g));
       unawaited(loadSkips(g));
       unawaited(findOtherAudio());
-      showControls();
+      if (!quiet) showControls();
     } on CoreFailure catch (e) {
       if (e.code == 'cancelled') return;
       if (mounted && g == generation) {
@@ -1506,6 +1509,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     } finally {
       retrying = false;
       streamDropped = false;
+      // The reopened copy settles (stop, play) just after: stay hidden.
+      if (quietUntil != null) {
+        quietUntil = DateTime.now().add(const Duration(seconds: 3));
+      }
       if (mounted) {
         if (player.state.completed &&
             !finished &&
@@ -1564,6 +1571,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       completed: completed,
       quiet: quiet,
     );
+  }
+
+  /// Till when a reconnect keeps the controls from showing by themselves.
+  DateTime? quietUntil;
+
+  bool get quiet {
+    final until = quietUntil;
+    return until != null && DateTime.now().isBefore(until);
   }
 
   void showControls() {
