@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
+import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -66,6 +67,28 @@ class MainActivity : FlutterActivity() {
     }
 
     /** The name people gave this phone or TV in its settings, else its maker and model. */
+    /** Media volume 0..100, or -1 when the device's volume is fixed. */
+    private fun systemVolume(): Int {
+        val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return -1
+        if (audio.isVolumeFixed) return -1
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        if (max <= 0) return -1
+        return Math.round(audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f / max)
+    }
+
+    /** Sets the media volume from a phone remote, showing the TV's own bar. */
+    private fun setSystemVolume(level: Int) {
+        val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        if (audio.isVolumeFixed) return
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val index = Math.round(level.coerceIn(0, 100) * max / 100f)
+        try {
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, index, AudioManager.FLAG_SHOW_UI)
+        } catch (_: SecurityException) {
+            // Do Not Disturb can refuse volume changes.
+        }
+    }
+
     private fun deviceName(): String {
         val named = try {
             android.provider.Settings.Global.getString(contentResolver, "device_name")
@@ -199,6 +222,11 @@ class MainActivity : FlutterActivity() {
                 }
                 "status" -> result.success(deviceStatus())
                 "deviceName" -> result.success(deviceName())
+                "systemVolume" -> result.success(systemVolume())
+                "setSystemVolume" -> {
+                    setSystemVolume(call.argument<Int>("level") ?: 100)
+                    result.success(systemVolume())
+                }
                 "keepAwake" -> {
                     keepAwake(call.argument<Boolean>("screen") == true, call.argument<String>("work"))
                     result.success(null)

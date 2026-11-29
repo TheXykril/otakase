@@ -174,7 +174,7 @@ class AppServices {
       tvRemote,
       tv,
       findTVs: findTVs ?? discoverTVs,
-      relay: store.flag('RemoteAnywhere') ? relay : null,
+      relay: relay,
       phoneName: tvRemote.name,
     );
     remoteLink.value = link..start();
@@ -182,8 +182,11 @@ class AppServices {
   }
 
   /// The phone remote away from home: through the Otakase account when this
-  /// profile belongs to one, else through the Discord bot.
-  AwayRoute get relay => accountRoute?.call() ?? botRelay;
+  /// profile belongs to one, then through the Discord bot.
+  AwayRoutes get relay => AwayRoutes([
+    ?accountRoute?.call(),
+    botRelay,
+  ], enabled: store.flag('RemoteAnywhere'));
 
   /// Set by the account center while this profile's account is online.
   AwayRoute? Function()? accountRoute;
@@ -218,12 +221,26 @@ class AppServices {
   /// reach it away from home.
   void hostRemote(bool on) {
     _hostsRemote = on;
-    hostsRemote.value = on && store.flag('RemoteAnywhere');
-    _relayCheck();
+    if (!on) {
+      _relayCheck();
+      return;
+    }
+    // Phones find this device by its remote id, which is only known once
+    // the remote read its saved state. Announcing before that told the
+    // account an empty id, so no phone away from home ever found the TV.
+    unawaited(
+      tvRemote.initialize().then((_) {
+        if (!closed) _relayCheck();
+      }),
+    );
   }
 
   void _relayCheck() {
-    hostsRemote.value = _hostsRemote && !closed && store.flag('RemoteAnywhere');
+    hostsRemote.value =
+        _hostsRemote &&
+        !closed &&
+        tvRemote.id.isNotEmpty &&
+        store.flag('RemoteAnywhere');
     // The Otakase account carries the remote when the profile has one.
     final want =
         _hostsRemote &&

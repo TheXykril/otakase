@@ -26,11 +26,17 @@ abstract class RemoteChannel {
   Future<void> close();
   int? get closeCode;
   String? get closeReason;
+
+  /// How the phone reaches the TV away from home, as in "Away, through
+  /// Discord"; empty on the local network.
+  String get via;
 }
 
 class SocketChannel implements RemoteChannel {
-  SocketChannel(this.socket);
+  SocketChannel(this.socket, {this.via = ''});
   final WebSocket socket;
+  @override
+  final String via;
   @override
   StreamSubscription<dynamic> listen(
     void Function(dynamic data) onData, {
@@ -60,6 +66,84 @@ abstract class AwayRoute {
   /// The TVs and computers online now.
   Future<List<TVDevice>> tvs();
   Future<RemoteChannel> open(TVDevice tv, String phone);
+
+  /// Why [tv] can't be reached this way, in words for the phone.
+  Future<String> why(TVDevice tv);
+}
+
+/// Every way away from home, tried in order: the Otakase account first,
+/// then the Discord bot. Says plainly what is missing when none reaches
+/// the TV.
+class AwayRoutes implements AwayRoute {
+  AwayRoutes(this.routes, {this.enabled = true});
+  final List<AwayRoute> routes;
+
+  /// The RemoteAnywhere setting.
+  final bool enabled;
+
+  Iterable<AwayRoute> get _usable =>
+      enabled ? routes.where((r) => r.available) : const [];
+
+  @override
+  bool get available => _usable.isNotEmpty;
+
+  /// What this phone still needs before it can reach TVs from another
+  /// network, or null when it can.
+  String? get setupHint {
+    if (!enabled) {
+      return 'Phone remote from anywhere is off in Settings, so TVs are '
+          'only reached on the same Wi-Fi.';
+    }
+    if (available) return null;
+    return 'To control your TVs from another network, sign in to the same '
+        'Otakase account on this phone and on the TV.';
+  }
+
+  @override
+  Future<List<TVDevice>> tvs() async {
+    final all = <String, TVDevice>{};
+    for (final r in _usable) {
+      try {
+        for (final tv in await r.tvs()) {
+          all.putIfAbsent(tv.id, () => tv);
+        }
+      } catch (_) {
+        /* The other ways may still list it. */
+      }
+    }
+    return all.values.toList();
+  }
+
+  @override
+  Future<RemoteChannel> open(TVDevice tv, String phone) async {
+    for (final r in _usable) {
+      try {
+        if (!(await r.tvs()).any((t) => t.id == tv.id)) continue;
+        return await r.open(tv, phone);
+      } catch (_) {
+        /* Try the next way. */
+      }
+    }
+    throw StateError(await why(tv));
+  }
+
+  @override
+  Future<String> why(TVDevice tv) async {
+    if (!enabled) {
+      return 'Phone remote from anywhere is off in Settings, so '
+          '${tv.name} is only reached on the same Wi-Fi.';
+    }
+    final usable = _usable.toList();
+    if (usable.isEmpty) {
+      return 'To control ${tv.name} from another network, sign in to the '
+          'same Otakase account on this phone and on ${tv.name}.';
+    }
+    try {
+      return await usable.first.why(tv);
+    } catch (_) {
+      return '${tv.name} is not online.';
+    }
+  }
 }
 
 /// Opens a WebSocket to the bot at [url] with the link [token].
@@ -262,5 +346,22 @@ class RelayClient implements AwayRoute {
       relayUrl(base, '/v1/remote/control', {'id': tv.id, 'name': phone}),
       token(),
     ),
+    via: 'Discord',
   );
+
+  @override
+  Future<String> why(TVDevice tv) async {
+    final List<TVDevice> online;
+    try {
+      online = await tvs();
+    } catch (_) {
+      return 'Could not reach the Otakase bot to find ${tv.name}. Check '
+          'this phone\'s internet connection and try again.';
+    }
+    if (online.any((t) => t.id == tv.id)) {
+      return 'Could not connect to ${tv.name} through Discord. Try again.';
+    }
+    return '${tv.name} is not online through Discord. Keep Otakase open on '
+        '${tv.name} and link it to the same Discord account as this phone.';
+  }
 }

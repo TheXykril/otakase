@@ -141,7 +141,26 @@ class _TVRemotePageState extends State<TVRemotePage> {
     }
   }
 
-  /// TVs and computers online on this profile's Discord account.
+  /// On the TV: whether phones on other networks reach it, and how.
+  String awayLine() {
+    final services = widget.services;
+    if (!services.store.flag('RemoteAnywhere')) {
+      return 'Phone remote from anywhere is off in Settings, so only phones '
+          'on the same Wi-Fi control this device.';
+    }
+    if (services.accountRoute?.call() != null) {
+      return 'Phones signed in to your Otakase account control this device '
+          'from any network too. Keep Otakase open here.';
+    }
+    if (services.discord.linked) {
+      return 'Phones linked to the same Discord account control this device '
+          'from any network too. Keep Otakase open here.';
+    }
+    return 'Sign in to your Otakase account here and on the phone to '
+        'control this device from another network.';
+  }
+
+  /// TVs and computers online on this profile's Otakase or Discord account.
   Future<List<TVDevice>> accountTVs() async {
     if (!widget.services.store.flag('RemoteAnywhere')) return const [];
     try {
@@ -326,6 +345,15 @@ class _TVRemotePageState extends State<TVRemotePage> {
                   ),
                 const SizedBox(height: 12),
               ],
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  awayLine(),
+                  key: const Key('tv-away-line'),
+                  textAlign: TextAlign.center,
+                  style: uiStyle(context, color: muted),
+                ),
+              ),
               AppButton(
                 label: code != null && left > 0
                     ? 'New pairing code'
@@ -381,6 +409,15 @@ class _TVRemotePageState extends State<TVRemotePage> {
                 ],
               ),
               const SizedBox(height: 16),
+              if (widget.services.relay.setupHint case final hint?)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    hint,
+                    key: const Key('tv-away-hint'),
+                    style: uiStyle(context, color: muted),
+                  ),
+                ),
               if (!busy && devices.isEmpty)
                 Text(
                   'Open More > Phone remote on the TV or computer. Scan its QR code with the phone camera, tap Enter code, or find TVs again.',
@@ -430,6 +467,16 @@ class _TVRemotePageState extends State<TVRemotePage> {
                           color: current.live ? ok : warn,
                         ),
                       ),
+                      if (current.state == LinkState.lost &&
+                          current.error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            current.error!,
+                            key: const Key('tv-link-problem'),
+                            style: uiStyle(context, color: muted),
+                          ),
+                        ),
                       if (current.status['has_player'] == true)
                         Text(
                           remoteVisible(widget.services, current.status)

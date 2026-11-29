@@ -1299,8 +1299,8 @@ class RemoteLink extends ChangeNotifier {
   final Future<List<TVDevice>> Function() findTVs;
   final Duration pollEvery, homeEvery;
 
-  /// The way through the Discord bot when the local network can't reach
-  /// the TV; null keeps the remote local only.
+  /// The ways through the Otakase account or the Discord bot when the
+  /// local network can't reach the TV; null keeps the remote local only.
   final AwayRoute? relay;
   final String phoneName;
   TVDevice tv;
@@ -1318,8 +1318,12 @@ class RemoteLink extends ChangeNotifier {
       state == LinkState.polling ||
       state == LinkState.away;
 
-  /// Reached through the Discord bot instead of the local network.
+  /// Reached through the account or the Discord bot instead of the local
+  /// network.
   bool get away => state == LinkState.away;
+
+  /// How the phone reaches the TV while [away], such as "Discord".
+  String get via => _socket?.via ?? '';
 
   void start() => unawaited(_connect());
 
@@ -1350,25 +1354,45 @@ class RemoteLink extends ChangeNotifier {
       }
       return;
     } catch (e) {
-      final viaBot = await _viaRelay();
-      if (viaBot == null) {
-        _lost(e);
+      final (away, why) = await _viaRelay();
+      if (away == null) {
+        _lost(why == null ? e : StateError(_awayProblem(e, why)));
       } else {
-        _attach(viaBot, LinkState.away);
+        _attach(away, LinkState.away);
       }
       return;
     }
     _attach(socket, LinkState.live);
   }
 
-  Future<RemoteChannel?> _viaRelay() async {
+  /// A way to the TV away from home, or why there is none.
+  Future<(RemoteChannel?, String?)> _viaRelay() async {
     final bot = relay;
-    if (bot == null || !bot.available || _closed) return null;
+    if (bot == null || _closed) return (null, null);
     try {
-      return await bot.open(tv, phoneName);
+      return (await bot.open(tv, phoneName), null);
+    } on StateError catch (e) {
+      return (null, e.message);
     } catch (_) {
-      return null;
+      try {
+        return (null, await bot.why(tv));
+      } catch (_) {
+        return (null, null);
+      }
     }
+  }
+
+  /// What the phone shows when neither the local network nor a way away
+  /// from home reached the TV.
+  String _awayProblem(Object local, String away) {
+    // Not paired here: the local network was never an option.
+    if (local is StateError && !remote.isPaired(tv.id)) return away;
+    // No way away from home is set up: the local hints (firewall, same
+    // Wi-Fi) still matter most.
+    if (relay?.available != true && local is StateError) {
+      return '${local.message} $away';
+    }
+    return 'Could not reach ${tv.name} on this Wi-Fi. $away';
   }
 
   void _attach(RemoteChannel socket, LinkState as) {

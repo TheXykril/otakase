@@ -652,9 +652,10 @@ class _SettingsPageState extends State<SettingsPage> {
       group('This device', LucideIcons.monitorSmartphone, section: 'Playback', [
         toggle(
           'RemoteAnywhere',
-          'With this profile linked to Discord, your phones control this '
-              'device and your TVs through the Otakase bot when they are '
-              'not on the same Wi-Fi, and pair without a code.',
+          'With this profile signed in to your Otakase account or linked '
+              'to Discord, your phones control this device and your TVs '
+              'when they are not on the same Wi-Fi, with no port to open, '
+              'and pair without a code.',
           icon: LucideIcons.tv,
         ),
         if (isDesktop)
