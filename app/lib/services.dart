@@ -78,9 +78,6 @@ class AppServices {
     presence = DiscordPresence(core, store);
     tracking = TrackingService(this.auth, store: store);
     tracking.onProgressWritten = () => heritage.progressWritten = true;
-    discord.remote = (action, args) async {
-      await playerCommand?.call(action, args);
-    };
     listSync = ListSync(tracking: tracking, store: store);
     trakt = Trakt(client: catalog.client, storage: this.auth.storage);
     movies = MovieService(trakt: trakt, core: core, store: store);

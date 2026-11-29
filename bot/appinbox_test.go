@@ -58,7 +58,7 @@ func TestInboxExpiresAndCaps(t *testing.T) {
 	b := appTestBot(t)
 	inboxLimit = newRateLimit(30, time.Minute)
 	tok := testToken(b, "u1")
-	b.sendToApps("u1", inboxItem{Kind: "remote", Key: "pause", Expires: appNow().Add(-time.Second)})
+	b.sendToApps("u1", inboxItem{Kind: "notice", Title: "late", Expires: appNow().Add(-time.Second)})
 	if got := inboxItems(t, b, tok, ""); len(got) != 0 {
 		t.Errorf("expired item delivered: %+v", got)
 	}
