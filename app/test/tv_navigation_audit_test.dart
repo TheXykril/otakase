@@ -160,14 +160,11 @@ void main() {
     tester,
   ) async {
     await launchAudit(tester);
-    for (var i = 0; i < 3; i++) {
-      await key(tester, LogicalKeyboardKey.arrowRight);
-    }
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    await key(tester, LogicalKeyboardKey.arrowRight);
     await key(tester, LogicalKeyboardKey.arrowDown);
     await key(tester, LogicalKeyboardKey.arrowUp);
     expect(navigation(tester, 'More').hasPrimaryFocus, isTrue);
-    await key(tester, LogicalKeyboardKey.arrowLeft);
-    expect(navigation(tester, 'List').hasPrimaryFocus, isTrue);
     await key(tester, LogicalKeyboardKey.arrowLeft);
     expect(navigation(tester, 'Search').hasPrimaryFocus, isTrue);
     await key(tester, LogicalKeyboardKey.arrowLeft);
@@ -323,9 +320,8 @@ void main() {
       tester,
     ) async {
       await launchAudit(tester);
-      for (var i = 0; i < 3; i++) {
-        await key(tester, LogicalKeyboardKey.arrowRight);
-      }
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      await key(tester, LogicalKeyboardKey.arrowRight);
       await key(tester, LogicalKeyboardKey.arrowDown);
       final row = find.byKey(ValueKey('more-$title'));
       for (var i = 0; i < 24 && !focusedWithin(row); i++) {

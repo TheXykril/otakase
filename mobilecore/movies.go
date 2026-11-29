@@ -87,6 +87,9 @@ type movieRequest struct {
 	Subtitles string `json:"subtitles"`
 	// Skip lists servers that already failed to play.
 	Skip []string `json:"skip"`
+	// Probe asks resolve to load the start of the video too, for
+	// Diagnostics, and to leave out the relay playback would use.
+	Probe bool `json:"probe"`
 	// Download fields; see downloads.go.
 	ID      int64             `json:"id"`
 	URL     string            `json:"url"`
@@ -188,7 +191,9 @@ func (c *Core) executeExtra(ctx context.Context, input string) string {
 		if errors.Is(err, errNoMovieStream) {
 			return failure("no_stream", "No server played this title.", true)
 		}
-		if err == nil {
+		if err == nil && req.Probe {
+			err = probeStream(client, found.stream)
+		} else if err == nil {
 			if stop := c.bypassBlockedHost(ctx, &found.stream); stop != nil && !c.keepRelays([]func(){stop}) {
 				return failure("cancelled", "Playback closed.", false)
 			}

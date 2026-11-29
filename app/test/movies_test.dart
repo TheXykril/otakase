@@ -223,7 +223,10 @@ void main() {
         (c) => c['operation'] == 'movie_resolve',
       );
       expect(resolve['skip'], ['server 1']);
-      expect(store.providerHealth['movie:8filmai'], 'No match');
+      // One missing title says nothing of the source, and a copy only
+      // found is not yet known to play.
+      expect(store.providerHealth['movie:8filmai'], isNull);
+      expect(store.providerHealth['movie:vidsrc'], isNull);
     },
   );
 
@@ -245,6 +248,10 @@ void main() {
       (c) => c['operation'] == 'movie_match' && c['provider'] == 'vidsrc',
     );
     expect(match['imdb'], 'tt1375666');
+    expect(
+      core.calls.firstWhere((c) => c['operation'] == 'movie_resolve')['probe'],
+      isTrue,
+    );
     expect(
       core.calls.where((c) => c['operation'] == 'movie_resolve'),
       hasLength(1),
@@ -1183,7 +1190,7 @@ void main() {
       tester,
     ) async {
       final services = await launchWith(tester, 'both');
-      expect(rootTabs, ['Home', 'Search', 'List', 'More']);
+      expect(rootTabs, ['Home', 'Search', 'More']);
       expect(find.byKey(const ValueKey('nav-Movies')), findsNothing);
       expect(find.byType(MoviesHome), findsNothing);
       // The guest home browses films and series too; no watchlist row
@@ -1298,7 +1305,7 @@ void main() {
 
     testWidgets('movies only puts films on Home and Search', (tester) async {
       await launchWith(tester, 'movies');
-      expect(rootTabs, ['Home', 'Search', 'List', 'More']);
+      expect(rootTabs, ['Home', 'Search', 'More']);
       expect(find.text('Trending movies'), findsOneWidget);
       expect(find.byType(HomePage), findsNothing);
       await tester.tap(find.byKey(const ValueKey('nav-Search')));
@@ -1373,7 +1380,7 @@ void main() {
 
     testWidgets('anime only keeps the anime tabs', (tester) async {
       await launchWith(tester, 'anime');
-      expect(rootTabs, ['Home', 'Search', 'List', 'More']);
+      expect(rootTabs, ['Home', 'Search', 'More']);
       expect(find.byType(MoviesHome), findsNothing);
       expect(
         find.byKey(const Key('home-title-watchlist'), skipOffstage: false),

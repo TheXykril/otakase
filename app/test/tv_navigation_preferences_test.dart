@@ -25,17 +25,11 @@ void main() {
     expect(navigation(tester, 'Search').hasPrimaryFocus, isTrue);
     expect(tester.testTextInput.isVisible, isFalse);
     await key(tester, LogicalKeyboardKey.arrowRight);
-    expect(find.text('Your list'), findsOneWidget);
-    expect(services.root, 2);
-    expect(navigation(tester, 'List').hasPrimaryFocus, isTrue);
-    await key(tester, LogicalKeyboardKey.arrowRight);
     expect(find.byKey(const ValueKey('more-Accounts')), findsOneWidget);
-    expect(services.root, 3);
+    expect(services.root, 2);
     expect(navigation(tester, 'More').hasPrimaryFocus, isTrue);
     await key(tester, LogicalKeyboardKey.arrowRight);
     expect(navigation(tester, 'More').hasPrimaryFocus, isTrue);
-    await key(tester, LogicalKeyboardKey.arrowLeft);
-    expect(navigation(tester, 'List').hasPrimaryFocus, isTrue);
     await key(tester, LogicalKeyboardKey.arrowLeft);
     expect(find.byKey(const Key('catalog-search')), findsOneWidget);
     await key(tester, LogicalKeyboardKey.arrowLeft);

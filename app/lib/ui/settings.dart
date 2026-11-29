@@ -816,7 +816,9 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
             'query': adult.contains(provider) ? 'Overflow' : 'Frieren',
           },
           scope: scope,
-          timeout: const Duration(seconds: 15),
+          // A network that needs the DNS workaround answers slower; a short
+          // limit showed sources that play as unavailable.
+          timeout: const Duration(seconds: 30),
         );
         widget.services.store.health(provider, 'Working');
       } on CoreFailure catch (e) {

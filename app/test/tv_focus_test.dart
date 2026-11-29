@@ -127,8 +127,6 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowUp);
     expect(navigation(tester, 'Search').hasPrimaryFocus, isTrue);
     await key(tester, LogicalKeyboardKey.arrowRight);
-    expect(navigation(tester, 'List').hasPrimaryFocus, isTrue);
-    await key(tester, LogicalKeyboardKey.arrowRight);
     expect(navigation(tester, 'More').hasPrimaryFocus, isTrue);
     await key(tester, LogicalKeyboardKey.select);
     await key(tester, LogicalKeyboardKey.arrowUp);

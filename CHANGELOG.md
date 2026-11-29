@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Fixed
+
+- **Movies and shows play on older Android TVs.** A TV on an older
+  Android found a copy but its player could not load the video, because
+  the device does not know the certificates many video hosts now use. The
+  player kept going back to finding another copy. It now trusts the same
+  certificates the rest of the app already did.
+- **Diagnostics shows what really plays.** A source showed as working as
+  soon as a copy was found, even when the video then would not load, and
+  one title a source does not have marked the whole source unavailable.
+  Checking a movie and show source now loads the start of its video, a
+  source shows as working once something plays from it, and a missing
+  title no longer counts against it. Anime source checks also wait longer
+  on slow networks.
+
+### Removed
+
+- **The List tab.** Home already shows your list, so the tab is gone.
+
 ## 26.5.0 - 2026-11-29
 
 A fresh look on every screen, a List tab, Asian dramas and a second English source for movies and shows, sign-in with an Otakase account, sources that play past DNS blocks, and a beta for Android Auto.

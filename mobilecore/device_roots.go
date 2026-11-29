@@ -3,10 +3,12 @@ package mobilecore
 import (
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/pem"
 	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 
 	"golang.org/x/crypto/x509roots/fallback/bundle"
@@ -86,3 +88,20 @@ func trustRoots(rt http.RoundTripper, pool *x509.CertPool) {
 		t.TLSClientConfig.RootCAs = pool
 	}
 }
+
+// bundledRootsPEM is the Mozilla roots shipped with the app, as PEM, for the
+// player. mpv checks certificates with its own TLS library against the
+// device's folders, so on a TV with an older Android (no ISRG Root X2) every
+// film and series copy failed to load while the core, which has these roots,
+// found it fine. Roots Mozilla trusts only for certificates issued before a
+// date are left out: a PEM file cannot carry that limit.
+var bundledRootsPEM = sync.OnceValue(func() string {
+	var b strings.Builder
+	for root := range bundle.Roots() {
+		if root.Constraint != nil {
+			continue
+		}
+		_ = pem.Encode(&b, &pem.Block{Type: "CERTIFICATE", Bytes: root.Certificate})
+	}
+	return b.String()
+})

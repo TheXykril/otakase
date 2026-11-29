@@ -317,7 +317,7 @@ class SourceResolver {
           if (streams.isEmpty) {
             throw const CoreFailure('no_stream', 'No stream for this episode.');
           }
-          store.health(provider, 'Working');
+          // Diagnostics shows Working once the player has played from it.
           unawaited(report?.call(provider, true, kind, '') ?? Future.value());
           scope.check();
           learned?.call(anime, true);
@@ -341,10 +341,12 @@ class SourceResolver {
                 ) ??
                 Future.value(),
           );
-          store.health(
-            provider,
-            e.code == 'not_found' ? 'No match' : 'Unavailable',
-          );
+          // Not having this one show or episode says nothing of the source.
+          if (e.code != 'not_found' &&
+              e.code != 'no_results' &&
+              e.code != 'no_stream') {
+            store.health(provider, 'Unavailable');
+          }
         } catch (e) {
           scope.check();
           missingEverywhere = false;

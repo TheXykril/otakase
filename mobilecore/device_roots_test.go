@@ -2,6 +2,7 @@ package mobilecore
 
 import (
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
@@ -71,5 +72,36 @@ func TestTrustRootsKeepsExplicitRoots(t *testing.T) {
 	trustRoots(transport, rootPool(nil, false))
 	if transport.TLSClientConfig.RootCAs != explicit {
 		t.Fatal("roots set first must stay")
+	}
+}
+
+func TestRootCertificatesGivePlayerTheBundledRoots(t *testing.T) {
+	c := NewCore()
+	t.Cleanup(c.Close)
+	var out struct {
+		Data struct {
+			PEM string `json:"pem"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(c.execute(t.Context(), `{"version":1,"operation":"root_certificates"}`)), &out); err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]bool{}
+	rest := []byte(out.Data.PEM)
+	for {
+		var block *pem.Block
+		block, rest = pem.Decode(rest)
+		if block == nil {
+			break
+		}
+		cert, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		names[cert.Subject.CommonName] = true
+	}
+	// Let's Encrypt's current chains end here; Android 9 does not have it.
+	if !names["ISRG Root X2"] || !names["ISRG Root X1"] || len(names) < 100 {
+		t.Fatalf("got %d roots, X1 %v, X2 %v", len(names), names["ISRG Root X1"], names["ISRG Root X2"])
 	}
 }

@@ -32,4 +32,34 @@ void main() {
     expect(await tlsOptions(dirs: ['${tmp.path}/none'], cache: tmp), isEmpty);
     await tmp.delete(recursive: true);
   });
+
+  test('the roots shipped with the app join the device ones', () async {
+    final tmp = await Directory.systemTemp.createTemp('ca');
+    final system = await Directory('${tmp.path}/system').create();
+    await File('${system.path}/a.0').writeAsString(cert);
+    final newer = cert.replaceAll('MIIB', 'MIID');
+    final options = await tlsOptions(
+      dirs: [system.path],
+      cache: tmp,
+      bundled: () async => '$newer\n$cert\n',
+    );
+    final text = await File(options['tls-ca-file']!).readAsString();
+    expect('BEGIN CERTIFICATE'.allMatches(text), hasLength(2));
+    expect(text, contains('MIID'));
+    await tmp.delete(recursive: true);
+  });
+
+  test('a core that cannot give its roots leaves the device ones', () async {
+    final tmp = await Directory.systemTemp.createTemp('ca');
+    final system = await Directory('${tmp.path}/system').create();
+    await File('${system.path}/a.0').writeAsString(cert);
+    final options = await tlsOptions(
+      dirs: [system.path],
+      cache: tmp,
+      bundled: () async => throw Exception('no core'),
+    );
+    final text = await File(options['tls-ca-file']!).readAsString();
+    expect('BEGIN CERTIFICATE'.allMatches(text), hasLength(1));
+    await tmp.delete(recursive: true);
+  });
 }
