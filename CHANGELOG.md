@@ -25,6 +25,11 @@
 - **The player controls stay hidden after a reconnect.** When the video
   dropped and came back, the controls popped up and took a while to go
   away. Now they only show when you reach for them.
+- **A reconnect picks up where the video stopped.** A dropping stream
+  could report the very start just before it failed, and a copy that
+  failed again before it played forgot the spot, so the episode or film
+  sometimes started over or from an older point. The reconnect now keeps
+  the last spot you reached.
 
 - **Movies and shows play on older Android TVs.** A TV on an older
   Android found a copy but its player could not load the video, because

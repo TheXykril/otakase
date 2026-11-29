@@ -42,6 +42,7 @@ import 'host.dart';
 import 'player/cast.dart';
 import 'player/next_up.dart';
 import 'player/other_audio.dart';
+import 'player/resume_guard.dart';
 import 'player/progress.dart';
 import 'player/skips.dart';
 import 'player/track_labels.dart';
@@ -234,6 +235,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// The resume point the current open was asked for. A copy that fails
   /// before it plays keeps it, so the next copy starts there too.
   Duration? requestedResume;
+
+  /// Where the viewer last seeked to, till playback passes it.
+  Duration? seekRequest;
 
   /// Player track ids of subtitle files this copy loaded.
   final fileSubtitleIds = <String>{};
@@ -696,6 +700,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         ? resumeFrom
         : null;
     playbackPosition = Duration.zero;
+    seekRequest = null;
     viewing = EpisodeViewing();
     viewingKey = null;
     setState(() {
@@ -1276,6 +1281,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         (p == Duration.zero && player.state.completed && !casting)) {
       return;
     }
+    // A dropping stream reports zero: keep the real spot for the reconnect.
+    if (!casting && droppedToStart(p, playbackPosition, seekRequest)) return;
+    final asked = seekRequest;
+    if (asked != null && p > asked + const Duration(seconds: 5)) {
+      seekRequest = null;
+    }
     final currentSource = source;
     if (currentSource != null && isTitle) {
       final key =
@@ -1484,9 +1495,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     streamDropped =
         duration > Duration.zero || playbackPosition > Duration.zero;
     final g = generation;
-    final resume = playbackPosition == Duration.zero
-        ? Duration(seconds: savedResume)
-        : playbackPosition;
+    // A copy that failed before it played keeps the spot it was opened at.
+    final resume = resumePoint ?? Duration(seconds: savedResume);
     try {
       await save();
       if (!mounted || g != generation) return;
@@ -1650,6 +1660,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   /// Moves playback here or on the cast device.
   Future<void> seekTo(Duration target, {SkipSpan? span}) async {
+    seekRequest = target;
     viewing.seek(playbackPosition, target, span: span);
     if (!casting) {
       await player.seek(target);
