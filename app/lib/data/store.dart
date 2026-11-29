@@ -82,6 +82,9 @@ const settingDefaults = <String, dynamic>{
   // Sources a network's DNS hides are looked up through public DNS.
   'DNSWorkaround': true,
   'CheckUpdates': true,
+  // Updates also offer test builds of the next version (the "dev"
+  // pre-release). The Discord bot's /beta switches it too.
+  'DevBuilds': false,
   'KeepScreenOn': false,
   'EpisodeAlerts': false,
   // Phones on the same Discord account control TVs through the bot when
