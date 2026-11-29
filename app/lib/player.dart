@@ -519,6 +519,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     await property('sub-pos', s.integer('SubtitlePosition').toString());
     subsLifted = null;
     await property('af', audioFilter(s));
+    // Keep what was already watched to a bounded amount: a long film on a
+    // computer otherwise grew the player's memory for its whole length.
+    if (isDesktop) await property('demuxer-max-back-bytes', '20MiB');
     for (final e in (await tlsOptions()).entries) {
       await property(e.key, e.value);
     }
@@ -2605,8 +2608,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         unawaited(toggleFullscreen());
         return true;
       case PlayerAction.leaveFullscreen:
-        if (!fullscreen) return false;
-        unawaited(toggleFullscreen());
+        if (fullscreen) {
+          unawaited(toggleFullscreen());
+          return true;
+        }
+        // Windowed, Esc leaves the player as it goes back a page
+        // everywhere else on a computer. A marker or menu open closes
+        // first, the way Back does.
+        if (marking != null) return false;
+        unawaited(Navigator.maybePop(context));
         return true;
       case PlayerAction.quit:
         unawaited(control('stop', {}));

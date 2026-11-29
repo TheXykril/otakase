@@ -4,6 +4,16 @@
 
 ### Added
 
+- **Sources your network hides still play.** Internet providers, routers
+  with a family filter and ad-blocking DNS often hide streaming sites and
+  the servers their videos come from. When your network's DNS gives no
+  address (or a block page) for one, Otakase now looks it up through
+  public DNS (Cloudflare, Google or Quad9) over HTTPS and plays from there,
+  videos included. Everything else keeps using your network as before.
+  Turn off **Get around DNS blocks** in Playback to follow your network's
+  DNS only. Diagnostics says when your network hides sources, and a source
+  that fails because of it says so.
+
 - **See which titles you can't play.** Anime, movies and shows no source
   has are greyed out with "No source has this", and upcoming titles with
   "Not out yet", in search, trending and the other lists. The app learns
@@ -104,6 +114,16 @@
   on every device, with the same skips, tracking and remote.
 
 ### Fixed
+
+- **Playback no longer waits behind browsing on Android.** The phone and
+  TV app answered only four source requests at a time, so a play could sit
+  on "Finding an episode" behind searches and title checks, and the next
+  show could hang after one failed to start. They now run side by side.
+- **Esc leaves the player on a computer.** In a window, Esc goes back like
+  everywhere else in the app; in full screen it still leaves full screen
+  first.
+- **Less memory on long films on a computer.** The player keeps a bounded
+  amount of what you already watched.
 
 - **Downloads ride out a busy source.** A download the source turned away
   for being busy (or with a passing server error) is now asked again a few
