@@ -65,6 +65,7 @@ Anime mergeAnimeMetadata(Anime a, Anime b) => Anime(
   episodeArt: a.episodeArt.isEmpty ? b.episodeArt : a.episodeArt,
   related: a.related.isEmpty ? b.related : a.related,
   recommended: a.recommended.isEmpty ? b.recommended : a.recommended,
+  sequel: a.sequel ?? b.sequel,
 );
 
 ListEntry mergeEntryMetadata(ListEntry preferred, ListEntry fallback) =>

@@ -115,6 +115,9 @@ abstract final class KageRadius {
   static const dialog = lg;
   static const sheet = lg;
 
+  /// The 完 stamp's frame on the end screen.
+  static const stamp = lg;
+
   /// Thin bars: tab underlines, seek rails, battery outline.
   static const mark = 2.0, track = 3.0;
 }
@@ -146,6 +149,17 @@ abstract final class KageMotion {
 
   /// One sweep of a loading skeleton.
   static const shimmer = Duration(milliseconds: 1500);
+
+  /// The end screen's 完 stamp: how it lands, and how long it stays.
+  static const stamp = Duration(milliseconds: 520),
+      stampHold = Duration(milliseconds: 1700);
+  static const stampLand = Curves.easeOutBack;
+
+  /// The picture moving to the corner as the credits of a finale start.
+  static const shrink = Duration(milliseconds: 700);
+
+  /// How long the quiet end waits before going back to the page.
+  static const quietEnd = Duration(seconds: 6);
 }
 
 /// Colour names that local variables tend to shadow (a `danger` flag).

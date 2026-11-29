@@ -3,6 +3,9 @@ import 'dart:async';
 import '../data/models.dart';
 import '../data/play_request.dart';
 import '../data/synced_resume.dart';
+import '../data/watch_stats.dart';
+import '../desktop/desktop_core.dart' show isDesktop;
+import '../host.dart';
 import '../services.dart';
 import '../ui/rate_prompt.dart';
 
@@ -53,6 +56,9 @@ class PlayerProgress {
   /// Trakt was told the title is done.
   bool stopSent = false;
 
+  /// The finished film or series episode went into the watch stats.
+  bool statsCounted = false;
+
   Timer? _timer;
 
   /// Calls [tick] every [interval] until [cancel].
@@ -70,6 +76,7 @@ class PlayerProgress {
   void reset() {
     markedWatched = false;
     stopSent = false;
+    statsCounted = false;
     completed.clear();
   }
 
@@ -83,6 +90,17 @@ class PlayerProgress {
   }) async {
     final done = completed || markedWatched;
     if (!done && at == Duration.zero) return;
+    final item = request.item;
+    if (done && !statsCounted && item != null) {
+      statsCounted = true;
+      unawaited(
+        WatchStats.of(services.store).finished(
+          titleStatsKey(item.kind, item.trakt),
+          seconds: length.inSeconds,
+          screen: screenKind(tv: Host.tv, computer: isDesktop),
+        ),
+      );
+    }
     await request.onProgress?.call(at.inSeconds, length.inSeconds, done);
   }
 
@@ -107,6 +125,13 @@ class PlayerProgress {
       quiet: quiet && !watched,
     );
     if (newlyWatched) {
+      unawaited(
+        WatchStats.of(services.store).finished(
+          spot.anime.key,
+          seconds: spot.length.inSeconds,
+          screen: screenKind(tv: Host.tv, computer: isDesktop),
+        ),
+      );
       if (finishesShow(services, spot.anime, spot.episode)) {
         services.ratingDue = spot.anime;
       }

@@ -50,34 +50,49 @@ class RatingPrompt extends NavigatorObserver {
   }
 }
 
+/// The viewer's score for [anime] from 1 to 10, or 0 without one.
+int animeScore(AppServices services, Anime anime) {
+  final current =
+      services.tracking.mergedCached(anime)?.score ??
+      services.store.integer('LocalScore.${anime.key}') * 10.0;
+  return (current / 10).round().clamp(0, 10);
+}
+
+/// Keeps a score from 1 to 10 for a finished show, on the trackers too, and
+/// marks it completed.
+Future<void> saveAnimeScore(
+  AppServices services,
+  Anime anime,
+  int score,
+) async {
+  if (services.auth.hasAccounts) {
+    await services.tracking.update(
+      anime,
+      status: 'COMPLETED',
+      score: score * 10.0,
+    );
+  }
+  await services.store.set('LocalScore.${anime.key}', score);
+  await services.store.setLocalStatus(anime, 'COMPLETED');
+}
+
 Future<void> askRating(
   BuildContext context,
   AppServices services,
   Anime anime,
   bool isTV,
 ) async {
-  final current =
-      services.tracking.mergedCached(anime)?.score ??
-      services.store.integer('LocalScore.${anime.key}') * 10.0;
   final score = await showDialog<int>(
     context: context,
     builder: (_) => RateDialog(
       name: anime.title,
-      initial: (current / 10).round().clamp(0, 10),
+      initial: animeScore(services, anime),
       isTV: isTV,
     ),
   );
   if (score == null || score <= 0 || !context.mounted) return;
   try {
-    if (services.auth.hasAccounts) {
-      await services.tracking.update(
-        anime,
-        status: 'COMPLETED',
-        score: score * 10.0,
-      );
-    }
-    await services.store.set('LocalScore.${anime.key}', score);
-    await services.store.setLocalStatus(anime, 'COMPLETED');
+    await saveAnimeScore(services, anime, score);
     if (context.mounted) {
       await offerRatingShare(context, services, anime, score.toDouble(), isTV);
     }
