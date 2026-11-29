@@ -149,7 +149,11 @@ class MainActivity : FlutterActivity() {
         statusEvents?.success(deviceStatus())
     }
     private val core = Mobilecore.newCore()
-    private val workers = Executors.newFixedThreadPool(4)
+    // One thread per request the core may hold at once (its own limit is
+    // 16). With fewer, a few slow lookups (every source searched at once,
+    // availability checks while browsing) queue the request that starts
+    // playback behind them.
+    private val workers = Executors.newFixedThreadPool(16)
     private val main = Handler(Looper.getMainLooper())
     private var channel: MethodChannel? = null
     private var detached = false

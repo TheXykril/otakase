@@ -261,8 +261,10 @@ class SourceResolver {
     }
     // Whether every source said it has no such show, rather than failing.
     var missingEverywhere = true;
-    for (final provider in providers) {
-      for (final audio in modes) {
+    // Every source is asked for the chosen audio before any falls back to
+    // the other: a dub on the second source beats a sub on the first.
+    for (final audio in modes) {
+      for (final provider in providers) {
         scope.check();
         status('Finding a copy · ${audio.toUpperCase()}');
         var kind = 'search';

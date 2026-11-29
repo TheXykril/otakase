@@ -6,16 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/thexykril/otakase/internal/dnsfallback"
 	"github.com/thexykril/otakase/internal/movies"
 )
 
@@ -317,23 +316,17 @@ func TestDramacoolResolvePlaysTheEpisode(t *testing.T) {
 // somewhere public DNS does not, as a provider's block page does, and never
 // names the host.
 func TestDescribeSourceFailure(t *testing.T) {
-	dns := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("type") == "A" && r.URL.Query().Get("name") == "blocked.example" {
-			io.WriteString(w, `{"Answer":[{"type":1,"data":"104.21.85.110"}]}`)
-			return
-		}
-		io.WriteString(w, `{"Answer":[]}`)
-	}))
-	defer dns.Close()
-	oldDNS, oldLookup, oldClient := publicDNS, lookupHost, http.DefaultClient
-	publicDNS, http.DefaultClient = dns.URL, dns.Client()
-	lookupHost = func(_ context.Context, host string) ([]string, error) {
-		if host == "blocked.example" {
-			return []string{"10.0.0.1"}, nil
-		}
-		return []string{"104.21.85.110"}, nil
+	r := dnsfallback.New()
+	r.Public = func(context.Context, string) ([]net.IP, error) {
+		return []net.IP{net.ParseIP("104.21.85.110")}, nil
 	}
-	defer func() { publicDNS, lookupHost, http.DefaultClient = oldDNS, oldLookup, oldClient }()
+	r.Local = func(_ context.Context, host string) ([]net.IP, error) {
+		if host == "blocked-site.net" {
+			return []net.IP{net.ParseIP("10.0.0.1")}, nil
+		}
+		return []net.IP{net.ParseIP("104.21.85.110")}, nil
+	}
+	defer dnsfallback.SetDefault(dnsfallback.SetDefault(r))
 
 	certErr := func(host string) error {
 		return &url.Error{Op: "Get", URL: "https://" + host + "/embed", Err: x509.HostnameError{}}
@@ -342,7 +335,7 @@ func TestDescribeSourceFailure(t *testing.T) {
 		err  error
 		want string
 	}{
-		{certErr("blocked.example"), "certificate for another name, this network may block the site"},
+		{certErr("blocked-site.net"), "certificate for another name, this network may block the site"},
 		{certErr("open.example"), "certificate for another name"},
 		{certErr("176.97.124.32"), "certificate for another name"},
 		{errors.New("no pass_md5 on the page"), "site changed or unreachable"},

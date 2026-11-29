@@ -38,9 +38,10 @@ var flixSegmentMask = [...]byte{157, 42, 241, 71, 179, 142, 92, 112, 166, 25, 22
 
 var (
 	flixURI = regexp.MustCompile(`URI="([^"]+)"`)
-	// HLS child playlists can reference numbered vault hosts on another CDN.
-	// Don't allow other hosts under sirencdn.top.
-	flixVaultHost = regexp.MustCompile(`^vault-[0-9]+\.sirencdn\.top$`)
+	// HLS child playlists reference numbered vault hosts on a CDN whose
+	// domain changes (sirencdn.top, then zenithcdn.top). Only a numbered
+	// vault directly under a "...cdn" domain is allowed, nothing else on it.
+	flixVaultHost = regexp.MustCompile(`^vault-[0-9]+\.[a-z0-9-]*cdn\.[a-z]{2,}$`)
 )
 
 // DecodeManifest reverses the player's Base64/XOR mask on FlixCloud playlists.

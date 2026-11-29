@@ -99,6 +99,8 @@ class AppServices {
     downloads.addListener(_downloadsAwake);
     store.addListener(_screenSetting);
     _screenSetting();
+    store.addListener(_dnsSetting);
+    _dnsSetting();
   }
   final StayAwake awake;
   void _updateAwake() => awake.busy(
@@ -118,6 +120,21 @@ class AppServices {
   }
 
   void _screenSetting() => awake.always = store.flag('KeepScreenOn');
+
+  /// The last DNS workaround setting the core was told, so a store change
+  /// that is not this one sends nothing.
+  bool? _dnsSent;
+  void _dnsSetting() {
+    final on = store.flag('DNSWorkaround');
+    if (on == _dnsSent) return;
+    _dnsSent = on;
+    unawaited(
+      core
+          .request({'operation': 'dns_fallback', 'enabled': on})
+          .then<void>((_) {}, onError: (Object _) => _dnsSent = null),
+    );
+  }
+
   void _adultPreference() => store.setAdultAllowed(
     auth.account('AniList')?.displayAdultContent ?? false,
   );
