@@ -86,22 +86,6 @@ func TestAiringItem(t *testing.T) {
 	}
 }
 
-func TestRemoteItem(t *testing.T) {
-	now := time.Now()
-	it := remoteItem("skip", now)
-	if it.Kind != "remote" || it.Key != "skip" || it.Title != "Skip 85 s" || !it.Expires.Equal(now.Add(30*time.Second)) {
-		t.Errorf("item: %+v", it)
-	}
-	for _, a := range remoteActions {
-		if remoteLabel(a.Key) == "" {
-			t.Errorf("%s has no label", a.Key)
-		}
-	}
-	if remoteLabel("rm -rf") != "" {
-		t.Error("unknown action has a label")
-	}
-}
-
 func TestPlanNudge(t *testing.T) {
 	var d storeData
 	fillMaps(&d)

@@ -282,6 +282,31 @@ class HubRoute implements AwayRoute {
     }
     return HubChannel(live, host.device, phone);
   }
+
+  @override
+  Future<String> why(TVDevice tv) async {
+    if (!live.connected) {
+      return 'This phone is not connected to your Otakase account right '
+          'now, so ${tv.name} can only be reached on the same Wi-Fi. Check '
+          'its internet connection.';
+    }
+    if (live.hostFor(tv.id) != null) {
+      return 'Could not connect to ${tv.name} through your Otakase account. '
+          'Try again.';
+    }
+    // A TV from before it told the account its remote id is online but
+    // can't be found by it.
+    final old = live.online.any(
+      (d) => d.host && d.remote.isEmpty && remoteName(d.name) == tv.name,
+    );
+    if (old) {
+      return 'Update Otakase on ${tv.name} to control it from another '
+          'network.';
+    }
+    return '${tv.name} is not online on your Otakase account. Keep Otakase '
+        'open on ${tv.name} and sign in there to the same account as this '
+        'phone.';
+  }
 }
 
 /// Remote messages to one TV through the account, shaped like the
@@ -306,6 +331,8 @@ class HubChannel implements RemoteChannel {
   final _data = StreamController<dynamic>();
   final _subs = <StreamSubscription<dynamic>>[];
   bool _ended = false;
+  @override
+  String get via => 'your Otakase account';
   @override
   int? closeCode;
   @override

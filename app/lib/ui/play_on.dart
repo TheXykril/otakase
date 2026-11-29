@@ -191,7 +191,7 @@ class _PlayOnSheetState extends State<_PlayOnSheet> {
                       : widget.services.tvRemote.isPaired(tv.id)
                       ? 'Paired'
                       : mine.contains(tv.id)
-                      ? 'Your account, through Discord'
+                      ? 'Your Otakase account'
                       : 'Paired',
                   onTap: () => Navigator.pop(context, PlayOnTV(tv)),
                 ),

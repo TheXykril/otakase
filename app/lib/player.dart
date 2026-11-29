@@ -44,6 +44,7 @@ import 'player/next_up.dart';
 import 'player/other_audio.dart';
 import 'player/progress.dart';
 import 'player/skips.dart';
+import 'player/system_volume.dart';
 import 'player/track_labels.dart';
 
 /// The one player for everything: anime episodes, films, series episodes
@@ -140,6 +141,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   /// The up-next countdown, and the title it leads to.
   final upcoming = NextUp();
+
+  /// The TV's own volume, which phone remotes show and move on Android.
+  final systemVolume = SystemVolume();
   PlayRequest? get upNext => upcoming.title;
   int get countdownSeconds => upcoming.seconds.value;
 
@@ -1888,7 +1892,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         final level = number(args['volume']).clamp(0, 100).toDouble();
         if (casting) {
           await castControl('volume', level / 100);
-        } else {
+        } else if (!await systemVolume.set(level.round())) {
           await player.setVolume(level);
         }
       case 'next':
@@ -1964,11 +1968,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           'position': position.inSeconds,
           'duration': duration.inSeconds,
           'playing': isPlaying,
-          'volume': casting
-              ? ((castStatus?.volume ?? 1) * 100).round()
-              : player.state.volume.round(),
+          'volume': remoteVolume(),
         }
       : animeStatus();
+
+  /// The level a phone remote shows: the cast device's, else this
+  /// device's own media volume on Android, else the player's.
+  int remoteVolume() => casting
+      ? ((castStatus?.volume ?? 1) * 100).round()
+      : systemVolume.current() ?? player.state.volume.round();
 
   Json animeStatus() => {
     'has_player': true,
@@ -1982,9 +1990,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     'position': position.inSeconds,
     'duration': duration.inSeconds,
     'playing': isPlaying,
-    'volume': casting
-        ? ((castStatus?.volume ?? 1) * 100).round()
-        : player.state.volume.round(),
+    'volume': remoteVolume(),
   };
 
   /// Leaves this film or series episode for [target], keeping the spot of
