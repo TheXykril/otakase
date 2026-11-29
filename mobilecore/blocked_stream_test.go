@@ -141,3 +141,22 @@ func TestDNSFallbackOperation(t *testing.T) {
 		}
 	}
 }
+
+// A resolve made while a copy plays (the other audio lookup, a download)
+// keeps the playing copy's relay open; StopPlayback releases them all.
+func TestLaterResolveKeepsPlayingRelay(t *testing.T) {
+	c := NewCore()
+	defer c.Close()
+	closed := map[string]bool{}
+	stop := func(name string) func() { return func() { closed[name] = true } }
+	if !c.keepRelays([]func(){stop("playing")}) || !c.keepRelays([]func(){stop("lookup")}) {
+		t.Fatal("relays refused")
+	}
+	if closed["playing"] || closed["lookup"] {
+		t.Fatalf("relay closed by a later resolve: %v", closed)
+	}
+	c.StopPlayback()
+	if !closed["playing"] || !closed["lookup"] {
+		t.Fatalf("StopPlayback left relays open: %v", closed)
+	}
+}

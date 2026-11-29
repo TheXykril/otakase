@@ -746,6 +746,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               showStatus(s);
             });
         if (!mounted || g != generation) return;
+        // A copy that already failed must not open again: the player would
+        // go back to finding a copy for good.
+        if (found.copy.isNotEmpty && failedSources.contains(found.copy)) {
+          throw const CoreFailure('no_stream', noOtherTitleCopy);
+        }
         media = found;
         source = mediaSource(found);
         if (casting && local(found)) {
@@ -2331,6 +2336,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     isTV: widget.isTV,
   );
 
+  /// Shown when every copy of a film or series episode failed to play.
+  static const noOtherTitleCopy =
+      'No copy of this title would play. Try again later.';
+
   Future<void> tryAnotherCopy({
     bool automatic = false,
     Duration? resumeFrom,
@@ -2360,7 +2369,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         }
         return;
       }
-      failedSources.add(name);
+      if (!failedSources.add(name)) {
+        // The same copy came back: every other copy has been tried.
+        if (mounted && g == generation) {
+          setState(() {
+            busy = false;
+            error = noOtherTitleCopy;
+            overlay = true;
+          });
+        }
+        return;
+      }
       source = null;
       if (mounted && g == generation) {
         await open(resumeFrom: resumeFrom > Duration.zero ? resumeFrom : null);
