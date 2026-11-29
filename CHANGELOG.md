@@ -32,6 +32,24 @@
 - **Diagnostics says why an anime source is unavailable**, under the
   source, as it already did for movie and show sources (timed out,
   connection reset, address not found and the like, instead of "failed").
+- **Skipping shows how far you skipped, on every screen.** The TV and the
+  computer now show the note the phone showed for a double tap, for the
+  remote, keys and skip buttons too, and quick skips add up: three
+  presses read "+30 s" (or "−30 s" back) and start over after a short
+  pause.
+- **The player controls stay hidden after a reconnect.** When the video
+  dropped and came back, the controls popped up and took a while to go
+  away. Now they only show when you reach for them.
+- **A reconnect picks up where the video stopped.** A dropping stream
+  could report the very start just before it failed, and a copy that
+  failed again before it played forgot the spot, so the episode or film
+  sometimes started over or from an older point. The reconnect now keeps
+  the last spot you reached.
+- **A reconnect keeps the audio language.** It could come back in
+  another language even when yours was there: the old "automatic" choice
+  was carried over and stopped your Audio languages from being applied,
+  and a copy that listed its tracks late never got its pick. The audio
+  you were hearing is now chosen again, on the same copy or another.
 
 - **Movies and shows play on older Android TVs.** A TV on an older
   Android found a copy but its player could not load the video, because

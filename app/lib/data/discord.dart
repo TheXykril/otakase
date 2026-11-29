@@ -128,7 +128,6 @@ class DiscordService extends ChangeNotifier {
   int _episode = 0;
   DateTime? _observedAt;
   String? lastError;
-  Future<void> Function(String action, Json args)? remote;
 
   /// Shows a short line for a new item from Discord, set by the app shell.
   void Function(String text)? notify;
@@ -542,22 +541,6 @@ class DiscordService extends ChangeNotifier {
         case 'setting':
           if (item['key'] == 'DevBuilds') {
             await store.set('DevBuilds', item['value'] == 'true');
-          }
-        case 'remote':
-          final action = item['key'] as String? ?? '';
-          if (const [
-            'pause',
-            'play',
-            'skip',
-            'next',
-            'previous',
-            'stop',
-          ].contains(action)) {
-            try {
-              await remote?.call(action, {});
-            } catch (e) {
-              _error(e);
-            }
           }
       }
     }

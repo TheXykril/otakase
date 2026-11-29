@@ -94,13 +94,20 @@ Android's settings (else the maker and model), or the computer's name. The
 remote stays upright on the phone and does not turn sideways.
 
 Away from home, or on another network, the remote still works when the
-phone and the TV or computer are linked to the same Discord account
-(More > Discord). The TV keeps a connection to the Otakase bot, and the
-phone controls it through the bot when the Wi-Fi can't reach it; the remote
-says **Away, through Discord** then and moves back to the Wi-Fi on its own.
-Your linked TVs show in Control TV and Play on as **Your account** and pair
-without a code or Allow. Turn this off with Settings > Playback > Phone
-remote from anywhere. The phone stays connected and shows what the TV is
+phone and the TV or computer are signed in to the same Otakase account. Keep
+Otakase open on the TV. Both only connect out to the internet, so no port or
+firewall rule is needed. When the Wi-Fi can't reach the TV the phone controls
+it through the account, says **Away, through your Otakase account** and
+moves back to the Wi-Fi on its own. When it
+can't reach the TV at all, Control TV says why, for example that the TV is
+not online on your account or that this phone isn't signed in. The TV's Phone
+remote page says whether phones on other networks can reach it. Your TVs show
+in Control TV and Play on as **Your account** and pair without a code or
+Allow. Turn this off with Settings > Playback > Phone remote from anywhere.
+
+While something plays, the remote's volume slider shows and sets the TV's
+own volume on Android TVs, so it matches the TV remote. TVs with a fixed
+volume (an amplifier or sound bar sets it) keep using the player's volume. The phone stays connected and shows what the TV is
 doing as it happens; if the connection drops it reconnects on its own and
 finds the TV again when its address changed, for example after a router
 restart. Pairings belong to each profile; forget a TV on the

@@ -49,8 +49,10 @@ import 'ui/rate_prompt.dart';
 import 'ui/show_page.dart';
 import 'player/next_up.dart';
 import 'player/other_audio.dart';
+import 'player/resume_guard.dart';
 import 'player/progress.dart';
 import 'player/skips.dart';
+import 'player/system_volume.dart';
 import 'player/track_labels.dart';
 
 /// The one player for everything: anime episodes, films, series episodes
@@ -125,6 +127,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// tracks while it plays.
   String? wantedAudio;
 
+  /// The audio language playing when the stream dropped, picked first
+  /// while it reconnects, on the same copy or another.
+  String? reconnectAudio;
+
   /// Audio other copies have, found in the background once playback
   /// starts, and what they were looked up for.
   List<OtherAudio> otherAudio = const [];
@@ -162,6 +168,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Timer? endTimer;
   bool? lastKnown;
   String lastFor = '', stampFor = '';
+
+  /// The TV's own volume, which phone remotes show and move on Android.
+  final systemVolume = SystemVolume();
   PlayRequest? get upNext => upcoming.title;
   int get countdownSeconds => upcoming.seconds.value;
 
@@ -180,7 +189,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     int g,
   ) async {
     final tracks = player.state.tracks;
-    final audio = tracks.audio.where((t) => t.id == keep.audio.id);
+    // Only a real track comes back: "auto" would mark audio as picked and
+    // keep the preferred language from being chosen.
+    final audio = realTrackId(keep.audio.id)
+        ? tracks.audio.where((t) => t.id == keep.audio.id)
+        : const <AudioTrack>[];
     if (audio.isNotEmpty) {
       audioSelected = true;
       await player.setAudioTrack(audio.first);
@@ -256,6 +269,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// The resume point the current open was asked for. A copy that fails
   /// before it plays keeps it, so the next copy starts there too.
   Duration? requestedResume;
+
+  /// Where the viewer last seeked to, till playback passes it.
+  Duration? seekRequest;
 
   /// Player track ids of subtitle files this copy loaded.
   final fileSubtitleIds = <String>{};
@@ -386,7 +402,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       }),
       player.stream.playing.listen((playing) {
         if (mounted) {
-          showControls();
+          if (!quiet) showControls();
           watchForStall();
           if (isTitle && !busy && !casting && started) {
             scrobble(playing ? 'start' : 'pause');
@@ -718,6 +734,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         ? resumeFrom
         : null;
     playbackPosition = Duration.zero;
+    seekRequest = null;
     viewing = EpisodeViewing();
     viewingKey = null;
     setState(() {
@@ -725,7 +742,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       error = '';
       skips.reset();
       finished = false;
-      overlay = true;
+      // A reconnect while the controls were hidden keeps them hidden: they
+      // come back only when the viewer reaches for them.
+      quietUntil = streamDropped && !overlay ? DateTime(9999) : null;
+      overlay = quietUntil == null;
       duration = Duration.zero;
       position = Duration.zero;
       if (streamDropped) {
@@ -901,6 +921,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         await restoreTracks(keep, g);
         if (!mounted || g != generation) return;
       }
+      // The copy may list its tracks only after the first pick ran (the
+      // track listener waits while loading): pick the audio again now.
+      if (!audioSelected) {
+        await preferredTracks(g);
+        if (!mounted || g != generation) return;
+      }
       if (isTitle) {
         final length = player.state.duration.inSeconds;
         final resume =
@@ -932,7 +958,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       unawaited(loadEpisodes(g));
       unawaited(loadSkips(g));
       unawaited(findOtherAudio());
-      showControls();
+      if (!quiet) showControls();
     } on CoreFailure catch (e) {
       if (e.code == 'cancelled') return;
       if (mounted && g == generation) {
@@ -1053,8 +1079,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final s = widget.services.store;
     if (!audioSelected) {
       for (final language in [
-        // A language picked from another copy comes first, then the audio
-        // the source names (a Lithuanian dub).
+        // The language that played before a reconnect, then one picked
+        // from another copy, then the audio the source names (a
+        // Lithuanian dub).
+        ?reconnectAudio,
         ?wantedAudio,
         ...?media?.audioLanguage
             .split(',')
@@ -1295,6 +1323,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         (p == Duration.zero && player.state.completed && !casting)) {
       return;
     }
+    // A dropping stream reports zero: keep the real spot for the reconnect.
+    if (!casting && droppedToStart(p, playbackPosition, seekRequest)) return;
+    final asked = seekRequest;
+    if (asked != null && p > asked + const Duration(seconds: 5)) {
+      seekRequest = null;
+    }
     final currentSource = source;
     if (currentSource != null && isTitle) {
       final key =
@@ -1313,14 +1347,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       if (viewingKey != key) {
         viewingKey = key;
         viewing = EpisodeViewing();
+      }
+      if (viewing.checkpoint == null) {
+        // A spot resumed from another device or another copy has no
+        // checkpoint here; it was reached by watching all the same.
         viewing.start(
           duration,
           widget.services.store.entry(anime)?.viewing[key],
-        );
-      } else if (viewing.checkpoint == null) {
-        viewing.start(
-          duration,
-          widget.services.store.entry(anime)?.viewing[key],
+          from: startedAt,
         );
       }
     }
@@ -1506,13 +1540,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       return;
     }
     retrying = true;
+    final playing = player.state.track.audio;
+    reconnectAudio = realTrackId(playing.id)
+        ? audioLanguageKey(playing.language, playing.title)
+        : null;
     // A copy that never started is still being found, not reconnected.
     streamDropped =
         duration > Duration.zero || playbackPosition > Duration.zero;
     final g = generation;
-    final resume = playbackPosition == Duration.zero
-        ? Duration(seconds: savedResume)
-        : playbackPosition;
+    // A copy that failed before it played keeps the spot it was opened at.
+    final resume = resumePoint ?? Duration(seconds: savedResume);
     try {
       await save();
       if (!mounted || g != generation) return;
@@ -1535,6 +1572,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     } finally {
       retrying = false;
       streamDropped = false;
+      reconnectAudio = null;
+      // The reopened copy settles (stop, play) just after: stay hidden.
+      if (quietUntil != null) {
+        quietUntil = DateTime.now().add(const Duration(seconds: 3));
+      }
       if (mounted) {
         if (player.state.completed &&
             !finished &&
@@ -1586,13 +1628,28 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             !retrying &&
             error.isEmpty &&
             copyLengthOk &&
-            viewing.credits(at, duration, spans),
+            viewing.leftWatched(
+              at,
+              duration,
+              spans,
+              percent: widget.services.store.integer(
+                'PercentageToMarkComplete',
+              ),
+            ),
         viewingKey: viewingKey,
         viewingCheckpoint: viewing.checkpoint,
       ),
       completed: completed,
       quiet: quiet,
     );
+  }
+
+  /// Till when a reconnect keeps the controls from showing by themselves.
+  DateTime? quietUntil;
+
+  bool get quiet {
+    final until = quietUntil;
+    return until != null && DateTime.now().isBefore(until);
   }
 
   void showControls() {
@@ -1612,6 +1669,19 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         surface.requestFocus();
       }
     });
+  }
+
+  /// Adds up quick repeated skips for [skipBy].
+  final skipTally = SkipTally();
+
+  /// A skip the viewer made (keys, remote, buttons, double tap): seeks and
+  /// shows the running total, so three quick +10s read "+30 s".
+  Future<void> skipBy(int seconds) async {
+    if (seconds == 0) return;
+    showControls();
+    final target = skipTally.add(seconds, position, duration);
+    flash.show(skipTally.label);
+    await seekTo(target);
   }
 
   Future<void> seek(int seconds) async {
@@ -1670,6 +1740,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   /// Moves playback here or on the cast device.
   Future<void> seekTo(Duration target, {SkipSpan? span}) async {
+    seekRequest = target;
     viewing.seek(playbackPosition, target, span: span);
     if (!casting) {
       await player.seek(target);
@@ -1904,7 +1975,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       case 'skip':
         await seek(85);
       case 'seek':
-        await seek(number(args['seconds']).clamp(-86400, 86400));
+        await skipBy(number(args['seconds']).clamp(-86400, 86400).toInt());
       case 'seek_to':
         // A watch party follows the host: an absolute position.
         final to = (args['position'] as num?)?.toDouble() ?? 0;
@@ -1929,7 +2000,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         final level = number(args['volume']).clamp(0, 100).toDouble();
         if (casting) {
           await castControl('volume', level / 100);
-        } else {
+        } else if (!await systemVolume.set(level.round())) {
           await player.setVolume(level);
         }
       case 'next':
@@ -2005,11 +2076,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           'position': position.inSeconds,
           'duration': duration.inSeconds,
           'playing': isPlaying,
-          'volume': casting
-              ? ((castStatus?.volume ?? 1) * 100).round()
-              : player.state.volume.round(),
+          'volume': remoteVolume(),
         }
       : animeStatus();
+
+  /// The level a phone remote shows: the cast device's, else this
+  /// device's own media volume on Android, else the player's.
+  int remoteVolume() => casting
+      ? ((castStatus?.volume ?? 1) * 100).round()
+      : systemVolume.current() ?? player.state.volume.round();
 
   Json animeStatus() => {
     'has_player': true,
@@ -2023,9 +2098,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     'position': position.inSeconds,
     'duration': duration.inSeconds,
     'playing': isPlaying,
-    'volume': casting
-        ? ((castStatus?.volume ?? 1) * 100).round()
-        : player.state.volume.round(),
+    'volume': remoteVolume(),
   };
 
   /// Leaves this film or series episode for [target], keeping the spot of
@@ -2664,17 +2737,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.mediaRewind) {
-      unawaited(seek(-10));
+      unawaited(skipBy(-10));
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.mediaFastForward) {
-      unawaited(seek(10));
+      unawaited(skipBy(10));
       return KeyEventResult.handled;
     }
     if (surface.hasPrimaryFocus) {
       if (key == LogicalKeyboardKey.arrowLeft ||
           key == LogicalKeyboardKey.arrowRight) {
-        unawaited(seek(key == LogicalKeyboardKey.arrowLeft ? -10 : 10));
+        unawaited(skipBy(key == LogicalKeyboardKey.arrowLeft ? -10 : 10));
         return KeyEventResult.handled;
       }
       if ([LogicalKeyboardKey.select, LogicalKeyboardKey.enter].contains(key)) {
@@ -2761,9 +2834,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         unawaited(playPause());
         showControls();
       case PlayerAction.seekBack || PlayerAction.seekForward:
-        unawaited(seek(action == PlayerAction.seekBack ? -10 : 10));
+        unawaited(skipBy(action == PlayerAction.seekBack ? -10 : 10));
       case PlayerAction.stepBack || PlayerAction.stepForward:
-        unawaited(seek(action == PlayerAction.stepBack ? -1 : 1));
+        unawaited(skipBy(action == PlayerAction.stepBack ? -1 : 1));
       case PlayerAction.volumeUp ||
           PlayerAction.volumeDown ||
           PlayerAction.volumeUpSmall ||
@@ -3059,7 +3132,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             },
             casting: casting,
             onCast: () => unawaited(castMenu()),
-            onSeekBy: (seconds) => unawaited(seek(seconds)),
+            onSeekBy: (seconds) => unawaited(skipBy(seconds)),
             onSeekStart: (_) {
               scrubbing = true;
               hideTimer?.cancel();
@@ -3130,8 +3203,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (at == null || busy || error.isNotEmpty || width <= 0) return;
     final side = doubleTapSeconds(at, width);
     if (side == 0) return;
-    unawaited(seek(side));
-    flash.show(side < 0 ? '−10 s' : '+10 s');
+    unawaited(skipBy(side));
   }
 
   void cancelNext() => setState(upcoming.cancel);
@@ -3865,7 +3937,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       unawaited(playPause());
                       showControls();
                     },
-                    onSeekBy: (s) => unawaited(seek(s)),
+                    onSeekBy: (s) => unawaited(skipBy(s)),
                     onSeekStart: (_) {
                       scrubbing = true;
                       hideTimer?.cancel();

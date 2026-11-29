@@ -25,8 +25,9 @@ class EpisodeSpot {
   final int episode;
   final Duration at, length;
 
-  /// The viewer is leaving during the credits of a copy that played
-  /// properly, which counts the episode as watched.
+  /// The viewer is leaving a copy that played properly after following it
+  /// to the watched percentage or into its ending credits, which counts the
+  /// episode as watched.
   final bool inCredits;
   final String? viewingKey;
   final List<int>? viewingCheckpoint;

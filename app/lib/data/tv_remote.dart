@@ -946,7 +946,7 @@ class TVRemote extends ChangeNotifier {
   }
 
   /// A control that came another way than this TV's own port, such as
-  /// through the Discord bot from a phone away from home.
+  /// through the Otakase account from a phone away from home.
   (int, Json) control(String action, Json args) => _command(action, args);
 
   /// What a phone can show for this TV, as the live connection sends it.
@@ -957,8 +957,9 @@ class TVRemote extends ChangeNotifier {
     ...?status?.call(),
   };
 
-  /// Pairs a phone that proved it belongs to the same account (the bot
-  /// only lets a member's own apps reach their TVs): no Allow needed. The
+  /// Pairs a phone that proved it belongs to the same account (the
+  /// account only lets its own devices reach each other): no Allow
+  /// needed. The
   /// answer carries this TV's address so the phone can use the local
   /// network next time.
   Future<Json> grant(String phone) async => {
@@ -1299,8 +1300,8 @@ class RemoteLink extends ChangeNotifier {
   final Future<List<TVDevice>> Function() findTVs;
   final Duration pollEvery, homeEvery;
 
-  /// The way through the Discord bot when the local network can't reach
-  /// the TV; null keeps the remote local only.
+  /// The way through the Otakase account when the local network can't
+  /// reach the TV; null keeps the remote local only.
   final AwayRoute? relay;
   final String phoneName;
   TVDevice tv;
@@ -1318,8 +1319,12 @@ class RemoteLink extends ChangeNotifier {
       state == LinkState.polling ||
       state == LinkState.away;
 
-  /// Reached through the Discord bot instead of the local network.
+  /// Reached through the Otakase account instead of the local network.
   bool get away => state == LinkState.away;
+
+  /// How the phone reaches the TV while [away], such as "your Otakase
+  /// account".
+  String get via => _socket?.via ?? '';
 
   void start() => unawaited(_connect());
 
@@ -1350,25 +1355,45 @@ class RemoteLink extends ChangeNotifier {
       }
       return;
     } catch (e) {
-      final viaBot = await _viaRelay();
-      if (viaBot == null) {
-        _lost(e);
+      final (away, why) = await _viaRelay();
+      if (away == null) {
+        _lost(why == null ? e : StateError(_awayProblem(e, why)));
       } else {
-        _attach(viaBot, LinkState.away);
+        _attach(away, LinkState.away);
       }
       return;
     }
     _attach(socket, LinkState.live);
   }
 
-  Future<RemoteChannel?> _viaRelay() async {
-    final bot = relay;
-    if (bot == null || !bot.available || _closed) return null;
+  /// A way to the TV away from home, or why there is none.
+  Future<(RemoteChannel?, String?)> _viaRelay() async {
+    final away = relay;
+    if (away == null || _closed) return (null, null);
     try {
-      return await bot.open(tv, phoneName);
+      return (await away.open(tv, phoneName), null);
+    } on StateError catch (e) {
+      return (null, e.message);
     } catch (_) {
-      return null;
+      try {
+        return (null, await away.why(tv));
+      } catch (_) {
+        return (null, null);
+      }
     }
+  }
+
+  /// What the phone shows when neither the local network nor a way away
+  /// from home reached the TV.
+  String _awayProblem(Object local, String away) {
+    // Not paired here: the local network was never an option.
+    if (local is StateError && !remote.isPaired(tv.id)) return away;
+    // No way away from home is set up: the local hints (firewall, same
+    // Wi-Fi) still matter most.
+    if (relay?.available != true && local is StateError) {
+      return '${local.message} $away';
+    }
+    return 'Could not reach ${tv.name} on this Wi-Fi. $away';
   }
 
   void _attach(RemoteChannel socket, LinkState as) {
@@ -1403,7 +1428,7 @@ class RemoteLink extends ChangeNotifier {
     }
     if (as == LinkState.away) {
       // Not paired on the local network yet: the TV trusts this phone
-      // because the bot only connects a member's own apps.
+      // because the account only connects its own devices.
       if (!remote.isPaired(tv.id)) {
         socket.add(jsonEncode({'type': 'grant', 'name': phoneName}));
       }

@@ -586,15 +586,79 @@ class TrackingService extends ChangeNotifier {
 
   int progress(Anime anime) => mergedCached(anime)?.progress ?? 0;
 
+  /// Writes the resume tag to every tracker. One that cannot be reached
+  /// keeps the spot queued and gets it once it answers again.
   Future<void> pushResume(Anime anime, SyncedResume p) => _serial(
     anime,
     () => _each(anime, (s) async {
-      final e = await entry(s, anime);
-      if (e == null) return;
-      final notes = withSyncedResumeTag(e.notes, p);
-      if (notes != e.notes) await _save(s, anime, notes: notes);
+      final key = '${_entryKey(s, anime)}:${_identity(s)}';
+      try {
+        await _writeResume(s, anime, p);
+      } catch (_) {
+        await _queueResume(key, s, anime, p);
+        rethrow;
+      }
+      await _dropResume(key);
     }),
   );
+
+  Future<void> _writeResume(String service, Anime anime, SyncedResume p) async {
+    final e = await entry(service, anime);
+    if (e == null) return;
+    final notes = withSyncedResumeTag(e.notes, p);
+    if (notes != e.notes) await _save(service, anime, notes: notes);
+  }
+
+  static const _resumeKey = 'PendingResumeTags';
+  Json get _pendingResume =>
+      Map<String, dynamic>.from(store?.value(_resumeKey) as Map? ?? {});
+
+  Future<void> _queueResume(
+    String key,
+    String service,
+    Anime anime,
+    SyncedResume p,
+  ) async {
+    if (store == null) return;
+    final queued = _pendingResume;
+    queued[key] = {
+      'service': service,
+      'identity': _identity(service),
+      'anime': anime.toJson(),
+      'episode': p.episode,
+      'seconds': p.seconds,
+    };
+    await store!.set(_resumeKey, queued);
+    _scheduleCompletions();
+  }
+
+  Future<void> _dropResume(String key) async {
+    final queued = _pendingResume;
+    if (store == null || queued.remove(key) == null) return;
+    await store!.set(_resumeKey, queued);
+  }
+
+  /// Sends a queued resume tag, unless the device has moved on since: a
+  /// finished episode writes its own tag, and a newer spot its own push.
+  Future<void> _sendQueuedResume(String key, Anime anime) async {
+    final job = _pendingResume[key] as Json?;
+    if (job == null || closed || !_current(job)) return;
+    var p = SyncedResume(number(job['episode']), number(job['seconds']));
+    final local = store?.entry(anime);
+    final stale =
+        local != null &&
+        (local.watched.contains(p.episode) || local.episode != p.episode);
+    // The spot kept here may have moved on while the tracker was away.
+    if (local != null && !stale && local.position > p.seconds) {
+      p = SyncedResume(p.episode, local.position);
+    }
+    if (!stale && p.valid) {
+      await _writeResume(job['service'] as String, anime, p);
+    }
+    await _dropResume(key);
+    notifyListeners();
+  }
+
   Future<void> finish(Anime anime, int episode, int total) => _serial(
     anime,
     () => _each(anime, (service) async {
@@ -657,26 +721,48 @@ class TrackingService extends ChangeNotifier {
   void _scheduleCompletions() {
     if (closed ||
         _completionRetry != null ||
-        !_pending.values.any((job) => _current(job as Json))) {
+        ![
+          ..._pending.values,
+          ..._pendingResume.values,
+        ].any((job) => job is Map && _current(job.cast<String, dynamic>()))) {
       return;
     }
     _completionRetry = Timer(const Duration(seconds: 30), () async {
       try {
-        for (final item in _pending.entries) {
-          final job = item.value as Json;
-          if (closed || !_current(job)) continue;
-          final anime = Anime.fromJson(job['anime'] as Json);
-          try {
-            await _serial(anime, () => _sendCompletion(item.key, anime));
-          } catch (_) {
-            // Keep the queued write until the tracker is reachable.
-          }
-        }
+        await retryQueued();
       } finally {
         _completionRetry = null;
         _scheduleCompletions();
       }
     });
+  }
+
+  /// Sends every queued completion and resume tag once; what still fails
+  /// stays queued.
+  @visibleForTesting
+  Future<void> retryQueued() async {
+    for (final item in _pending.entries) {
+      final job = item.value as Json;
+      if (closed || !_current(job)) continue;
+      final anime = Anime.fromJson(job['anime'] as Json);
+      try {
+        await _serial(anime, () => _sendCompletion(item.key, anime));
+      } catch (_) {
+        // Keep the queued write until the tracker is reachable.
+      }
+    }
+    for (final item in _pendingResume.entries) {
+      final job = (item.value as Map).cast<String, dynamic>();
+      if (closed || !_current(job)) continue;
+      final anime = Anime.fromJson(
+        (job['anime'] as Map).cast<String, dynamic>(),
+      );
+      try {
+        await _serial(anime, () => _sendQueuedResume(item.key, anime));
+      } catch (_) {
+        // Kept until the tracker answers.
+      }
+    }
   }
 
   Future<void> _sendCompletion(String key, Anime anime) async {
@@ -686,7 +772,11 @@ class TrackingService extends ChangeNotifier {
     final e = await entry(service, anime);
     if (closed || !_current(job)) return;
     final previous = e?.progress ?? 0;
-    final progress = store!.entry(anime)?.contiguousAfter(previous) ?? previous;
+    final progress =
+        store!
+            .entry(anime)
+            ?.contiguousAfter(_filledUpTo(service, anime, e, previous)) ??
+        previous;
     if (progress > previous) {
       await _finishEntry(service, anime, e, progress, anime.episodes, progress);
     }
@@ -694,10 +784,35 @@ class TrackingService extends ChangeNotifier {
     final remaining = _pending..remove(key);
     await store!.set(_completionKey, remaining);
     notifyListeners();
-    if (remaining.isEmpty) {
+    if (remaining.isEmpty && _pendingResume.isEmpty) {
       _completionRetry?.cancel();
       _completionRetry = null;
     }
+  }
+
+  /// Episodes up to here count as watched for [service]: its own progress,
+  /// or further along when the other tracker already has more of a show
+  /// both are watching, so one tracker that fell behind catches up instead
+  /// of waiting for a gap that was filled elsewhere.
+  int _filledUpTo(String service, Anime anime, ListEntry? e, int previous) {
+    if (e != null && _watching(e) == false) return previous;
+    var filled = previous;
+    for (final other in services(anime)) {
+      if (other == service) continue;
+      final o = cached(other, anime);
+      if (o == null || _watching(o) != true || o.isRepeating) continue;
+      filled = max(filled, o.progress);
+    }
+    final total = anime.episodes;
+    return total > 0 ? min(filled, total) : filled;
+  }
+
+  /// Whether [e] is a first watch in progress (null when it is not on the
+  /// list at all): a rewatch or a finished show keeps its own count.
+  bool? _watching(ListEntry e) {
+    final status = normalizeTrackerEntry(e).status;
+    if (status == 'REPEATING' || e.isRepeating) return false;
+    return status == 'CURRENT' || status == 'PLANNING' || status == 'PAUSED';
   }
 
   Future<void> _recordCompletion(Anime anime, int episode, int total) {

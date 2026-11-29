@@ -136,7 +136,6 @@ void main() {
   test(
     'inbox acks expired and unknown entries and only applies allowed settings',
     () async {
-      final actions = <String>[];
       List? ack;
       var round = 0;
       final f = await discordFixture((r) async {
@@ -171,6 +170,8 @@ void main() {
                 'key': 'AdultContent',
                 'value': 'true',
               },
+              // Discord /remote is gone: old items are acknowledged and
+              // left alone.
               {'id': 'r', 'kind': 'remote', 'key': 'skip'},
               {
                 'id': 'x',
@@ -188,9 +189,6 @@ void main() {
         ack = jsonDecode(r.body)['ids'] as List;
         return json({});
       });
-      f.discord.remote = (action, args) async {
-        actions.add(action);
-      };
       final told = <String>[];
       f.discord.notify = told.add;
       await f.discord.pollInbox();
@@ -200,7 +198,6 @@ void main() {
       // A new episode of a followed show is kept once and announced.
       expect(f.discord.inbox.where((i) => i['kind'] == 'airing').length, 1);
       expect(told, contains('Followed: Episode 5 is out'));
-      expect(actions, ['skip', 'skip']);
       expect(f.store.flag('DevBuilds'), true);
       expect(f.store.adultAllowed, false);
       expect(f.discord.inbox.where((i) => i['kind'] == 'queue').length, 1);

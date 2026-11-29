@@ -687,9 +687,8 @@ class ProfileManager extends ChangeNotifier {
       /* Damaged history starts over from the account's spots. */
     }
     for (final e in entries) {
-      final old = byKey[e.anime.key];
-      if (old != null && old.updated >= e.updated) continue;
-      byKey[e.anime.key] = mergeResume(old, e);
+      final merged = incomingResume(byKey[e.anime.key], e);
+      if (merged != null) byKey[e.anime.key] = merged;
     }
     await preferences.setString(
       'profile.$id.history.v1',

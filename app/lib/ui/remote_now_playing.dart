@@ -34,7 +34,8 @@ bool remoteHasEpisodes(Json status) =>
 
 String remoteStateText(RemoteLink link) => switch (link.state) {
   LinkState.live || LinkState.polling => 'Connected',
-  LinkState.away => 'Away, through Discord',
+  LinkState.away =>
+    link.via.isEmpty ? 'Away from home' : 'Away, through ${link.via}',
   LinkState.lost => 'Reconnecting…',
   _ => 'Connecting…',
 };

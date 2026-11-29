@@ -24,7 +24,16 @@ class EpisodeViewing {
   bool _tailSeek = false, _playedAfterTailSeek = false;
   final _clock = Stopwatch()..start();
 
-  void start(Duration duration, List<int>? checkpoint) {
+  /// Starts counting once the copy's length is known. A [checkpoint] saved
+  /// for this copy carries on its viewing; without one, playback that
+  /// resumed at [from] counts as followed up to there: the spot was reached
+  /// by watching, here or on another device, so finishing the episode from
+  /// it still marks it watched.
+  void start(
+    Duration duration,
+    List<int>? checkpoint, {
+    Duration from = Duration.zero,
+  }) {
     final length = duration.inMilliseconds;
     if (length <= 0 || _length != 0) return;
     _length = length;
@@ -36,6 +45,7 @@ class EpisodeViewing {
         _manualSkipped = checkpoint[2].clamp(0, 30000);
       }
     }
+    _through = math.max(_through, from.inMilliseconds.clamp(0, length));
   }
 
   /// Whether playback was followed without big jumps up to [position], with
@@ -130,6 +140,34 @@ class EpisodeViewing {
             Duration(milliseconds: (span.end * 1000).round()),
             duration,
           );
+    });
+  }
+
+  /// Leaving at [position] counts the episode as watched: playback was
+  /// followed without big jumps either to [percent] of the episode or into
+  /// ending credits that start in its last quarter, even when a preview or
+  /// a post-credit scene follows them.
+  bool leftWatched(
+    Duration position,
+    Duration duration,
+    List<SkipSpan> spans, {
+    required int percent,
+  }) {
+    if (_length == 0 || duration <= Duration.zero) return false;
+    final at = position.inMilliseconds;
+    final length = duration.inMilliseconds;
+    if (percent > 0 &&
+        percent <= 100 &&
+        at * 100 >= length * percent &&
+        watchedUpTo(position)) {
+      return true;
+    }
+    return spans.any((span) {
+      final start = (span.start * 1000).round();
+      return span.type == 'ed' &&
+          start >= length * .75 &&
+          at >= start &&
+          _through + 1000 >= start;
     });
   }
 

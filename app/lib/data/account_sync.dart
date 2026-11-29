@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -77,6 +78,16 @@ String? settingKind(String key) {
     return 'shows';
   }
   return 'settings';
+}
+
+/// The time a changed resume spot goes up with: when it was watched, and
+/// always after the copy last exchanged for it ([known]). A removed spot
+/// takes [at], the time the change was noticed.
+int resumeStamp(Object? value, Object? known, int at) {
+  if (value is! Map) return at;
+  final watched = number(value['updated']);
+  if (watched <= 0) return at;
+  return max(watched, number(known) + 1);
 }
 
 /// How many resume spots travel: the most recent shows only.
@@ -224,14 +235,25 @@ class AccountSync extends ChangeNotifier {
       ]);
 
   /// Fields that changed here since the last exchange.
+  ///
+  /// A resume spot is stamped with when it was watched, not when the change
+  /// was noticed, so a spot left unsent on one device never beats a newer
+  /// one from another. It still moves past the copy last exchanged, so the
+  /// server takes a merge of the two.
   Map<String, (Object?, int)> _changes(String profile, String kind, int at) {
     final now_ = current(profile, kind);
     final sent = _sent(profile, kind);
+    final known = kind == 'resume'
+        ? _times(profile, kind)
+        : const <String, dynamic>{};
     final out = <String, (Object?, int)>{};
     for (final MapEntry(:key, :value) in now_.entries) {
       if (!sent.containsKey(key) ||
           jsonEncode(sent[key]) != jsonEncode(value)) {
-        out[key] = (value, at);
+        out[key] = (
+          value,
+          kind == 'resume' ? resumeStamp(value, known[key], at) : at,
+        );
       }
     }
     for (final key in sent.keys) {
@@ -327,7 +349,12 @@ class AccountSync extends ChangeNotifier {
       final t = number(times[key]);
       if (t <= number(known[key])) continue;
       // A change made here and not sent yet wins only when it is newer.
-      if (local.containsKey(key) && local[key]!.$2 > t && kind != 'profile') {
+      // Resume spots are always merged: the newer spot wins inside the
+      // merge and watched episodes from both stay.
+      if (local.containsKey(key) &&
+          local[key]!.$2 > t &&
+          kind != 'profile' &&
+          kind != 'resume') {
         continue;
       }
       take[key] = value;
@@ -389,6 +416,14 @@ class AccountSync extends ChangeNotifier {
     if (sendResume) {
       _pushResume = false;
       _resumeSent = now();
+    } else if (_pushResume && !closed) {
+      // Spots go up at most once a [resumeEvery]; the one held back now
+      // follows when that time is up, not only with the next change.
+      _timer?.cancel();
+      _timer = Timer(
+        resumeEvery - now().difference(_resumeSent),
+        () => unawaited(sync()),
+      );
     }
     if (docs.isEmpty) return;
     // The server takes up to 32 documents a call.

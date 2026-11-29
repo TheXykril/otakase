@@ -61,7 +61,7 @@ const settingLabels = <String, String>{
   'TorrentOnMobileData': 'Torrents on mobile data',
   'HideUnplayable': 'Hide titles with no source',
   'DNSWorkaround': 'Get around DNS blocks',
-  'PercentageToMarkComplete': 'Count movies & shows as watched at',
+  'PercentageToMarkComplete': 'Count as watched at',
   'ResumePlayback': 'Resume where you left off',
   'CheckUpdates': 'Check for updates',
   'DevBuilds': 'Dev builds',
@@ -547,9 +547,10 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         row(
           'PercentageToMarkComplete',
-          'A movie or show episode you stop after this point counts as watched. '
-              'Anime counts once the episode ends. The default is 85%, and '
-              'your Otakase account carries your choice to every device.',
+          'An episode or movie you stop after this point counts as watched, '
+              'as does an anime episode you leave during its ending. The '
+              'default is 85%, and your Otakase account carries your choice '
+              'to every device.',
           value: '${store.integer('PercentageToMarkComplete')}%',
           onTap: () => numberChoice('PercentageToMarkComplete', [
             70,
@@ -652,9 +653,10 @@ class _SettingsPageState extends State<SettingsPage> {
       group('This device', LucideIcons.monitorSmartphone, section: 'Playback', [
         toggle(
           'RemoteAnywhere',
-          'With this profile linked to Discord, your phones control this '
-              'device and your TVs through the Otakase bot when they are '
-              'not on the same Wi-Fi, and pair without a code.',
+          'With this profile signed in to your Otakase account, your '
+              'phones control this device and your TVs when they are not on '
+              'the same Wi-Fi, with no port to open, and pair without a '
+              'code.',
           icon: LucideIcons.tv,
         ),
         if (isDesktop)
