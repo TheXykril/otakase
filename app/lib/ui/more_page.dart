@@ -471,6 +471,15 @@ class _DesktopMoreState extends State<DesktopMore> {
   @override
   Widget build(BuildContext context) {
     final identity = accountNames(services).join(' · ');
+    final destinations = [
+      for (final (_, items) in moreDestinations(
+        context,
+        services,
+        isTV: true,
+        onOpen: widget.onOpen,
+      ))
+        ...items,
+    ];
     final sidebar = ListView(
       key: const PageStorageKey('more-scroll'),
       padding: EdgeInsets.fromLTRB(48, 16, 0, contentBottom(context)),
@@ -478,7 +487,7 @@ class _DesktopMoreState extends State<DesktopMore> {
         Row(
           children: [
             Text(
-              'Settings',
+              'More',
               style: uiStyle(context, size: 32, weight: FontWeight.w700),
             ),
             const SizedBox(width: 12),
@@ -532,15 +541,14 @@ class _DesktopMoreState extends State<DesktopMore> {
             ),
           ),
         ),
-        for (final (heading, items) in moreDestinations(
-          context,
-          services,
-          isTV: true,
-          onOpen: widget.onOpen,
-        )) ...[
-          MoreGroupHeading(heading),
-          for (final d in items) item(d.title, d.icon, open: d.open),
-        ],
+        // The settings shown beside the list first, then the rows that open
+        // a page of their own, so the two kinds never mix.
+        MoreGroupHeading('Settings'),
+        for (final d in destinations.where((d) => d.open == null))
+          item(d.title, d.icon),
+        MoreGroupHeading('Go to'),
+        for (final d in destinations.where((d) => d.open != null))
+          item(d.title, d.icon, open: d.open),
       ],
     );
     return Row(

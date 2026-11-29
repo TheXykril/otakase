@@ -79,6 +79,8 @@ const settingDefaults = <String, dynamic>{
   'TorrentOnMobileData': false,
   // Titles no source can play are greyed; on, browse lists leave them out.
   'HideUnplayable': false,
+  // Sources a network's DNS hides are looked up through public DNS.
+  'DNSWorkaround': true,
   'CheckUpdates': true,
   'KeepScreenOn': false,
   'EpisodeAlerts': false,

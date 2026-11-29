@@ -30,17 +30,19 @@ import '../desktop/window_frame.dart';
 import '../desktop/launcher.dart';
 import '../desktop/system_install.dart';
 import '../host.dart';
+import 'list_page.dart';
 
 /// What the active profile shows; the shell sets it as it builds.
 ContentMode shellContent = ContentMode.anime;
 
 /// The top-level pages, the same for every content setting: films and series
-/// share Home and Search with anime, and Schedule lives in More.
-List<String> get rootTabs => const ['Home', 'Search', 'More'];
+/// share Home, Search and List with anime, and Schedule lives in More.
+List<String> get rootTabs => const ['Home', 'Search', 'List', 'More'];
 
 const _tabIcons = {
   'Home': LucideIcons.house,
   'Search': LucideIcons.search,
+  'List': LucideIcons.list,
   'More': LucideIcons.menu,
 };
 
@@ -49,7 +51,7 @@ const _tabIcons = {
 /// the site demo leave it off.
 bool askContentOnFirstRun = false;
 
-const _maxTabs = 3;
+const _maxTabs = 4;
 const _navPad = 4.0, _navHeight = 64.0, _navBottom = 16.0;
 
 class AppShell extends StatefulWidget {
@@ -407,8 +409,14 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  /// Whether the List tab was opened; it is built from then on.
+  bool listOpened = false;
+
   void choose(int i, {bool focusNavigation = false}) {
-    setState(() => selected = i);
+    setState(() {
+      selected = i;
+      if (i == 2) listOpened = true;
+    });
     widget.services.root = i;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted ||
@@ -686,6 +694,7 @@ class _AppShellState extends State<AppShell> {
               : focusedNav;
           if (widget.isTV && !isDesktop && value) {
             selected = index;
+            if (index == 2) listOpened = true;
             widget.services.root = index;
           }
         }),
@@ -905,6 +914,18 @@ class _AppShellState extends State<AppShell> {
             onNavigateUp: () => navFocus[1].requestFocus(),
             titles: shellContent == ContentMode.both,
           ),
+        // Built once first opened, so starting the app loads no list twice.
+        if (selected == 2 || listOpened)
+          ListPage(
+            services: widget.services,
+            isTV: widget.isTV,
+            content: shellContent,
+            onOpen: open,
+            onAccounts: () =>
+                openAccounts(context, widget.services, widget.isTV),
+          )
+        else
+          const SizedBox.shrink(),
         MorePage(services: widget.services, isTV: widget.isTV, onOpen: open),
       ];
       return ExcludeFocus(

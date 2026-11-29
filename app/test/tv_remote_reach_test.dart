@@ -243,6 +243,64 @@ void longPageTests() {
     await tester.pumpAndSettle();
     expect(await unreachable(tester), isEmpty);
   });
+
+  testWidgets('TV remote leaves the player timebar with Up and Down', (
+    tester,
+  ) async {
+    tvScreen(tester);
+    final play = FocusNode();
+    addTearDown(play.dispose);
+    final seeks = <double>[];
+    await tester.pumpWidget(
+      tvApp(
+        Scaffold(
+          body: PhonePlayerControls(
+            isTV: true,
+            title: 'Frieren',
+            subtitle: 'Episode 8 · dub',
+            position: const Duration(minutes: 8),
+            duration: const Duration(minutes: 24),
+            spans: const [],
+            playing: true,
+            buffering: false,
+            playFocus: play,
+            onBack: () {},
+            onPlayPause: () {},
+            onSeekBy: (_) {},
+            onSeekStart: (_) {},
+            onSeekChanged: (_) {},
+            onSeekEnd: seeks.add,
+            topActions: const [],
+            actions: [
+              PlayerButton(
+                icon: LucideIcons.captions,
+                label: 'Audio & subs',
+                onPressed: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    play.requestFocus();
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    final slider = find.byType(Slider);
+    bool onSlider() => tester
+        .widgetList<Focus>(
+          find.descendant(of: slider, matching: find.byType(Focus)),
+        )
+        .any((f) => f.focusNode?.hasPrimaryFocus ?? false);
+    expect(onSlider(), isTrue, reason: 'Down from Play reaches the timebar');
+    // Left and Right on the timebar still seek.
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(seeks, isNotEmpty);
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedOn('Audio & subs'), isTrue);
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    expect(onSlider(), isFalse);
+  });
 }
 
 void titlePageTests() {

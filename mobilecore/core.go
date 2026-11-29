@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/thexykril/otakase/internal/dnsfallback"
 	"github.com/thexykril/otakase/internal/providerhost"
 	"github.com/thexykril/otakase/internal/providers"
 	"github.com/thexykril/otakase/internal/providers/anikoto"
@@ -94,6 +95,8 @@ type request struct {
 	// Cast describes a cast_* operation.
 	Cast     *castRequest             `json:"cast"`
 	Subtitle *subtitleDownloadRequest `json:"subtitle"`
+	// Enabled turns the dns_fallback operation's workaround on or off.
+	Enabled *bool `json:"enabled,omitempty"`
 }
 
 type apiError struct {
@@ -137,6 +140,9 @@ type stream struct {
 func NewCore() *Core {
 	hooksOnce.Do(func() {
 		useDeviceRoots()
+		// Sources and the hosts their videos come from are looked up past
+		// a network's DNS block.
+		dnsfallback.Install(http.DefaultTransport)
 		providerhost.HTTPClient = func() *http.Client { return &http.Client{Timeout: requestTimeout} }
 		providerhost.Log = func(string) {}
 		providerhost.Out = func(string) {}
@@ -146,7 +152,7 @@ func NewCore() *Core {
 		providerhost.CurrentSubStyle = func() string { return "soft" }
 		providerhost.PersistSubStylePreference = func(string) error { return errSelectionRequired }
 	})
-	return &Core{tasks: make(map[int64]*task), transport: http.DefaultTransport, timeout: requestTimeout}
+	return &Core{tasks: make(map[int64]*task), transport: &dnsfallback.Transport{Base: http.DefaultTransport}, timeout: requestTimeout}
 }
 
 // Start schedules a JSON request and returns its cancellation handle. Zero
@@ -297,6 +303,13 @@ func (c *Core) execute(ctx context.Context, input string) string {
 		c.StopPlayback()
 		return encode(response{Version: 1, Data: map[string]bool{"stopped": true}})
 	}
+	if req.Operation == "dns_fallback" {
+		if req.Enabled != nil {
+			dnsfallback.Default().SetEnabled(*req.Enabled)
+		}
+		r := dnsfallback.Default()
+		return encode(response{Version: 1, Data: map[string]any{"enabled": r.Enabled(), "blocked_hosts": r.BlockedHosts()}})
+	}
 	if req.Operation == "subtitle_download" {
 		return c.downloadSubtitle(ctx, req.Subtitle)
 	}
@@ -405,7 +418,11 @@ func (c *Core) execute(ctx context.Context, input string) string {
 			for _, s := range h.Subtitles {
 				subs = append(subs, subtitle{URL: s.URL, Language: s.Language, Label: s.Label})
 			}
-			streams = append(streams, stream{URL: u, Headers: headers, Referrer: h.Referrer, HLS: h.HLS || strings.Contains(strings.ToLower(u), ".m3u8"), Subtitle: h.Subtitle, Subtitles: subs})
+			st := stream{URL: u, Headers: headers, Referrer: h.Referrer, HLS: h.HLS || strings.Contains(strings.ToLower(u), ".m3u8"), Subtitle: h.Subtitle, Subtitles: subs}
+			if stop := c.bypassBlockedHost(ctx, &st); stop != nil {
+				relayStops = append(relayStops, stop)
+			}
+			streams = append(streams, st)
 		}
 		if len(streams) == 0 && err == nil {
 			err = lastRelayErr
@@ -468,6 +485,9 @@ func (c *Core) execute(ctx context.Context, input string) string {
 		}
 		if errors.Is(err, providerhost.ErrRateLimited) || transport.rateLimited.Load() {
 			return failure("rate_limited", "Provider rate limit reached. Try again later.", true)
+		}
+		if problem := describeSourceFailure(ctx, err); strings.Contains(problem, blockedNote) {
+			return failure("provider_error", "Source request failed ("+problem+").", true)
 		}
 		return failure("provider_error", "Provider request failed. Try another source or audio mode.", true)
 	}
