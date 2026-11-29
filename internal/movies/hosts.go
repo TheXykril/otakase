@@ -28,6 +28,10 @@ type Stream struct {
 	AudioLanguage string
 	// Subtitles are the subtitle files the host offers beside the video.
 	Subtitles []Subtitle
+	// SignedQuery says the host wants URL's query (its token) on every
+	// address of the stream, playlists and segments alike, while its
+	// playlists name them without it. A player cannot do that by itself.
+	SignedQuery bool
 }
 
 // Subtitle is one subtitle file.

@@ -56,6 +56,10 @@ type relaySource struct {
 	id      int
 	url     string
 	headers map[string]string
+	// signHost and signQuery: addresses on signHost without a query get
+	// signQuery (ServeSigned).
+	signHost  string
+	signQuery string
 
 	mu      sync.Mutex
 	media   *mediaPlaylist
@@ -133,6 +137,25 @@ func (r *Relay) Serve(source string, headers map[string]string) RelayStream {
 	defer r.mu.Unlock()
 	r.nextID++
 	r.source = &relaySource{id: r.nextID, url: source, headers: headers}
+	return r.streamFor(source)
+}
+
+// ServeSigned is Serve for a source whose query (a token) its host wants on
+// every address of the stream on that host, while its playlists name them
+// without it: the relay adds it to each.
+func (r *Relay) ServeSigned(source string, headers map[string]string) RelayStream {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.nextID++
+	src := &relaySource{id: r.nextID, url: source, headers: headers}
+	if u, err := url.Parse(source); err == nil && u.RawQuery != "" {
+		src.signHost, src.signQuery = u.Host, u.RawQuery
+	}
+	r.source = src
+	return r.streamFor(source)
+}
+
+func (r *Relay) streamFor(source string) RelayStream {
 	prefix := fmt.Sprintf("%s/%d/", r.base, r.nextID)
 	return RelayStream{
 		Playlist:    prefix + PlaylistName,
@@ -323,8 +346,22 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	}
 }
 
+// signed adds a signed source's query to target when target is on its host
+// and has none of its own.
+func (src *relaySource) signed(target string) string {
+	if src.signQuery == "" {
+		return target
+	}
+	u, err := url.Parse(target)
+	if err != nil || u.Host != src.signHost || u.RawQuery != "" {
+		return target
+	}
+	u.RawQuery = src.signQuery
+	return u.String()
+}
+
 func (r *Relay) fetch(ctx context.Context, src *relaySource, target string, rangeHeader string) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, src.signed(target), nil)
 	if err != nil {
 		return nil, err
 	}

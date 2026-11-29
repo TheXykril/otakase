@@ -53,7 +53,7 @@ const _cachePrefixes = ['ListCache.', 'PublicListCache.', 'ListSync'];
 /// Continue watching items and remembered tracks.
 const _showKeys = {
   'WorkingSources',
-  'WorkingMovieSources',
+  'PlayedMovieSources',
   'LocalList',
   'HiddenContinue',
   'ShowTracks',

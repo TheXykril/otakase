@@ -645,7 +645,9 @@ func pickMovieStream(sources []movies.Source, skip []string) (movieStream, error
 			lastErr = err
 			continue
 		}
-		headers := map[string]string{}
+		// Some video hosts refuse a player's own name; the player sends
+		// these headers on every request.
+		headers := map[string]string{"User-Agent": movies.BrowserUserAgent}
 		if s.Referrer != "" {
 			headers["Referer"] = s.Referrer
 		}
@@ -654,7 +656,7 @@ func pickMovieStream(sources []movies.Source, skip []string) (movieStream, error
 			subs = append(subs, subtitle{URL: sub.URL, Language: sub.Language, Label: sub.Label})
 		}
 		return movieStream{
-			stream: stream{URL: s.URL, Headers: headers, Referrer: s.Referrer, HLS: s.HLS || strings.Contains(strings.ToLower(s.URL), ".m3u8"), Subtitles: subs},
+			stream: stream{URL: s.URL, Headers: headers, Referrer: s.Referrer, HLS: s.HLS || strings.Contains(strings.ToLower(s.URL), ".m3u8"), Subtitles: subs, signed: s.SignedQuery},
 			Server: cmp.Or(source.Server, s.Server), AudioLanguage: s.AudioLanguage,
 		}, nil
 	}

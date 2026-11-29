@@ -1170,18 +1170,24 @@ class MovieService extends ChangeNotifier {
     return [...first, ...sorted.where((s) => s.name != remembered)];
   }
 
+  /// The source each title last played from on this account. It used to be
+  /// kept as WorkingMovieSources whenever a copy was found, even one that
+  /// then would not play, which put that source before the viewer's
+  /// language for good; those choices are left behind.
+  static const _playedSourcesKey = 'PlayedMovieSources';
+
   String? rememberedSource(MediaTitle title) {
-    final choices = store.value('WorkingMovieSources');
+    final choices = store.value(_playedSourcesKey);
     return choices is Map ? choices[title.key] as String? : null;
   }
 
   Future<void> rememberSource(MediaTitle title, String source) async {
     if (rememberedSource(title) == source) return;
     final choices = Map<String, dynamic>.from(
-      store.value('WorkingMovieSources') as Map? ?? {},
+      store.value(_playedSourcesKey) as Map? ?? {},
     );
     choices[title.key] = source;
-    await store.set('WorkingMovieSources', choices);
+    await store.set(_playedSourcesKey, choices);
   }
 
   Future<List<String>> _titlesFor(MediaTitle title, MovieSource source) async {
@@ -1435,7 +1441,8 @@ class MovieService extends ChangeNotifier {
         final stream = (d['stream'] as Map).cast<String, dynamic>();
         // Diagnostics shows Working once the player has played from it, not
         // when a copy was only found: the player may still fail to load it.
-        unawaited(rememberSource(title, source.name));
+        // The source is remembered for the title once the player has
+        // played from it (PlayRequest.onPlaying), not when a copy is found.
         learned?.call(title, true);
         return MoviePlayback(
           source: source,

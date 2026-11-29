@@ -227,6 +227,9 @@ void main() {
       // found is not yet known to play.
       expect(store.providerHealth['movie:8filmai'], isNull);
       expect(store.providerHealth['movie:vidsrc'], isNull);
+      // Nor is it remembered for the title before it has played: a copy that
+      // never loads must not go before the viewer's language next time.
+      expect(movies.rememberedSource(film), isNull);
     },
   );
 

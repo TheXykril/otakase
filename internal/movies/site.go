@@ -34,6 +34,10 @@ const DefaultSiteURL = "https://8filmai.eu"
 
 // userAgent is a desktop browser's: the domain in front sits behind
 // Cloudflare, which serves an ordinary browser and not a script.
+// BrowserUserAgent is the browser the sources and their video hosts are
+// asked as. Some video hosts refuse a player's own name.
+const BrowserUserAgent = userAgent
+
 const userAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 
 // Movie is one search result or movie page.
