@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otakase/data/play_request.dart';
 import 'package:otakase/player/resume_guard.dart';
+import 'package:otakase/player/track_labels.dart';
 
 void main() {
   test('a dropped stream falling to zero keeps the played spot', () {
@@ -19,5 +21,18 @@ void main() {
       isFalse,
     );
     expect(droppedToStart(const Duration(minutes: 13), at, null), isFalse);
+  });
+
+  test('the audio playing before a reconnect is found again', () {
+    expect(realTrackId('auto'), isFalse);
+    expect(realTrackId('no'), isFalse);
+    expect(realTrackId('2'), isTrue);
+    final code = audioLanguageKey('jpn', 'Japanese')!;
+    expect(languageMatches('jpn', null, code), isTrue);
+    expect(languageMatches('eng', 'English', code), isFalse);
+    // No code: the title is looked for.
+    final named = audioLanguageKey('', 'Lithuanian dub')!;
+    expect(languageMatches(null, 'Lithuanian dub', named), isTrue);
+    expect(audioLanguageKey('und', ''), isNull);
   });
 }

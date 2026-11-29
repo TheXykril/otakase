@@ -119,6 +119,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// tracks while it plays.
   String? wantedAudio;
 
+  /// The audio language playing when the stream dropped, picked first
+  /// while it reconnects, on the same copy or another.
+  String? reconnectAudio;
+
   /// Audio other copies have, found in the background once playback
   /// starts, and what they were looked up for.
   List<OtherAudio> otherAudio = const [];
@@ -159,7 +163,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     int g,
   ) async {
     final tracks = player.state.tracks;
-    final audio = tracks.audio.where((t) => t.id == keep.audio.id);
+    // Only a real track comes back: "auto" would mark audio as picked and
+    // keep the preferred language from being chosen.
+    final audio = realTrackId(keep.audio.id)
+        ? tracks.audio.where((t) => t.id == keep.audio.id)
+        : const <AudioTrack>[];
     if (audio.isNotEmpty) {
       audioSelected = true;
       await player.setAudioTrack(audio.first);
@@ -887,6 +895,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         await restoreTracks(keep, g);
         if (!mounted || g != generation) return;
       }
+      // The copy may list its tracks only after the first pick ran (the
+      // track listener waits while loading): pick the audio again now.
+      if (!audioSelected) {
+        await preferredTracks(g);
+        if (!mounted || g != generation) return;
+      }
       if (isTitle) {
         final length = player.state.duration.inSeconds;
         final resume =
@@ -1039,8 +1053,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final s = widget.services.store;
     if (!audioSelected) {
       for (final language in [
-        // A language picked from another copy comes first, then the audio
-        // the source names (a Lithuanian dub).
+        // The language that played before a reconnect, then one picked
+        // from another copy, then the audio the source names (a
+        // Lithuanian dub).
+        ?reconnectAudio,
         ?wantedAudio,
         ...?media?.audioLanguage
             .split(',')
@@ -1491,6 +1507,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       return;
     }
     retrying = true;
+    final playing = player.state.track.audio;
+    reconnectAudio = realTrackId(playing.id)
+        ? audioLanguageKey(playing.language, playing.title)
+        : null;
     // A copy that never started is still being found, not reconnected.
     streamDropped =
         duration > Duration.zero || playbackPosition > Duration.zero;
@@ -1519,6 +1539,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     } finally {
       retrying = false;
       streamDropped = false;
+      reconnectAudio = null;
       // The reopened copy settles (stop, play) just after: stay hidden.
       if (quietUntil != null) {
         quietUntil = DateTime.now().add(const Duration(seconds: 3));

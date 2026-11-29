@@ -30,6 +30,11 @@
   failed again before it played forgot the spot, so the episode or film
   sometimes started over or from an older point. The reconnect now keeps
   the last spot you reached.
+- **A reconnect keeps the audio language.** It could come back in
+  another language even when yours was there: the old "automatic" choice
+  was carried over and stopped your Audio languages from being applied,
+  and a copy that listed its tracks late never got its pick. The audio
+  you were hearing is now chosen again, on the same copy or another.
 
 - **Movies and shows play on older Android TVs.** A TV on an older
   Android found a copy but its player could not load the video, because
