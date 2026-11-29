@@ -1291,14 +1291,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       if (viewingKey != key) {
         viewingKey = key;
         viewing = EpisodeViewing();
+      }
+      if (viewing.checkpoint == null) {
+        // A spot resumed from another device or another copy has no
+        // checkpoint here; it was reached by watching all the same.
         viewing.start(
           duration,
           widget.services.store.entry(anime)?.viewing[key],
-        );
-      } else if (viewing.checkpoint == null) {
-        viewing.start(
-          duration,
-          widget.services.store.entry(anime)?.viewing[key],
+          from: startedAt,
         );
       }
     }
@@ -1557,7 +1557,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             !retrying &&
             error.isEmpty &&
             copyLengthOk &&
-            viewing.credits(at, duration, spans),
+            viewing.leftWatched(
+              at,
+              duration,
+              spans,
+              percent: widget.services.store.integer(
+                'PercentageToMarkComplete',
+              ),
+            ),
         viewingKey: viewingKey,
         viewingCheckpoint: viewing.checkpoint,
       ),

@@ -61,7 +61,7 @@ const settingLabels = <String, String>{
   'TorrentOnMobileData': 'Torrents on mobile data',
   'HideUnplayable': 'Hide titles with no source',
   'DNSWorkaround': 'Get around DNS blocks',
-  'PercentageToMarkComplete': 'Count movies & shows as watched at',
+  'PercentageToMarkComplete': 'Count as watched at',
   'ResumePlayback': 'Resume where you left off',
   'CheckUpdates': 'Check for updates',
   'DevBuilds': 'Dev builds',
@@ -547,9 +547,10 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         row(
           'PercentageToMarkComplete',
-          'A movie or show episode you stop after this point counts as watched. '
-              'Anime counts once the episode ends. The default is 85%, and '
-              'your Otakase account carries your choice to every device.',
+          'An episode or movie you stop after this point counts as watched, '
+              'as does an anime episode you leave during its ending. The '
+              'default is 85%, and your Otakase account carries your choice '
+              'to every device.',
           value: '${store.integer('PercentageToMarkComplete')}%',
           onTap: () => numberChoice('PercentageToMarkComplete', [
             70,
