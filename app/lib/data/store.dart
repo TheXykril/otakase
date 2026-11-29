@@ -343,9 +343,10 @@ class AppStore extends ChangeNotifier {
     var changed = false;
     for (final e in entries) {
       final old = entry(e.anime);
-      if (old != null && old.updated >= e.updated) continue;
+      final merged = incomingResume(old, e);
+      if (merged == null) continue;
       _history.remove(old?.anime.key);
-      _history[e.anime.key] = mergeResume(old, e);
+      _history[merged.anime.key] = merged;
       changed = true;
     }
     if (!changed) return;
@@ -480,6 +481,29 @@ class AppStore extends ChangeNotifier {
         )
         .then((_) {});
   }
+}
+
+/// What a show's entry becomes when [incoming] arrives from another device,
+/// or null when nothing changes. The newer spot wins; episodes watched on
+/// either device stay watched even when this device's spot is the newer one.
+WatchEntry? incomingResume(WatchEntry? old, WatchEntry incoming) {
+  if (old == null || old.updated < incoming.updated) {
+    return mergeResume(old, incoming);
+  }
+  final watched = {...old.watched, ...incoming.watched};
+  if (watched.length == old.watched.length) return null;
+  final resumes = {...old.resumes}
+    ..removeWhere((key, _) => watched.contains(int.tryParse(key)));
+  return WatchEntry(
+    anime: old.anime,
+    episode: old.episode,
+    position: old.position,
+    duration: old.duration,
+    watched: watched.toList()..sort(),
+    viewing: old.viewing,
+    resumes: resumes,
+    updated: old.updated,
+  );
 }
 
 /// A newer resume spot from another device, keeping what this device knew:
