@@ -51,6 +51,7 @@ void main() {
         await key(tester, LogicalKeyboardKey.arrowUp);
         expect(navigation(tester, 'Search').hasPrimaryFocus, isTrue);
         await key(tester, LogicalKeyboardKey.arrowRight);
+        await key(tester, LogicalKeyboardKey.arrowRight);
         await key(tester, LogicalKeyboardKey.arrowDown);
         expect(
           focusedWithin(find.byKey(const ValueKey('more-Accounts'))),

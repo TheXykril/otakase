@@ -1183,7 +1183,7 @@ void main() {
       tester,
     ) async {
       final services = await launchWith(tester, 'both');
-      expect(rootTabs, ['Home', 'Search', 'More']);
+      expect(rootTabs, ['Home', 'Search', 'List', 'More']);
       expect(find.byKey(const ValueKey('nav-Movies')), findsNothing);
       expect(find.byType(MoviesHome), findsNothing);
       // The guest home browses films and series too; no watchlist row
@@ -1298,7 +1298,7 @@ void main() {
 
     testWidgets('movies only puts films on Home and Search', (tester) async {
       await launchWith(tester, 'movies');
-      expect(rootTabs, ['Home', 'Search', 'More']);
+      expect(rootTabs, ['Home', 'Search', 'List', 'More']);
       expect(find.text('Trending movies'), findsOneWidget);
       expect(find.byType(HomePage), findsNothing);
       await tester.tap(find.byKey(const ValueKey('nav-Search')));
@@ -1373,7 +1373,7 @@ void main() {
 
     testWidgets('anime only keeps the anime tabs', (tester) async {
       await launchWith(tester, 'anime');
-      expect(rootTabs, ['Home', 'Search', 'More']);
+      expect(rootTabs, ['Home', 'Search', 'List', 'More']);
       expect(find.byType(MoviesHome), findsNothing);
       expect(
         find.byKey(const Key('home-title-watchlist'), skipOffstage: false),

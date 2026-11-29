@@ -5,7 +5,7 @@ it switches to a layout made for the remote.
 
 ## Moving around
 
-- **Left/Right** on the top bar switch between Home, Search and More; **Down**
+- **Left/Right** on the top bar switch between Home, Search, List and More; **Down**
   or **OK** enters the page, and **Up** from the top of a page goes back to the
   bar.
 - Left and Right stay inside each cover row and stop at either end.
