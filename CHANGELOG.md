@@ -15,7 +15,8 @@
   A source is now remembered only after it has played, and the old
   choices are forgotten once.
 - **Diagnostics says why an anime source is unavailable**, under the
-  source, as it already did for movie and show sources.
+  source, as it already did for movie and show sources (timed out,
+  connection reset, address not found and the like, instead of "failed").
 
 - **Movies and shows play on older Android TVs.** A TV on an older
   Android found a copy but its player could not load the video, because
