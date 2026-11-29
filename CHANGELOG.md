@@ -2,8 +2,24 @@
 
 ## Unreleased
 
+## 26.5.0 - 2026-11-29
+
+A fresh look on every screen, a List tab, Asian dramas and a second English source for movies and shows, sign-in with an Otakase account, sources that play past DNS blocks, and a beta for Android Auto.
+
 ### Added
 
+- **An Otakase account.** Sign in with Discord or Google under Accounts
+  and your profiles, settings, AniList, MAL and Trakt sign-ins, resume
+  spots and per-show choices follow you to every device. A new phone, TV
+  or computer signs in without approval from another device, and the
+  account page lists your devices. Signing in is optional; everything
+  still works on one device without it.
+- **A fresh look.** Calmer shapes, one button and row style everywhere, a
+  new floating nav bar on phones, skeletons while pages load, one focus
+  ring, the desktop Home and two-pane settings on TV, desktop text sizes,
+  larger touch targets and screen reader labels on phones, double-tap to
+  seek and slimmer player controls, Search filters as rows, and a
+  Schedule week strip.
 - **A List tab.** Next to Search, List shows everything on your AniList
   or MAL list, a category at a time (Watching, Planning, Completed and the
   rest) in full rows instead of Home's single shelf, with your movies and
@@ -27,7 +43,10 @@
   Video pauses as soon as the car moves.
   This is a beta and hasn't been tried in a real car yet, so tell us
   how it goes.
-
+- **Dev builds from inside the app.** Turn on **Dev builds** in More,
+  About & updates and the app also offers the newest test build when it is
+  newer than your version. Turn it off and you stay put until the next
+  release.
 - **See which titles you can't play.** Anime, movies and shows no source
   has are greyed out with "No source has this", and upcoming titles with
   "Not out yet", in search, trending and the other lists. The app learns
@@ -78,10 +97,6 @@
   them. A downloaded episode or film can also be moved to an Otakase TV,
   which streams the same one at the same spot, or cast to a Chromecast,
   DLNA TV, Kodi or browser straight from the file.
-- **Movies and shows in watch rooms.** The watch room picker in the
-  Discord Activity has a Movies & shows tab: search a film or series and
-  watch it together, series episode by episode across seasons. The app
-  joins these rooms like anime ones.
 - **Share movies and shows from Discord.** `/share-title` recommends a film
   or series to another member, like `/share-anime`. It lands in their DMs
   and under Community → From Discord, where it opens the film or show page.
@@ -119,6 +134,8 @@
 
 ### Removed
 
+- **Watch rooms** are gone from the app and the Discord Activity, which is
+  for games now. Watch parties on Discord stay.
 - **Settings backup to Discord** is gone. Your Otakase account keeps your
   settings in step on every device instead. A backup you made earlier moves
   into the profile you have open the first time you sign in, without
@@ -129,6 +146,11 @@
 
 ### Fixed
 
+- **Movies and shows no longer loop on Loading.** A copy that failed was
+  sometimes tried again and again, so the player went back to searching
+  forever. It now moves on to the next copy, and a video that gets around
+  a DNS block keeps playing while the app looks up other audio or a
+  download.
 - **The TV remote no longer gets stuck on the player's timebar.** Left and
   Right still jump, while Up and Down now move on to Audio & subs, Quality
   and the other controls.
