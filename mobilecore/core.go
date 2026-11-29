@@ -513,10 +513,9 @@ func (c *Core) execute(ctx context.Context, input string) string {
 		if errors.Is(err, providerhost.ErrRateLimited) || transport.rateLimited.Load() {
 			return failure("rate_limited", "Provider rate limit reached. Try again later.", true)
 		}
-		if problem := describeSourceFailure(ctx, err); strings.Contains(problem, blockedNote) {
-			return failure("provider_error", "Source request failed ("+problem+").", true)
-		}
-		return failure("provider_error", "Provider request failed. Try another source or audio mode.", true)
+		// The reason (timed out, connection reset, a block) shows in
+		// Diagnostics under the source, as for movie sources.
+		return failure("provider_error", "Source request failed ("+describeSourceFailure(ctx, err)+").", true)
 	}
 	return encode(response{Version: 1, Data: data})
 }
