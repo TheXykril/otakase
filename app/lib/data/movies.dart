@@ -1249,8 +1249,8 @@ class MovieService extends ChangeNotifier {
     return unknown || asked == 0 ? null : false;
   }
 
-  /// Checks one source for Diagnostics: finds a well-known film on it and
-  /// asks for a stream, as playback would. Records and returns the result,
+  /// Checks one source for Diagnostics: finds a well-known film on it, asks
+  /// for a stream as playback would and loads the start of its video. Records and returns the result,
   /// with the reason when the source could not be used.
   Future<String> check(MovieSource source, RequestScope scope) async {
     final key = 'movie:${source.name}';
@@ -1286,6 +1286,9 @@ class MovieService extends ChangeNotifier {
             'episode': 0,
             'subtitles': 'english',
             'skip': <String>[],
+            // Working means the video itself loads, not only that a copy
+            // was found: a host may still refuse this device.
+            'probe': true,
           },
           scope: scope,
           timeout: const Duration(seconds: 95),
@@ -1430,7 +1433,8 @@ class MovieService extends ChangeNotifier {
           timeout: const Duration(seconds: 95),
         );
         final stream = (d['stream'] as Map).cast<String, dynamic>();
-        store.health('movie:${source.name}', 'Working');
+        // Diagnostics shows Working once the player has played from it, not
+        // when a copy was only found: the player may still fail to load it.
         unawaited(rememberSource(title, source.name));
         learned?.call(title, true);
         return MoviePlayback(
@@ -1444,10 +1448,13 @@ class MovieService extends ChangeNotifier {
         if (e.code == 'cancelled') rethrow;
         if (e.code != 'not_found') unreachable++;
         failed(source, failureReason(e));
-        store.health(
-          'movie:${source.name}',
-          e.code == 'not_found' ? 'No match' : 'Unavailable',
-        );
+        // Not having this one title says nothing of the source.
+        if (e.code != 'not_found' && e.code != 'no_stream') {
+          store.health(
+            'movie:${source.name}',
+            'Unavailable (${failureReason(e)})',
+          );
+        }
       } catch (_) {
         scope.check();
         unreachable++;

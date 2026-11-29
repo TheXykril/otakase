@@ -130,6 +130,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// in Trakt's paused list.
   bool started = false;
 
+  /// Whether this copy has played far enough to tell Diagnostics its source
+  /// works on this device.
+  bool playedFromSource = false;
+
   /// Where the title's copy started; a spot saved from playing counts as
   /// watched up to it.
   Duration startedAt = Duration.zero;
@@ -522,7 +526,19 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     // Keep what was already watched to a bounded amount: a long film on a
     // computer otherwise grew the player's memory for its whole length.
     if (isDesktop) await property('demuxer-max-back-bytes', '20MiB');
-    for (final e in (await tlsOptions()).entries) {
+    final tls = await tlsOptions(
+      // A desktop player keeps its system's own certificate checks.
+      bundled: Host.android
+          ? () async =>
+                (await widget.services.core.request({
+                      'operation': 'root_certificates',
+                    }))['pem']
+                    as String? ??
+                ''
+          : null,
+      trustInDart: Host.android,
+    );
+    for (final e in tls.entries) {
       await property(e.key, e.value);
     }
     // Soft tracks keep their ASS styling. Never rasterize or convert them.
@@ -673,6 +689,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     unsubtitledCopy = null;
     stall.cancel();
     playRequested = false;
+    playedFromSource = false;
     reopenedCopy = reopening;
     upcoming.hide();
     requestedResume = resumeFrom != null && resumeFrom > Duration.zero
@@ -1293,6 +1310,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (p != playbackPosition) {
       playbackPosition = p;
       watchForStall();
+    }
+    if (!playedFromSource &&
+        !casting &&
+        p > startedAt + const Duration(seconds: 3)) {
+      playedFromSource = true;
+      noteSourceHealth('Working');
     }
     if (isTitle) {
       skipCue(p);
@@ -2340,6 +2363,23 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   static const noOtherTitleCopy =
       'No copy of this title would play. Try again later.';
 
+  /// Records in Diagnostics what this device's player did with the source
+  /// of the current copy: a copy being found does not mean it plays here.
+  void noteSourceHealth(String status) {
+    final String key;
+    if (isTitle) {
+      final name = (media?.copy ?? '').split(':').first;
+      // A download has no source.
+      if (name.isEmpty) return;
+      key = 'movie:$name';
+    } else {
+      final provider = source?.provider ?? '';
+      if (provider.isEmpty) return;
+      key = provider;
+    }
+    widget.services.store.health(key, status);
+  }
+
   Future<void> tryAnotherCopy({
     bool automatic = false,
     Duration? resumeFrom,
@@ -2369,6 +2409,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         }
         return;
       }
+      if (automatic && !playedFromSource) {
+        noteSourceHealth('Unavailable (video would not load)');
+      }
       if (!failedSources.add(name)) {
         // The same copy came back: every other copy has been tried.
         if (mounted && g == generation) {
@@ -2386,6 +2429,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       }
       return;
     }
+    if (automatic && !playedFromSource) noteSourceHealth('Unavailable');
     if (source != null) failedSources.add(source!.provider);
     if (failedSources.length >=
         (await widget.services.resolver.sourcesFor(anime)).length) {

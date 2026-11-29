@@ -331,6 +331,9 @@ func (c *Core) execute(ctx context.Context, input string) string {
 		r := dnsfallback.Default()
 		return encode(response{Version: 1, Data: map[string]any{"enabled": r.Enabled(), "blocked_hosts": r.BlockedHosts()}})
 	}
+	if req.Operation == "root_certificates" {
+		return encode(response{Version: 1, Data: map[string]string{"pem": bundledRootsPEM()}})
+	}
 	if req.Operation == "subtitle_download" {
 		return c.downloadSubtitle(ctx, req.Subtitle)
 	}

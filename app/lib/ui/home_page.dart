@@ -961,13 +961,9 @@ class AccountBlock extends StatefulWidget {
     this.onCategoryChanged,
     this.autofocus = false,
     this.combineTrackers = false,
-    this.grid = false,
   });
   final String service;
   final AppServices services;
-
-  /// The whole category in rows, for the List tab, instead of one shelf.
-  final bool grid;
   final bool isTV, autofocus, combineTrackers;
   final void Function(Anime) onOpen;
   final void Function(ListEntry)? onFocused;
@@ -978,10 +974,6 @@ class AccountBlock extends StatefulWidget {
 }
 
 class _AccountBlockState extends State<AccountBlock> {
-  /// Cards the List tab shows before Show more, so a long Completed list
-  /// does not load every cover at once.
-  static const gridPage = 60;
-  int gridShown = gridPage;
   List<ListEntry> entries = [];
   String category = 'CURRENT', stamp = '';
   bool busy = true;
@@ -1187,10 +1179,7 @@ class _AccountBlockState extends State<AccountBlock> {
           .toList(),
     );
     if (selected != null && selected != category && mounted) {
-      setState(() {
-        category = selected;
-        gridShown = gridPage;
-      });
+      setState(() => category = selected);
       unawaited(widget.services.store.set('ListCategory.$listKey', selected));
       widget.onCategoryChanged?.call();
     }
@@ -1308,11 +1297,7 @@ class _AccountBlockState extends State<AccountBlock> {
                 ],
               ),
             ),
-          if (shown.isNotEmpty && widget.grid)
-            LayoutBuilder(
-              builder: (context, box) => gridOf(context, shown, box, side),
-            )
-          else if (shown.isNotEmpty)
+          if (shown.isNotEmpty)
             LayoutBuilder(
               builder: (context, box) {
                 final cardWidth = isDesktop
@@ -1328,67 +1313,6 @@ class _AccountBlockState extends State<AccountBlock> {
                 return shelf(context, shown, cardWidth, side);
               },
             ),
-        ],
-      ),
-    );
-  }
-
-  /// Every title of the category in rows of cards, [gridPage] at a time.
-  Widget gridOf(
-    BuildContext context,
-    List<ListEntry> shown,
-    BoxConstraints box,
-    double side,
-  ) {
-    final gap = widget.isTV ? 26.0 : 12.0;
-    final inner = box.maxWidth - side * 2;
-    final target = widget.isTV || isDesktop ? 180.0 : 110.0;
-    final columns = math.max(
-      widget.isTV || isDesktop ? 4 : 3,
-      ((inner + gap) / (target + gap)).floor(),
-    );
-    final cardWidth = (inner - gap * (columns - 1)) / columns;
-    final visible = shown.take(gridShown).toList();
-    return Padding(
-      padding: EdgeInsets.fromLTRB(side, 15, side, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: gap,
-            runSpacing: widget.isTV ? 26 : 16,
-            children: [
-              for (final e in visible)
-                PosterCard(
-                  key: ValueKey('grid-$listKey-$category-${e.anime.key}'),
-                  anime: e.anime,
-                  cropped: true,
-                  width: cardWidth,
-                  isTV: widget.isTV,
-                  onOpen: () => widget.onOpen(e.anime),
-                  onFocused: () => widget.onFocused?.call(e),
-                  caption: e.progress <= 0
-                      ? 'Not started'
-                      : e.anime.episodes > 0
-                      ? '${e.progress}/${e.anime.episodes}'
-                      : '${e.progress} watched',
-                  progress: episodeProgress(
-                    widget.services.store.entry(e.anime),
-                    watched: e.progress,
-                  ),
-                ),
-            ],
-          ),
-          if (shown.length > visible.length) ...[
-            const SizedBox(height: 20),
-            AppButton(
-              key: const Key('list-more'),
-              label: 'Show more (${shown.length - visible.length})',
-              variant: ButtonVariant.secondary,
-              isTV: widget.isTV,
-              onPressed: () => setState(() => gridShown += gridPage),
-            ),
-          ],
         ],
       ),
     );

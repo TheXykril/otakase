@@ -187,7 +187,7 @@ void main() {
           .focusNode!
           .requestFocus();
       await tester.pump();
-      for (var i = 0; i < 3; i++) {
+      for (var i = 0; i < 2; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
         await tester.pump();
       }
