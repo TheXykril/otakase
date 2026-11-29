@@ -89,6 +89,12 @@ func NewRelay(client *http.Client, port int) (*Relay, error) {
 	return newRelayOn(client, net.JoinHostPort(addr.String(), strconv.Itoa(port)))
 }
 
+// NewLocalRelay serves on this device only, for its own player: a host the
+// player cannot reach itself is fetched through client instead.
+func NewLocalRelay(client *http.Client) (*Relay, error) {
+	return newRelayOn(client, "127.0.0.1:0")
+}
+
 func newRelayOn(client *http.Client, address string) (*Relay, error) {
 	if client == nil {
 		client = &http.Client{Timeout: 0}

@@ -6,11 +6,13 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../desktop/desktop_core.dart';
+import '../host.dart';
 import '../desktop/top_bar.dart' show DesktopTopBar;
 
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../data/availability.dart';
 import '../data/models.dart';
 import 'tokens.dart';
 
@@ -126,9 +128,14 @@ class FocusRings extends ChangeNotifier {
   FocusManager? _manager;
   bool _last = false;
 
+  // A TV is always driven by its remote. Its highlight mode can still read
+  // touch until the first key arrives, which left the first screens with
+  // no visible focus.
   static bool _compute() => isDesktop
       ? DesktopInput.keyboard
-      : FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+      : Host.tv ||
+            FocusManager.instance.highlightMode ==
+                FocusHighlightMode.traditional;
 
   void _follow() {
     if (identical(_manager, FocusManager.instance)) return;
@@ -466,7 +473,7 @@ class _FocusBoxState extends State<FocusBox>
   }
 
   Future<void> reveal() async {
-    if (!mounted || !focused || Scrollable.maybeOf(context) == null) return;
+    if (!mounted || !focused || !_canReveal(context)) return;
     // With a mouse the page stays where the viewer scrolled it; only arrow
     // keys and Tab scroll the focused control into view.
     if (isDesktop && !DesktopInput.keyboard) return;
@@ -611,12 +618,27 @@ BuildContext _revealArea(BuildContext context) {
   return area ?? context;
 }
 
+// Looked up without subscribing: these run from focus moves and reveals,
+// outside build.
 ScrollableState? _verticalScrollable(BuildContext context) {
-  var scrollable = Scrollable.maybeOf(context);
+  var scrollable = context.findAncestorStateOfType<ScrollableState>();
   while (scrollable != null && scrollable.axisDirection != AxisDirection.down) {
-    scrollable = Scrollable.maybeOf(scrollable.context);
+    scrollable = scrollable.context.findAncestorStateOfType<ScrollableState>();
   }
   return scrollable;
+}
+
+/// Whether [context] can still be scrolled into view. A reveal runs a frame
+/// or an animation after focus moved; by then a profile switch or a closed
+/// page may have taken the control or its list out of the tree.
+bool _canReveal(BuildContext context) {
+  if (!context.mounted) return false;
+  final box = context.findRenderObject();
+  if (box == null || !box.attached) return false;
+  final scrollable = context.findAncestorStateOfType<ScrollableState>();
+  if (scrollable == null || !scrollable.mounted) return false;
+  final position = scrollable.position;
+  return position.hasContentDimensions && position.hasPixels;
 }
 
 /// Scrolls a focused control into view. A control that fits on the page's
@@ -626,15 +648,24 @@ Future<void> revealFocus(
   BuildContext focused, {
   bool Function()? stillFocused,
 }) async {
+  if (!_canReveal(focused)) return;
   final context = _revealArea(focused);
   bool live() => stillFocused?.call() ?? true;
-  final duration = MediaQuery.disableAnimationsOf(context)
+  // This runs outside build, after focus moved: read the inherited values
+  // without subscribing, so no stale dependency is left on a page that a
+  // profile switch is tearing down.
+  final duration =
+      context
+              .getInheritedWidgetOfExactType<MediaQuery>()
+              ?.data
+              .disableAnimations ??
+          false
       ? Duration.zero
       : KageMotion.base;
   final page = _verticalScrollable(context);
   final box = context.findRenderObject();
   final viewport = page?.context.findRenderObject();
-  if (AppLayout.tvOf(context) &&
+  if ((context.getInheritedWidgetOfExactType<AppLayout>()?.isTV ?? false) &&
       page != null &&
       box is RenderBox &&
       box.attached &&
@@ -643,7 +674,8 @@ Future<void> revealFocus(
     final position = page.position;
     final top = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
     final bottom = top + box.size.height;
-    final clearance = ScrollClearance.topOf(context);
+    final clearance =
+        context.getInheritedWidgetOfExactType<ScrollClearance>()?.top ?? 0;
     final double target =
         bottom + position.pixels - position.minScrollExtent <=
             position.viewportDimension
@@ -665,14 +697,14 @@ Future<void> revealFocus(
       }
     }
   }
-  if (!context.mounted || !live()) return;
+  if (!context.mounted || !_canReveal(context) || !live()) return;
   // Keep visible controls still. Only scroll the edge outside the viewport.
   await Scrollable.ensureVisible(
     context,
     duration: duration,
     alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
   );
-  if (!context.mounted || !live()) return;
+  if (!context.mounted || !_canReveal(context) || !live()) return;
   await Scrollable.ensureVisible(
     context,
     duration: duration,
@@ -966,6 +998,59 @@ class _RemoteFocusRowState extends State<RemoteFocusRow> {
   Widget build(BuildContext context) => Focus(
     focusNode: region,
     canRequestFocus: false,
+    onKeyEvent: key,
+    child: widget.child,
+  );
+}
+
+/// A row of buttons on TV: Left and Right stop at its ends instead of
+/// jumping to a far control of another row (a poster at the screen's edge
+/// further down, say), which the viewer may not even see.
+class RemoteButtonRow extends StatefulWidget {
+  const RemoteButtonRow({super.key, required this.isTV, required this.child});
+  final bool isTV;
+  final Widget child;
+  @override
+  State<RemoteButtonRow> createState() => _RemoteButtonRowState();
+}
+
+class _RemoteButtonRowState extends State<RemoteButtonRow> {
+  final region = FocusNode(canRequestFocus: false, debugLabel: 'Button row');
+
+  @override
+  void dispose() {
+    region.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult key(FocusNode _, KeyEvent event) {
+    if (!widget.isTV || (event is! KeyDownEvent && event is! KeyRepeatEvent)) {
+      return KeyEventResult.ignored;
+    }
+    final right = event.logicalKey == LogicalKeyboardKey.arrowRight;
+    if (!right && event.logicalKey != LogicalKeyboardKey.arrowLeft) {
+      return KeyEventResult.ignored;
+    }
+    final current = FocusManager.instance.primaryFocus;
+    if (current == null || !current.rect.isFinite) {
+      return KeyEventResult.ignored;
+    }
+    final from = current.rect;
+    final more = region.traversalDescendants.any((node) {
+      final rect = node.rect;
+      if (node == current || rect.isEmpty || !rect.isFinite) return false;
+      final inLine = rect.bottom > from.top && rect.top < from.bottom;
+      return inLine &&
+          (right ? rect.left >= from.right - 1 : rect.right <= from.left + 1);
+    });
+    return more ? KeyEventResult.ignored : KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    focusNode: region,
+    canRequestFocus: false,
+    skipTraversal: true,
     onKeyEvent: key,
     child: widget.child,
   );
@@ -2505,15 +2590,46 @@ class PosterCard extends StatefulWidget {
 
 class _PosterCardState extends State<PosterCard> {
   bool focused = false;
+  Timer? resting;
   void open() => PosterNavigation.open(
     context,
     widget.anime,
     'poster-${widget.key ?? widget.anime.key}',
     widget.onOpen,
   );
+
+  /// A card the remote rests on is asked about, as one opened would be.
+  void focusChanged(bool value) {
+    setState(() => focused = value);
+    resting?.cancel();
+    if (value && widget.isTV) {
+      resting = Timer(const Duration(milliseconds: 700), () {
+        if (mounted && focused) {
+          unawaited(Availability.active?.check(widget.anime));
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    resting?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final known = Availability.active;
+    if (known == null) return card(context, Playable.unknown);
+    return ListenableBuilder(
+      listenable: known,
+      builder: (context, _) => card(context, known.of(widget.anime)),
+    );
+  }
+
+  Widget card(BuildContext context, Playable playable) {
     final a = widget.anime;
+    final unplayable = playable == Playable.no;
     return RevealArea(
       child: SizedBox(
         width: widget.width,
@@ -2523,6 +2639,10 @@ class _PosterCardState extends State<PosterCard> {
           container: true,
           label: a.title,
           button: true,
+          // The card's own focus node sits under excludeSemantics, so say
+          // here that the remote rests on it.
+          focusable: true,
+          focused: focused,
           onTap: open,
           onLongPress: widget.onMenu,
           excludeSemantics: true,
@@ -2541,45 +2661,50 @@ class _PosterCardState extends State<PosterCard> {
                   onPressed: open,
                   onLongPress: widget.onMenu,
                   onFocused: widget.onFocused,
-                  onFocusChanged: (value) => setState(() => focused = value),
+                  onFocusChanged: focusChanged,
                   child: Hero(
                     tag: 'poster-${widget.key ?? a.key}',
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(KageRadius.poster),
-                      child: AspectRatio(
-                        aspectRatio: widget.landscape
-                            ? 16 / 9
-                            : widget.cropped
-                            ? (widget.isTV ? 143 / 194 : 132 / 184)
-                            : 2 / 3,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            if (widget.landscape && a.banner.isEmpty)
-                              WideCoverArt(
-                                a.cover,
-                                width: widget.width,
-                                height: widget.width * 9 / 16,
-                              )
-                            else
-                              CoverImage(
-                                widget.landscape ? a.banner : a.cover,
-                                width: widget.width,
-                                height: widget.width * 1.5,
-                              ),
-                            if (widget.progress != null && widget.progress! > 0)
-                              Positioned(
-                                left: 0,
-                                right: 0,
-                                bottom: 0,
-                                child: LinearProgressIndicator(
-                                  value: widget.progress!.clamp(0, 1),
-                                  minHeight: 3,
-                                  color: shu,
-                                  backgroundColor: line,
+                    child: AnimatedOpacity(
+                      opacity: unplayable ? .38 : 1,
+                      duration: KageMotion.base,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(KageRadius.poster),
+                        child: AspectRatio(
+                          aspectRatio: widget.landscape
+                              ? 16 / 9
+                              : widget.cropped
+                              ? (widget.isTV ? 143 / 194 : 132 / 184)
+                              : 2 / 3,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (widget.landscape && a.banner.isEmpty)
+                                WideCoverArt(
+                                  a.cover,
+                                  width: widget.width,
+                                  height: widget.width * 9 / 16,
+                                )
+                              else
+                                CoverImage(
+                                  widget.landscape ? a.banner : a.cover,
+                                  width: widget.width,
+                                  height: widget.width * 1.5,
                                 ),
-                              ),
-                          ],
+                              if (widget.progress != null &&
+                                  widget.progress! > 0)
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 0,
+                                  child: LinearProgressIndicator(
+                                    value: widget.progress!.clamp(0, 1),
+                                    minHeight: 3,
+                                    color: shu,
+                                    backgroundColor: line,
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -2604,8 +2729,12 @@ class _PosterCardState extends State<PosterCard> {
               ),
               const SizedBox(height: 5),
               Text(
-                widget.caption ??
-                    '${a.formatLabel}${a.year > 0 ? ' · ${a.year}' : ''}',
+                unplayable
+                    ? (a.status == 'NOT_YET_RELEASED'
+                          ? 'Not out yet'
+                          : 'No source has this')
+                    : widget.caption ??
+                          '${a.formatLabel}${a.year > 0 ? ' · ${a.year}' : ''}',
                 maxLines: widget.isTV ? 1 : 2,
                 overflow: TextOverflow.ellipsis,
                 style: uiStyle(context, size: 15, color: muted),
@@ -2995,12 +3124,16 @@ class AppRow extends StatelessWidget {
               ],
               if (toggle != null) ...[
                 const SizedBox(width: 12),
+                // The row is the switch: one node with its label, state
+                // and tap for screen readers, not an empty focused one.
                 ExcludeFocus(
-                  child: IgnorePointer(
-                    child: Switch(
-                      value: toggle!,
-                      activeThumbColor: fgBright,
-                      onChanged: enabled ? (_) {} : null,
+                  child: ExcludeSemantics(
+                    child: IgnorePointer(
+                      child: Switch(
+                        value: toggle!,
+                        activeThumbColor: fgBright,
+                        onChanged: enabled ? (_) {} : null,
+                      ),
                     ),
                   ),
                 ),
@@ -3060,21 +3193,39 @@ class ChoiceRow extends StatelessWidget {
     required this.onTap,
     this.autofocus = false,
     this.trailing,
+    this.selected = false,
   });
   final Widget title;
   final VoidCallback? onTap;
   final bool autofocus;
   final Widget? trailing;
+
+  /// The current choice: a raised row with a Shu check, as in the pickers.
+  final bool selected;
   @override
-  Widget build(BuildContext context) => FocusBox(
-    autofocus: autofocus,
-    onPressed: onTap,
-    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-    child: Row(
-      children: [
-        Expanded(child: title),
-        ?trailing,
-      ],
+  Widget build(BuildContext context) => Semantics(
+    selected: selected,
+    child: FocusBox(
+      autofocus: autofocus,
+      onPressed: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        decoration: selected
+            ? const BoxDecoration(
+                color: selectedPanel,
+                borderRadius: BorderRadius.all(
+                  Radius.circular(KageRadius.button),
+                ),
+              )
+            : null,
+        child: Row(
+          children: [
+            Expanded(child: title),
+            ?trailing,
+            if (selected) const Icon(LucideIcons.check, size: 20, color: shu),
+          ],
+        ),
+      ),
     ),
   );
 }
@@ -3187,24 +3338,34 @@ Widget _pickerHeading(BuildContext context, String title, String? note) =>
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Flexible(
-                child: Text(
-                  title.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: mono.copyWith(
-                    color: fgBright,
-                    fontSize: AppLayout.tvOf(context) ? 16 : 13,
-                    letterSpacing: 1.6,
-                    height: 1.2,
-                  ),
-                ),
-              ),
-              const SizedBox(width: KageSpace.s3),
-              const Expanded(child: Divider(color: hairline, height: 1)),
-            ],
+          // The title takes the room it needs and wraps rather than being
+          // cut; the rule fills what is left beside its first line.
+          LayoutBuilder(
+            builder: (context, box) {
+              final style = mono.copyWith(
+                color: fgBright,
+                fontSize: AppLayout.tvOf(context) ? 16 : 13,
+                letterSpacing: 1.6,
+                height: 1.2,
+              );
+              final text = title.toUpperCase();
+              final painter = TextPainter(
+                text: TextSpan(text: text, style: style),
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+                maxLines: 1,
+              )..layout(maxWidth: math.max(0, box.maxWidth - 48));
+              final fits = !painter.didExceedMaxLines;
+              painter.dispose();
+              if (!fits) return Text(text, maxLines: 3, style: style);
+              return Row(
+                children: [
+                  Text(text, maxLines: 1, style: style),
+                  const SizedBox(width: KageSpace.s3),
+                  const Expanded(child: Divider(color: hairline, height: 1)),
+                ],
+              );
+            },
           ),
           if (note != null)
             Padding(

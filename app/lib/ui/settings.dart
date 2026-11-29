@@ -59,6 +59,8 @@ const settingLabels = <String, String>{
   'Renderer': 'Screen drawing',
   'TorrentSources': 'Torrent sources',
   'TorrentOnMobileData': 'Torrents on mobile data',
+  'HideUnplayable': 'Hide titles with no source',
+  'DNSWorkaround': 'Get around DNS blocks',
   'PercentageToMarkComplete': 'Count movies & shows as watched at',
   'ResumePlayback': 'Resume where you left off',
   'CheckUpdates': 'Check for updates',
@@ -546,7 +548,8 @@ class _SettingsPageState extends State<SettingsPage> {
         row(
           'PercentageToMarkComplete',
           'A movie or show episode you stop after this point counts as watched. '
-              'Anime counts once the episode ends.',
+              'Anime counts once the episode ends. The default is 85%, and '
+              'your Otakase account carries your choice to every device.',
           value: '${store.integer('PercentageToMarkComplete')}%',
           onTap: () => numberChoice('PercentageToMarkComplete', [
             70,
@@ -630,6 +633,20 @@ class _SettingsPageState extends State<SettingsPage> {
           'TorrentOnMobileData',
           'Torrents download the whole episode. Off waits for Wi-Fi.',
           icon: LucideIcons.signal,
+        ),
+        toggle(
+          'HideUnplayable',
+          'Titles no source can play are greyed out. On, search and '
+              'browse leave them out. Your own lists always show them.',
+          icon: LucideIcons.eyeOff,
+        ),
+        toggle(
+          'DNSWorkaround',
+          'When your internet provider, router or DNS filter hides a '
+              'source, look it up through public DNS (Cloudflare, Google, '
+              'Quad9) instead. Off follows your network, family filters '
+              'included.',
+          icon: LucideIcons.globe,
         ),
       ]),
       group('This device', LucideIcons.monitorSmartphone, section: 'Playback', [
@@ -738,6 +755,8 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
   // Film and series sources, checked and shown after the anime ones.
   List<MovieSource> movieSources = [];
   bool checking = false;
+  // Hosts this network's DNS hid that the last check got around.
+  int hiddenHosts = 0;
   @override
   void initState() {
     super.initState();
@@ -800,6 +819,15 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
           timeout: const Duration(seconds: 15),
         );
         widget.services.store.health(provider, 'Working');
+      } on CoreFailure catch (e) {
+        // A network that hides the source says so, so the viewer knows a
+        // setting or another network can fix it.
+        widget.services.store.health(
+          provider,
+          e.message.contains('may block')
+              ? 'Unavailable (${failureReason(e)})'
+              : 'Unavailable',
+        );
       } catch (_) {
         widget.services.store.health(provider, 'Unavailable');
       }
@@ -812,7 +840,19 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
         break;
       }
     }
-    if (mounted) setState(() => checking = false);
+    var hidden = 0;
+    try {
+      final d = await widget.services.core.request({
+        'operation': 'dns_fallback',
+      }, scope: scope);
+      hidden = (d['blocked_hosts'] as num?)?.toInt() ?? 0;
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        checking = false;
+        hiddenHosts = hidden;
+      });
+    }
   }
 
   @override
@@ -864,6 +904,16 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
               ),
             ],
           ),
+          if (hiddenHosts > 0) ...[
+            const SizedBox(height: 24),
+            Text(
+              widget.services.store.flag('DNSWorkaround')
+                  ? 'Your network hides ${hiddenHosts == 1 ? 'one source address' : '$hiddenHosts source addresses'}. Otakase gets around it.'
+                  : 'Your network hides ${hiddenHosts == 1 ? 'one source address' : '$hiddenHosts source addresses'}. Turn on Get around DNS blocks in Playback.',
+              key: const Key('dns-hidden-note'),
+              style: uiStyle(context, color: muted),
+            ),
+          ],
           const SizedBox(height: 32),
           const SectionLabel('Anime sources'),
           const SizedBox(height: 12),

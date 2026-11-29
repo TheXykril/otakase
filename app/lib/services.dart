@@ -20,6 +20,7 @@ import 'data/community_extras.dart';
 import 'data/tv_remote.dart';
 import 'data/app_updates.dart';
 import 'data/downloads.dart';
+import 'data/availability.dart';
 import 'data/movies.dart';
 import 'data/stay_awake.dart';
 import 'data/trakt.dart';
@@ -84,6 +85,12 @@ class AppServices {
     listSync = ListSync(tracking: tracking, store: store);
     trakt = Trakt(client: catalog.client, storage: this.auth.storage);
     movies = MovieService(trakt: trakt, core: core, store: store);
+    availability = Availability(
+      store: store,
+      resolver: resolver,
+      movies: movies,
+    );
+    Availability.active = availability;
     downloads = DownloadManager(
       core: core,
       preferences: store.preferences,
@@ -95,6 +102,8 @@ class AppServices {
     downloads.addListener(_downloadsAwake);
     store.addListener(_screenSetting);
     _screenSetting();
+    store.addListener(_dnsSetting);
+    _dnsSetting();
   }
   final StayAwake awake;
   void _updateAwake() => awake.busy(
@@ -114,6 +123,21 @@ class AppServices {
   }
 
   void _screenSetting() => awake.always = store.flag('KeepScreenOn');
+
+  /// The last DNS workaround setting the core was told, so a store change
+  /// that is not this one sends nothing.
+  bool? _dnsSent;
+  void _dnsSetting() {
+    final on = store.flag('DNSWorkaround');
+    if (on == _dnsSent) return;
+    _dnsSent = on;
+    unawaited(
+      core
+          .request({'operation': 'dns_fallback', 'enabled': on})
+          .then<void>((_) {}, onError: (Object _) => _dnsSent = null),
+    );
+  }
+
   void _adultPreference() => store.setAdultAllowed(
     auth.account('AniList')?.displayAdultContent ?? false,
   );
@@ -124,6 +148,7 @@ class AppServices {
   late final ListSync listSync;
   late final Trakt trakt;
   late final MovieService movies;
+  late final Availability availability;
   late final DownloadManager downloads;
   late final DiscordService discord;
   late final SkipTimes skipTimes;
@@ -162,6 +187,14 @@ class AppServices {
 
   /// Set by the account center while this profile's account is online.
   AwayRoute? Function()? accountRoute;
+
+  /// How the profile's Otakase account sync stands, set by the account
+  /// center while the profile belongs to one.
+  String Function()? accountSyncText;
+
+  /// Ticks when that account sync state changes, so lines showing it
+  /// follow along.
+  final accountSyncChanged = ValueNotifier<int>(0);
 
   /// The phone remote through the Discord bot, for TVs this phone can't
   /// reach on the local network and TVs on the same Discord account.
@@ -257,6 +290,7 @@ class AppServices {
     updates.dispose();
     auth.removeListener(_adultPreference);
     listSync.dispose();
+    availability.dispose();
     movies.dispose();
     trakt.dispose();
     downloads.dispose();

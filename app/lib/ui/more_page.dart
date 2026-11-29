@@ -7,6 +7,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../core.dart';
 import '../data/auth.dart';
 import '../desktop/desktop_core.dart';
+import '../host.dart';
 import '../data/models.dart';
 import '../services.dart';
 import 'catalog_pages.dart';
@@ -284,7 +285,7 @@ List<(String, List<MoreDestination>)> moreDestinations(
           MoreDestination(
             'Schedule',
             LucideIcons.calendarDays,
-            subtitle: 'This week · ${DateTime.now().timeZoneName}',
+            subtitle: 'This week · ${Host.timeZoneName}',
             open: () => openSchedule(context, services, isTV),
           ),
       ],
@@ -407,6 +408,37 @@ class _DesktopMoreState extends State<DesktopMore> {
     });
   }
 
+  /// Down from the last setting stays in the pane. Without this the remote
+  /// fell diagonally into the middle of the sidebar.
+  KeyEventResult paneKey(FocusNode _, KeyEvent event) {
+    if (isDesktop ||
+        (event is! KeyDownEvent && event is! KeyRepeatEvent) ||
+        event.logicalKey != LogicalKeyboardKey.arrowDown) {
+      return KeyEventResult.ignored;
+    }
+    final current = FocusManager.instance.primaryFocus;
+    final context = current?.context;
+    if (current == null || context == null || !current.rect.isFinite) {
+      return KeyEventResult.ignored;
+    }
+    final below = pane.traversalDescendants.any(
+      (n) =>
+          n != current &&
+          n.rect.isFinite &&
+          !n.rect.isEmpty &&
+          n.rect.top > current.rect.bottom - 1,
+    );
+    if (below) return KeyEventResult.ignored;
+    // Text below the last row still scrolls into view.
+    final position = Scrollable.maybeOf(context)?.position;
+    if (position != null &&
+        position.hasContentDimensions &&
+        position.pixels < position.maxScrollExtent - .5) {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
   @override
   void dispose() {
     pane.dispose();
@@ -439,6 +471,15 @@ class _DesktopMoreState extends State<DesktopMore> {
   @override
   Widget build(BuildContext context) {
     final identity = accountNames(services).join(' · ');
+    final destinations = [
+      for (final (_, items) in moreDestinations(
+        context,
+        services,
+        isTV: true,
+        onOpen: widget.onOpen,
+      ))
+        ...items,
+    ];
     final sidebar = ListView(
       key: const PageStorageKey('more-scroll'),
       padding: EdgeInsets.fromLTRB(48, 16, 0, contentBottom(context)),
@@ -446,7 +487,7 @@ class _DesktopMoreState extends State<DesktopMore> {
         Row(
           children: [
             Text(
-              'Settings',
+              'More',
               style: uiStyle(context, size: 32, weight: FontWeight.w700),
             ),
             const SizedBox(width: 12),
@@ -500,15 +541,14 @@ class _DesktopMoreState extends State<DesktopMore> {
             ),
           ),
         ),
-        for (final (heading, items) in moreDestinations(
-          context,
-          services,
-          isTV: true,
-          onOpen: widget.onOpen,
-        )) ...[
-          MoreGroupHeading(heading),
-          for (final d in items) item(d.title, d.icon, open: d.open),
-        ],
+        // The settings shown beside the list first, then the rows that open
+        // a page of their own, so the two kinds never mix.
+        MoreGroupHeading('Settings'),
+        for (final d in destinations.where((d) => d.open == null))
+          item(d.title, d.icon),
+        MoreGroupHeading('Go to'),
+        for (final d in destinations.where((d) => d.open != null))
+          item(d.title, d.icon, open: d.open),
       ],
     );
     return Row(
@@ -528,6 +568,7 @@ class _DesktopMoreState extends State<DesktopMore> {
                   child: Focus(
                     focusNode: pane,
                     canRequestFocus: false,
+                    onKeyEvent: paneKey,
                     child: SettingsPage(
                       key: ValueKey('desktop-settings-$section'),
                       services: services,

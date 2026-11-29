@@ -229,6 +229,7 @@ func TestFlixMediaHostAllowsOnlyNumberedSirenVaults(t *testing.T) {
 		"https://vault-95.sirencdn.top/video/segment.ttf",
 		"https://vault-1.sirencdn.top/video/segment.ttf",
 		"https://vault-950.sirencdn.top/stream/playlist.m3u8",
+		"https://vault-95.zenithcdn.top/video/segment.ttf",
 	} {
 		if !flixMediaURL(raw) {
 			t.Errorf("rejected allowed CDN host: %s", raw)
@@ -240,6 +241,8 @@ func TestFlixMediaHostAllowsOnlyNumberedSirenVaults(t *testing.T) {
 		"https://vault-x.sirencdn.top/video/segment.ttf",
 		"https://vault-95.sirencdn.top.evil.example/video/segment.ttf",
 		"https://notvault-95.sirencdn.top/video/segment.ttf",
+		"https://vault-95.example.com/video/segment.ttf",
+		"https://vault-95.a.zenithcdn.top/video/segment.ttf",
 		"http://vault-95.sirencdn.top/video/segment.ttf",
 		"https://vault-95.sirencdn.top:8443/video/segment.ttf",
 		"https://user@vault-95.sirencdn.top/video/segment.ttf",

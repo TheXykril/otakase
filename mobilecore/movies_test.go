@@ -6,16 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/thexykril/otakase/internal/dnsfallback"
 	"github.com/thexykril/otakase/internal/movies"
 )
 
@@ -317,23 +316,17 @@ func TestDramacoolResolvePlaysTheEpisode(t *testing.T) {
 // somewhere public DNS does not, as a provider's block page does, and never
 // names the host.
 func TestDescribeSourceFailure(t *testing.T) {
-	dns := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("type") == "A" && r.URL.Query().Get("name") == "blocked.example" {
-			io.WriteString(w, `{"Answer":[{"type":1,"data":"104.21.85.110"}]}`)
-			return
-		}
-		io.WriteString(w, `{"Answer":[]}`)
-	}))
-	defer dns.Close()
-	oldDNS, oldLookup, oldClient := publicDNS, lookupHost, http.DefaultClient
-	publicDNS, http.DefaultClient = dns.URL, dns.Client()
-	lookupHost = func(_ context.Context, host string) ([]string, error) {
-		if host == "blocked.example" {
-			return []string{"10.0.0.1"}, nil
-		}
-		return []string{"104.21.85.110"}, nil
+	r := dnsfallback.New()
+	r.Public = func(context.Context, string) ([]net.IP, error) {
+		return []net.IP{net.ParseIP("104.21.85.110")}, nil
 	}
-	defer func() { publicDNS, lookupHost, http.DefaultClient = oldDNS, oldLookup, oldClient }()
+	r.Local = func(_ context.Context, host string) ([]net.IP, error) {
+		if host == "blocked-site.net" {
+			return []net.IP{net.ParseIP("10.0.0.1")}, nil
+		}
+		return []net.IP{net.ParseIP("104.21.85.110")}, nil
+	}
+	defer dnsfallback.SetDefault(dnsfallback.SetDefault(r))
 
 	certErr := func(host string) error {
 		return &url.Error{Op: "Get", URL: "https://" + host + "/embed", Err: x509.HostnameError{}}
@@ -342,7 +335,7 @@ func TestDescribeSourceFailure(t *testing.T) {
 		err  error
 		want string
 	}{
-		{certErr("blocked.example"), "certificate for another name, this network may block the site"},
+		{certErr("blocked-site.net"), "certificate for another name, this network may block the site"},
 		{certErr("open.example"), "certificate for another name"},
 		{certErr("176.97.124.32"), "certificate for another name"},
 		{errors.New("no pass_md5 on the page"), "site changed or unreachable"},
@@ -351,4 +344,52 @@ func TestDescribeSourceFailure(t *testing.T) {
 			t.Errorf("%v: %q, want %q", c.err, got, c.want)
 		}
 	}
+}
+
+func TestMovieAvailableAsksTwoEmbedOnce(t *testing.T) {
+	const withServers = "<script>\n  var Q = {\"type\":\"movie\",\"t\":\"tok.sig\",\"ssr\":{\"servers\":[{\"ref\":\"r1\",\"name\":\"Server VNY\"}]}};\n</script>"
+	input := `{"version":1,"operation":"movie_available","provider":"2embed","titles":["Interstellar"],"imdb":"tt0816692"}`
+	for name, tc := range map[string]struct {
+		status int
+		body   string
+		want   bool
+	}{
+		"servers":    {200, withServers, true},
+		"no servers": {200, "<html>nothing here</html>", false},
+		"not found":  {404, "", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := NewCore()
+			defer c.Close()
+			requests := 0
+			c.transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				requests++
+				if r.URL.Path != "/embed/movie/tt0816692" {
+					t.Errorf("unexpected request to %s", r.URL)
+				}
+				return reply(r, tc.status, []byte(tc.body)), nil
+			})
+			var got bool
+			movieData(t, call(t, c, input), "available", &got)
+			if got != tc.want || requests != 1 {
+				t.Fatalf("available = %v after %d requests, want %v after 1", got, requests, tc.want)
+			}
+		})
+	}
+	t.Run("site down is unknown", func(t *testing.T) {
+		c := NewCore()
+		defer c.Close()
+		c.transport = roundTripFunc(func(r *http.Request) (*http.Response, error) { return reply(r, 502, nil), nil })
+		if r := call(t, c, input); r.Error == nil {
+			t.Fatalf("site down answered %+v", r.Data)
+		}
+	})
+	t.Run("vidsrc cannot be checked", func(t *testing.T) {
+		c := NewCore()
+		defer c.Close()
+		r := call(t, c, `{"version":1,"operation":"movie_available","provider":"vidsrc","imdb":"tt0816692"}`)
+		if r.Error == nil || r.Error.Code != "unsupported_provider" {
+			t.Fatalf("vidsrc: %+v", r)
+		}
+	})
 }

@@ -283,6 +283,36 @@ void main() {
       expect(await r.sourcesFor(general), isNot(contains('nyaa')));
     },
   );
+  test('a dub on a later source beats a sub on the first one', () async {
+    final s = await store();
+    await s.set('SubOrDub', 'dub');
+    await s.set('AutoAudioFallback', true);
+    final c = DubOnSecondCore();
+    final resolved = await SourceResolver(c, s).resolve(
+      Anime.fromJson(media(1)),
+      1,
+      scope: RequestScope(),
+      status: (_) {},
+    );
+    expect(resolved.mode, 'dub');
+    expect(resolved.provider, sourceNames[1]);
+    // Sub is asked only once no source has the dub.
+    await s.set('SubOrDub', 'dub');
+    final none = DubOnSecondCore(dubSource: '');
+    final sub = await SourceResolver(none, s).resolve(
+      Anime.fromJson(media(1)),
+      1,
+      scope: RequestScope(),
+      status: (_) {},
+    );
+    expect(sub.mode, 'sub');
+    expect(sub.provider, sourceNames.first);
+    final modes = [
+      for (final call in none.calls)
+        if (call['operation'] == 'match') call['mode'],
+    ];
+    expect(modes.indexOf('sub'), greaterThan(modes.lastIndexOf('dub')));
+  });
   test(
     'torrent resolve asks for the quality setting and waits longer',
     () async {
@@ -334,6 +364,42 @@ class RoutingCore extends CoreClient {
           {'url': 'http://127.0.0.1:1/source.mkv', 'torrent': true},
         ],
       },
+    };
+  }
+}
+
+/// Every source has the sub; only [dubSource] (the second, unless given)
+/// has the dub.
+class DubOnSecondCore extends CoreClient {
+  DubOnSecondCore({String? dubSource})
+    : dubSource = dubSource ?? sourceNames[1];
+  final String dubSource;
+  final calls = <Json>[];
+  @override
+  Future<bool> metered() async => false;
+  @override
+  Future<Json> request(
+    Json input, {
+    void Function(int)? onHandle,
+    RequestScope? scope,
+    Duration timeout = const Duration(seconds: 40),
+  }) async {
+    calls.add(input);
+    switch (input['operation']) {
+      case 'providers':
+        return {'providers': sourceNames, 'adult': <String>[]};
+      case 'match':
+        if (input['mode'] == 'dub' && input['provider'] != dubSource) {
+          throw const CoreFailure('not_found', 'No dub here.');
+        }
+        return {
+          'show': {'id': 'Show'},
+        };
+    }
+    return {
+      'streams': [
+        {'url': 'https://video.example/${input['provider']}.m3u8', 'hls': true},
+      ],
     };
   }
 }

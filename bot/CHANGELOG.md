@@ -2,9 +2,13 @@
 
 ## Unreleased
 
-## 1.32.2
+## 1.32.3
 
 - `/beta` points to the app's new Dev builds switch (More, About & updates) by its name.
+
+## 1.32.2
+
+- Log reader test table formatted so every Go release's gofmt accepts it.
 
 ## 1.32.1
 

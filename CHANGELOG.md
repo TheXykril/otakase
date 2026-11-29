@@ -4,6 +4,31 @@
 
 ### Added
 
+- **A List tab.** Next to Search, List shows everything on your AniList
+  or MAL list, a category at a time (Watching, Planning, Completed and the
+  rest) in full rows instead of Home's single shelf, with your movies and
+  shows watchlist when Trakt is linked. Without an account it shows the
+  shows you put on your list on this device.
+
+- **Sources your network hides still play.** Internet providers, routers
+  with a family filter and ad-blocking DNS often hide streaming sites and
+  the servers their videos come from. When your network's DNS gives no
+  address (or a block page) for one, Otakase now looks it up through
+  public DNS (Cloudflare, Google or Quad9) over HTTPS and plays from there,
+  videos included. Everything else keeps using your network as before.
+  Turn off **Get around DNS blocks** in Playback to follow your network's
+  DNS only. Diagnostics says when your network hides sources, and a source
+  that fails because of it says so.
+
+- **See which titles you can't play.** Anime, movies and shows no source
+  has are greyed out with "No source has this", and upcoming titles with
+  "Not out yet", in search, trending and the other lists. The app learns
+  this quietly: from a few pages of a source's catalog once a day, from
+  your searches, from the titles you open (or rest on with the TV remote)
+  and from what you play. A source that can't be reached never makes a
+  title look unplayable. Turn on **Hide titles with no source** in
+  Playback to leave them out of search and browse altogether; your own
+  lists always show them.
 - **Korean, Chinese, Japanese and other Asian dramas.** Dramacool joins
   the movie and show sources: Asian series and films in their own language
   with English subtitles (and Indonesian, Malay, Arabic and more for many
@@ -96,6 +121,59 @@
 
 ### Fixed
 
+- **The TV remote no longer gets stuck on the player's timebar.** Left and
+  Right still jump, while Up and Down now move on to Audio & subs, Quality
+  and the other controls.
+- **Dub is found when a later source has it.** With the other audio as a
+  fallback, the app took the first source's sub before asking the other
+  sources for the dub you picked. Every source is now asked for your
+  audio first.
+- **One of the anime sources plays again.** Its videos moved to a new
+  server the app did not allow yet.
+- **More on TV and computers is called More**, with the settings first
+  and the pages it opens (Schedule, Discord, Diagnostics and the rest)
+  grouped after them.
+- **Playback no longer waits behind browsing on Android.** The phone and
+  TV app answered only four source requests at a time, so a play could sit
+  on "Finding an episode" behind searches and title checks, and the next
+  show could hang after one failed to start. They now run side by side.
+- **Esc leaves the player on a computer.** In a window, Esc goes back like
+  everywhere else in the app; in full screen it still leaves full screen
+  first.
+- **Less memory on long films on a computer.** The player keeps a bounded
+  amount of what you already watched.
+
+- **Downloads ride out a busy source.** A download the source turned away
+  for being busy (or with a passing server error) is now asked again a few
+  times, waiting as long as the source asks, before it gives up. A failed
+  download says what went wrong in plain words instead of a bare error
+  number, and has a **Retry** button that finds a fresh copy and carries on.
+- **Removing a show from Continue watching sticks on every device.** A
+  title taken off the row on the phone could stay on the TV when the TV had
+  its own, slightly newer copy of the same spot.
+- **Phone remote works with screen readers.** The now-playing controls
+  (play, pause, seek, volume, subtitles, stop) are labelled, and the remote
+  for a computer no longer talks about a TV.
+- **Smaller fixes.** Popup headings wrap instead of being cut off. Adding a
+  TV counts only the 6 digits, tells a mistyped code from an expired one
+  and names the TV properly instead of its build code. The account card and
+  Accounts agree on sync status. The TV clock no longer draws over side
+  panels, and the phone clock no longer covers a show's Japanese title.
+  Episode names read the same on phone and computer. The desktop launcher
+  closes with one Esc after going back from search results. On small phones
+  the Home highlight's button is no longer hidden under the tab bar.
+  Movies and shows in Continue watching saved without pictures get their
+  poster and backdrop.
+- **Movies and shows skip intros and credits on their own.** Series
+  episodes found their intro, recap and credits times but never skipped
+  them or showed the skip button. They now skip like anime with Skip
+  opening, Skip ending and Skip recap on, and films look up their opening
+  and credits times on TheIntroDB too.
+- **Signing in on a computer ends on a proper page.** After signing in to
+  your Otakase account (or with Discord or Google) in the browser, the tab
+  showed a connection error instead of a confirmation. It now shows a
+  "You're signed in" page you can close; AniList, MAL and Trakt sign-ins get
+  the same page.
 - **TV screen no longer flickers.** On TVs whose graphics chip flickered
   and ghosted the whole screen, the app now draws with Skia by default. A
   new **Screen drawing** setting under Playback switches between Skia and

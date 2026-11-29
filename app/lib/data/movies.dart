@@ -534,6 +534,42 @@ class MovieService extends ChangeNotifier {
       syncing = false;
       _notify();
     }
+    unawaited(fillMissingArt());
+  }
+
+  final _artAsked = <String>{};
+
+  /// Looks up pictures for Continue watching titles saved without any, such
+  /// as a series pulled from history with no images, so Home shows its
+  /// poster and backdrop instead of empty boxes. Each title is asked once
+  /// per run.
+  Future<void> fillMissingArt() async {
+    final missing = [
+      for (final e in continuing.take(20))
+        if (e.title.poster.isEmpty &&
+            e.title.fanart.isEmpty &&
+            e.title.trakt > 0 &&
+            _artAsked.add(e.title.key))
+          e,
+    ];
+    var changed = false;
+    for (final e in missing) {
+      try {
+        final full = await trakt.details(e.title);
+        if (full.poster.isEmpty && full.fanart.isEmpty) continue;
+        final now = _entries[e.title.key];
+        if (now == null || _disposed) continue;
+        _entries[e.title.key] = now.copyWith(
+          title: now.title.withArt(poster: full.poster, fanart: full.fanart),
+        );
+        changed = true;
+      } catch (_) {
+        /* Offline or unknown: the card keeps its title placeholder. */
+      }
+    }
+    if (!changed || _disposed) return;
+    _notify();
+    await _persist();
   }
 
   DateTime? _syncedAt;
@@ -1166,6 +1202,53 @@ class MovieService extends ChangeNotifier {
         .toList();
   }
 
+  /// Hears that a title played.
+  void Function(MediaTitle title, bool playable)? learned;
+
+  /// Whether any source has [title]. 2Embed answers from one page; the
+  /// sources that search answer whether they found it. vidsrc can only be
+  /// told by playing, and carries what 2Embed carries, so it is not asked.
+  /// True as soon as one has it; false when every source asked said no;
+  /// null when one could not be asked.
+  Future<bool?> available(MediaTitle title, RequestScope scope) async {
+    final order = (await sourcesFor(title))
+        .where((s) => s.name != 'vidsrc')
+        .toList();
+    order.sort(
+      (a, b) =>
+          (a.name == '2embed' ? 0 : 1).compareTo(b.name == '2embed' ? 0 : 1),
+    );
+    var unknown = false;
+    var asked = 0;
+    for (final source in order) {
+      scope.check();
+      try {
+        final d = await core.request(
+          {
+            'operation': 'movie_available',
+            'provider': source.name,
+            'titles': await _titlesFor(title, source),
+            'year': title.year,
+            'imdb': title.imdb,
+            'series': title.isShow,
+            'season': 1,
+          },
+          scope: scope,
+          timeout: const Duration(seconds: 45),
+        );
+        asked++;
+        if (d['available'] == true) return true;
+      } on CoreFailure catch (e) {
+        if (e.code == 'cancelled') rethrow;
+        if (e.code != 'unsupported_provider') unknown = true;
+      } catch (_) {
+        scope.check();
+        unknown = true;
+      }
+    }
+    return unknown || asked == 0 ? null : false;
+  }
+
   /// Checks one source for Diagnostics: finds a well-known film on it and
   /// asks for a stream, as playback would. Records and returns the result,
   /// with the reason when the source could not be used.
@@ -1224,6 +1307,57 @@ class MovieService extends ChangeNotifier {
     return result;
   }
 
+  /// The languages, as settings name them, that another source has this
+  /// film or series season in, besides [playing]. Only matches are looked
+  /// up (and kept for playback), no stream: the copy is found when picked.
+  /// A source that fails or does not answer is left out quietly.
+  Future<List<String>> otherLanguages(
+    MediaTitle title, {
+    int season = 0,
+    required String playing,
+    required RequestScope scope,
+  }) async {
+    final order = await sourcesFor(title);
+    final wanted = [
+      for (final l in languages)
+        if (l != playing && order.any((s) => s.languageName == l)) l,
+    ];
+    Future<bool> carried(String language) async {
+      for (final source in order.where((s) => s.languageName == language)) {
+        final key = '${source.name}:${title.key}:${title.isShow ? season : 0}';
+        if (_matches.containsKey(key)) return true;
+        try {
+          final found = await core.request(
+            {
+              'operation': 'movie_match',
+              'provider': source.name,
+              'titles': await _titlesFor(title, source),
+              'year': title.year,
+              'imdb': title.imdb,
+              'series': title.isShow,
+              'season': season,
+            },
+            scope: scope,
+            timeout: const Duration(seconds: 45),
+          );
+          _matches[key] = (found['movie'] as Map).cast<String, dynamic>();
+          return true;
+        } on CoreFailure catch (e) {
+          if (e.code == 'cancelled') rethrow;
+        } catch (_) {
+          scope.check();
+        }
+      }
+      return false;
+    }
+
+    final found = await Future.wait(wanted.map(carried));
+    return [
+      for (var i = 0; i < wanted.length; i++)
+        if (found[i]) wanted[i],
+    ];
+  }
+
   /// Finds a stream for a film, or for one episode of a series, trying each
   /// source in turn. [skip] holds source:server pairs that already failed.
   Future<MoviePlayback> resolve(
@@ -1233,8 +1367,11 @@ class MovieService extends ChangeNotifier {
     required RequestScope scope,
     required void Function(String) status,
     Set<String> skip = const {},
+    String? language,
   }) async {
-    final order = await sourcesFor(title);
+    final order = (await sourcesFor(title))
+        .where((s) => language == null || s.languageName == language)
+        .toList();
     scope.check();
     final subtitles = store
         .text('SubsLanguage')
@@ -1295,6 +1432,7 @@ class MovieService extends ChangeNotifier {
         final stream = (d['stream'] as Map).cast<String, dynamic>();
         store.health('movie:${source.name}', 'Working');
         unawaited(rememberSource(title, source.name));
+        learned?.call(title, true);
         return MoviePlayback(
           source: source,
           movie: movie,

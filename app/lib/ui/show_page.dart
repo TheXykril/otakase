@@ -261,6 +261,8 @@ class _ShowPageState extends State<ShowPage> {
     anime = widget.anime;
     mode = widget.services.store.text('SubOrDub');
     unawaited(load());
+    // Learned while the viewer reads, so the card says it next time.
+    unawaited(widget.services.availability.check(anime));
   }
 
   Future<void> load() async {
@@ -616,7 +618,10 @@ class _ShowPageState extends State<ShowPage> {
           if (anime.nativeTitle.isNotEmpty)
             Positioned(
               right: tv ? 48 : 12,
-              top: tv ? top + 16 : 80,
+              // Under the clock pill, however tall the phone's status area.
+              top: tv
+                  ? top + 16
+                  : max(25, MediaQuery.viewPaddingOf(context).top) + 56,
               child: NativeTitle(anime.nativeTitle, isTV: tv),
             ),
           if (tv)
@@ -696,6 +701,9 @@ class _ShowPageState extends State<ShowPage> {
     final metadata = art(ep);
     final thumbnail = metadata?['thumbnail'] as String? ?? '';
     final airdate = metadata?['airdate'] as String? ?? '';
+    final name = hidden
+        ? ''
+        : episodeName(metadata?['title'] as String? ?? '', ep);
     return EpisodeProgressThread(
       key: ValueKey('episode-$ep'),
       episode: ep,
@@ -768,9 +776,9 @@ class _ShowPageState extends State<ShowPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      hidden
-                          ? 'Episode $ep'
-                          : metadata?['title'] as String? ?? 'Episode $ep',
+                      // The number sits beside it already; the name is
+                      // cleaned like the cards on other screens.
+                      name.isEmpty ? 'Episode $ep' : name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: uiStyle(
@@ -1330,7 +1338,7 @@ class _ShowPageState extends State<ShowPage> {
           if (anime.status.isNotEmpty) fact('Status', titleCase(anime.status)),
           if (anime.year > 0) fact('Year', '${anime.year}'),
           if (anime.duration > 0)
-            fact('Length', '${anime.duration} min per episode'),
+            fact('Length', 'About ${anime.duration} min per episode'),
           if (anime.genres.isNotEmpty) fact('Genres', anime.genres.join(', ')),
           if (also.isNotEmpty) fact('Also known as', also.join('\n')),
           if (related.isNotEmpty) ...[
@@ -1409,9 +1417,11 @@ class _ShowPageState extends State<ShowPage> {
             SliverToBoxAdapter(
               child: PosterRow(
                 title: 'Recommended',
-                items: anime.recommended
-                    .where(widget.services.store.visible)
-                    .toList(),
+                items: widget.services.availability.visible(
+                  anime.recommended
+                      .where(widget.services.store.visible)
+                      .toList(),
+                ),
                 isTV: true,
                 onOpen: (a) => Navigator.push(
                   context,

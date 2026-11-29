@@ -32,6 +32,19 @@ are included. **Send report** posts to support through your linked Discord
 profile; **Copy report** also works without Discord. Nothing is sent until
 you choose Send report.
 
+## A source works on one network but not another
+
+Some internet providers, routers with a family filter and ad-blocking DNS
+services hide streaming sites. Otakase notices when your network's DNS
+gives no address or a block page for a source, and looks it up through
+public DNS (Cloudflare, Google or Quad9) instead, so it keeps playing.
+**Diagnostics** tells you when your network hides sources.
+
+This is on by default as **Get around DNS blocks** in Playback. Turn it off
+if you want Otakase to follow your network's DNS filter. It can't help when
+a network blocks the site itself rather than its name; another network or
+a VPN does.
+
 ## Android or TV update reports a different signing key
 
 Phone and TV install the same APK from the website. Android requires an

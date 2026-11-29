@@ -103,12 +103,19 @@ class KageSeekSlider extends StatelessWidget {
       inactiveTrackColor: inactiveColor,
       thumbShape: const _ThreadThumb(),
     ),
-    child: Slider(
-      value: value,
-      max: max,
-      onChanged: onChanged,
-      onChangeStart: onChangeStart,
-      onChangeEnd: onChangeEnd,
+    // Directional navigation: Left and Right seek, while Up and Down move
+    // on to the controls around it. In the default mode the slider took
+    // Up and Down too, so a TV remote got stuck on the timebar.
+    child: MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(navigationMode: NavigationMode.directional),
+      child: Slider(
+        value: value,
+        max: max,
+        onChanged: onChanged,
+        onChangeStart: onChangeStart,
+        onChangeEnd: onChangeEnd,
+      ),
     ),
   );
 }

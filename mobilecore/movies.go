@@ -20,6 +20,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/thexykril/otakase/internal/dnsfallback"
 	"github.com/thexykril/otakase/internal/movies"
 	"github.com/thexykril/otakase/internal/providers"
 )
@@ -168,6 +169,13 @@ func (c *Core) executeExtra(ctx context.Context, input string) string {
 			return failure("not_found", "This source does not have the title.", false)
 		}
 		data = map[string]any{"movie": found}
+	case "movie_available":
+		var ok bool
+		ok, err = movieAvailable(client, req, transport)
+		if errors.Is(err, errCannotCheck) {
+			return failure("unsupported_provider", "This source can only be checked by playing.", false)
+		}
+		data = map[string]any{"available": ok}
 	case "movie_resolve":
 		if req.Movie == nil || req.Movie.Path == "" || len(req.Movie.Path) > 300 {
 			return failure("invalid_request", "A movie is required.", false)
@@ -179,6 +187,11 @@ func (c *Core) executeExtra(ctx context.Context, input string) string {
 		found, err = resolveMovie(client, req)
 		if errors.Is(err, errNoMovieStream) {
 			return failure("no_stream", "No server played this title.", true)
+		}
+		if err == nil {
+			if stop := c.bypassBlockedHost(ctx, &found.stream); stop != nil && !c.replaceRelays([]func(){stop}) {
+				return failure("cancelled", "Playback closed.", false)
+			}
 		}
 		data = map[string]any{"stream": found}
 	default:
@@ -194,6 +207,36 @@ func (c *Core) executeExtra(ctx context.Context, input string) string {
 		return failure("provider_error", "Source request failed ("+describeSourceFailure(ctx, err)+").", true)
 	}
 	return encode(response{Version: 1, Data: data})
+}
+
+var errCannotCheck = errors.New("source cannot be checked")
+
+// movieAvailable says whether a source has a title. 2embed is asked for its
+// embed page, one request; vidsrc can only be checked by playing, so it is
+// not checked here; the sources that search answer whether they found the
+// title. As for anime, a failure that may be the network is an error, not a
+// no.
+func movieAvailable(client *http.Client, req movieRequest, transport *requestTransport) (bool, error) {
+	switch req.Provider {
+	case movies.VidsrcName:
+		return false, errCannotCheck
+	case movies.TwoEmbedName:
+		e := movies.NewTwoEmbed()
+		e.Client = client
+		ok, err := e.Has(req.IMDb, req.Series, req.Season)
+		if err != nil && transport.answered.Load() > 0 && !transport.broken.Load() {
+			return false, nil
+		}
+		return ok, err
+	}
+	if len(req.Titles) == 0 {
+		return false, nil
+	}
+	found, err := matchMovie(client, req)
+	if err != nil {
+		return false, err
+	}
+	return found.Path != "", nil
 }
 
 // sourceProblem says in a few words why a source could not be reached, so a
@@ -232,6 +275,9 @@ func sourceProblem(err error) string {
 
 var httpStatusPattern = regexp.MustCompile(`answered (\d{3})\b`)
 
+// blockedNote ends a source problem this network's DNS seems to cause.
+const blockedNote = ", this network may block the site"
+
 // describeSourceFailure is sourceProblem plus, for an address or certificate
 // problem, a note when this network's DNS sends the host somewhere public DNS
 // does not: an internet provider blocking the site answers with its own
@@ -252,70 +298,18 @@ func describeSourceFailure(ctx context.Context, err error) string {
 	}
 	host := address.Hostname()
 	if net.ParseIP(host) == nil && networkRedirects(ctx, host) {
-		problem += ", this network may block the site"
+		problem += blockedNote
 	}
 	return problem
 }
 
-// publicDNS answers the way an unfiltered resolver does, over HTTPS so a
-// network cannot rewrite it. Tests point it elsewhere.
-var publicDNS = "https://1.1.1.1/dns-query"
-
-// lookupHost is this device's own lookup. Tests replace it.
-var lookupHost = net.DefaultResolver.LookupHost
-
 // networkRedirects reports whether this device's DNS gives host addresses
 // that public DNS does not give at all, or none where public DNS has some.
-func networkRedirects(ctx context.Context, host string) bool {
+// Tests replace it.
+var networkRedirects = func(ctx context.Context, host string) bool {
 	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
-	public, err := publicLookup(ctx, host)
-	if err != nil || len(public) == 0 {
-		return false
-	}
-	local, err := lookupHost(ctx, host)
-	if err != nil || len(local) == 0 {
-		var dns *net.DNSError
-		return errors.As(err, &dns) && dns.IsNotFound
-	}
-	for _, a := range local {
-		if ip := net.ParseIP(a); ip != nil && slices.Contains(public, ip.String()) {
-			return false
-		}
-	}
-	return true
-}
-
-func publicLookup(ctx context.Context, host string) ([]string, error) {
-	var found []string
-	for _, kind := range []string{"A", "AAAA"} {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, publicDNS+"?name="+url.QueryEscape(host)+"&type="+kind, nil)
-		if err != nil {
-			return nil, err
-		}
-		req.Header.Set("Accept", "application/dns-json")
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			return nil, err
-		}
-		var answer struct {
-			Answer []struct {
-				Type int    `json:"type"`
-				Data string `json:"data"`
-			}
-		}
-		err = json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&answer)
-		resp.Body.Close()
-		if err != nil {
-			return nil, err
-		}
-		for _, a := range answer.Answer {
-			if ip := net.ParseIP(a.Data); ip != nil && (a.Type == 1 || a.Type == 28) {
-				found = append(found, ip.String())
-			}
-		}
-	}
-	return found, nil
+	return dnsfallback.Default().Redirected(ctx, host)
 }
 
 // useCacheForSubtitles points the system temp dir at the app's cache once.

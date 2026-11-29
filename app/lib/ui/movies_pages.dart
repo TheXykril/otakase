@@ -22,6 +22,7 @@ import 'remote_now_playing.dart';
 import '../data/play_request.dart';
 import '../player.dart';
 import 'episode_controls.dart';
+import '../data/availability.dart';
 import 'more_page.dart' show openDetail;
 import 'rate_prompt.dart';
 
@@ -41,6 +42,8 @@ class TitleCards {
       banner: t.fanart,
       description: t.overview,
       format: t.isShow ? 'TV' : 'MOVIE',
+      // Upcoming films and series are greyed like upcoming anime.
+      status: upcomingTitle(t) ? 'NOT_YET_RELEASED' : '',
       year: t.year,
       duration: t.runtime,
       genres: t.genres.map(languageTitle).toList(),
@@ -293,7 +296,11 @@ class _MoviesHomeState extends State<MoviesHome> {
           },
           child: ListView(
             key: const PageStorageKey('movies-home'),
-            padding: EdgeInsets.only(bottom: contentBottom(context)),
+            // On TV and desktop the page starts under the floating top bar.
+            padding: EdgeInsets.only(
+              top: ScrollClearance.topOf(context),
+              bottom: contentBottom(context),
+            ),
             children: [
               Padding(
                 padding: EdgeInsets.fromLTRB(pad, 12, pad, 8),
@@ -319,13 +326,18 @@ class _MoviesHomeState extends State<MoviesHome> {
                         ),
                         icon: const Icon(LucideIcons.search),
                       ),
-                    IconButton(
-                      key: const Key('movies-downloads'),
-                      tooltip: 'Downloads',
-                      onPressed: () =>
-                          openDownloads(context, widget.services, widget.isTV),
-                      icon: const Icon(LucideIcons.download),
-                    ),
+                    // Downloads are for phones and computers; a TV streams.
+                    if (!widget.isTV || isDesktop)
+                      IconButton(
+                        key: const Key('movies-downloads'),
+                        tooltip: 'Downloads',
+                        onPressed: () => openDownloads(
+                          context,
+                          widget.services,
+                          widget.isTV,
+                        ),
+                        icon: const Icon(LucideIcons.download),
+                      ),
                   ],
                 ),
               ),
@@ -430,7 +442,11 @@ class _MoviesHomeState extends State<MoviesHome> {
                           }),
                           isTV: widget.isTV,
                         ),
-                      for (final e in snap.data!.entries) row(e.key, e.value),
+                      for (final e in snap.data!.entries)
+                        row(
+                          e.key,
+                          widget.services.availability.visibleTitles(e.value),
+                        ),
                     ],
                   );
                 },
@@ -705,6 +721,22 @@ class _MovieSearchPageState extends State<MovieSearchPage> {
   }
 }
 
+/// A found stream as the player takes it.
+PlayableMedia playableOf(MoviePlayback p) {
+  final headers = Map<String, String>.of(p.stream.headers);
+  if (p.stream.referrer.isNotEmpty) headers['Referer'] = p.stream.referrer;
+  return PlayableMedia(
+    url: p.stream.url,
+    headers: headers,
+    subtitles: p.stream.subtitles,
+    audioLanguage: p.audioLanguage,
+    copy: '${p.source.name}:${p.server}',
+    // Sources are never named to the viewer.
+    label: languageTitle(p.source.languageName),
+    language: p.source.languageName,
+  );
+}
+
 /// Plays a film, or one episode of a series with the rest following.
 PlayRequest titlePlay(
   AppServices services,
@@ -749,18 +781,24 @@ PlayRequest titlePlay(
         skip: failed,
       );
       await pulled;
-      final headers = Map<String, String>.of(p.stream.headers);
-      if (p.stream.referrer.isNotEmpty) headers['Referer'] = p.stream.referrer;
-      return PlayableMedia(
-        url: p.stream.url,
-        headers: headers,
-        subtitles: p.stream.subtitles,
-        audioLanguage: p.audioLanguage,
-        copy: '${p.source.name}:${p.server}',
-        // Sources are never named to the viewer.
-        label: languageTitle(p.source.languageName),
-      );
+      return playableOf(p);
     },
+    otherLanguages: (playing, scope) => movies.otherLanguages(
+      title,
+      season: season,
+      playing: playing,
+      scope: scope,
+    ),
+    openLanguage: (language, scope) async => playableOf(
+      await movies.resolve(
+        title,
+        season: season,
+        episode: number,
+        scope: scope,
+        status: (_) {},
+        language: language,
+      ),
+    ),
     resumeAt: (duration) {
       final e = movies.entry(title);
       if (e == null) return 0;
@@ -789,8 +827,11 @@ PlayRequest titlePlay(
     onScrobble: (action, percent) => unawaited(
       movies.scrobble(action, title, percent, season: season, episode: number),
     ),
-    skips: episode == null || title.tmdb <= 0
+    skips: title.tmdb <= 0
         ? null
+        : episode == null
+        ? (length, scope) =>
+              services.skipTimes.lookupMovie(title.tmdb, length, scope: scope)
         : (length, scope) => services.skipTimes.lookupShow(
             title.tmdb,
             season,
@@ -848,6 +889,7 @@ class _TitlePageState extends State<TitlePage> {
     super.initState();
     unawaited(load());
     unawaited(loadRelated());
+    unawaited(widget.services.availability.checkTitle(widget.title));
   }
 
   @override
@@ -1032,80 +1074,87 @@ class _TitlePageState extends State<TitlePage> {
         : 'Play';
     final controls = !widget.isTV
         ? phoneActions(playLabel, next, unavailable, watched)
-        : Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              AppButton(
-                key: const Key('title-play'),
-                disabledReason: unavailable,
-                label: playLabel,
-                icon: LucideIcons.play,
-                filled: true,
-                autofocus: true,
-                isTV: widget.isTV,
-                onPressed: title.isShow && next == null
-                    ? null
-                    : () => play(next),
-              ),
-              // A phone can start it on a TV or cast it from here.
-              if (!widget.isTV)
+        : RemoteButtonRow(
+            isTV: widget.isTV,
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
                 AppButton(
-                  key: const Key('title-play-on'),
+                  key: const Key('title-play'),
                   disabledReason: unavailable,
-                  label: 'Play on…',
-                  icon: LucideIcons.cast,
-                  isTV: false,
+                  label: playLabel,
+                  icon: LucideIcons.play,
+                  filled: true,
+                  autofocus: true,
+                  isTV: widget.isTV,
                   onPressed: title.isShow && next == null
                       ? null
-                      : () => playOn(next),
+                      : () => play(next),
                 ),
-              AppButton(
-                key: const Key('title-watchlist'),
-                label: movies.onWatchlist(title) ? 'On watchlist' : 'Watchlist',
-                icon: movies.onWatchlist(title)
-                    ? LucideIcons.bookmarkCheck
-                    : LucideIcons.bookmarkPlus,
-                isTV: widget.isTV,
-                onPressed: () =>
-                    movies.setWatchlist(title, !movies.onWatchlist(title)),
-              ),
-              AppButton(
-                key: const Key('title-rate'),
-                label: movies.score(title) > 0
-                    ? 'Rated ${movies.score(title)}/10'
-                    : 'Rate',
-                icon: LucideIcons.star,
-                isTV: widget.isTV,
-                onPressed: () => unawaited(
-                  askTitleRating(
-                    context,
-                    widget.services,
-                    title,
-                    widget.isTV,
-                    finished: false,
-                  ),
-                ),
-              ),
-              if (!title.isShow) ...[
-                AppButton(
-                  key: const Key('title-watched'),
-                  label: watched ? 'Watched' : 'Mark watched',
-                  icon: watched ? LucideIcons.circleCheck : LucideIcons.circle,
-                  isTV: widget.isTV,
-                  onPressed: () => movies.markWatched(title, !watched),
-                ),
-                // Downloads are for phones and computers; a TV streams.
-                if (!widget.isTV || isDesktop)
+                // A phone can start it on a TV or cast it from here.
+                if (!widget.isTV)
                   AppButton(
-                    key: const Key('title-download'),
-                    label: 'Download',
-                    icon: LucideIcons.download,
-                    isTV: widget.isTV,
-                    onPressed: () => download(),
+                    key: const Key('title-play-on'),
+                    disabledReason: unavailable,
+                    label: 'Play on…',
+                    icon: LucideIcons.cast,
+                    isTV: false,
+                    onPressed: title.isShow && next == null
+                        ? null
+                        : () => playOn(next),
                   ),
+                AppButton(
+                  key: const Key('title-watchlist'),
+                  label: movies.onWatchlist(title)
+                      ? 'On watchlist'
+                      : 'Watchlist',
+                  icon: movies.onWatchlist(title)
+                      ? LucideIcons.bookmarkCheck
+                      : LucideIcons.bookmarkPlus,
+                  isTV: widget.isTV,
+                  onPressed: () =>
+                      movies.setWatchlist(title, !movies.onWatchlist(title)),
+                ),
+                AppButton(
+                  key: const Key('title-rate'),
+                  label: movies.score(title) > 0
+                      ? 'Rated ${movies.score(title)}/10'
+                      : 'Rate',
+                  icon: LucideIcons.star,
+                  isTV: widget.isTV,
+                  onPressed: () => unawaited(
+                    askTitleRating(
+                      context,
+                      widget.services,
+                      title,
+                      widget.isTV,
+                      finished: false,
+                    ),
+                  ),
+                ),
+                if (!title.isShow) ...[
+                  AppButton(
+                    key: const Key('title-watched'),
+                    label: watched ? 'Watched' : 'Mark watched',
+                    icon: watched
+                        ? LucideIcons.circleCheck
+                        : LucideIcons.circle,
+                    isTV: widget.isTV,
+                    onPressed: () => movies.markWatched(title, !watched),
+                  ),
+                  // Downloads are for phones and computers; a TV streams.
+                  if (!widget.isTV || isDesktop)
+                    AppButton(
+                      key: const Key('title-download'),
+                      label: 'Download',
+                      icon: LucideIcons.download,
+                      isTV: widget.isTV,
+                      onPressed: () => download(),
+                    ),
+                ],
               ],
-            ],
+            ),
           );
     if (unavailable == null) return controls;
     return Column(
@@ -1480,7 +1529,12 @@ class _TitlePageState extends State<TitlePage> {
           padding: const EdgeInsets.only(top: 8),
           child: PosterRow(
             title: 'Related',
-            items: [for (final t in related) cards.card(t)],
+            items: [
+              for (final t in widget.services.availability.visibleTitles(
+                related,
+              ))
+                cards.card(t),
+            ],
             isTV: widget.isTV,
             onOpen: (a) {
               if (cards.title(a) case final t?) {
