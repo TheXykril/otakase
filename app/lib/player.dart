@@ -1585,6 +1585,19 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     });
   }
 
+  /// Adds up quick repeated skips for [skipBy].
+  final skipTally = SkipTally();
+
+  /// A skip the viewer made (keys, remote, buttons, double tap): seeks and
+  /// shows the running total, so three quick +10s read "+30 s".
+  Future<void> skipBy(int seconds) async {
+    if (seconds == 0) return;
+    showControls();
+    final target = skipTally.add(seconds, position, duration);
+    flash.show(skipTally.label);
+    await seekTo(target);
+  }
+
   Future<void> seek(int seconds) async {
     showControls();
     await seekTo(
@@ -1856,7 +1869,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       case 'skip':
         await seek(85);
       case 'seek':
-        await seek(number(args['seconds']).clamp(-86400, 86400));
+        await skipBy(number(args['seconds']).clamp(-86400, 86400).toInt());
       case 'seek_to':
         // A watch party follows the host: an absolute position.
         final to = (args['position'] as num?)?.toDouble() ?? 0;
@@ -2614,17 +2627,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.mediaRewind) {
-      unawaited(seek(-10));
+      unawaited(skipBy(-10));
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.mediaFastForward) {
-      unawaited(seek(10));
+      unawaited(skipBy(10));
       return KeyEventResult.handled;
     }
     if (surface.hasPrimaryFocus) {
       if (key == LogicalKeyboardKey.arrowLeft ||
           key == LogicalKeyboardKey.arrowRight) {
-        unawaited(seek(key == LogicalKeyboardKey.arrowLeft ? -10 : 10));
+        unawaited(skipBy(key == LogicalKeyboardKey.arrowLeft ? -10 : 10));
         return KeyEventResult.handled;
       }
       if ([LogicalKeyboardKey.select, LogicalKeyboardKey.enter].contains(key)) {
@@ -2711,9 +2724,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         unawaited(playPause());
         showControls();
       case PlayerAction.seekBack || PlayerAction.seekForward:
-        unawaited(seek(action == PlayerAction.seekBack ? -10 : 10));
+        unawaited(skipBy(action == PlayerAction.seekBack ? -10 : 10));
       case PlayerAction.stepBack || PlayerAction.stepForward:
-        unawaited(seek(action == PlayerAction.stepBack ? -1 : 1));
+        unawaited(skipBy(action == PlayerAction.stepBack ? -1 : 1));
       case PlayerAction.volumeUp ||
           PlayerAction.volumeDown ||
           PlayerAction.volumeUpSmall ||
@@ -3008,7 +3021,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             },
             casting: casting,
             onCast: () => unawaited(castMenu()),
-            onSeekBy: (seconds) => unawaited(seek(seconds)),
+            onSeekBy: (seconds) => unawaited(skipBy(seconds)),
             onSeekStart: (_) {
               scrubbing = true;
               hideTimer?.cancel();
@@ -3079,8 +3092,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (at == null || busy || error.isNotEmpty || width <= 0) return;
     final side = doubleTapSeconds(at, width);
     if (side == 0) return;
-    unawaited(seek(side));
-    flash.show(side < 0 ? '−10 s' : '+10 s');
+    unawaited(skipBy(side));
   }
 
   void cancelNext() => setState(upcoming.cancel);
@@ -3469,7 +3481,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       unawaited(playPause());
                       showControls();
                     },
-                    onSeekBy: (s) => unawaited(seek(s)),
+                    onSeekBy: (s) => unawaited(skipBy(s)),
                     onSeekStart: (_) {
                       scrubbing = true;
                       hideTimer?.cancel();

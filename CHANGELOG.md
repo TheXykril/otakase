@@ -17,6 +17,11 @@
 - **Diagnostics says why an anime source is unavailable**, under the
   source, as it already did for movie and show sources (timed out,
   connection reset, address not found and the like, instead of "failed").
+- **Skipping shows how far you skipped, on every screen.** The TV and the
+  computer now show the note the phone showed for a double tap, for the
+  remote, keys and skip buttons too, and quick skips add up: three
+  presses read "+30 s" (or "−30 s" back) and start over after a short
+  pause.
 
 - **Movies and shows play on older Android TVs.** A TV on an older
   Android found a copy but its player could not load the video, because
