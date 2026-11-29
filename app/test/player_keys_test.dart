@@ -4,6 +4,49 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/ui/player_keys.dart';
 
 void main() {
+  test('quick skips add up and reset after a pause or a turn', () {
+    var now = DateTime(2026);
+    final tally = SkipTally(clock: () => now);
+    const length = Duration(minutes: 24);
+    var at = tally.add(10, const Duration(seconds: 100), length);
+    expect(at, const Duration(seconds: 110));
+    expect(tally.label, '+10 s');
+    // Playback has not reported the jump yet: the next skip builds on it.
+    now = now.add(const Duration(milliseconds: 400));
+    at = tally.add(10, const Duration(seconds: 100), length);
+    expect(at, const Duration(seconds: 120));
+    now = now.add(const Duration(milliseconds: 400));
+    at = tally.add(10, const Duration(seconds: 101), length);
+    expect(at, const Duration(seconds: 130));
+    expect(tally.label, '+30 s');
+    // The other way starts over.
+    now = now.add(const Duration(milliseconds: 400));
+    at = tally.add(-10, const Duration(seconds: 130), length);
+    expect(at, const Duration(seconds: 120));
+    expect(tally.label, '−10 s');
+    now = now.add(const Duration(milliseconds: 400));
+    tally.add(-10, const Duration(seconds: 120), length);
+    expect(tally.label, '−20 s');
+    // A pause starts over too.
+    now = now.add(const Duration(seconds: 3));
+    tally.add(-10, const Duration(seconds: 110), length);
+    expect(tally.label, '−10 s');
+  });
+
+  test('skips stop at the start and end and show minutes', () {
+    var now = DateTime(2026);
+    final tally = SkipTally(clock: () => now);
+    const length = Duration(seconds: 100);
+    tally.add(-10, const Duration(seconds: 4), length);
+    expect(tally.label, '−4 s');
+    now = now.add(const Duration(milliseconds: 300));
+    expect(tally.add(-10, Duration.zero, length), Duration.zero);
+    expect(tally.label, '−4 s');
+    expect(skipLabel(0, sign: -1), '−0 s');
+    expect(skipLabel(90), '+1:30');
+    expect(skipLabel(-605), '−10:05');
+  });
+
   test('phone double tap seeks back on the left, forward on the right', () {
     expect(doubleTapSeconds(40, 900), -10);
     expect(doubleTapSeconds(450, 900), 0);

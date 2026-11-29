@@ -320,6 +320,60 @@ int doubleTapSeconds(double x, double width) => x < width / 3
     ? 10
     : 0;
 
+/// Adds up skips made in quick succession, so three presses of +10 read
+/// "+30 s" and land 30 s on even before playback reports the first jump.
+/// A pause longer than [window], or a skip the other way, starts over.
+class SkipTally {
+  SkipTally({
+    this.window = const Duration(milliseconds: 1200),
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
+
+  final Duration window;
+  final DateTime Function() _clock;
+  DateTime? _last;
+  int _sign = 0;
+  Duration _start = Duration.zero;
+  Duration _target = Duration.zero;
+
+  /// Where a skip of [seconds] from [position] lands, kept within
+  /// [length]. Call [label] after it for the running total.
+  Duration add(int seconds, Duration position, Duration length) {
+    final now = _clock();
+    final last = _last;
+    final fresh =
+        last == null || now.difference(last) > window || seconds.sign != _sign;
+    if (fresh) _start = position;
+    final from = fresh ? position : _target;
+    final max = length > Duration.zero ? length : Duration.zero;
+    final ms = (from.inMilliseconds + seconds * 1000).clamp(
+      0,
+      max.inMilliseconds,
+    );
+    _target = Duration(milliseconds: ms);
+    _last = now;
+    _sign = seconds.sign;
+    return _target;
+  }
+
+  /// The skip so far, such as "+30 s" or "−1:20".
+  String get label => skipLabel(
+    ((_target - _start).inMilliseconds / 1000).round(),
+    sign: _sign,
+  );
+}
+
+/// [seconds] skipped as a short note: "+10 s", "−40 s", "+1:30". A skip
+/// that hit the start or end still shows its direction by [sign].
+String skipLabel(int seconds, {int sign = 0}) {
+  final back = seconds < 0 || (seconds == 0 && sign < 0);
+  final n = seconds.abs();
+  final text = n < 60
+      ? '$n s'
+      : '${n ~/ 60}:${(n % 60).toString().padLeft(2, '0')}';
+  return '${back ? '−' : '+'}$text';
+}
+
 class FlashText extends ValueNotifier<String> {
   FlashText() : super('');
   Timer? _timer;

@@ -102,3 +102,15 @@ Future<String?> chooseQuality(
   );
   return picked == null ? null : labels[picked];
 }
+
+/// Whether a player track [id] is a real track, not "auto" or "no".
+bool realTrackId(String id) => id != 'auto' && id != 'no';
+
+/// What to look for to find the same audio again on a reopened or other
+/// copy: the track's language code, else its title, else nothing.
+String? audioLanguageKey(String? language, String? title) {
+  final code = (language ?? '').trim();
+  if (code.isNotEmpty && code.toLowerCase() != 'und') return code;
+  final name = (title ?? '').trim();
+  return name.isEmpty ? null : name;
+}
