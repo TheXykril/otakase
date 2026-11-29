@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.32.4
+
+- Phone remote relay removed (`/v1/remote/tvs`, `/v1/remote/host`, `/v1/remote/control`). Phones reach TVs on other networks through the Otakase account now.
+
 ## 1.32.3
 
 - `/beta` points to the app's new Dev builds switch (More, About & updates) by its name.

@@ -152,15 +152,11 @@ class _TVRemotePageState extends State<TVRemotePage> {
       return 'Phones signed in to your Otakase account control this device '
           'from any network too. Keep Otakase open here.';
     }
-    if (services.discord.linked) {
-      return 'Phones linked to the same Discord account control this device '
-          'from any network too. Keep Otakase open here.';
-    }
     return 'Sign in to your Otakase account here and on the phone to '
         'control this device from another network.';
   }
 
-  /// TVs and computers online on this profile's Otakase or Discord account.
+  /// TVs and computers online on this profile's Otakase account.
   Future<List<TVDevice>> accountTVs() async {
     if (!widget.services.store.flag('RemoteAnywhere')) return const [];
     try {
@@ -435,7 +431,7 @@ class _TVRemotePageState extends State<TVRemotePage> {
                             : ''}',
                     isTV: false,
                     onPressed: () async {
-                      // Paired, or on the same Discord account: no Allow.
+                      // Paired, or on the same Otakase account: no Allow.
                       if (remote.isPaired(tv.id) || mine.contains(tv.id)) {
                         connect(tv);
                       } else {

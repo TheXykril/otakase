@@ -70,7 +70,6 @@ class AppServices {
     tvRemote.command = (action, args) async {
       await playerCommand?.call(action, args);
     };
-    discord.addListener(_relayCheck);
     store.addListener(_relayCheck);
     tvRemote.status = () =>
         playerStatus?.call() ?? {'has_player': false, 'playing': false};
@@ -182,10 +181,9 @@ class AppServices {
   }
 
   /// The phone remote away from home: through the Otakase account when this
-  /// profile belongs to one, then through the Discord bot.
+  /// profile belongs to one.
   AwayRoutes get relay => AwayRoutes([
     ?accountRoute?.call(),
-    botRelay,
   ], enabled: store.flag('RemoteAnywhere'));
 
   /// Set by the account center while this profile's account is online.
@@ -199,15 +197,6 @@ class AppServices {
   /// follow along.
   final accountSyncChanged = ValueNotifier<int>(0);
 
-  /// The phone remote through the Discord bot, for TVs this phone can't
-  /// reach on the local network and TVs on the same Discord account.
-  late final botRelay = RelayClient(
-    base: discord.baseUrl,
-    token: () => discord.linked ? discord.linkToken : '',
-    list: () => discord.request('GET', '/v1/remote/tvs'),
-  );
-
-  RelayHost? _relayHost;
   bool _hostsRemote = false;
 
   /// New episode alerts for the shows this profile watches.
@@ -216,9 +205,9 @@ class AppServices {
   /// Whether this TV or computer answers phone remotes away from home.
   final hostsRemote = ValueNotifier<bool>(false);
 
-  /// On a TV or computer: keeps a connection to the Discord bot while the
-  /// profile is linked and RemoteAnywhere is on, so the member's phones
-  /// reach it away from home.
+  /// On a TV or computer: answers the account's phones away from home
+  /// while RemoteAnywhere is on (the account center listens to
+  /// [hostsRemote]).
   void hostRemote(bool on) {
     _hostsRemote = on;
     if (!on) {
@@ -241,24 +230,6 @@ class AppServices {
         !closed &&
         tvRemote.id.isNotEmpty &&
         store.flag('RemoteAnywhere');
-    // The Otakase account carries the remote when the profile has one.
-    final want =
-        _hostsRemote &&
-        !closed &&
-        discord.linked &&
-        !discord.viaAccount &&
-        accountRoute?.call() == null &&
-        store.flag('RemoteAnywhere');
-    if (want && _relayHost == null) {
-      _relayHost = RelayHost(
-        remote: tvRemote,
-        base: discord.baseUrl,
-        token: () => discord.linked ? discord.linkToken : '',
-      )..start();
-    } else if (!want && _relayHost != null) {
-      unawaited(_relayHost!.close());
-      _relayHost = null;
-    }
   }
 
   /// Stops controlling the TV.
@@ -289,10 +260,7 @@ class AppServices {
     await party.close();
     extras.dispose();
     await leaveTV();
-    discord.removeListener(_relayCheck);
     store.removeListener(_relayCheck);
-    await _relayHost?.close();
-    _relayHost = null;
     await tvRemote.close();
     await presence.clear();
     await discord.close();

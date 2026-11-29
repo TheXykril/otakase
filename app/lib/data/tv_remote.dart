@@ -946,7 +946,7 @@ class TVRemote extends ChangeNotifier {
   }
 
   /// A control that came another way than this TV's own port, such as
-  /// through the Discord bot from a phone away from home.
+  /// through the Otakase account from a phone away from home.
   (int, Json) control(String action, Json args) => _command(action, args);
 
   /// What a phone can show for this TV, as the live connection sends it.
@@ -957,8 +957,9 @@ class TVRemote extends ChangeNotifier {
     ...?status?.call(),
   };
 
-  /// Pairs a phone that proved it belongs to the same account (the bot
-  /// only lets a member's own apps reach their TVs): no Allow needed. The
+  /// Pairs a phone that proved it belongs to the same account (the
+  /// account only lets its own devices reach each other): no Allow
+  /// needed. The
   /// answer carries this TV's address so the phone can use the local
   /// network next time.
   Future<Json> grant(String phone) async => {
@@ -1299,8 +1300,8 @@ class RemoteLink extends ChangeNotifier {
   final Future<List<TVDevice>> Function() findTVs;
   final Duration pollEvery, homeEvery;
 
-  /// The ways through the Otakase account or the Discord bot when the
-  /// local network can't reach the TV; null keeps the remote local only.
+  /// The way through the Otakase account when the local network can't
+  /// reach the TV; null keeps the remote local only.
   final AwayRoute? relay;
   final String phoneName;
   TVDevice tv;
@@ -1318,11 +1319,11 @@ class RemoteLink extends ChangeNotifier {
       state == LinkState.polling ||
       state == LinkState.away;
 
-  /// Reached through the account or the Discord bot instead of the local
-  /// network.
+  /// Reached through the Otakase account instead of the local network.
   bool get away => state == LinkState.away;
 
-  /// How the phone reaches the TV while [away], such as "Discord".
+  /// How the phone reaches the TV while [away], such as "your Otakase
+  /// account".
   String get via => _socket?.via ?? '';
 
   void start() => unawaited(_connect());
@@ -1367,15 +1368,15 @@ class RemoteLink extends ChangeNotifier {
 
   /// A way to the TV away from home, or why there is none.
   Future<(RemoteChannel?, String?)> _viaRelay() async {
-    final bot = relay;
-    if (bot == null || _closed) return (null, null);
+    final away = relay;
+    if (away == null || _closed) return (null, null);
     try {
-      return (await bot.open(tv, phoneName), null);
+      return (await away.open(tv, phoneName), null);
     } on StateError catch (e) {
       return (null, e.message);
     } catch (_) {
       try {
-        return (null, await bot.why(tv));
+        return (null, await away.why(tv));
       } catch (_) {
         return (null, null);
       }
@@ -1427,7 +1428,7 @@ class RemoteLink extends ChangeNotifier {
     }
     if (as == LinkState.away) {
       // Not paired on the local network yet: the TV trusts this phone
-      // because the bot only connects a member's own apps.
+      // because the account only connects its own devices.
       if (!remote.isPaired(tv.id)) {
         socket.add(jsonEncode({'type': 'grant', 'name': phoneName}));
       }

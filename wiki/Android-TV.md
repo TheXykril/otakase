@@ -94,12 +94,11 @@ Android's settings (else the maker and model), or the computer's name. The
 remote stays upright on the phone and does not turn sideways.
 
 Away from home, or on another network, the remote still works when the
-phone and the TV or computer are signed in to the same Otakase account, or
-linked to the same Discord account (More > Discord). Keep Otakase open on
-the TV. Both only connect out to the internet, so no port or firewall rule is
-needed. When the Wi-Fi can't reach the TV the phone controls it through the
-account (or the bot), says **Away, through your Otakase account** (or
-**Away, through Discord**) and moves back to the Wi-Fi on its own. When it
+phone and the TV or computer are signed in to the same Otakase account. Keep
+Otakase open on the TV. Both only connect out to the internet, so no port or
+firewall rule is needed. When the Wi-Fi can't reach the TV the phone controls
+it through the account, says **Away, through your Otakase account** and
+moves back to the Wi-Fi on its own. When it
 can't reach the TV at all, Control TV says why, for example that the TV is
 not online on your account or that this phone isn't signed in. The TV's Phone
 remote page says whether phones on other networks can reach it. Your TVs show
