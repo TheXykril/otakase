@@ -189,7 +189,7 @@ func (c *Core) executeExtra(ctx context.Context, input string) string {
 			return failure("no_stream", "No server played this title.", true)
 		}
 		if err == nil {
-			if stop := c.bypassBlockedHost(ctx, &found.stream); stop != nil && !c.replaceRelays([]func(){stop}) {
+			if stop := c.bypassBlockedHost(ctx, &found.stream); stop != nil && !c.keepRelays([]func(){stop}) {
 				return failure("cancelled", "Playback closed.", false)
 			}
 		}
@@ -621,9 +621,18 @@ func resolveMovie(client *http.Client, req movieRequest) (movieStream, error) {
 	if err != nil {
 		return movieStream{}, err
 	}
+	return pickMovieStream(sources, req.Skip)
+}
+
+// pickMovieStream resolves the first server not in skip. The server it
+// reports is the name skip is matched against: a server whose video host
+// names itself (8Filmai's "server 3" playing from Streamtape) would
+// otherwise never be skipped, and the player would open the same failing
+// copy forever.
+func pickMovieStream(sources []movies.Source, skip []string) (movieStream, error) {
 	var lastErr error
 	for _, source := range sources {
-		if slices.Contains(req.Skip, source.Server) {
+		if slices.Contains(skip, source.Server) {
 			continue
 		}
 		s, err := resolveSource(source)
@@ -641,7 +650,7 @@ func resolveMovie(client *http.Client, req movieRequest) (movieStream, error) {
 		}
 		return movieStream{
 			stream: stream{URL: s.URL, Headers: headers, Referrer: s.Referrer, HLS: s.HLS || strings.Contains(strings.ToLower(s.URL), ".m3u8"), Subtitles: subs},
-			Server: cmp.Or(s.Server, source.Server), AudioLanguage: s.AudioLanguage,
+			Server: cmp.Or(source.Server, s.Server), AudioLanguage: s.AudioLanguage,
 		}, nil
 	}
 	if lastErr != nil {

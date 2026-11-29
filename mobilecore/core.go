@@ -241,6 +241,27 @@ func (c *Core) StopPlayback() {
 	}
 }
 
+// keepRelays adds relays to the ones in use. A resolve runs while another
+// copy plays (the other audio lookup, a download, the next episode), so it
+// must not close the relay the player is reading from; StopPlayback, which
+// the player calls before it looks for a new copy, releases them all.
+func (c *Core) keepRelays(stops []func()) bool {
+	if len(stops) == 0 {
+		return true
+	}
+	c.mu.Lock()
+	if c.closed {
+		c.mu.Unlock()
+		for _, stop := range stops {
+			stop()
+		}
+		return false
+	}
+	c.relays = append(c.relays, stops...)
+	c.mu.Unlock()
+	return true
+}
+
 func (c *Core) replaceRelays(stops []func()) bool {
 	c.mu.Lock()
 	if c.closed {
@@ -431,7 +452,7 @@ func (c *Core) execute(ctx context.Context, input string) string {
 			for _, stop := range relayStops {
 				stop()
 			}
-		} else if !c.replaceRelays(relayStops) {
+		} else if !c.keepRelays(relayStops) {
 			return failure("cancelled", "Playback closed.", false)
 		}
 		if err == nil && len(streams) == 0 {

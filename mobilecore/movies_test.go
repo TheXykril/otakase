@@ -393,3 +393,28 @@ func TestMovieAvailableAsksTwoEmbedOnce(t *testing.T) {
 		}
 	})
 }
+
+// A server whose video host reports its own name must still be skipped by
+// the name it was listed under, or a failing copy comes back every time the
+// player asks for another one.
+func TestPickMovieStreamSkipsByListedServer(t *testing.T) {
+	sources := []movies.Source{
+		{Server: "server 3", Resolve: func() (movies.Stream, error) {
+			return movies.Stream{URL: "https://a.example/v.mp4", Server: "Streamtape"}, nil
+		}},
+		{Server: "server 2", Resolve: func() (movies.Stream, error) {
+			return movies.Stream{URL: "https://b.example/v.mp4", Server: "Doodstream"}, nil
+		}},
+	}
+	first, err := pickMovieStream(sources, nil)
+	if err != nil || first.Server != "server 3" {
+		t.Fatalf("first = %+v, %v; want server 3", first, err)
+	}
+	second, err := pickMovieStream(sources, []string{first.Server})
+	if err != nil || second.Server != "server 2" || second.URL != "https://b.example/v.mp4" {
+		t.Fatalf("second = %+v, %v; want server 2", second, err)
+	}
+	if _, err := pickMovieStream(sources, []string{first.Server, second.Server}); !errors.Is(err, errNoMovieStream) {
+		t.Fatalf("all skipped: err = %v, want no stream", err)
+	}
+}
