@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Added
+
+- **A proper ending for films and finales.** The player used to close the
+  moment a film or a show's last episode ended, or sit on the last frame.
+  Now, as the credits of a finished show or a film start, a 完 stamp marks
+  it complete and the picture moves to a corner while the credits play,
+  beside your stats for it (time watched, longest night, how many days it
+  took, what you skipped, everyone's score) and a score from 1 to 10.
+  When the credits end, or you skip them, "Where to next?" offers the
+  sequel first, then similar titles. With no credits times the stamp and
+  stats come at the very end. After the newest episode of a show still
+  airing, a countdown shows when the next one comes out, with picks to
+  watch meanwhile and new episode alerts one press away. With nothing to
+  offer, the screen fades quietly and goes back to the page.
+
 ### Fixed
 
 - **The English movie and show sources play again.** One of them hands out

@@ -22,6 +22,7 @@ import 'data/hls_quality.dart';
 import 'data/models.dart';
 import 'data/movies.dart' show languageTitle;
 import 'data/play_request.dart';
+import 'data/trakt.dart' show MediaTitle;
 import 'desktop/desktop_core.dart';
 import 'desktop/player_bar.dart';
 import 'desktop/window_frame.dart';
@@ -39,7 +40,13 @@ import 'ui/playback_report.dart';
 import 'ui/watch_party_page.dart';
 import 'ui/mpv.dart';
 import 'host.dart';
+import 'data/watch_stats.dart';
 import 'player/cast.dart';
+import 'player/ending.dart';
+import 'ui/end_screen.dart';
+import 'ui/movies_pages.dart' show TitlePage;
+import 'ui/rate_prompt.dart';
+import 'ui/show_page.dart';
 import 'player/next_up.dart';
 import 'player/other_audio.dart';
 import 'player/progress.dart';
@@ -140,6 +147,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   /// The up-next countdown, and the title it leads to.
   final upcoming = NextUp();
+
+  /// The end screen of a film, a show's last episode or the newest episode
+  /// out: what it shows now (null while playing) and what it says.
+  EndStage? endStage;
+  EndingInfo? endInfo;
+  Future<EndingInfo>? endLoading;
+  String endFor = '';
+
+  /// Whether 完 was shown as the credits started, and whether the viewer
+  /// went back to watching them full screen.
+  bool endStamped = false, creditsDismissed = false;
+  int endScore = 0;
+  Timer? endTimer;
+  bool? lastKnown;
+  String lastFor = '', stampFor = '';
   PlayRequest? get upNext => upcoming.title;
   int get countdownSeconds => upcoming.seconds.value;
 
@@ -1344,6 +1366,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final skip = skips.at(p.inMilliseconds / 1000);
     if (!scrubbing) position = p;
     if (skip.changed) setState(() {});
+    if (lastOne && p > const Duration(seconds: 5)) unawaited(ending());
+    // The credits of the last one play under the stats, never skipped.
+    if (creditsMoment(p)) return;
     switch (skip.cue) {
       case SkipCue.skip:
         unawaited(skipSpan(active!));
@@ -1420,7 +1445,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       return;
     }
     unawaited(save(completed: watched));
-    if (watched) offerNext();
+    if (watched && lastOne) {
+      unawaited(showEnding());
+    } else if (watched) {
+      offerNext();
+    }
   }
 
   /// A film or series episode reached its end: one followed to the end is
@@ -1439,7 +1468,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final next = request!.next?.call();
     if (!mounted) return;
     if (next == null) {
-      unawaited(Navigator.maybePop(context));
+      unawaited(showEnding());
       return;
     }
     upcoming.title = next;
@@ -1568,7 +1597,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   void showControls() {
     hideTimer?.cancel();
-    if (!mounted) return;
+    if (!mounted || endStage != null) return;
     setState(() => overlay = true);
     hideTimer = Timer(const Duration(seconds: 5), () {
       if (mounted &&
@@ -1617,8 +1646,27 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     await castControl('play');
   }
 
-  Future<void> skipSpan(SkipSpan span) =>
-      seekTo(Duration(milliseconds: (span.end * 1000).round()), span: span);
+  Future<void> skipSpan(SkipSpan span) {
+    final key = statsKey;
+    if (key != null) {
+      final from = math.max(span.start, playbackPosition.inMilliseconds / 1000);
+      unawaited(
+        WatchStats.of(widget.services.store)
+            .skipped(key, (span.end - from).round()),
+      );
+    }
+    return seekTo(
+      Duration(milliseconds: (span.end * 1000).round()),
+      span: span,
+    );
+  }
+
+  /// Where this show's or film's watch stats are kept; null for a file.
+  String? get statsKey {
+    if (!isTitle) return anime.key;
+    final item = request!.item;
+    return item == null ? null : titleStatsKey(item.kind, item.trakt);
+  }
 
   /// Moves playback here or on the cast device.
   Future<void> seekTo(Duration target, {SkipSpan? span}) async {
@@ -2559,6 +2607,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
+    // The end screen's buttons take the keys; Back leaves the player.
+    if (endStage != null) return KeyEventResult.ignored;
     if (isDesktop) {
       final action = playerActionForEvent(event);
       if (action != null && desktopKey(action, event is KeyRepeatEvent)) {
@@ -2879,6 +2929,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     watchProgress.cancel();
     stall.cancel();
     upcoming.stop();
+    endTimer?.cancel();
     loadingTimer?.cancel();
     startTimer?.cancel();
     cast.dispose();
@@ -3249,11 +3300,343 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           ),
         );
 
+  /// Which episode or title the end screen is for.
+  String get endKey => isTitle
+      ? 'title:${identityHashCode(request)}'
+      : 'anime:${anime.key}:$episode';
+
+  /// Whether nothing plays after this: a film, a show's last episode or the
+  /// newest episode out.
+  bool get lastOne {
+    if (!isTitle) return !canNext;
+    // A title builds its next request to tell; once per title is enough.
+    if (lastFor != endKey || lastKnown == null) {
+      lastFor = endKey;
+      lastKnown = request!.next?.call() == null;
+    }
+    return lastKnown!;
+  }
+
+  /// What the end screen says, looked up once while the last one plays.
+  Future<EndingInfo> ending() {
+    if (endFor != endKey || endLoading == null) {
+      endFor = endKey;
+      endLoading = isTitle
+          ? titleEnding(widget.services, request!, open: openTitleAtEnd)
+          : animeEnding(widget.services, anime, episode, open: openAnimeAtEnd);
+    }
+    return endLoading!;
+  }
+
+  Future<EndingInfo> endingOrPlain() async {
+    try {
+      return await ending().timeout(const Duration(seconds: 8));
+    } catch (_) {
+      return EndingInfo(title: isTitle ? request!.title : anime.title);
+    }
+  }
+
+  /// The credits of a finished show's last episode or of a film start: 完
+  /// lands, the show is marked complete, and the picture moves to the
+  /// corner beside the stats. True while the credits belong to the end
+  /// screen, so they are never skipped automatically.
+  bool creditsMoment(Duration p) {
+    if (stampFor != endKey) {
+      // Another episode or title: its credits are its own.
+      stampFor = endKey;
+      endStamped = false;
+      creditsDismissed = false;
+    }
+    if (endStamped) return true;
+    if (endStage != null ||
+        creditsDismissed ||
+        casting ||
+        !lastOne ||
+        !copyLengthOk ||
+        !viewing.credits(p, duration, spans)) {
+      return false;
+    }
+    endStamped = true;
+    unawaited(startCredits());
+    return true;
+  }
+
+  Future<void> startCredits() async {
+    final key = endKey;
+    final info = await endingOrPlain();
+    if (!mounted || key != endKey || finished || endStage != null) return;
+    if (info.caughtUp || !info.canScore) {
+      // The newest episode out, or a file: its credits play as usual and
+      // the end screen waits for the real end.
+      creditsDismissed = true;
+      endStamped = false;
+      return;
+    }
+    // Watched to the credits counts as watched, as leaving here would.
+    if (isTitle) {
+      if (!watchProgress.markedWatched) {
+        watchProgress.markedWatched = true;
+        unawaited(save(completed: true));
+        sendStop();
+      }
+    } else {
+      unawaited(save(completed: true));
+    }
+    hideTimer?.cancel();
+    setState(() {
+      endInfo = info;
+      endScore = currentScore();
+      endStage = EndStage.stamp;
+      overlay = false;
+    });
+    endTimer?.cancel();
+    endTimer = Timer(KageMotion.stampHold, () {
+      if (mounted && endStage == EndStage.stamp) {
+        setState(() => endStage = EndStage.credits);
+      }
+    });
+  }
+
+  /// The last one ended: 完 and the stats, then where to next; the newest
+  /// episode out shows when the next comes; with nothing to offer, a short
+  /// quiet end goes back to the page.
+  Future<void> showEnding() async {
+    final key = endKey;
+    final info = await endingOrPlain();
+    if (!mounted || key != endKey) return;
+    endScoreAsked();
+    hideTimer?.cancel();
+    final EndStage stage;
+    if (info.caughtUp) {
+      stage = EndStage.caughtUp;
+    } else if (endStamped || !info.canScore) {
+      stage = afterStats(info);
+    } else {
+      stage = EndStage.stamp;
+    }
+    setState(() {
+      endInfo = info;
+      endScore = currentScore();
+      endStage = stage;
+      overlay = false;
+    });
+    if (stage != EndStage.stamp) return;
+    endStamped = true;
+    endTimer?.cancel();
+    endTimer = Timer(KageMotion.stampHold, () {
+      if (mounted && endStage == EndStage.stamp) {
+        setState(
+          () => endStage = info.hasStats ? EndStage.stats : afterStats(info),
+        );
+      }
+    });
+  }
+
+  EndStage afterStats(EndingInfo info) =>
+      info.picks.isEmpty ? EndStage.quiet : EndStage.picks;
+
+  /// The end screen asks for the score itself, so the score dialog does not
+  /// follow once the player closes.
+  void endScoreAsked() {
+    if (endInfo?.canScore != true) return;
+    widget.services.ratingDue = null;
+    widget.services.titleRatingDue = null;
+  }
+
+  int currentScore() {
+    if (!isTitle) return animeScore(widget.services, anime);
+    final item = request!.item;
+    return item == null ? 0 : widget.services.movies.score(item);
+  }
+
+  Future<void> scoreAtEnd(int score) async {
+    setState(() => endScore = score);
+    try {
+      if (!isTitle) {
+        await saveAnimeScore(widget.services, anime, score);
+      } else if (request!.item case final item?) {
+        await widget.services.movies.rate(item, score);
+      }
+      if (mounted) flash.show('Scored $score / 10');
+    } catch (_) {
+      if (mounted) flash.show('The score was not saved');
+    }
+  }
+
+  /// Skip credits: straight to what comes next.
+  void skipCredits() {
+    finished = true;
+    playRequested = false;
+    stall.cancel();
+    unawaited(pausePlayback());
+    unawaited(showEnding());
+  }
+
+  void creditsFullScreen() {
+    creditsDismissed = true;
+    setState(() => endStage = null);
+    showControls();
+  }
+
+  void leaveEnd() {
+    endScoreAsked();
+    unawaited(Navigator.maybePop(context));
+  }
+
+  void openAnimeAtEnd(Anime a) {
+    endScoreAsked();
+    unawaited(
+      Navigator.pushReplacement(
+        context,
+        OtakaseRoute<void>(
+          builder: (_) =>
+              ShowPage(services: widget.services, anime: a, isTV: widget.isTV),
+        ),
+      ),
+    );
+  }
+
+  void openTitleAtEnd(MediaTitle t) {
+    endScoreAsked();
+    unawaited(
+      Navigator.pushReplacement(
+        context,
+        OtakaseRoute<void>(
+          builder: (_) =>
+              TitlePage(services: widget.services, title: t, isTV: widget.isTV),
+        ),
+      ),
+    );
+  }
+
+  /// A film plays again from the start; a show is not, its page is a
+  /// press away.
+  VoidCallback? get watchAgain {
+    final film = isTitle
+        ? request!.item != null && !request!.item!.isShow
+        : anime.format == 'MOVIE';
+    if (!film) return null;
+    return () {
+      endScoreAsked();
+      final again = isTitle
+          ? PlayerPage.title(
+              services: widget.services,
+              request: request!,
+              isTV: widget.isTV,
+            )
+          : PlayerPage(
+              services: widget.services,
+              anime: anime,
+              episode: episode,
+              isTV: widget.isTV,
+              mode: audioMode,
+            );
+      unawaited(
+        Navigator.pushReplacement(
+          context,
+          OtakaseRoute<void>(builder: (_) => again),
+        ),
+      );
+    };
+  }
+
+  /// The picture, full size while playing; in the corner while the credits
+  /// of the last one play beside the stats.
+  Widget endVideo(Widget picture) => Positioned.fill(
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final small = endStage == EndStage.credits;
+        final full = Offset.zero & box.biggest;
+        return Stack(
+          children: [
+            if (small) EndBackdrop(art: endInfo?.art ?? '', shade: .86),
+            AnimatedPositioned.fromRect(
+              rect: small ? EndCreditsPanel.creditsPicture(box.biggest) : full,
+              duration: KageMotion.shrink,
+              curve: KageMotion.move,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(
+                  small ? KageRadius.tile : 0,
+                ),
+                child: picture,
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+
+  Widget endScreen(EndStage stage) {
+    final info = endInfo ?? EndingInfo(title: anime.title);
+    final isTV = widget.isTV;
+    return Positioned.fill(
+      child: AnimatedSwitcher(
+        duration: KageMotion.slow,
+        child: KeyedSubtree(
+          key: ValueKey(stage),
+          child: switch (stage) {
+            EndStage.stamp => EndStamp(info: info),
+            EndStage.credits => EndCreditsPanel(
+              info: info,
+              isTV: isTV,
+              score: endScore,
+              onScore: (s) => unawaited(scoreAtEnd(s)),
+              onSkip: skipCredits,
+              onFullScreen: creditsFullScreen,
+            ),
+            EndStage.stats => EndStatsView(
+              info: info,
+              isTV: isTV,
+              score: endScore,
+              onScore: (s) => unawaited(scoreAtEnd(s)),
+              onNext: info.picks.isEmpty
+                  ? null
+                  : () => setState(() => endStage = EndStage.picks),
+              onBack: leaveEnd,
+            ),
+            EndStage.picks => EndPicksView(
+              info: info,
+              isTV: isTV,
+              heading: info.caughtUp ? 'While you wait' : 'Where to next?',
+              onAgain: info.caughtUp ? null : watchAgain,
+              onBack: leaveEnd,
+            ),
+            EndStage.caughtUp => EndCaughtUpView(
+              info: info,
+              isTV: isTV,
+              alertsOn: widget.services.store.flag('EpisodeAlerts'),
+              onAlerts: isTitle
+                  ? null
+                  : () async {
+                      await widget.services.store.set('EpisodeAlerts', true);
+                      if (mounted) setState(() {});
+                    },
+              onWait: info.picks.isEmpty
+                  ? null
+                  : () => setState(() => endStage = EndStage.picks),
+              onBack: leaveEnd,
+            ),
+            EndStage.quiet => EndQuietView(
+              title: info.title,
+              isTV: isTV,
+              onDone: leaveEnd,
+            ),
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: marking == null && (!overlay || busy || error.isNotEmpty),
+    canPop:
+        endStage != null ||
+        marking == null && (!overlay || busy || error.isNotEmpty),
     onPopInvokedWithResult: (popped, result) {
-      if (!popped && marking != null) {
+      if (popped && endStage != null) {
+        endScoreAsked();
+      } else if (!popped && marking != null) {
         closeMarker();
       } else if (!popped) {
         setState(() => overlay = false);
@@ -3275,34 +3658,39 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                // Phones seek 10 s with a double tap on either side; the
-                // middle third stays a plain tap.
-                onDoubleTapDown: isDesktop || widget.isTV
-                    ? null
-                    : (d) => doubleTapAt = d.localPosition.dx,
-                onDoubleTap: isDesktop
-                    ? () => unawaited(toggleFullscreen())
-                    : widget.isTV
-                    ? null
-                    : doubleTapSeek,
-                onTap: () {
-                  if (overlay) {
-                    setState(() => overlay = false);
-                    surface.requestFocus();
-                  } else {
-                    showControls();
-                  }
-                },
-                child: Focus(
-                  focusNode: surface,
-                  autofocus: true,
-                  // The picture never takes taps itself, so a tap anywhere
-                  // on it reaches the detector above (on the web the video
-                  // is a page element that would otherwise keep them).
-                  child: IgnorePointer(
-                    child: Video(controller: video, controls: NoVideoControls),
+              endVideo(
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  // Phones seek 10 s with a double tap on either side; the
+                  // middle third stays a plain tap.
+                  onDoubleTapDown: isDesktop || widget.isTV
+                      ? null
+                      : (d) => doubleTapAt = d.localPosition.dx,
+                  onDoubleTap: isDesktop
+                      ? () => unawaited(toggleFullscreen())
+                      : widget.isTV
+                      ? null
+                      : doubleTapSeek,
+                  onTap: () {
+                    if (overlay) {
+                      setState(() => overlay = false);
+                      surface.requestFocus();
+                    } else {
+                      showControls();
+                    }
+                  },
+                  child: Focus(
+                    focusNode: surface,
+                    autofocus: true,
+                    // The picture never takes taps itself, so a tap anywhere
+                    // on it reaches the detector above (on the web the video
+                    // is a page element that would otherwise keep them).
+                    child: IgnorePointer(
+                      child: Video(
+                        controller: video,
+                        controls: NoVideoControls,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -3438,7 +3826,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-              if (overlay && !busy && error.isEmpty && isDesktop)
+              if (overlay &&
+                  !busy &&
+                  error.isEmpty &&
+                  isDesktop &&
+                  endStage == null)
                 desktopControls(context)
               else if (isDesktop)
                 Builder(
@@ -3447,7 +3839,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     return const SizedBox.shrink();
                   },
                 ),
-              if (overlay && !busy && error.isEmpty && !isDesktop)
+              if (overlay &&
+                  !busy &&
+                  error.isEmpty &&
+                  !isDesktop &&
+                  endStage == null)
                 ValueListenableBuilder<Duration>(
                   valueListenable: positionValue,
                   builder: (context, position, _) => PhonePlayerControls(
@@ -3522,6 +3918,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     ],
                   ),
                 ),
+              if (endStage case final stage?) endScreen(stage),
             ],
           ),
         ),

@@ -1,6 +1,7 @@
 import '../core.dart';
 import 'episode_completion.dart';
 import 'models.dart';
+import 'trakt.dart' show MediaTitle;
 
 /// Something to play: a stream found by a source, or a downloaded file.
 class PlayableMedia {
@@ -56,7 +57,12 @@ class PlayRequest {
     this.otherLanguages,
     this.openLanguage,
     this.onPlaying,
+    this.item,
   });
+
+  /// The film or series this plays, for the end screen's score, stats and
+  /// what to watch next; null for a file.
+  final MediaTitle? item;
 
   /// Called with the source's name once a copy from it has really played,
   /// so the title starts from that source next time.

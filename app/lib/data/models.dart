@@ -30,8 +30,12 @@ class Anime {
     this.episodeArt = const [],
     this.related = const [],
     this.recommended = const [],
+    this.sequel,
   });
   final int id, malId, year, episodes, duration, nextEpisode, nextAiringAt;
+
+  /// The next season or part, when AniList names one among the relations.
+  final Anime? sequel;
   final String nativeTitle;
   final String title,
       cover,
@@ -73,6 +77,13 @@ class Anime {
         .whereType<Map>()
         .where((m) => m['type'] == null || m['type'] == 'ANIME')
         .toList();
+    final sequel = ((j['relations'] as Map?)?['edges'] as List? ?? [])
+        .whereType<Map>()
+        .where((e) => e['relationType'] == 'SEQUEL')
+        .map((e) => e['node'])
+        .whereType<Map>()
+        .where((m) => m['type'] == null || m['type'] == 'ANIME')
+        .firstOrNull;
     final recommended =
         ((j['recommendations'] as Map?)?['nodes'] as List? ?? [])
             .whereType<Map>()
@@ -108,6 +119,9 @@ class Anime {
           .toList(),
       related: nested(related),
       recommended: nested(recommended),
+      sequel: sequel == null
+          ? null
+          : Anime.fromJson(sequel.cast<String, dynamic>()),
     );
   }
   factory Anime.fromMal(Json j) {

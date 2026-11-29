@@ -55,6 +55,11 @@ flutter:
       fonts:
         - asset: assets/fonts/NotoSerifJP.ttf
           weight: 700
+    # Only 完, for the end screen's stamp.
+    - family: NotoSerifJPStamp
+      fonts:
+        - asset: assets/fonts/NotoSerifJP-Stamp.ttf
+          weight: 700
     - family: NotoSansJP
       fonts:
         - asset: assets/fonts/NotoSansJP-Regular.otf
