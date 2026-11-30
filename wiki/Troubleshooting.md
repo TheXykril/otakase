@@ -32,6 +32,14 @@ are included. **Send report** posts to support through your linked Discord
 profile; **Copy report** also works without Discord. Nothing is sent until
 you choose Send report.
 
+## The app closes by itself
+
+After the app closes on an error, **Diagnostics** shows a **Crashes**
+section with when it happened and why (an error, out of memory, or the app
+froze). Choose **Copy report** and paste it into a bug report or the
+Discord support channel; it holds no account details. **Clear** forgets
+the saved reports.
+
 ## A source works on one network but not another
 
 Some internet providers, routers with a family filter and ad-blocking DNS

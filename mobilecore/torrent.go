@@ -31,12 +31,14 @@ var errPlaybackClosed = errors.New("playback closed")
 
 // SetCacheDir sets where torrent sources keep the episode being played.
 // Android passes the app's cache directory: the system temp directory is not
-// writable there. Anything a previous run left behind is removed.
+// writable there. Anything a previous run left behind is removed. Crash
+// reports are kept there too.
 func (c *Core) SetCacheDir(dir string) {
 	dir = strings.TrimSpace(dir)
 	if dir == "" {
 		return
 	}
+	watchCrashes(dir)
 	c.mu.Lock()
 	c.cacheDir = dir
 	busy := c.torrent != nil

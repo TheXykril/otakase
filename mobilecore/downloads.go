@@ -134,6 +134,15 @@ func (c *Core) executeDownload(req movieRequest) string {
 		job := downloadJob{url: req.URL, headers: req.Headers, hls: req.HLS || strings.Contains(strings.ToLower(u.Path), ".m3u8"), base: base, quality: req.Quality, transport: c.transport, d: d}
 		go func() {
 			defer cancel()
+			defer func() {
+				if r := recover(); r != nil {
+					notePanic(req.Operation, r)
+					d.update(func(d *download) {
+						d.state = downloadFailed
+						d.err = "something went wrong"
+					})
+				}
+			}()
 			path, err := job.run(ctx)
 			d.update(func(d *download) {
 				switch {

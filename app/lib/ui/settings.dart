@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core.dart';
 import '../diagnostics.dart';
 import '../services.dart';
+import '../data/crash_reports.dart';
 import '../data/movies.dart';
 import '../data/store.dart';
 import 'components.dart';
@@ -759,9 +761,16 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
   bool checking = false;
   // Hosts this network's DNS hid that the last check got around.
   int hiddenHosts = 0;
+  // Times the app closed on an error, for a bug report.
+  CrashReports crashes = const CrashReports();
   @override
   void initState() {
     super.initState();
+    unawaited(
+      CrashReports.load(widget.services.core).then((v) {
+        if (mounted) setState(() => crashes = v);
+      }),
+    );
     widget.services.store.addListener(loadAdult);
     unawaited(
       widget.services.movies
@@ -858,6 +867,62 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
         hiddenHosts = hidden;
       });
     }
+  }
+
+  Future<void> copyCrashes() async {
+    await Clipboard.setData(ClipboardData(text: crashes.text));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        placeNote(
+          context,
+          const SnackBar(content: Text('Crash report copied')),
+        ),
+      );
+    }
+  }
+
+  Future<void> clearCrashes() async {
+    await CrashReports.clear(widget.services.core);
+    if (mounted) setState(() => crashes = const CrashReports());
+  }
+
+  /// When the app last closed on an error, and buttons to copy or forget it.
+  List<Widget> crashSection(BuildContext context) {
+    final last = crashes.entries.isEmpty ? null : crashes.entries.first;
+    final when = last?.at;
+    return [
+      const SizedBox(height: 32),
+      const SectionLabel('Crashes'),
+      const SizedBox(height: 12),
+      Text(
+        last == null
+            ? 'The app has not closed on an error. Some errors were caught and skipped.'
+            : 'Last closed on an error${when == null ? '' : ' on ${MaterialLocalizations.of(context).formatShortDate(when)} at ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(when))}'} (${last.reason}). '
+                  '${crashes.entries.length > 1 ? '${crashes.entries.length} reports saved. ' : ''}'
+                  'Copy the report and send it in a bug report.',
+        key: const Key('crash-note'),
+        style: uiStyle(context, color: muted),
+      ),
+      const SizedBox(height: 16),
+      Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          AppButton(
+            label: 'Copy report',
+            variant: ButtonVariant.secondary,
+            onPressed: copyCrashes,
+            isTV: widget.isTV,
+          ),
+          AppButton(
+            label: 'Clear',
+            variant: ButtonVariant.secondary,
+            onPressed: clearCrashes,
+            isTV: widget.isTV,
+          ),
+        ],
+      ),
+    ];
   }
 
   /// One source's row. "Unavailable (timed out)": the word stays on the
@@ -957,6 +1022,7 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
               ),
             ],
           ),
+          if (!crashes.isEmpty) ...crashSection(context),
           if (hiddenHosts > 0) ...[
             const SizedBox(height: 24),
             Text(

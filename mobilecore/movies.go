@@ -675,6 +675,12 @@ func resolveSource(source movies.Source) (movies.Stream, error) {
 	}
 	done := make(chan answer, 1)
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				notePanic("movie_resolve", r)
+				done <- answer{err: errors.New("server failed")}
+			}
+		}()
 		s, err := source.Resolve()
 		done <- answer{s, err}
 	}()

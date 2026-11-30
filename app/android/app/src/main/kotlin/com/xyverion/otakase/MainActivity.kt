@@ -137,6 +137,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        CrashReports.install(this)
         // Draw under the camera cutout too. Without this Android leaves a
         // black strip on the cutout side, most visibly in the landscape
         // player; Flutter keeps content out of it through its safe area.
@@ -218,6 +219,14 @@ class MainActivity : FlutterActivity() {
                         requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 47614)
                     }
                     EpisodeAlerts.update(applicationContext, on, shows)
+                    result.success(null)
+                }
+                "crashReport" -> workers.execute {
+                    val report = try { CrashReports.read(applicationContext) } catch (_: Exception) { null }
+                    main.post { if (!detached) result.success(report) }
+                }
+                "clearCrashReport" -> {
+                    CrashReports.clear(applicationContext)
                     result.success(null)
                 }
                 "status" -> result.success(deviceStatus())
