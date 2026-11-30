@@ -455,6 +455,7 @@ func (s *castSession) play(c *Core, load int, req castRequest, start float64) er
 		}
 		if req.HLS && req.Duration <= 0 {
 			go func() {
+				defer guard("cast")
 				ctx, cancel := context.WithTimeout(s.ctx, 20*time.Second)
 				defer cancel()
 				if d := relay.Duration(ctx); d > 0 {
@@ -815,6 +816,7 @@ func (s *castSession) poll() {
 		target := s.pending
 		s.pending = -1
 		go func() {
+			defer guard("cast")
 			if err := player.SeekToTime(target); err != nil {
 				cast.Log("cast: could not move to the resume point: " + err.Error())
 			}
@@ -878,6 +880,7 @@ func (s *castSession) unreachableLocked(load int) {
 	s.playedAt = time.Now()
 	req, player, start := s.req, s.player, s.position
 	go func() {
+		defer guard("cast")
 		s.op.Lock()
 		defer s.op.Unlock()
 		if s.stale(load) {

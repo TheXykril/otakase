@@ -19,6 +19,15 @@
 
 ### Fixed
 
+- **The app no longer closes when a source trips over a page it doesn't
+  understand.** A source that changed its site could close the whole app
+  on Android while searching, finding episodes, casting or downloading.
+  That request now fails like any other and the app picks another source.
+- **Diagnostics shows when the app last closed on an error.** A new
+  Crashes section appears after one, with the time and the reason (an
+  error, out of memory, or the app froze), plus Copy report to send it
+  with a bug report, and Clear.
+
 - **The English movie and show sources play again.** One of them hands out
   a token its video server wants on every request, which the player left
   off after the first one; the app now adds it. The other refused the

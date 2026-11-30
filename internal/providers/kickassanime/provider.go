@@ -236,6 +236,13 @@ func EpisodeAudioVariants(showID string, episode int, maxWait time.Duration) map
 		go func(lang, locale string) {
 			gate <- struct{}{}
 			defer func() { <-gate }()
+			// A changed page must not take the app down; this language
+			// is just left out.
+			defer func() {
+				if recover() != nil {
+					results <- answer{}
+				}
+			}()
 			links, hints, err := episodeURLForLocale(showID, episode, locale)
 			if err != nil || len(links) == 0 {
 				results <- answer{}
