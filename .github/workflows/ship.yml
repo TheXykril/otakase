@@ -4,10 +4,14 @@ name: Ship
 # of its commits become one commit by the repository owner on main here, the
 # same commit goes to the public repository, and the branch is deleted.
 #
+# Paths listed in .github/ship-exclude (agent context, dev-process files)
+# stay in this repository and never reach the public one.
+#
 # Refuses (nothing pushed, branch kept) when a commit message on the branch
 # has a trailer (Co-authored-by, Signed-off-by, ...) or names an assistant
-# tool, or a file does (fix: a new branch from main with clean commits), or
-# when the branch no longer merges cleanly (fix: merge main into it, push).
+# tool (fix: a new branch from main with clean commits), when a file that
+# ships does, or when the branch no longer merges cleanly (fix: merge main
+# into it, push).
 #
 # - Runs in the private work repository only.
 # - Branches starting with wip/ are tested but never shipped.
@@ -75,6 +79,11 @@ jobs:
           TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
+          # Pathspecs for everything except .github/ship-exclude entries.
+          ship_pathspecs() {
+            [ -f .github/ship-exclude ] || return 0
+            grep -vE '^[[:space:]]*(#|$)' .github/ship-exclude | sed 's/^/:(exclude,glob)/'
+          }
           git config user.name "$AUTHOR_NAME"
           git config user.email "$AUTHOR_EMAIL"
 
@@ -144,8 +153,9 @@ jobs:
               exit 0
             fi
 
-            # Refuse blocked words in file names or files.
-            bad=$( (git diff --cached --name-only | grep -iE "$BLOCKED"; git grep --cached -I -l -i -E "$BLOCKED") | sort -u || true)
+            # Refuse blocked words in file names or files that ship.
+            mapfile -t keep < <(ship_pathspecs)
+            bad=$( (git ls-files --cached -- . "${keep[@]}" | grep -iE "$BLOCKED"; git grep --cached -I -l -i -E "$BLOCKED" -- . "${keep[@]}") | sort -u || true)
             if [ -n "$bad" ]; then
               git reset -q --hard origin/main
               echo "::error::Not shipped, blocked words in these files:"
@@ -173,11 +183,17 @@ jobs:
           SHIP_TOKEN: ${{ secrets.OTAKASE_SHIP_TOKEN }}
         run: |
           set -euo pipefail
+          # Pathspecs for everything except .github/ship-exclude entries.
+          ship_pathspecs() {
+            [ -f .github/ship-exclude ] || return 0
+            grep -vE '^[[:space:]]*(#|$)' .github/ship-exclude | sed 's/^/:(exclude,glob)/'
+          }
           src=$(git rev-parse HEAD)
           msg="$RUNNER_TEMP/public-msg"
           git log -1 --format=%B "$src" | git stripspace > "$msg"
 
-          bad=$( (git ls-files | grep -iE "$BLOCKED"; git grep -I -l -i -E "$BLOCKED" "$src" -- . | sed "s/^$src://") | sort -u || true)
+          mapfile -t keep < <(ship_pathspecs)
+          bad=$( (git ls-files -- . "${keep[@]}" | grep -iE "$BLOCKED"; git grep -I -l -i -E "$BLOCKED" "$src" -- . "${keep[@]}" | sed "s/^$src://") | sort -u || true)
           if [ -n "$bad" ] || grep -qiE "$BLOCKED" "$msg" ||
              [ -n "$(git interpret-trailers --parse < "$msg")" ]; then
             echo "::error::Not copied, blocked words or trailers in main:"
@@ -187,7 +203,7 @@ jobs:
 
           pub="$RUNNER_TEMP/public"
           git clone -q "https://x-access-token:${SHIP_TOKEN}@github.com/${PUBLIC_REPO}.git" "$pub"
-          git archive "$src" > "$RUNNER_TEMP/tree.tar"
+          git archive "$src" -- . "${keep[@]}" > "$RUNNER_TEMP/tree.tar"
           cd "$pub"
           git config user.name "$AUTHOR_NAME"
           git config user.email "$AUTHOR_EMAIL"
