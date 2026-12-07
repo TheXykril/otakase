@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 26.6.0 - 2026-12-07
+
+A proper ending for films and finales, English movie and show sources playing again, watched episodes and resume spots syncing properly, the phone remote reaching your TV away from home, steadier reconnects that keep your spot and audio, movies and shows on older Android TVs, and clearer skips and Diagnostics.
+
 ### Added
 
 - **A proper ending for films and finales.** The player used to close the
@@ -19,6 +23,18 @@
 
 ### Fixed
 
+- **Watched episodes count again, and your lists keep up.** An episode
+  you resumed (on another device, another source or after casting) never
+  counted as watched, so AniList, MAL and Trakt did not move. Resumed
+  episodes now count, leaving or pressing Next after "Count as watched
+  at" (85% by default) or once the ending starts counts too, saves that
+  failed are tried again, and one list catches up with the other.
+  Resume spots also stay in sync between your devices, newest spot wins.
+- **The phone remote reaches your TV away from home.** Off your home
+  Wi-Fi the remote never found the TV through your Otakase account. It
+  does now, and when it can't, Control TV says why (not signed in, TV
+  not online, TV app too old, no internet or the setting is off). The
+  remote also shows and sets the TV's real volume.
 - **The English movie and show sources play again.** One of them hands out
   a token its video server wants on every request, which the player left
   off after the first one; the app now adds it. The other refused the
