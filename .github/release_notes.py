@@ -102,6 +102,20 @@ def main():
     tag = f"v{version}"
 
     prev = previous_tag(tag)
+    # Read from the tag, so an old release keeps the banner it shipped with.
+    banner = f"![Otakase](https://raw.githubusercontent.com/{repo}/{tag}/site/img/release-banner.png)"
+
+    if prev is None:
+        # The first release in this repository: its history is only setup
+        # commits, so the version's CHANGELOG.md section tells the story.
+        with open("CHANGELOG.md", encoding="utf-8") as f:
+            changelog = f.read()
+        m = re.search(rf"^## {re.escape(version)}\b.*?(?=^## |\Z)", changelog, re.M | re.S)
+        section = m.group(0).split("\n", 1)[1].strip() if m else ""
+        with open(out, "w", encoding="utf-8") as f:
+            f.write(banner + "\n\n" + section + "\n")
+        return
+
     raw = git("log", "--no-merges", "--pretty=format:%H%x09%s%x09%an", log_range(prev))
 
     entries = {heading: [] for heading, _ in SECTIONS}
@@ -122,8 +136,6 @@ def main():
         heading = next(h for h, pat in SECTIONS if re.match(pat, subject, re.I))
         entries[heading].append(entry)
 
-    # Read from the tag, so an old release keeps the banner it shipped with.
-    banner = f"![Otakase](https://raw.githubusercontent.com/{repo}/{tag}/site/img/release-banner.png)"
     lines = [banner]
 
     # A release made only of pull requests is covered by GitHub's notes.

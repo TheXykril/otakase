@@ -4,7 +4,7 @@
 
 ## 26.6.0 - 2026-12-07
 
-A proper ending for films and finales, English movie and show sources playing again, watched episodes and resume spots syncing properly, the phone remote reaching your TV away from home, steadier reconnects that keep your spot and audio, movies and shows on older Android TVs, and clearer skips and Diagnostics.
+A proper ending for films and finales, English movie and show sources playing again, watched episodes and resume spots syncing properly, the phone remote reaching your TV away from home, steadier reconnects that keep your spot and audio, movies and shows on older Android TVs, clearer skips and Diagnostics, and a failing source no longer closing the app.
 
 ### Added
 
@@ -23,6 +23,14 @@ A proper ending for films and finales, English movie and show sources playing ag
 
 ### Fixed
 
+- **The app no longer closes when a source trips over a page it doesn't
+  understand.** A source that changed its site could close the whole app
+  on Android while searching, finding episodes, casting or downloading.
+  That request now fails like any other and the app picks another source.
+- **Diagnostics shows when the app last closed on an error.** A new
+  Crashes section appears after one, with the time and the reason (an
+  error, out of memory, or the app froze), plus Copy report to send it
+  with a bug report, and Clear.
 - **Watched episodes count again, and your lists keep up.** An episode
   you resumed (on another device, another source or after casting) never
   counted as watched, so AniList, MAL and Trakt did not move. Resumed
