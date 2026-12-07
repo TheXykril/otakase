@@ -1,0 +1,4000 @@
+import 'dart:async';
+
+import 'data/tv_remote.dart';
+import 'ui/remote_now_playing.dart';
+import 'ui/play_on.dart';
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'cast/cast.dart';
+import 'core.dart';
+import 'data/episode_completion.dart';
+import 'data/external_subtitles.dart';
+import 'data/hls_quality.dart';
+import 'data/models.dart';
+import 'data/movies.dart' show languageTitle;
+import 'data/play_request.dart';
+import 'data/trakt.dart' show MediaTitle;
+import 'desktop/desktop_core.dart';
+import 'desktop/player_bar.dart';
+import 'desktop/window_frame.dart';
+import 'data/store.dart';
+import 'data/subtitle_fallback.dart';
+import 'services.dart';
+import 'tls_ca.dart';
+import 'ui/components.dart';
+import 'ui/screen_orientation.dart';
+import 'ui/seal.dart';
+import 'ui/skip_marker.dart';
+import 'ui/player_keys.dart';
+import 'ui/phone_player.dart';
+import 'ui/playback_report.dart';
+import 'ui/watch_party_page.dart';
+import 'ui/mpv.dart';
+import 'host.dart';
+import 'data/watch_stats.dart';
+import 'player/cast.dart';
+import 'player/ending.dart';
+import 'ui/end_screen.dart';
+import 'ui/movies_pages.dart' show TitlePage;
+import 'ui/rate_prompt.dart';
+import 'ui/show_page.dart';
+import 'player/next_up.dart';
+import 'player/other_audio.dart';
+import 'player/resume_guard.dart';
+import 'player/progress.dart';
+import 'player/skips.dart';
+import 'player/system_volume.dart';
+import 'player/track_labels.dart';
+
+/// The one player for everything: anime episodes, films, series episodes
+/// and downloads. What a title has no data for stays hidden: films have no
+/// skip times, episode list, markers or watch party, so those buttons and
+/// keys never show for them.
+class PlayerPage extends StatefulWidget {
+  const PlayerPage({
+    super.key,
+    required this.services,
+    required Anime this.anime,
+    required this.episode,
+    required this.isTV,
+    required this.mode,
+    this.startAt = 0,
+    this.castTo,
+  }) : request = null;
+
+  /// A film, a series episode or a download: the request finds the copy and
+  /// keeps the watch history.
+  const PlayerPage.title({
+    super.key,
+    required this.services,
+    required PlayRequest this.request,
+    required this.isTV,
+    this.startAt = 0,
+    this.castTo,
+  }) : anime = null,
+       episode = 0,
+       mode = 'sub';
+  final AppServices services;
+
+  /// Where to start, in seconds, when a phone handed the episode over;
+  /// 0 resumes as usual.
+  final int startAt;
+
+  /// A cast device picked before the player opened: it casts right away.
+  final CastDevice? castTo;
+  final Anime? anime;
+  final PlayRequest? request;
+  final int episode;
+  final bool isTV;
+  final String mode;
+  @override
+  State<PlayerPage> createState() => _PlayerPageState();
+}
+
+class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
+  late final Player player;
+  late final VideoController video;
+  late int episode;
+  late Anime anime;
+  late final PlayerProgress watchProgress;
+
+  /// What plays when this is a film, series episode or download; null for
+  /// an anime episode. It changes as the next episode starts.
+  PlayRequest? request;
+  bool get isTitle => request != null;
+
+  /// The copy the request found.
+  PlayableMedia? media;
+
+  /// The mode an anime episode is played in: the one it opened with, or the
+  /// dub or sub the viewer switched to.
+  late String audioMode = widget.mode;
+
+  /// A copy found for an audio switch, opened in place of a new search.
+  PlayableMedia? pendingMedia;
+  PlaybackSource? pendingSource;
+
+  /// The language last picked from another copy, picked first among the
+  /// tracks while it plays.
+  String? wantedAudio;
+
+  /// The audio language playing when the stream dropped, picked first
+  /// while it reconnects, on the same copy or another.
+  String? reconnectAudio;
+
+  /// Audio other copies have, found in the background once playback
+  /// starts, and what they were looked up for.
+  List<OtherAudio> otherAudio = const [];
+  String otherAudioKey = '';
+  RequestScope otherAudioScope = RequestScope();
+  bool switchingAudio = false;
+
+  /// A title counted as watched (the percentage rule or its end), and
+  /// whether Trakt was told it stopped, so later events do not put it back
+  /// in Trakt's paused list.
+  bool started = false;
+
+  /// Whether this copy has played far enough to tell Diagnostics its source
+  /// works on this device.
+  bool playedFromSource = false;
+
+  /// Where the title's copy started; a spot saved from playing counts as
+  /// watched up to it.
+  Duration startedAt = Duration.zero;
+
+  /// The up-next countdown, and the title it leads to.
+  final upcoming = NextUp();
+
+  /// The end screen of a film, a show's last episode or the newest episode
+  /// out: what it shows now (null while playing) and what it says.
+  EndStage? endStage;
+  EndingInfo? endInfo;
+  Future<EndingInfo>? endLoading;
+  String endFor = '';
+
+  /// Whether 完 was shown as the credits started, and whether the viewer
+  /// went back to watching them full screen.
+  bool endStamped = false, creditsDismissed = false;
+  int endScore = 0;
+  Timer? endTimer;
+  bool? lastKnown;
+  String lastFor = '', stampFor = '';
+
+  /// The TV's own volume, which phone remotes show and move on Android.
+  final systemVolume = SystemVolume();
+  PlayRequest? get upNext => upcoming.title;
+  int get countdownSeconds => upcoming.seconds.value;
+
+  /// The audio and subtitles playing when the same copy is opened again
+  /// (a quality change or a dropped stream), so they come back.
+  ({AudioTrack audio, SubtitleTrack subtitle, Json? external})? keepTracks;
+
+  void rememberTracks() => keepTracks = (
+    audio: player.state.track.audio,
+    subtitle: player.state.track.subtitle,
+    external: externalTrack,
+  );
+
+  Future<void> restoreTracks(
+    ({AudioTrack audio, SubtitleTrack subtitle, Json? external}) keep,
+    int g,
+  ) async {
+    final tracks = player.state.tracks;
+    // Only a real track comes back: "auto" would mark audio as picked and
+    // keep the preferred language from being chosen.
+    final audio = realTrackId(keep.audio.id)
+        ? tracks.audio.where((t) => t.id == keep.audio.id)
+        : const <AudioTrack>[];
+    if (audio.isNotEmpty) {
+      audioSelected = true;
+      await player.setAudioTrack(audio.first);
+    }
+    if (!mounted || g != generation) return;
+    if (keep.external case final track?) {
+      subSelected = true;
+      await externalSubtitle(track, g, ++subtitleRequest, manual: false);
+      return;
+    }
+    final subtitle = keep.subtitle.id == 'no'
+        ? SubtitleTrack.no()
+        : tracks.subtitle.where((t) => t.id == keep.subtitle.id).firstOrNull;
+    if (subtitle != null) {
+      subSelected = true;
+      subtitleRequest++;
+      await player.setSubtitleTrack(subtitle);
+    }
+  }
+
+  bool profileStopped = false;
+  late final Future<void> Function() profileStop;
+  late final Future<void> Function(String, Json) commandHandler;
+  late final Json Function() statusHandler;
+  Timer? discordMeter;
+  int savedResume = 0;
+  var viewing = EpisodeViewing();
+  String? viewingKey;
+  bool scrubbing = false;
+  PlaybackSource? source;
+  RequestScope scope = RequestScope();
+  final subscriptions = <StreamSubscription<dynamic>>[];
+  final surface = FocusNode(debugLabel: 'Playback surface');
+  final playFocus = FocusNode(debugLabel: 'Play pause');
+  final skipFocus = FocusNode(debugLabel: 'Skip segment');
+  Timer? hideTimer, loadingTimer;
+  final stall = PlaybackStallWatchdog();
+  bool playRequested = false;
+  int copy = 0, generation = 0;
+  bool overlay = true,
+      fullscreen = false,
+      busy = true,
+      panelOpen = false,
+      skipRequested = false,
+      finished = false,
+      subSelected = false,
+      audioSelected = false;
+  String status = 'Finding an episode', error = '';
+  final failedSources = <String>{};
+  bool retrying = false, reopenedCopy = false, streamDropped = false;
+
+  /// Shown instead of the search and loading steps while a dropped stream
+  /// comes back.
+  static const reconnecting = 'Reconnecting';
+  List<int> episodes = [];
+  List<int> availableQualities = [];
+  late final skips = PlayerSkips(widget.services);
+  List<SkipSpan> get spans => skips.spans;
+  SkipSpan? get active => skips.active;
+
+  /// The kind of span the viewer is marking, or null.
+  String? marking;
+  SkipSpan? markingExisting;
+  Duration duration = Duration.zero;
+
+  /// Where the seek bar is. Kept apart from the page state so a position
+  /// event redraws the controls, not the whole player.
+  final positionValue = ValueNotifier(Duration.zero);
+  Duration get position => positionValue.value;
+  set position(Duration value) => positionValue.value = value;
+  Duration playbackPosition = Duration.zero;
+
+  /// The resume point the current open was asked for. A copy that fails
+  /// before it plays keeps it, so the next copy starts there too.
+  Duration? requestedResume;
+
+  /// Where the viewer last seeked to, till playback passes it.
+  Duration? seekRequest;
+
+  /// Player track ids of subtitle files this copy loaded.
+  final fileSubtitleIds = <String>{};
+
+  /// Where a reopen continues: the played position, else the point the
+  /// failed open was going to resume from. Null lets [open] work it out.
+  Duration? get resumePoint =>
+      playbackPosition > Duration.zero ? playbackPosition : requestedResume;
+
+  /// The device the episode plays on instead of this screen.
+  late final cast = PlayerCast(
+    widget.services.core,
+    awake: (text) => widget.services.awake.busy('cast', text),
+  );
+  CastDevice? get castDevice => cast.device;
+  CastStatus? get castStatus => cast.status;
+
+  /// The external subtitle track last picked, which a cast takes along.
+  Json? externalTrack;
+  int subtitleRequest = 0;
+  int? selectingTracks;
+  bool skipEpisodeSubtitles = false;
+  ({String provider, int copy})? unsubtitledCopy;
+  bool get casting => cast.active;
+  bool get isPlaying => casting ? !cast.paused : player.state.playing;
+  bool get canNext => isTitle
+      ? upNext != null || request!.next != null
+      : episodes.isNotEmpty
+      ? episodes.any((e) => e > episode)
+      : anime.airedEpisodes > episode;
+
+  /// Whether an episode comes before this one: a series episode's request
+  /// knows, an anime episode is any after the first.
+  bool get canPrevious =>
+      isTitle ? request!.previous?.call() != null : episode > 1;
+  @override
+  void initState() {
+    super.initState();
+    FullBleed.enter();
+    WidgetsBinding.instance.addObserver(this);
+    request = widget.request;
+    anime = widget.anime ?? Anime(id: 0, title: request!.title);
+    if (isTitle) status = 'Finding a copy';
+    episode = widget.episode;
+    if (!isTitle) widget.services.tracking.remember(anime);
+    watchProgress = PlayerProgress(widget.services);
+    profileStop = stopForProfileSwitch;
+    widget.services.stopPlayback = profileStop;
+    commandHandler = control;
+    widget.services.playerCommand = commandHandler;
+    statusHandler = remoteStatus;
+    widget.services.playerStatus = statusHandler;
+    player = Player(
+      configuration: const PlayerConfiguration(
+        libass: true,
+        libassAndroidFont: 'assets/fonts/NotoSansJP-Regular.otf',
+        libassAndroidFontName: 'Noto Sans JP',
+      ),
+    );
+    video = VideoController(
+      player,
+      configuration: VideoControllerConfiguration(
+        hwdec: Host.android
+            ? videoDecoder(widget.services.store, tv: widget.isTV)
+            : 'mediacodec',
+        enableHardwareAcceleration: true,
+      ),
+    );
+    discordMeter = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!profileStopped && !busy && duration > Duration.zero && isTitle) {
+        showPresence();
+        // Films and series count towards Otakase watch time on Discord and
+        // show in Who's watching too, by name: they have no AniList id.
+        final r = request!;
+        widget.services.discord.observe(
+          Anime(
+            id: 0,
+            title: [r.title, r.subtitle].where((s) => s.isNotEmpty).join(' · '),
+          ),
+          0,
+          (casting ? position : player.state.position).inMilliseconds / 1000,
+        );
+      } else if (!profileStopped && !busy && duration > Duration.zero) {
+        unawaited(widget.services.party.playing(anime, episode));
+        widget.services.discord.observe(
+          anime,
+          episode,
+          (casting ? position : player.state.position).inMilliseconds / 1000,
+        );
+        unawaited(
+          widget.services.presence.episode(
+            anime,
+            episode,
+            paused: !isPlaying,
+            position:
+                (casting ? position : player.state.position).inMilliseconds /
+                1000,
+            duration: duration.inMilliseconds / 1000,
+            joinUrl: widget.services.party.watchWithMe
+                ? widget.services.party.joinUrl ?? ''
+                : '',
+          ),
+        );
+      }
+    });
+    subscriptions.addAll([
+      player.stream.position.listen((p) {
+        if (!casting) tick(p);
+      }),
+      player.stream.duration.listen((d) {
+        if (!mounted || d <= Duration.zero || casting) return;
+        final changed = duration == Duration.zero;
+        setState(() => duration = d);
+        if (changed && !busy) unawaited(loadSkips(generation));
+      }),
+      player.stream.completed.listen((done) {
+        if (done && !casting) playbackEnded();
+      }),
+      player.stream.error.listen((message) {
+        if (!casting &&
+            player.state.duration == Duration.zero &&
+            !message.toLowerCase().contains('sub')) {
+          unawaited(recoverPlayback(message, reopen: false));
+        }
+      }),
+      player.stream.tracks.listen((_) {
+        if (!busy) unawaited(preferredTracks(generation));
+      }),
+      player.stream.playing.listen((playing) {
+        if (mounted) {
+          if (!quiet) showControls();
+          watchForStall();
+          if (isTitle && !busy && !casting && started) {
+            scrobble(playing ? 'start' : 'pause');
+            showPresence();
+          }
+          if (!playing && !busy && !casting) {
+            unawaited(save().then((_) => watchProgress.flush()));
+          }
+        }
+      }),
+    ]);
+    // The spot is kept every few seconds in memory; the history is written
+    // and the app hears of it on pause, on leaving and at the end.
+    watchProgress.every(
+      const Duration(seconds: 5),
+      () => unawaited(save(quiet: true)),
+    );
+    unawaited(
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+    );
+    if (!widget.isTV) {
+      unawaited(
+        SystemChrome.setPreferredOrientations([
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ]),
+      );
+    }
+    if (widget.castTo case final CastDevice to) cast.begin(to);
+    unawaited(
+      open(
+        resumeFrom: widget.startAt > 0
+            ? Duration(seconds: widget.startAt)
+            : null,
+      ),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        isTitle &&
+        started &&
+        !busy &&
+        !casting &&
+        player.state.playing) {
+      scrobble('start');
+    }
+    if (state != AppLifecycleState.resumed) {
+      final leaving =
+          !casting &&
+          (state == AppLifecycleState.hidden ||
+              state == AppLifecycleState.paused);
+      unawaited(save(leaving: leaving).then((_) => watchProgress.flush()));
+      // A cast plays on with this screen off. A computer window that only
+      // lost focus (inactive) or was minimised keeps playing, as films do;
+      // a phone or TV leaving the app pauses.
+      if (!casting && !isDesktop && leaving) unawaited(pausePlayback());
+      // A computer keeps playing, but another device should still be able
+      // to pick a title up from here.
+      if (isTitle && leaving && isDesktop && !casting) scrobble('pause');
+    }
+  }
+
+  /// The Discord status for a film or series episode.
+  void showPresence() {
+    final r = request;
+    if (r == null || busy || duration <= Duration.zero) return;
+    unawaited(
+      widget.services.presence.movie(
+        r.title,
+        r.subtitle,
+        paused: !isPlaying,
+        position:
+            (casting ? position : player.state.position).inMilliseconds / 1000,
+        duration: duration.inMilliseconds / 1000,
+      ),
+    );
+  }
+
+  double get percent => duration.inMilliseconds <= 0
+      ? 0
+      : playbackPosition.inMilliseconds * 100 / duration.inMilliseconds;
+
+  /// Tells Trakt a title started, paused or stopped.
+  void scrobble(String action) =>
+      watchProgress.scrobble(request, action, playbackPosition, percent);
+
+  /// Tells Trakt the title is done, once.
+  void sendStop() => watchProgress.sendStop(request);
+
+  /// Starts [next] from its own beginning: nothing of the last title's
+  /// watch state carries over.
+  void startTitle(PlayRequest next) {
+    request = next;
+    anime = Anime(id: 0, title: next.title);
+    media = null;
+    watchProgress.reset();
+    started = false;
+    upcoming.reset();
+    savedResume = 0;
+    failedSources.clear();
+  }
+
+  /// Whether [m] is a file on this device. The core serves it to a cast
+  /// device from here.
+  static bool local(PlayableMedia m) => !m.url.startsWith('http');
+
+  /// Whether a download is playing, so its subtitle files can be cast too.
+  bool get castsFile => media != null && local(media!);
+
+  /// Whether the copy's own audio is already in the first subtitle language,
+  /// such as a Lithuanian dub, so no subtitles are wanted.
+  bool get dubbedTitle {
+    final m = media;
+    if (m == null || m.audioLanguage.isEmpty) return false;
+    final first = widget.services.store
+        .text('SubsLanguage')
+        .toLowerCase()
+        .split(',')
+        .map((v) => v.trim())
+        .where((v) => v.isNotEmpty)
+        .firstOrNull;
+    if (first == null) return false;
+    return m.audioLanguage
+        .split(',')
+        .any((code) => languageMatches(code.trim(), '', first));
+  }
+
+  bool? subsLifted;
+
+  /// Moves subtitles above the desktop control bar while it shows, like the
+  /// CLI mpv skin does.
+  void liftSubtitles(bool up) {
+    if (!isDesktop || subsLifted == up) return;
+    subsLifted = up;
+    final base = widget.services.store.integer('SubtitlePosition');
+    unawaited(
+      property('sub-pos', (up ? math.max(0, base - 16) : base).toString()),
+    );
+  }
+
+  Future<void> property(String name, String value) async {
+    await player.mpvSet(name, value);
+  }
+
+  Future<void> configure() async {
+    final s = widget.services.store;
+    if (softwareDecoding) await property('hwdec', 'no');
+    await property('sub-visibility', 'yes');
+    await property('sub-font', s.text('SubtitleFont'));
+    await property('sub-font-size', s.integer('SubtitleSize').toString());
+    await property('sub-color', s.text('SubtitleColour'));
+    await property('sub-back-color', s.text('SubtitleBackground'));
+    await property('sub-border-size', s.integer('SubtitleOutline').toString());
+    await property('sub-pos', s.integer('SubtitlePosition').toString());
+    subsLifted = null;
+    await property('af', audioFilter(s));
+    // Keep what was already watched to a bounded amount: a long film on a
+    // computer otherwise grew the player's memory for its whole length.
+    if (isDesktop) await property('demuxer-max-back-bytes', '20MiB');
+    final tls = await tlsOptions(
+      // A desktop player keeps its system's own certificate checks.
+      bundled: Host.android
+          ? () async =>
+                (await widget.services.core.request({
+                      'operation': 'root_certificates',
+                    }))['pem']
+                    as String? ??
+                ''
+          : null,
+      trustInDart: Host.android,
+    );
+    for (final e in tls.entries) {
+      await property(e.key, e.value);
+    }
+    // Soft tracks keep their ASS styling. Never rasterize or convert them.
+    await property(
+      'sub-ass-override',
+      s.text('SubStyle') == 'soft' ? 'no' : 'yes',
+    );
+  }
+
+  Future<void> configureQuality(
+    ResolvedStream stream,
+    Map<String, String> headers,
+  ) async {
+    final quality = widget.services.store.text('Quality');
+    if (quality == 'best' || quality == 'worst') {
+      await property('hls-bitrate', quality == 'best' ? 'max' : 'min');
+    }
+    final height = int.tryParse(quality.replaceAll('p', ''));
+    if (height != null) await property('hls-bitrate', 'max');
+    availableQualities = [];
+    if (!(stream.hls || stream.url.contains('.m3u8'))) return;
+    final choices = await fetchHlsVariants(
+      widget.services.catalog.client,
+      stream.url,
+      headers,
+    );
+    availableQualities = hlsHeights(choices);
+    // Without a readable master the default quality stays.
+    if (choices.isNotEmpty && height != null) {
+      await property('hls-bitrate', hlsBitrate(quality, choices));
+    }
+  }
+
+  /// Shows [text] under the loading seal. While a dropped stream is being
+  /// brought back the screen keeps saying so instead of listing each step.
+  void showStatus(String text) {
+    if (!mounted) return;
+    setState(() => status = streamDropped ? reconnecting : text);
+  }
+
+  /// Shows how much of a torrent copy has arrived while the player waits for
+  /// its first frames.
+  void watchLoading(int g) {
+    loadingTimer?.cancel();
+    showStatus('Loading');
+    loadingTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
+      if (!mounted || g != generation || !busy) {
+        timer.cancel();
+        return;
+      }
+      final p = await widget.services.core.torrentProgress();
+      if (p == null || !mounted || g != generation || !busy) return;
+      final mb = p.completed ~/ (1 << 20);
+      showStatus(mb > 0 ? 'Loading · $mb MB' : 'Loading');
+    });
+  }
+
+  /// Watches the start of playback. Each step has its own time limit, but
+  /// a player that never answers (seen on Android TV) would leave the
+  /// loading screen up for good, so the whole start has one too.
+  Timer? startTimer;
+
+  /// Copies dropped in a row because they did not start in time.
+  int startTimeouts = 0;
+
+  /// Time to find a copy, counted again each time the search moves on.
+  Duration get searchLimit => isTitle
+      // One film source may take 45 s to match and 95 s to resolve.
+      ? const Duration(minutes: 2, seconds: 30)
+      : widget.services.store.flag('TorrentSources')
+      // A torrent search waits on other viewers for up to three minutes.
+      ? const Duration(minutes: 3, seconds: 30)
+      : const Duration(seconds: 90);
+
+  /// Time for a found copy to open, load its tracks and be ready to play.
+  static const copyLimit = Duration(seconds: 60);
+
+  /// Time for clearing up the last copy before a new one is looked for. A
+  /// player or core that stopped answering must not hold up the search.
+  static const stepLimit = Duration(seconds: 5);
+
+  /// Set once a copy failed to start: hardware decoding is off for the rest
+  /// of this player.
+  bool softwareDecoding = false;
+
+  Future<void> bounded(Future<void> step) =>
+      step.timeout(stepLimit, onTimeout: () {}).catchError((Object _) {});
+
+  void watchStart(int g, Duration limit, {required bool searching}) {
+    startTimer?.cancel();
+    startTimer = Timer(limit, () => unawaited(startTimedOut(g, searching)));
+  }
+
+  Future<void> startTimedOut(int g, bool searching) async {
+    if (!mounted || g != generation || !busy || casting) return;
+    // Leave the stuck attempt behind. Nothing below waits on the player,
+    // which may be the part that stopped answering.
+    generation++;
+    scope.cancel();
+    loadingTimer?.cancel();
+    stall.cancel();
+    // Cut the copy's feed too: a decoder left running on it kept a TV at
+    // full CPU and held up the next show.
+    unawaited(widget.services.core.stopPlayback().catchError((Object _) {}));
+    unawaited(player.stop().catchError((Object _) {}));
+    startTimeouts++;
+    // A hardware decoder that never delivers a frame (seen on Android TV)
+    // is the likely hold-up, so this player decodes in software from now
+    // on.
+    if (!searching && Host.android && !softwareDecoding) {
+      softwareDecoding = true;
+      unawaited(
+        property('hwdec', 'no').timeout(stepLimit).catchError((Object _) {}),
+      );
+    }
+    // A copy that opened but never started: the next copy may play. A
+    // search that hung would most likely hang again, so it stops there.
+    if (!searching && startTimeouts < 2) {
+      showStatus('Trying another copy');
+      await tryAnotherCopy(automatic: true, resumeFrom: resumePoint);
+      return;
+    }
+    startTimeouts = 0;
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      overlay = true;
+      error = isTitle
+          ? 'This title took too long to start. Try another copy.'
+          : 'This episode took too long to start. Try another copy.';
+    });
+  }
+
+  Future<void> open({
+    int? mirror,
+    Duration? resumeFrom,
+    bool reopening = false,
+    String? onlyProvider,
+  }) async {
+    marking = null;
+    if (profileStopped) return;
+    final g = ++generation;
+    final keep = keepTracks;
+    keepTracks = null;
+    scope.cancel();
+    scope = RequestScope();
+    final requestScope = scope;
+    unsubtitledCopy = null;
+    stall.cancel();
+    playRequested = false;
+    playedFromSource = false;
+    reopenedCopy = reopening;
+    upcoming.hide();
+    requestedResume = resumeFrom != null && resumeFrom > Duration.zero
+        ? resumeFrom
+        : null;
+    playbackPosition = Duration.zero;
+    seekRequest = null;
+    viewing = EpisodeViewing();
+    viewingKey = null;
+    setState(() {
+      busy = true;
+      error = '';
+      skips.reset();
+      finished = false;
+      // A reconnect while the controls were hidden keeps them hidden: they
+      // come back only when the viewer reaches for them.
+      quietUntil = streamDropped && !overlay ? DateTime(9999) : null;
+      overlay = quietUntil == null;
+      duration = Duration.zero;
+      position = Duration.zero;
+      if (streamDropped) {
+        status = reconnecting;
+      } else if (isTitle && (mirror == null || source == null)) {
+        status = 'Finding a copy';
+      }
+    });
+    watchStart(g, searchLimit, searching: true);
+    subSelected = false;
+    subtitleRequest++;
+    audioSelected = false;
+    if (!isTitle &&
+        widget.services.auth.accounts.length > 1 &&
+        (anime.id <= 0 || anime.malId <= 0)) {
+      try {
+        anime = await widget.services.catalog
+            .detail(anime, adult: widget.services.store.adultAllowed)
+            .timeout(const Duration(seconds: 4));
+        widget.services.tracking.remember(anime);
+      } catch (_) {
+        widget.services.tracking.lastError = 'Unable to link this title to both trackers. Retry from Show details.';
+      }
+    }
+    if (resumeFrom != null) {
+      savedResume = resumeFrom.inSeconds;
+    } else if (isTitle) {
+      // Known once the copy reports its length.
+      savedResume = 0;
+    } else {
+      final historyBeforeOpen = widget.services.store.entry(anime);
+      savedResume = math.max(
+        savedResume,
+        historyBeforeOpen?.resumeFor(episode) ?? 0,
+      );
+      final synced = await widget.services.tracking.resume(anime);
+      savedResume = math.max(savedResume, synced.forEpisode(episode));
+      if ((historyBeforeOpen?.watched.contains(episode) ?? false) ||
+          episode <= widget.services.tracking.progress(anime)) {
+        savedResume = 0;
+      }
+    }
+    if (!mounted || g != generation) return;
+    try {
+      await bounded(player.stop());
+      await bounded(clearSubtitleFiles());
+      if (!mounted || g != generation) return;
+      if (isTitle && (mirror == null || source == null)) {
+        await bounded(widget.services.core.stopPlayback());
+        final picked = pendingMedia;
+        pendingMedia = null;
+        final found =
+            picked ??
+            await request!.open(failedSources, requestScope, (s) {
+              if (g != generation) return;
+              watchStart(g, searchLimit, searching: true);
+              showStatus(s);
+            });
+        if (!mounted || g != generation) return;
+        // A copy that already failed must not open again: the player would
+        // go back to finding a copy for good.
+        if (found.copy.isNotEmpty && failedSources.contains(found.copy)) {
+          throw const CoreFailure('no_stream', noOtherTitleCopy);
+        }
+        media = found;
+        source = mediaSource(found);
+        if (casting && local(found)) {
+          // A download plays on this screen only.
+          await stopCast(resumeHere: false);
+          if (!mounted || g != generation) return;
+        }
+      } else if (mirror == null || onlyProvider != null) {
+        await bounded(widget.services.core.stopPlayback());
+        final picked = onlyProvider == null ? pendingSource : null;
+        pendingSource = null;
+        source =
+            picked ??
+            await widget.services.resolver.resolve(
+              anime,
+              episode,
+              scope: requestScope,
+              exclude: onlyProvider == null ? failedSources : const {},
+              mode: onlyProvider == null ? audioMode : 'sub',
+              onlyProvider: onlyProvider,
+              allowAudioFallback: onlyProvider == null,
+              status: (s) {
+                if (g != generation) return;
+                watchStart(g, searchLimit, searching: true);
+                showStatus(s);
+              },
+            );
+      }
+      if (!mounted || g != generation) return;
+      copy = mirror != null && mirror < source!.streams.length ? mirror : 0;
+      final stream = source!.streams[copy];
+      if (casting) {
+        if (externalTrack != null &&
+            !externalSubtitleTracks(stream)
+                .any((t) => t['url'] == externalTrack!['url'])) {
+          externalTrack = null;
+        }
+        if (isTitle && resumeFrom == null) {
+          savedResume = widget.services.store.flag('ResumePlayback')
+              ? request!.resumeAt?.call(0) ?? 0
+              : 0;
+        }
+        await castCurrent(
+          start:
+              resumeFrom != null || widget.services.store.flag('ResumePlayback')
+              ? savedResume.toDouble()
+              : 0,
+        );
+        if (!mounted || g != generation) return;
+        // A device that refused it leaves the episode on this screen.
+        if (casting) {
+          playbackPosition = Duration(seconds: savedResume);
+          startedAt = playbackPosition;
+          started = true;
+          setState(() => busy = false);
+          unawaited(loadEpisodes(g));
+          unawaited(findOtherAudio());
+          showControls();
+          return;
+        }
+      }
+      final initial = source!;
+      final initialCopy = copy;
+      final failure = await selectSubtitleCopy(
+        initial: initial,
+        initialCopy: initialCopy,
+        // A title's copy carries its own subtitle files; there is no other
+        // source to hunt through for one with working subtitles.
+        enabled: !isTitle && !skipEpisodeSubtitles && audioMode != 'dub',
+        scope: requestScope,
+        openCopy: (candidate, index) => prepareCopy(candidate, index, g),
+        nextSource: (tried) async {
+          await bounded(player.stop());
+          requestScope.check();
+          await bounded(widget.services.core.stopPlayback());
+          try {
+            return await widget.services.resolver.resolve(
+              anime,
+              episode,
+              scope: requestScope,
+              status: (_) {
+                if (g == generation) {
+                  watchStart(g, searchLimit, searching: true);
+                  showStatus('Finding a copy with subtitles');
+                }
+              },
+              exclude: {...failedSources, ...tried, ...torrentSources},
+              mode: 'sub',
+              allowAudioFallback: false,
+            );
+          } on CoreFailure catch (e) {
+            if (e.code == 'no_stream') return null;
+            rethrow;
+          }
+        },
+      );
+      if (!mounted || g != generation) return;
+      if (failure != null) {
+        unsubtitledCopy = (provider: initial.provider, copy: initialCopy);
+        setState(() {
+          busy = false;
+          error =
+              'Subtitles could not be loaded from ${failure.host}. '
+              'No other copy had working subtitles.';
+        });
+        return;
+      }
+      if (keep != null && mirror != null && mirror == initialCopy) {
+        await restoreTracks(keep, g);
+        if (!mounted || g != generation) return;
+      }
+      // The copy may list its tracks only after the first pick ran (the
+      // track listener waits while loading): pick the audio again now.
+      if (!audioSelected) {
+        await preferredTracks(g);
+        if (!mounted || g != generation) return;
+      }
+      if (isTitle) {
+        final length = player.state.duration.inSeconds;
+        final resume =
+            resumeFrom?.inSeconds ??
+            (widget.services.store.flag('ResumePlayback')
+                ? request!.resumeAt?.call(length) ?? 0
+                : 0);
+        // Near the end the title starts over rather than ending at once.
+        savedResume = resume > 0 && resume < length - 30 ? resume : 0;
+      }
+      if (savedResume > 0 &&
+          (resumeFrom != null ||
+              isTitle ||
+              widget.services.store.flag('ResumePlayback'))) {
+        await player.seek(Duration(seconds: savedResume));
+        playbackPosition = Duration(seconds: savedResume);
+      }
+      startedAt = Duration(seconds: savedResume);
+      if (!mounted || g != generation) return;
+      startTimer?.cancel();
+      startTimeouts = 0;
+      setState(() => busy = false);
+      await resumePlayback();
+      if (!mounted || g != generation) return;
+      if (isTitle) {
+        started = true;
+        scrobble('start');
+      }
+      unawaited(loadEpisodes(g));
+      unawaited(loadSkips(g));
+      unawaited(findOtherAudio());
+      if (!quiet) showControls();
+    } on CoreFailure catch (e) {
+      if (e.code == 'cancelled') return;
+      if (mounted && g == generation) {
+        setState(() {
+          busy = false;
+          error = isTitle ? e.message : 'This episode could not be opened.';
+        });
+      }
+    } catch (_) {
+      if (mounted && g == generation) {
+        setState(() {
+          busy = false;
+          error = isTitle
+              ? 'This title could not be opened.'
+              : 'This episode could not be opened.';
+        });
+      }
+    }
+  }
+
+  Future<SubtitleCopyCheck> prepareCopy(
+    PlaybackSource candidate,
+    int index,
+    int g,
+  ) async {
+    final requestScope = scope;
+    await bounded(player.stop());
+    requestScope.check();
+    await bounded(clearSubtitleFiles());
+    requestScope.check();
+    source = candidate;
+    copy = index;
+    externalTrack = null;
+    fileSubtitleIds.clear();
+    subSelected = false;
+    audioSelected = false;
+    subtitleRequest++;
+    setState(() {
+      duration = Duration.zero;
+      position = Duration.zero;
+    });
+    final stream = candidate.streams[index];
+    if (stream.torrent) {
+      // A torrent shows how much has arrived instead.
+      startTimer?.cancel();
+      watchLoading(g);
+    } else {
+      watchStart(g, copyLimit, searching: false);
+      showStatus('Loading');
+    }
+    final headers = Map<String, String>.of(stream.headers);
+    if (stream.referrer.isNotEmpty) headers['Referer'] = stream.referrer;
+    await configure();
+    await configureQuality(stream, headers);
+    requestScope.check();
+    final url = stream.url.startsWith('http')
+        ? stream.url
+        : Uri.file(stream.url.replaceFirst('file://', '')).toString();
+    await player.open(Media(url, httpHeaders: headers), play: false);
+    requestScope.check();
+    if (player.state.duration == Duration.zero) {
+      try {
+        await player.stream.duration
+            .firstWhere((d) => d > Duration.zero)
+            .timeout(Duration(seconds: isTitle ? 25 : 20));
+      } on TimeoutException {
+        // Live streams may never report a duration.
+      }
+    }
+    requestScope.check();
+    if (skipEpisodeSubtitles) {
+      subSelected = true;
+      await player.setSubtitleTrack(SubtitleTrack.no());
+    }
+    final failure = await preferredTracks(g);
+    return (selected: subSelected, failure: failure);
+  }
+
+  Future<void> loadEpisodes(int g) async {
+    if (isTitle) return;
+    final result = await widget.services.resolver.episodes(source!, scope);
+    if (mounted && g == generation) setState(() => episodes = result);
+  }
+
+  /// Opening, ending and recap times: from the source and the skip time
+  /// services for anime, from the request (TheIntroDB) for films and series
+  /// episodes.
+  Future<void> loadSkips(int g) async {
+    final from = source;
+    if (from == null) return;
+    final title = isTitle;
+    final found = title
+        ? await skips.forTitle(request!, duration.inMilliseconds / 1000, scope)
+        : await skips.forEpisode(
+            from,
+            anime,
+            episode,
+            scope,
+            length: () => duration.inMilliseconds / 1000,
+            stillWanted: () => mounted && g == generation,
+          );
+    if (found == null || !mounted || g != generation) return;
+    if (title != isTitle) return;
+    setState(() => skips.spans = found);
+  }
+
+  Future<SubtitleFailure?> preferredTracks(int g) async {
+    if (!mounted || g != generation || selectingTracks == g) return null;
+    selectingTracks = g;
+    try {
+      return await pickPreferredTracks(g, subtitleRequest);
+    } finally {
+      if (selectingTracks == g) selectingTracks = null;
+    }
+  }
+
+  Future<SubtitleFailure?> pickPreferredTracks(int g, int request) async {
+    final s = widget.services.store;
+    if (!audioSelected) {
+      for (final language in [
+        // The language that played before a reconnect, then one picked
+        // from another copy, then the audio the source names (a
+        // Lithuanian dub).
+        ?reconnectAudio,
+        ?wantedAudio,
+        ...?media?.audioLanguage
+            .split(',')
+            .map((v) => v.trim())
+            .where((v) => v.isNotEmpty && isTitle),
+        ...s.text('AudioLanguages').split(','),
+      ]) {
+        final matches = player.state.tracks.audio.where(
+          (t) =>
+              t.id != 'auto' &&
+              t.id != 'no' &&
+              languageMatches(t.language, t.title, language.trim()),
+        );
+        if (matches.isNotEmpty) {
+          audioSelected = true;
+          await player.setAudioTrack(matches.first);
+          break;
+        }
+      }
+    }
+    if (subSelected ||
+        source == null ||
+        !mounted ||
+        g != generation ||
+        request != subtitleRequest ||
+        casting) {
+      return null;
+    }
+    if (isTitle && dubbedTitle) {
+      subSelected = true;
+      await player.setSubtitleTrack(SubtitleTrack.no());
+      return null;
+    }
+    final stream = source!.streams[copy];
+    SubtitleFailure? failure;
+    final attempted = <Object?>{};
+    void recordFailure(SubtitleFailure problem) {
+      if (problem.host != null) failure ??= problem;
+    }
+
+    final preferences = s
+        .text('SubsLanguage')
+        .toLowerCase()
+        .split(',')
+        .map((v) => v.trim())
+        .where((v) => v.isNotEmpty);
+    for (final preferred in preferences) {
+      if (preferred == 'none' || preferred == 'off') {
+        subSelected = true;
+        await player.setSubtitleTrack(SubtitleTrack.no());
+        return null;
+      }
+      final candidates = <({SubtitleTrack? embedded, Json? external})>[
+        for (final track in player.state.tracks.subtitle)
+          if (track.id != 'auto' &&
+              track.id != 'no' &&
+              languageMatches(track.language, track.title, preferred))
+            (embedded: track, external: null),
+        for (final track in externalSubtitleTracks(stream))
+          if (languageMatches(
+            track['language'] as String?,
+            track['label'] as String?,
+            preferred,
+          ))
+            (embedded: null, external: track),
+      ];
+      for (final candidate in dialogueSubtitleOrder(
+        candidates,
+        language: (t) =>
+            t.embedded?.language ?? t.external?['language'] as String?,
+        label: (t) => t.embedded?.title ?? t.external?['label'] as String?,
+      )) {
+        if (candidate.embedded case final track?) {
+          subSelected = true;
+          await player.setSubtitleTrack(track);
+          return null;
+        }
+        final track = candidate.external!;
+        if (!attempted.add(track['url'])) continue;
+        if (await externalSubtitle(
+          track,
+          g,
+          request,
+          manual: false,
+          onFailure: recordFailure,
+        )) {
+          subSelected = true;
+          return null;
+        }
+        if (!mounted || g != generation || request != subtitleRequest) {
+          return null;
+        }
+      }
+    }
+    // Some providers only return a single, unlabelled sidecar.
+    final legacy = externalSubtitleTracks(stream)
+        .where((t) => t['url'] == stream.subtitle && t['language'] == null)
+        .firstOrNull;
+    if (legacy != null &&
+        attempted.add(legacy['url']) &&
+        await externalSubtitle(
+          legacy,
+          g,
+          request,
+          manual: false,
+          onFailure: recordFailure,
+        )) {
+      subSelected = true;
+      return null;
+    }
+    return failure;
+  }
+
+  final subtitleDirectories = <Directory>{};
+
+  Future<void> clearSubtitleFiles() async {
+    final directories = subtitleDirectories.toList();
+    subtitleDirectories.clear();
+    await Future.wait(directories.map(deleteSubtitleDirectory));
+  }
+
+  Future<bool> externalSubtitle(
+    Json track,
+    int g,
+    int request, {
+    bool manual = true,
+    void Function(SubtitleFailure)? onFailure,
+  }) async {
+    if (casting) {
+      externalTrack = track;
+      if (manual) unawaited(castCurrent(start: position.inSeconds.toDouble()));
+      return true;
+    }
+    Directory? temporary;
+    bool current() => mounted && g == generation && request == subtitleRequest;
+    try {
+      final link = track['url'] as String? ?? '';
+      final subtitle = link.startsWith('http') || !isTitle
+          ? await downloadSubtitle(
+              widget.services.catalog.client,
+              source!.streams[copy],
+              link,
+              nativeCore: Host.android ? widget.services.core : null,
+              scope: scope,
+              timeout:
+                  !manual &&
+                      busy &&
+                      audioMode == 'sub' &&
+                      source?.mode == 'sub' &&
+                      !isTitle
+                  ? const Duration(seconds: 6)
+                  : Duration(seconds: Host.android ? 23 : 15),
+            )
+          : await localSubtitle(link);
+      if (!current()) return false;
+      final title = track['label'] as String? ?? 'Subtitles';
+      final language = track['language'] as String?;
+      if (Host.android && player.isMpv) {
+        final File file;
+        try {
+          final cache = await getTemporaryDirectory();
+          temporary = await cache.createTemp('otakase-subtitle-');
+          file = File('${temporary.path}/track.${subtitle.extension}');
+          await file.writeAsBytes(subtitle.bytes, flush: true);
+        } on Exception {
+          throw const SubtitleFailure('The subtitle file could not be saved.');
+        }
+        if (!current()) return false;
+        await player.setSubtitleTrack(
+          SubtitleTrack.uri(file.path, title: title, language: language),
+        );
+        final active =
+            await player.mpvGet('current-tracks/sub/external-filename') ?? '';
+        if (!isActiveSubtitleFile(file, active)) {
+          throw const SubtitleFailure(
+            'The player could not open this subtitle file.',
+          );
+        }
+        if (!current()) return false;
+        subtitleDirectories.add(temporary);
+        temporary = null;
+      } else {
+        await player.setSubtitleTrack(
+          SubtitleTrack.data(
+            utf8.decode(subtitle.bytes, allowMalformed: true),
+            title: title,
+            language: language,
+          ),
+        );
+      }
+      if (!current()) return false;
+      final sid = await player.mpvGet('sid');
+      if (sid != null && sid != 'no') fileSubtitleIds.add(sid);
+      if (!current()) return false;
+      externalTrack = track;
+      return true;
+    } catch (e) {
+      if (e is SubtitleFailure && current()) onFailure?.call(e);
+      if (manual && mounted && current()) {
+        final message = e is SubtitleFailure
+            ? e.message
+            : 'The player could not open this subtitle file.';
+        ScaffoldMessenger.of(context)
+            .showSnackBar(placeNote(context, SnackBar(content: Text(message))));
+      }
+      return false;
+    } finally {
+      if (temporary != null) await deleteSubtitleDirectory(temporary);
+    }
+  }
+
+  /// A subtitle file kept next to a download.
+  Future<({List<int> bytes, String extension})> localSubtitle(
+    String link,
+  ) async {
+    final path = link.replaceFirst('file://', '');
+    final List<int> bytes;
+    try {
+      bytes = await File(path).readAsBytes();
+    } on Exception {
+      throw const SubtitleFailure('The subtitle file could not be read.');
+    }
+    try {
+      final extension = subtitleExtension(bytes, Uri.file(path));
+      return (
+        bytes: extension == 'vtt' ? repairWebVtt(bytes) : bytes,
+        extension: extension,
+      );
+    } on FormatException {
+      throw const SubtitleFailure('The subtitle file is not readable.');
+    }
+  }
+
+  void tick(Duration p) {
+    if (profileStopped) return;
+    if (!mounted ||
+        busy ||
+        (p == Duration.zero && player.state.completed && !casting)) {
+      return;
+    }
+    // A dropping stream reports zero: keep the real spot for the reconnect.
+    if (!casting && droppedToStart(p, playbackPosition, seekRequest)) return;
+    final asked = seekRequest;
+    if (asked != null && p > asked + const Duration(seconds: 5)) {
+      seekRequest = null;
+    }
+    final currentSource = source;
+    if (currentSource != null && isTitle) {
+      final key =
+          'title:${request!.title}:${request!.subtitle}:${currentSource.provider}';
+      if (viewingKey != key) {
+        viewingKey = key;
+        viewing = EpisodeViewing();
+      }
+      viewing.start(duration, [
+        duration.inMilliseconds,
+        startedAt.inMilliseconds,
+      ]);
+    } else if (currentSource != null) {
+      final key =
+          '$episode:${currentSource.provider}:${currentSource.showId}:${currentSource.mode}:$copy';
+      if (viewingKey != key) {
+        viewingKey = key;
+        viewing = EpisodeViewing();
+      }
+      if (viewing.checkpoint == null) {
+        // A spot resumed from another device or another copy has no
+        // checkpoint here; it was reached by watching all the same.
+        viewing.start(
+          duration,
+          widget.services.store.entry(anime)?.viewing[key],
+          from: startedAt,
+        );
+      }
+    }
+    viewing.sample(
+      p,
+      playing: casting ? castStatus?.state == 'playing' : player.state.playing,
+      rate: casting ? 1 : player.state.rate,
+    );
+    if (p != playbackPosition) {
+      playbackPosition = p;
+      watchForStall();
+    }
+    if (!playedFromSource &&
+        !casting &&
+        p > startedAt + const Duration(seconds: 3)) {
+      playedFromSource = true;
+      noteSourceHealth('Working');
+    }
+    if (isTitle) {
+      skipCue(p);
+      titleWatched(p);
+      return;
+    }
+    if (p > Duration.zero && source != null) {
+      widget.services.discord.observe(anime, episode, p.inMilliseconds / 1000);
+      unawaited(
+        widget.services.discord.reportProvider(
+          source!.provider,
+          true,
+          'playback',
+          '',
+        ),
+      );
+      unawaited(widget.services.store.rememberSource(anime, source!.provider));
+    }
+    skipCue(p);
+  }
+
+  /// Playback is at [p]: skips the span it entered when automatic skipping
+  /// is on, else offers the skip button. Anime, films and series episodes
+  /// alike.
+  void skipCue(Duration p) {
+    final skip = skips.at(p.inMilliseconds / 1000);
+    if (!scrubbing) position = p;
+    if (skip.changed) setState(() {});
+    if (lastOne && p > const Duration(seconds: 5)) unawaited(ending());
+    // The credits of the last one play under the stats, never skipped.
+    if (creditsMoment(p)) return;
+    switch (skip.cue) {
+      case SkipCue.skip:
+        unawaited(skipSpan(active!));
+      case SkipCue.offer when !panelOpen && !scrubbing:
+        setState(() => overlay = true);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && active != null) skipFocus.requestFocus();
+        });
+      default:
+    }
+  }
+
+  /// Marks a film or series episode watched once the viewer followed it to
+  /// the percentage in the settings, within ten minutes of the end. One
+  /// skipped to the end is not watched.
+  void titleWatched(Duration p) {
+    final total = duration.inSeconds;
+    if (watchProgress.markedWatched ||
+        !copyLengthOk ||
+        total <= 0 ||
+        p.inSeconds * 100 <
+            total * widget.services.store.integer('PercentageToMarkComplete') ||
+        total - p.inSeconds >= 600 ||
+        !viewing.watchedUpTo(p)) {
+      return;
+    }
+    watchProgress.markedWatched = true;
+    unawaited(save(completed: true));
+    sendStop();
+  }
+
+  /// Whether this copy is about as long as the title usually runs; a short
+  /// placeholder clip played to its end is no watched episode.
+  /// Episode lengths vary more than film lengths, so for anime only a copy
+  /// under a third of the usual length counts as cut short; for a film,
+  /// under half.
+  bool get copyLengthOk => copyLengthPlausible(
+    duration,
+    isTitle ? request!.length : anime.duration * 60 * 2 ~/ 3,
+  );
+
+  void playbackEnded() {
+    if (!mounted || profileStopped || busy || finished) return;
+    if (!copyLengthOk ||
+        !reachedEpisodeEnd(playbackPosition, duration) &&
+            !viewing.endingSkip(playbackPosition, duration, spans)) {
+      if (casting) {
+        unawaited(save());
+        scrobble('pause');
+        setState(() {
+          error = isTitle
+              ? 'The cast stopped before the end.'
+              : 'The cast stopped before the end of the episode.';
+          overlay = true;
+        });
+      } else if (!copyLengthOk) {
+        // A placeholder clip: the next copy starts the episode afresh.
+        playbackPosition = Duration.zero;
+        savedResume = 0;
+        unawaited(recoverPlayback('This copy is far shorter than the episode'));
+      } else {
+        unawaited(recoverPlayback('Stream ended early'));
+      }
+      return;
+    }
+    finished = true;
+    playRequested = false;
+    stall.cancel();
+    final watched =
+        watchProgress.markedWatched ||
+        viewing.ended(playbackPosition, duration, spans);
+    if (isTitle) {
+      unawaited(titleEnded(watched));
+      return;
+    }
+    unawaited(save(completed: watched));
+    if (watched && lastOne) {
+      unawaited(showEnding());
+    } else if (watched) {
+      offerNext();
+    }
+  }
+
+  /// A film or series episode reached its end: one followed to the end is
+  /// watched and the next episode is offered; one skipped to the end keeps
+  /// its spot and the player closes.
+  Future<void> titleEnded(bool watched) async {
+    if (!watched) {
+      if (mounted) unawaited(Navigator.maybePop(context));
+      return;
+    }
+    if (!watchProgress.markedWatched) {
+      watchProgress.markedWatched = true;
+      await save(completed: true);
+    }
+    sendStop();
+    final next = request!.next?.call();
+    if (!mounted) return;
+    if (next == null) {
+      unawaited(showEnding());
+      return;
+    }
+    upcoming.title = next;
+    offerNext();
+  }
+
+  void watchForStall() {
+    stall.cancel();
+    if (!mounted ||
+        busy ||
+        casting ||
+        !playRequested ||
+        finished ||
+        error.isNotEmpty) {
+      return;
+    }
+    stall.arm(() {
+      if (!scrubbing) {
+        unawaited(recoverPlayback('Playback stopped making progress'));
+      } else {
+        watchForStall();
+      }
+    });
+  }
+
+  Future<void> recoverPlayback(String reason, {bool reopen = true}) async {
+    if (!mounted ||
+        profileStopped ||
+        casting ||
+        busy ||
+        retrying ||
+        finished ||
+        error.isNotEmpty ||
+        source == null) {
+      return;
+    }
+    retrying = true;
+    final playing = player.state.track.audio;
+    reconnectAudio = realTrackId(playing.id)
+        ? audioLanguageKey(playing.language, playing.title)
+        : null;
+    // A copy that never started is still being found, not reconnected.
+    streamDropped =
+        duration > Duration.zero || playbackPosition > Duration.zero;
+    final g = generation;
+    // A copy that failed before it played keeps the spot it was opened at.
+    final resume = resumePoint ?? Duration(seconds: savedResume);
+    try {
+      await save();
+      if (!mounted || g != generation) return;
+      if (reopen && !reopenedCopy) {
+        rememberTracks();
+        await open(mirror: copy, resumeFrom: resume, reopening: true);
+        if (!mounted || generation != g + 1 || error.isEmpty) return;
+      }
+      if (!isTitle) {
+        unawaited(
+          widget.services.discord.reportProvider(
+            source!.provider,
+            false,
+            'playback',
+            reason,
+          ),
+        );
+      }
+      await tryAnotherCopy(automatic: true, resumeFrom: resume);
+    } finally {
+      retrying = false;
+      streamDropped = false;
+      reconnectAudio = null;
+      // The reopened copy settles (stop, play) just after: stay hidden.
+      if (quietUntil != null) {
+        quietUntil = DateTime.now().add(const Duration(seconds: 3));
+      }
+      if (mounted) {
+        if (player.state.completed &&
+            !finished &&
+            g != generation &&
+            error.isEmpty) {
+          playbackEnded();
+        } else {
+          watchForStall();
+        }
+      }
+    }
+  }
+
+  /// Saves where playback is. A quiet save keeps the spot in memory only;
+  /// any other save writes the history and tells the app.
+  Future<void> save({
+    bool completed = false,
+    bool leaving = false,
+    bool quiet = false,
+  }) async {
+    if (profileStopped) return;
+    await saveSpot(completed: completed, leaving: leaving, quiet: quiet);
+    if (!quiet && !isTitle) await watchProgress.flushHistory();
+  }
+
+  Future<void> saveSpot({
+    required bool completed,
+    required bool leaving,
+    required bool quiet,
+  }) async {
+    if (busy || duration <= Duration.zero) return;
+    final at = playbackPosition;
+    if (isTitle) {
+      return watchProgress.saveTitle(
+        request!,
+        at,
+        duration,
+        completed: completed,
+      );
+    }
+    await watchProgress.saveEpisode(
+      EpisodeSpot(
+        anime: anime,
+        episode: episode,
+        at: at,
+        length: duration,
+        inCredits:
+            leaving &&
+            !retrying &&
+            error.isEmpty &&
+            copyLengthOk &&
+            viewing.leftWatched(
+              at,
+              duration,
+              spans,
+              percent: widget.services.store.integer(
+                'PercentageToMarkComplete',
+              ),
+            ),
+        viewingKey: viewingKey,
+        viewingCheckpoint: viewing.checkpoint,
+      ),
+      completed: completed,
+      quiet: quiet,
+    );
+  }
+
+  /// Till when a reconnect keeps the controls from showing by themselves.
+  DateTime? quietUntil;
+
+  bool get quiet {
+    final until = quietUntil;
+    return until != null && DateTime.now().isBefore(until);
+  }
+
+  void showControls() {
+    hideTimer?.cancel();
+    if (!mounted || endStage != null) return;
+    setState(() => overlay = true);
+    hideTimer = Timer(const Duration(seconds: 5), () {
+      if (mounted &&
+          !panelOpen &&
+          !scrubbing &&
+          active == null &&
+          countdownSeconds == 0 &&
+          marking == null &&
+          !casting &&
+          player.state.playing) {
+        setState(() => overlay = false);
+        surface.requestFocus();
+      }
+    });
+  }
+
+  /// Adds up quick repeated skips for [skipBy].
+  final skipTally = SkipTally();
+
+  /// A skip the viewer made (keys, remote, buttons, double tap): seeks and
+  /// shows the running total, so three quick +10s read "+30 s".
+  Future<void> skipBy(int seconds) async {
+    if (seconds == 0) return;
+    showControls();
+    final target = skipTally.add(seconds, position, duration);
+    flash.show(skipTally.label);
+    await seekTo(target);
+  }
+
+  Future<void> seek(int seconds) async {
+    showControls();
+    await seekTo(
+      Duration(
+        milliseconds: (position.inMilliseconds + seconds * 1000).clamp(
+          0,
+          math.max(0, duration.inMilliseconds),
+        ),
+      ),
+    );
+  }
+
+  Future<void> playPause() => isPlaying ? pausePlayback() : resumePlayback();
+
+  Future<void> pausePlayback() async {
+    if (!casting) {
+      playRequested = false;
+      stall.cancel();
+      return player.pause();
+    }
+    await castControl('pause');
+  }
+
+  Future<void> resumePlayback() async {
+    if (!casting) {
+      playRequested = true;
+      watchForStall();
+      return player.play();
+    }
+    await castControl('play');
+  }
+
+  Future<void> skipSpan(SkipSpan span) {
+    final key = statsKey;
+    if (key != null) {
+      final from = math.max(span.start, playbackPosition.inMilliseconds / 1000);
+      unawaited(
+        WatchStats.of(widget.services.store)
+            .skipped(key, (span.end - from).round()),
+      );
+    }
+    return seekTo(
+      Duration(milliseconds: (span.end * 1000).round()),
+      span: span,
+    );
+  }
+
+  /// Where this show's or film's watch stats are kept; null for a file.
+  String? get statsKey {
+    if (!isTitle) return anime.key;
+    final item = request!.item;
+    return item == null ? null : titleStatsKey(item.kind, item.trakt);
+  }
+
+  /// Moves playback here or on the cast device.
+  Future<void> seekTo(Duration target, {SkipSpan? span}) async {
+    seekRequest = target;
+    viewing.seek(playbackPosition, target, span: span);
+    if (!casting) {
+      await player.seek(target);
+      watchForStall();
+      return;
+    }
+    setState(() => position = target);
+    await castControl('seek', target.inMilliseconds / 1000);
+  }
+
+  Future<void> castControl(String action, [double value = 0]) async {
+    try {
+      await cast.control(action, value);
+      await pollCast();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          placeNote(
+            context,
+            const SnackBar(content: Text('The cast device did not answer.')),
+          ),
+        );
+      }
+    }
+  }
+
+  /// Picks a device and moves the episode there, or offers to stop.
+  Future<void> castMenu() async {
+    // A download is cast from this device; another Otakase streams the
+    // same episode or film instead, when the download knows which it is.
+    panelOpen = true;
+    showControls();
+    final target = await pickPlayTarget(
+      context,
+      widget.services,
+      here: false,
+      // Titles a TV cannot find stay on cast.
+      otakase: !widget.isTV && (!isTitle || request!.remote != null),
+      caster: cast.client,
+    );
+    panelOpen = false;
+    if (target == null || !mounted) return;
+    switch (target) {
+      case PlayOnCast(:final device):
+        await startCast(device);
+      case PlayOnTV(:final tv):
+        await handOff(tv);
+      case PlayHere():
+        showControls();
+    }
+  }
+
+  /// Moves this episode to an Otakase TV at the same spot, then turns this
+  /// screen into its remote.
+  Future<void> handOff(TVDevice tv) async {
+    final at = position.inSeconds;
+    flash.show('Sending to ${tv.name}…');
+    try {
+      final link = widget.services.controlTV(tv);
+      await link.ready();
+      await link.send(
+        'start',
+        args: isTitle
+            ? {...request!.remote!, 'position': at}
+            : {
+                'anilist_id': anime.id,
+                'episode': episode,
+                'position': at,
+                'mode': source?.mode ?? audioMode,
+              },
+      );
+    } catch (e) {
+      if (mounted) flash.show(e is StateError ? e.message : '$e');
+      return;
+    }
+    if (!mounted) return;
+    await save();
+    await player.pause();
+    if (casting) await stopCast(resumeHere: false);
+    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    unawaited(
+      navigator.push(
+        OtakaseRoute<void>(
+          builder: (_) => RemoteNowPlaying(
+            services: widget.services,
+            starting: isTitle
+                ? [
+                    request!.title,
+                    request!.subtitle,
+                  ].where((s) => s.isNotEmpty).join(' · ')
+                : anime.airedEpisodes == 1
+                ? anime.title
+                : '${anime.title} · Episode $episode',
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> startCast(CastDevice device) async {
+    final at = position.inSeconds.toDouble();
+    await save();
+    cast.begin(device);
+    playRequested = false;
+    stall.cancel();
+    await player.pause();
+    if (!mounted) return;
+    setState(() => overlay = true);
+    if (source == null || busy) return; // open() casts once it resolves.
+    await castCurrent(start: at);
+  }
+
+  /// Keep an explicit external choice, otherwise prefer dialogue for casting.
+  String castSubtitle(ResolvedStream stream) => castSubtitleFor(
+    stream,
+    isTitle: isTitle,
+    mode: source?.mode ?? audioMode,
+    languages: widget.services.store.text('SubsLanguage'),
+    externalTrack: externalTrack,
+    skipEpisodeSubtitles: skipEpisodeSubtitles,
+    castsFile: castsFile,
+    subSelected: subSelected,
+    dubbedTitle: dubbedTitle,
+  );
+
+  /// Sends the current copy of the episode to the cast device.
+  Future<void> castCurrent({double start = 0}) async {
+    if (!casting || source == null) return;
+    final stream = source!.streams[copy];
+    try {
+      await cast.send(
+        stream: stream,
+        title: isTitle
+            ? [
+                request!.title,
+                request!.subtitle,
+              ].where((s) => s.isNotEmpty).join(' · ')
+            : '${anime.title} · Episode $episode',
+        subtitle: castSubtitle(stream),
+        start: start,
+        duration: duration.inMilliseconds / 1000,
+        poll: () => unawaited(pollCast()),
+      );
+    } on CoreFailure catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(placeNote(context, SnackBar(content: Text(e.message))));
+      cast.drop();
+      setState(() {});
+    }
+  }
+
+  Future<void> pollCast() async {
+    if (!casting || !mounted) return;
+    try {
+      final s = await cast.read();
+      if (s == null || !mounted || !casting) return;
+      if (!s.active) {
+        // Stopped from the browser page.
+        await stopCast(remote: true);
+        return;
+      }
+      final hadDuration = duration > Duration.zero;
+      setState(() {
+        if (s.duration > 0) {
+          duration = Duration(milliseconds: (s.duration * 1000).round());
+        }
+      });
+      if (!hadDuration && duration > Duration.zero) {
+        unawaited(loadSkips(generation));
+      }
+      if (busy) return;
+      if (s.state == 'playing' || s.state == 'paused') {
+        tick(Duration(milliseconds: (s.position * 1000).round()));
+        final playing = s.state == 'playing';
+        if (isTitle && playing != cast.playing && started) {
+          scrobble(playing ? 'start' : 'pause');
+          showPresence();
+        }
+        cast.playing = playing;
+      }
+      if (cast.endedNow(s)) {
+        final at = Duration(milliseconds: (s.position * 1000).round());
+        if (at > Duration.zero) playbackPosition = at;
+        playbackEnded();
+      }
+    } catch (_) {
+      // A missed poll is retried in a second.
+    }
+  }
+
+  /// Opens this computer's firewall and starts the cast again where it was.
+  Future<void> allowCast() async {
+    final opened = await cast.allow();
+    if (!mounted || !casting) return;
+    if (!opened) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        placeNote(
+          context,
+          const SnackBar(content: Text('The firewall was not opened.')),
+        ),
+      );
+      return;
+    }
+    await castCurrent(start: position.inMilliseconds / 1000);
+  }
+
+  /// Ends the cast. Unless the screen is being left, the episode carries on
+  /// here from where the device was.
+  Future<void> stopCast({bool resumeHere = true, bool remote = false}) async {
+    await cast.stop(remote: remote);
+    if (!resumeHere || !mounted) return;
+    await save();
+    savedResume = position.inSeconds;
+    setState(() {});
+    if (source != null) {
+      await open(mirror: copy, resumeFrom: isTitle ? position : null);
+    }
+  }
+
+  Future<void> control(String action, Json args) async {
+    if (!mounted || profileStopped) return;
+    switch (action) {
+      case 'pause':
+        await pausePlayback();
+      case 'play':
+        await resumePlayback();
+      case 'toggle':
+        await playPause();
+      case 'skip':
+        await seek(85);
+      case 'seek':
+        await skipBy(number(args['seconds']).clamp(-86400, 86400).toInt());
+      case 'seek_to':
+        // A watch party follows the host: an absolute position.
+        final to = (args['position'] as num?)?.toDouble() ?? 0;
+        await seekTo(
+          Duration(
+            milliseconds: (to * 1000).round().clamp(
+              0,
+              math.max(0, duration.inMilliseconds),
+            ),
+          ),
+        );
+      case 'party_skip':
+        // What a party voted to skip: the opening or ending when it is on,
+        // else 85 s, as in the CLI.
+        final span = active;
+        if (span != null) {
+          await skipSpan(span);
+        } else {
+          await seek(85);
+        }
+      case 'volume':
+        final level = number(args['volume']).clamp(0, 100).toDouble();
+        if (casting) {
+          await castControl('volume', level / 100);
+        } else if (!await systemVolume.set(level.round())) {
+          await player.setVolume(level);
+        }
+      case 'next':
+        if (!busy) await next();
+      case 'previous':
+        if (busy) break;
+        if (isTitle) {
+          await switchTitle(request!.previous?.call());
+        } else if (episode > 1) {
+          await pickEpisode(episode - 1);
+        }
+      case 'episode':
+        if (busy) break;
+        if (isTitle) {
+          await switchTitle(request!.pick?.call(number(args['episode'])));
+        } else {
+          await pickEpisode(number(args['episode']));
+        }
+      case 'subtitle':
+        final id = '${args['id']}';
+        for (final track in player.state.tracks.subtitle) {
+          if (track.id != id) continue;
+          subSelected = true;
+          subtitleRequest++;
+          externalTrack = null;
+          await player.setSubtitleTrack(track);
+        }
+      case 'audio':
+        final id = '${args['id']}';
+        if (id.startsWith('copy:')) {
+          final other = otherAudio
+              .where((o) => 'copy:${o.language}' == id)
+              .firstOrNull;
+          if (other != null) await switchAudio(other);
+          break;
+        }
+        for (final track in player.state.tracks.audio) {
+          if (track.id != id) continue;
+          audioSelected = true;
+          await player.setAudioTrack(track);
+        }
+      case 'quality':
+        final value = '${args['value']}';
+        if (!busy && qualityChoices.contains(value)) await applyQuality(value);
+      case 'stop':
+        await save();
+        if (!busy) scrobble('pause');
+        await watchProgress.flush();
+        if (casting) await stopCast(resumeHere: false);
+        await player.stop();
+        if (mounted) Navigator.pop(context);
+    }
+    if (mounted) showControls();
+  }
+
+  Json remoteStatus() => {...baseStatus(), ...remoteExtras()};
+
+  Json baseStatus() => isTitle
+      ? {
+          'has_player': true,
+          'kind': 'movie',
+          'anilist_id': 0,
+          'loaded': !busy && duration > Duration.zero,
+          'position_ms':
+              (casting ? position : player.state.position).inMilliseconds,
+          'title': [
+            request!.title,
+            request!.subtitle,
+          ].where((s) => s.isNotEmpty).join(' · '),
+          'adult': false,
+          'episode': request!.number,
+          'episodes': request!.pick == null ? 0 : request!.count,
+          'position': position.inSeconds,
+          'duration': duration.inSeconds,
+          'playing': isPlaying,
+          'volume': remoteVolume(),
+        }
+      : animeStatus();
+
+  /// The level a phone remote shows: the cast device's, else this
+  /// device's own media volume on Android, else the player's.
+  int remoteVolume() => casting
+      ? ((castStatus?.volume ?? 1) * 100).round()
+      : systemVolume.current() ?? player.state.volume.round();
+
+  Json animeStatus() => {
+    'has_player': true,
+    'anilist_id': anime.id,
+    'loaded': !busy && duration > Duration.zero,
+    'position_ms': (casting ? position : player.state.position).inMilliseconds,
+    'title': anime.title,
+    'adult': anime.isAdult,
+    'episode': episode,
+    'episodes': anime.airedEpisodes,
+    'position': position.inSeconds,
+    'duration': duration.inSeconds,
+    'playing': isPlaying,
+    'volume': remoteVolume(),
+  };
+
+  /// Leaves this film or series episode for [target], keeping the spot of
+  /// the one left. Nothing happens without a target.
+  Future<void> switchTitle(PlayRequest? target) async {
+    if (target == null || !isTitle) return;
+    upcoming.stop();
+    await save(leaving: true);
+    if (!busy) scrobble('pause');
+    if (!mounted || profileStopped) return;
+    setState(upcoming.hide);
+    startTitle(target);
+    await open();
+  }
+
+  Future<void> pickEpisode(int target) async {
+    if (isTitle) return;
+    if (target < 1 || anime.airedEpisodes > 0 && target > anime.airedEpisodes) {
+      return;
+    }
+    await save(leaving: true);
+    await watchProgress.flush();
+    if (!mounted || profileStopped) return;
+    savedResume = 0;
+    upcoming.cancelled = false;
+    episode = target;
+    skipEpisodeSubtitles = false;
+    failedSources.clear();
+    await open();
+  }
+
+  Future<void> next({bool automatic = false}) async {
+    if (!canNext) return;
+    upcoming.stop();
+    if (isTitle) {
+      await switchTitle(upNext ?? request!.next?.call());
+      return;
+    }
+    await save(leaving: true);
+    var target = episodes.where((e) => e > episode).firstOrNull ?? episode + 1;
+    if (automatic && finished && widget.services.store.flag('SkipFiller')) {
+      // A bounded lookup avoids runaway requests when metadata is incomplete.
+      for (var i = 0; i < 12 && target <= anime.airedEpisodes; i++) {
+        if (!await widget.services.catalog.isFiller(anime.malId, target)) {
+          break;
+        }
+        await widget.services.store.markWatched(anime, target, true);
+        target++;
+      }
+      if (anime.airedEpisodes > 0 && target > anime.airedEpisodes) {
+        return;
+      }
+    }
+    if (!mounted) return;
+    await watchProgress.flush();
+    savedResume = 0;
+    upcoming.cancelled = false;
+    episode = target;
+    skipEpisodeSubtitles = false;
+    failedSources.clear();
+    await open();
+  }
+
+  void offerNext() {
+    if (!canNext) return;
+    final offered = upcoming.offer(
+      prompt: widget.services.store.flag('NextEpisodePrompt'),
+      done: () {
+        if (!mounted) return;
+        setState(() {});
+        unawaited(next(automatic: true));
+      },
+    );
+    if (offered) setState(() => overlay = true);
+  }
+
+  /// Looks for audio other copies have, quietly, once the episode or title
+  /// plays: other sources' languages for a film or series episode, the dub
+  /// (or sub) for an anime episode. Reopening the same copy (a quality
+  /// change) keeps what was found.
+  Future<void> findOtherAudio() async {
+    final String key;
+    if (isTitle) {
+      final playing = media?.language ?? '';
+      if (request!.otherLanguages == null || playing.isEmpty) {
+        otherAudioScope.cancel();
+        otherAudioKey = '';
+        otherAudio = const [];
+        return;
+      }
+      key = 'title:${identityHashCode(request)}:$playing';
+    } else {
+      final from = source;
+      if (from == null) return;
+      key = 'anime:${anime.key}:$episode:${from.mode}';
+    }
+    if (key == otherAudioKey) return;
+    otherAudioScope.cancel();
+    final lookup = otherAudioScope = RequestScope();
+    otherAudioKey = key;
+    if (mounted) setState(() => otherAudio = const []);
+    // The copy gets the connection to itself while it starts.
+    await Future<void>.delayed(otherAudioDelay);
+    if (!mounted || otherAudioKey != key) return;
+    try {
+      final List<OtherAudio> found;
+      if (isTitle) {
+        final playing = media!.language;
+        found = [
+          for (final language in await request!.otherLanguages!(
+            playing,
+            lookup,
+          ))
+            OtherAudio(language: language),
+        ];
+      } else {
+        final other = source!.mode == 'dub' ? 'sub' : 'dub';
+        final copy = await widget.services.resolver.resolve(
+          anime,
+          episode,
+          scope: lookup,
+          status: (_) {},
+          mode: other,
+          allowAudioFallback: false,
+          exclude: {...failedSources, ...torrentSources},
+        );
+        found = [
+          if (copy.mode == other)
+            OtherAudio(
+              language: animeAudioLanguage(other),
+              mode: other,
+              provider: copy.provider,
+            ),
+        ];
+      }
+      if (!mounted || otherAudioKey != key) return;
+      setState(() => otherAudio = found);
+    } catch (_) {
+      // Nothing else carries it, or the lookup was dropped: no choice shows.
+    }
+  }
+
+  /// How long a copy plays before other copies are looked for.
+  static const otherAudioDelay = Duration(seconds: 4);
+
+  /// Plays [other]'s copy from where this one is. The copy is found while
+  /// this one keeps playing; when none plays, this one stays.
+  Future<void> switchAudio(OtherAudio other) async {
+    if (busy || switchingAudio) return;
+    switchingAudio = true;
+    final g = generation, requestScope = scope;
+    final name = languageTitle(other.language);
+    void tell(String text) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(placeNote(context, SnackBar(content: Text(text))));
+    }
+
+    tell('Switching to $name');
+    try {
+      if (isTitle) {
+        final found = await request!.openLanguage!(
+          other.language,
+          requestScope,
+        );
+        if (!mounted || g != generation) return;
+        pendingMedia = found;
+      } else {
+        final found = await widget.services.resolver.resolve(
+          anime,
+          episode,
+          scope: requestScope,
+          status: (_) {},
+          mode: other.mode,
+          firstProvider: other.provider,
+          allowAudioFallback: false,
+          exclude: {...failedSources, ...torrentSources},
+        );
+        if (!mounted || g != generation) return;
+        pendingSource = found;
+        audioMode = other.mode;
+      }
+      wantedAudio = other.language;
+      await save();
+      if (!mounted || g != generation) {
+        pendingMedia = null;
+        pendingSource = null;
+        return;
+      }
+      await open(resumeFrom: resumePoint);
+    } catch (e) {
+      if (e is CoreFailure && e.code == 'cancelled') return;
+      if (mounted && g == generation) {
+        tell('No $name copy played. This one keeps playing.');
+      }
+    } finally {
+      switchingAudio = false;
+    }
+  }
+
+  Future<void> trackPanel() async {
+    panelOpen = true;
+    showControls();
+    final chosen = player.state.track;
+    final fileSubtitleOn = chosen.subtitle.uri || chosen.subtitle.data;
+    // A loaded subtitle file is also listed as a player track; its own row
+    // stands for it.
+    final subtitleRows = [
+      for (final track in player.state.tracks.subtitle)
+        if (!fileSubtitleIds.contains(track.id)) track,
+    ];
+    final files = source == null
+        ? <Json>[]
+        : externalSubtitleTracks(source!.streams[copy]);
+    final labels = distinctLabels([
+      for (final track in subtitleRows) subtitleLabel(track),
+      for (final track in files)
+        trackLabel(
+          '',
+          track['label'] as String?,
+          track['language'] as String?,
+          kind: 'Subtitles',
+        ),
+    ]);
+    // Turning the sound off is the mute key's job.
+    final audioRows = [
+      for (final track in player.state.tracks.audio)
+        if (track.id != 'no') track,
+    ];
+    final audioLabels = distinctLabels(audioRows.map(audioLabel).toList());
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Subtitles & audio'),
+        content: SizedBox(
+          width: 560,
+          height: 360,
+          child: ListView(
+            children: [
+              const Text('Subtitles', style: TextStyle(color: accentText)),
+              for (final (i, track) in subtitleRows.indexed)
+                ChoiceRow(
+                  autofocus: i == 0,
+                  selected: !fileSubtitleOn && track.id == chosen.subtitle.id,
+                  title: Text(labels[i]),
+                  onTap: () {
+                    subSelected = true;
+                    subtitleRequest++;
+                    externalTrack = null;
+                    Navigator.pop(dialog);
+                    unawaited(player.setSubtitleTrack(track));
+                  },
+                ),
+              for (final (i, track) in files.indexed)
+                ChoiceRow(
+                  selected:
+                      fileSubtitleOn && externalTrack?['url'] == track['url'],
+                  title: Text(labels[subtitleRows.length + i]),
+                  onTap: () {
+                    subSelected = true;
+                    Navigator.pop(dialog);
+                    unawaited(
+                      externalSubtitle(track, generation, ++subtitleRequest),
+                    );
+                  },
+                ),
+              const Divider(),
+              const Text('Audio', style: TextStyle(color: accentText)),
+              for (final (i, track) in audioRows.indexed)
+                ChoiceRow(
+                  selected: track.id == chosen.audio.id,
+                  title: Text(audioLabels[i]),
+                  onTap: () {
+                    audioSelected = true;
+                    Navigator.pop(dialog);
+                    unawaited(player.setAudioTrack(track));
+                  },
+                ),
+              for (final other in offeredAudio(
+                otherAudio,
+                player.state.tracks.audio,
+              ))
+                ChoiceRow(
+                  key: ValueKey('other-audio-${other.language}'),
+                  title: Text(other.label),
+                  onTap: () {
+                    Navigator.pop(dialog);
+                    unawaited(switchAudio(other));
+                  },
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Back'),
+          ),
+        ],
+      ),
+    );
+    panelOpen = false;
+    if (mounted) {
+      playFocus.requestFocus();
+      showControls();
+    }
+  }
+
+  /// The skip times panel: where each span came from, votes, marking.
+  Future<void> skipPanel() async {
+    panelOpen = true;
+    showControls();
+    final choice = await showSkipTimesPanel(
+      context,
+      spans: spans,
+      skipTimes: widget.services.skipTimes,
+      canSubmit: anime.malId > 0 && duration > Duration.zero,
+      isTV: widget.isTV,
+    );
+    panelOpen = false;
+    if (!mounted) return;
+    switch (choice) {
+      case MarkSpan(:final type):
+        setState(() {
+          markerKey = GlobalKey();
+          marking = type;
+          markingExisting = spans.where((s) => s.type == type).firstOrNull;
+        });
+      case WatchSpan(:final span):
+        await seekTo(
+          Duration(milliseconds: (math.max(0, span.start - 2) * 1000).round()),
+        );
+        // Watching a span on purpose: don't skip it.
+        skips.keep(span);
+      case null:
+        playFocus.requestFocus();
+    }
+    showControls();
+  }
+
+  Future<String?> sendSpan(double start, double end) async {
+    final type = marking;
+    if (type == null) return 'Nothing is being marked.';
+    final failure = await skips.submit(
+      anime,
+      episode,
+      type,
+      start,
+      end,
+      duration.inMilliseconds / 1000,
+    );
+    if (failure == null && mounted) setState(() {});
+    return failure;
+  }
+
+  void closeMarker() {
+    setState(() {
+      marking = null;
+      markingExisting = null;
+    });
+    playFocus.requestFocus();
+    showControls();
+  }
+
+  Widget markerCard() => SkipMarkerCard(
+    key: markerKey,
+    type: marking!,
+    existing: markingExisting,
+    position: () => position.inMilliseconds / 1000,
+    duration: duration.inMilliseconds / 1000,
+    seekTo: (seconds) async {
+      skips.keepAll();
+      await seekTo(Duration(milliseconds: (seconds * 1000).round()));
+      if (!isPlaying) await resumePlayback();
+    },
+    send: sendSpan,
+    onClose: closeMarker,
+    isTV: widget.isTV,
+  );
+
+  /// Shown when every copy of a film or series episode failed to play.
+  static const noOtherTitleCopy =
+      'No copy of this title would play. Try again later.';
+
+  /// Records in Diagnostics what this device's player did with the source
+  /// of the current copy: a copy being found does not mean it plays here.
+  void noteSourceHealth(String status) {
+    final String key;
+    if (isTitle) {
+      final name = (media?.copy ?? '').split(':').first;
+      // A download has no source.
+      if (name.isEmpty) return;
+      key = 'movie:$name';
+      if (status == 'Working') request?.onPlaying?.call(name);
+    } else {
+      final provider = source?.provider ?? '';
+      if (provider.isEmpty) return;
+      key = provider;
+    }
+    widget.services.store.health(key, status);
+  }
+
+  Future<void> tryAnotherCopy({
+    bool automatic = false,
+    Duration? resumeFrom,
+  }) async {
+    final g = generation;
+    if (!automatic) startTimeouts = 0;
+    resumeFrom ??= resumePoint ?? Duration.zero;
+    await save();
+    if (!mounted || g != generation) return;
+    if (source != null && copy + 1 < source!.streams.length) {
+      await open(
+        mirror: copy + 1,
+        resumeFrom: resumeFrom > Duration.zero ? resumeFrom : null,
+      );
+      return;
+    }
+    if (isTitle) {
+      final name = media?.copy ?? '';
+      if (name.isEmpty) {
+        // A download has no other copy.
+        if (mounted && g == generation) {
+          setState(() {
+            busy = false;
+            error = 'This file could not be played.';
+            overlay = true;
+          });
+        }
+        return;
+      }
+      if (automatic && !playedFromSource) {
+        noteSourceHealth('Unavailable (video would not load)');
+      }
+      if (!failedSources.add(name)) {
+        // The same copy came back: every other copy has been tried.
+        if (mounted && g == generation) {
+          setState(() {
+            busy = false;
+            error = noOtherTitleCopy;
+            overlay = true;
+          });
+        }
+        return;
+      }
+      source = null;
+      if (mounted && g == generation) {
+        await open(resumeFrom: resumeFrom > Duration.zero ? resumeFrom : null);
+      }
+      return;
+    }
+    if (automatic && !playedFromSource) noteSourceHealth('Unavailable');
+    if (source != null) failedSources.add(source!.provider);
+    if (failedSources.length >=
+        (await widget.services.resolver.sourcesFor(anime)).length) {
+      if (automatic) {
+        if (mounted && g == generation) {
+          setState(() {
+            busy = false;
+            error = 'This episode could not be played.';
+            overlay = true;
+          });
+        }
+        return;
+      }
+      failedSources.clear();
+    }
+    if (mounted && g == generation) {
+      // Zero would wipe the episode's saved resume point.
+      await open(resumeFrom: resumeFrom > Duration.zero ? resumeFrom : null);
+    }
+  }
+
+  Future<void> qualityPanel() async {
+    const another = 'Try another copy';
+    final values = [
+      ...qualityChoices,
+      // A download has no other copy.
+      if (!isTitle || (media?.copy ?? '').isNotEmpty) another,
+    ];
+    panelOpen = true;
+    final chosen = await chooseQuality(
+      (labels, selected) =>
+          chooseValue(context, 'Quality', labels, selected: selected),
+      values,
+      widget.services.store.text('Quality'),
+    );
+    panelOpen = false;
+    if (chosen == another && mounted) {
+      await tryAnotherCopy(resumeFrom: resumePoint);
+    } else if (chosen != null && mounted) {
+      await applyQuality(chosen);
+    } else if (mounted) {
+      showControls();
+    }
+  }
+
+  List<String> get qualityChoices => [
+    'best',
+    ...availableQualities.map((h) => '$h'),
+    if (availableQualities.length > 1) 'worst',
+  ];
+
+  Future<void> applyQuality(String chosen) async {
+    await save();
+    await widget.services.store.set('Quality', chosen);
+    rememberTracks();
+    await open(mirror: copy, resumeFrom: resumePoint);
+  }
+
+  String subtitleLabel(SubtitleTrack track) =>
+      trackLabel(track.id, track.title, track.language, kind: 'Subtitles');
+
+  String audioLabel(AudioTrack track) => trackLabel(
+    track.id,
+    track.title,
+    track.language,
+    kind: 'Audio',
+    fallback: loneAudioLanguage,
+  );
+
+  /// The language of a copy's only audio track when the file does not name
+  /// it: what the copy was found as (an anime dub is English).
+  String? get loneAudioLanguage {
+    final real = player.state.tracks.audio.where(
+      (t) => t.id != 'auto' && t.id != 'no',
+    );
+    if (real.length != 1) return null;
+    if (isTitle) {
+      final named = (media?.audioLanguage ?? '').split(',').first.trim();
+      return named.isEmpty ? null : named;
+    }
+    return animeAudioLanguage(source?.mode ?? audioMode);
+  }
+
+  /// What a phone remote shows beyond the basics: art, skip marks, the
+  /// skip button and the track and quality choices.
+  Json remoteExtras() {
+    final tracks = player.state.tracks, chosen = player.state.track;
+    return {
+      'cover': isTitle
+          ? request!.cover
+          : anime.coverLarge.isNotEmpty
+          ? anime.coverLarge
+          : anime.cover,
+      'spans': [
+        for (final s in spans) {'type': s.type, 'start': s.start, 'end': s.end},
+      ],
+      'skip': active?.label,
+      'can_next': canNext,
+      'can_previous': canPrevious,
+      'subtitles': casting
+          ? const []
+          : [
+              for (final t in tracks.subtitle)
+                {
+                  'id': t.id,
+                  'label': subtitleLabel(t),
+                  'on': t.id == chosen.subtitle.id,
+                },
+            ],
+      'audio': [
+        if (!casting)
+          for (final t in tracks.audio)
+            {'id': t.id, 'label': audioLabel(t), 'on': t.id == chosen.audio.id},
+        for (final other in offeredAudio(
+          otherAudio,
+          casting ? const [] : tracks.audio,
+        ))
+          {'id': 'copy:${other.language}', 'label': other.label, 'on': false},
+      ],
+      'qualities': casting ? const [] : qualityChoices,
+      'quality': widget.services.store.text('Quality'),
+    };
+  }
+
+  KeyEventResult remote(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    // The end screen's buttons take the keys; Back leaves the player.
+    if (endStage != null) return KeyEventResult.ignored;
+    if (isDesktop) {
+      final action = playerActionForEvent(event);
+      if (action != null && desktopKey(action, event is KeyRepeatEvent)) {
+        return KeyEventResult.handled;
+      }
+    }
+    final key = event.logicalKey;
+    // Back goes on to the system, which closes the controls or the player.
+    // Showing the controls first would make every Back only hide them again.
+    if (key == LogicalKeyboardKey.goBack ||
+        key == LogicalKeyboardKey.browserBack ||
+        key == LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    if ([
+      LogicalKeyboardKey.mediaPlayPause,
+      LogicalKeyboardKey.space,
+    ].contains(key)) {
+      unawaited(playPause());
+      showControls();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.mediaPlay) {
+      unawaited(resumePlayback());
+      showControls();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.mediaPause ||
+        key == LogicalKeyboardKey.mediaStop) {
+      unawaited(pausePlayback());
+      showControls();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.mediaTrackNext) {
+      unawaited(next());
+      return KeyEventResult.handled;
+    }
+    if (!isTitle &&
+        widget.services.party.active &&
+        HardwareKeyboard.instance.isAltPressed &&
+        (key == LogicalKeyboardKey.keyK || key == LogicalKeyboardKey.keyN)) {
+      widget.services.party.vote(
+        key == LogicalKeyboardKey.keyN ? 'next' : 'skip',
+      );
+      return KeyEventResult.handled;
+    }
+    if (isDesktop && key == LogicalKeyboardKey.keyF) {
+      unawaited(toggleFullscreen());
+      return KeyEventResult.handled;
+    }
+    if (isDesktop && key == LogicalKeyboardKey.keyM) {
+      toggleMute();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.mediaRewind) {
+      unawaited(skipBy(-10));
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.mediaFastForward) {
+      unawaited(skipBy(10));
+      return KeyEventResult.handled;
+    }
+    if (surface.hasPrimaryFocus) {
+      if (key == LogicalKeyboardKey.arrowLeft ||
+          key == LogicalKeyboardKey.arrowRight) {
+        unawaited(skipBy(key == LogicalKeyboardKey.arrowLeft ? -10 : 10));
+        return KeyEventResult.handled;
+      }
+      if ([LogicalKeyboardKey.select, LogicalKeyboardKey.enter].contains(key)) {
+        unawaited(playPause());
+        showControls();
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowDown ||
+          key == LogicalKeyboardKey.arrowUp) {
+        showControls();
+        playFocus.requestFocus();
+        return KeyEventResult.handled;
+      }
+    }
+    showControls();
+    return KeyEventResult.ignored;
+  }
+
+  final flash = FlashText();
+  GlobalKey<SkipMarkerCardState> markerKey = GlobalKey();
+
+  static const _repeatable = {
+    PlayerAction.seekBack,
+    PlayerAction.seekForward,
+    PlayerAction.stepBack,
+    PlayerAction.stepForward,
+    PlayerAction.volumeUp,
+    PlayerAction.volumeDown,
+    PlayerAction.volumeUpSmall,
+    PlayerAction.volumeDownSmall,
+    PlayerAction.frameBack,
+    PlayerAction.frameForward,
+    PlayerAction.slower,
+    PlayerAction.faster,
+    PlayerAction.subtitleEarlier,
+    PlayerAction.subtitleLater,
+  };
+
+  /// Runs a desktop key (the old mpv keys); false lets the key go on to
+  /// the focused button or the remote handling below.
+  bool desktopKey(PlayerAction action, bool repeat) {
+    if (repeat && !_repeatable.contains(action)) return true;
+    switch (action) {
+      case PlayerAction.fullscreen:
+        unawaited(toggleFullscreen());
+        return true;
+      case PlayerAction.leaveFullscreen:
+        if (fullscreen) {
+          unawaited(toggleFullscreen());
+          return true;
+        }
+        // Windowed, Esc leaves the player as it goes back a page
+        // everywhere else on a computer. A marker or menu open closes
+        // first, the way Back does.
+        if (marking != null) return false;
+        unawaited(Navigator.maybePop(context));
+        return true;
+      case PlayerAction.quit:
+        unawaited(control('stop', {}));
+        return true;
+      case PlayerAction.keys:
+        unawaited(keysPanel());
+        return true;
+      default:
+    }
+    if (busy || error.isNotEmpty) return false;
+    // Films and series have no skip marking, AniSkip votes or watch party:
+    // those keys do nothing for them.
+    if (isTitle &&
+        const {
+          PlayerAction.markOpening,
+          PlayerAction.markEnding,
+          PlayerAction.sendMarks,
+          PlayerAction.forgetMarks,
+          PlayerAction.upvoteSkip,
+          PlayerAction.downvoteSkip,
+          PlayerAction.partySkip,
+          PlayerAction.partyNext,
+        }.contains(action)) {
+      return false;
+    }
+    switch (action) {
+      case PlayerAction.playPause:
+        unawaited(playPause());
+        showControls();
+      case PlayerAction.seekBack || PlayerAction.seekForward:
+        unawaited(skipBy(action == PlayerAction.seekBack ? -10 : 10));
+      case PlayerAction.stepBack || PlayerAction.stepForward:
+        unawaited(skipBy(action == PlayerAction.stepBack ? -1 : 1));
+      case PlayerAction.volumeUp ||
+          PlayerAction.volumeDown ||
+          PlayerAction.volumeUpSmall ||
+          PlayerAction.volumeDownSmall:
+        final step = switch (action) {
+          PlayerAction.volumeUp => 5,
+          PlayerAction.volumeDown => -5,
+          PlayerAction.volumeUpSmall => 2,
+          _ => -2,
+        };
+        final now = casting
+            ? (castStatus?.volume ?? 1) * 100
+            : player.state.volume;
+        final level = (now + step).clamp(0, 100).round();
+        unawaited(control('volume', {'volume': level}));
+        flash.show('Volume $level%');
+      case PlayerAction.mute:
+        toggleMute();
+        flash.show(player.state.volume > 0 ? 'Muted' : 'Sound on');
+      case PlayerAction.skipSegment:
+        final span = active;
+        if (span == null) return false;
+        unawaited(skipSpan(span));
+        showControls();
+      case PlayerAction.previousEpisode:
+        if (!canPrevious) {
+          flash.show(
+            isTitle && request!.previous == null
+                ? 'Films have no episodes'
+                : 'This is the first episode',
+          );
+        } else {
+          unawaited(control('previous', {}));
+        }
+      case PlayerAction.nextEpisode:
+        if (!canNext) {
+          flash.show(isTitle ? 'Nothing plays next' : 'No next episode yet');
+        } else {
+          unawaited(control('next', {}));
+        }
+      case PlayerAction.markOpening || PlayerAction.markEnding:
+        markKey(action == PlayerAction.markOpening ? 'op' : 'ed');
+      case PlayerAction.sendMarks:
+        final card = markerKey.currentState;
+        if (marking == null || card == null) {
+          flash.show('Mark the opening (Alt+O) or ending (Alt+E) first');
+        } else {
+          unawaited(card.submit());
+        }
+      case PlayerAction.forgetMarks:
+        if (marking != null) {
+          closeMarker();
+          flash.show('Marks forgotten');
+        }
+      case PlayerAction.upvoteSkip || PlayerAction.downvoteSkip:
+        unawaited(voteKey(up: action == PlayerAction.upvoteSkip));
+      case PlayerAction.partySkip || PlayerAction.partyNext:
+        if (!widget.services.party.active) return false;
+        widget.services.party.vote(
+          action == PlayerAction.partyNext ? 'next' : 'skip',
+        );
+        flash.show(
+          action == PlayerAction.partyNext ? 'Voted next' : 'Voted skip',
+        );
+      default:
+        if (casting) {
+          flash.show('Not while casting');
+          return true;
+        }
+        unawaited(mediaKey(action));
+    }
+    return true;
+  }
+
+  /// Keys that work on the picture or sound itself (this screen only).
+  Future<void> mediaKey(PlayerAction action) async {
+    final note = switch (action) {
+      PlayerAction.nextSubtitle => await player.cycleSubtitles(),
+      PlayerAction.previousSubtitle => await player.cycleSubtitles(back: true),
+      PlayerAction.toggleSubtitles => await player.toggleSubtitles(),
+      PlayerAction.nextAudio => await player.cycleAudio(),
+      PlayerAction.subtitleEarlier => await player.shiftSubtitles(-.1),
+      PlayerAction.subtitleLater => await player.shiftSubtitles(.1),
+      PlayerAction.slower ||
+      PlayerAction.faster ||
+      PlayerAction.halfSpeed ||
+      PlayerAction.doubleSpeed ||
+      PlayerAction.normalSpeed => await player.changeSpeed(action),
+      PlayerAction.screenshot => await player.saveScreenshot(
+        isTitle ? request!.title : '${anime.title} E$episode',
+      ),
+      _ => '',
+    };
+    switch (action) {
+      case PlayerAction.nextSubtitle ||
+          PlayerAction.previousSubtitle ||
+          PlayerAction.toggleSubtitles:
+        subSelected = true;
+      case PlayerAction.nextAudio:
+        audioSelected = true;
+      case PlayerAction.frameBack || PlayerAction.frameForward:
+        await player.stepFrame(back: action == PlayerAction.frameBack);
+      case PlayerAction.previousChapter || PlayerAction.nextChapter:
+        await player.stepChapter(
+          action == PlayerAction.previousChapter ? -1 : 1,
+        );
+      default:
+    }
+    if (note.isNotEmpty && mounted) flash.show(note);
+  }
+
+  /// Alt+O / Alt+E: the first press marks where the span starts, the next
+  /// one where it ends, as in the old mpv player.
+  void markKey(String type) {
+    if (anime.malId <= 0 || duration <= Duration.zero) {
+      flash.show('Skip times cannot be sent for this show');
+      return;
+    }
+    if (marking == type) {
+      markerKey.currentState?.setEnd(position.inMilliseconds / 1000);
+      flash.show('${skipKindName(type)} ends here');
+      return;
+    }
+    setState(() {
+      markerKey = GlobalKey();
+      marking = type;
+      markingExisting = null;
+    });
+    flash.show('${skipKindName(type)} starts here');
+    showControls();
+  }
+
+  /// Alt+U / Alt+D: votes on the skip playing now, else the episode's
+  /// first AniSkip time.
+  Future<void> voteKey({required bool up}) async =>
+      flash.show(await skips.vote(up: up));
+
+  Future<void> keysPanel() async {
+    panelOpen = true;
+    await showPlayerKeys(
+      context,
+      party: !isTitle && widget.services.party.active,
+      episodes: !isTitle || request!.previous != null,
+    );
+    panelOpen = false;
+    if (mounted) showControls();
+  }
+
+  String time(Duration d) =>
+      '${d.inMinutes.toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    flash.dispose();
+    positionValue.dispose();
+    discordMeter?.cancel();
+    unawaited(widget.services.discord.stopWatching());
+    unawaited(widget.services.presence.clear());
+    generation++;
+    scope.cancel();
+    otherAudioScope.cancel();
+    hideTimer?.cancel();
+    watchProgress.cancel();
+    stall.cancel();
+    upcoming.stop();
+    endTimer?.cancel();
+    loadingTimer?.cancel();
+    startTimer?.cancel();
+    cast.dispose();
+    if (!profileStopped) {
+      final close = request?.onClose;
+      if (!busy) scrobble('pause');
+      unawaited(
+        save(leaving: true).then((_) async {
+          await watchProgress.flush();
+          await close?.call();
+        }),
+      );
+    }
+    if (identical(widget.services.stopPlayback, profileStop)) {
+      widget.services.stopPlayback = null;
+    }
+    if (identical(widget.services.playerCommand, commandHandler)) {
+      widget.services.playerCommand = null;
+    }
+    if (identical(widget.services.playerStatus, statusHandler)) {
+      widget.services.playerStatus = null;
+    }
+    for (final subscription in subscriptions) {
+      unawaited(subscription.cancel());
+    }
+    if (fullscreen) unawaited(setDesktopFullScreen(false));
+    surface.dispose();
+    playFocus.dispose();
+    skipFocus.dispose();
+    unawaited(
+      player.dispose().then((_) async {
+        await clearSubtitleFiles();
+        if (!profileStopped) await widget.services.core.stopPlayback();
+      }),
+    );
+    unawaited(
+      SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.manual,
+        overlays: [SystemUiOverlay.bottom],
+      ),
+    );
+    if (!widget.isTV) ScreenOrientation.restore();
+    FullBleed.leave();
+    super.dispose();
+  }
+
+  Future<void> stopForProfileSwitch() async {
+    if (profileStopped) return;
+    hideTimer?.cancel();
+    watchProgress.cancel();
+    stall.cancel();
+    upcoming.stop();
+    loadingTimer?.cancel();
+    discordMeter?.cancel();
+    await widget.services.discord.stopWatching();
+    if (identical(widget.services.playerCommand, commandHandler)) {
+      widget.services.playerCommand = null;
+    }
+    if (identical(widget.services.playerStatus, statusHandler)) {
+      widget.services.playerStatus = null;
+    }
+    generation++;
+    scope.cancel();
+    playRequested = false;
+    await player.pause();
+    if (casting) await stopCast(resumeHere: false);
+    await save(leaving: true);
+    if (!busy) scrobble('pause');
+    await watchProgress.flush().timeout(
+      const Duration(seconds: 5),
+      onTimeout: () {},
+    );
+    profileStopped = true;
+    await player.stop();
+    await widget.services.core.stopPlayback();
+  }
+
+  double lastVolume = 100;
+
+  void toggleMute() {
+    final volume = player.state.volume;
+    if (volume > 0) lastVolume = volume;
+    unawaited(player.setVolume(volume > 0 ? 0 : lastVolume));
+    showControls();
+  }
+
+  Future<void> toggleFullscreen() async {
+    final on = await setDesktopFullScreen(!fullscreen);
+    if (mounted) setState(() => fullscreen = on);
+    showControls();
+  }
+
+  /// The desktop controls: the CLI mpv skin look, with the skip button and
+  /// next-episode card above the bar.
+  Widget desktopControls(BuildContext context) {
+    liftSubtitles(true);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ValueListenableBuilder<Duration>(
+          valueListenable: positionValue,
+          builder: (context, position, _) => DesktopPlayerBar(
+            title: anime.title,
+            subtitle: isTitle
+                ? titleLine
+                : 'Ep $episode · ${source?.mode.toUpperCase() ?? audioMode.toUpperCase()}',
+            position: position,
+            duration: duration,
+            buffered: player.state.buffer,
+            playing: isPlaying,
+            buffering: casting
+                ? castStatus?.state == 'buffering' ||
+                      castStatus?.state == 'loading'
+                : player.state.buffering,
+            silent: player.state.volume == 0,
+            fullscreen: fullscreen,
+            trackLabel: isTitle
+                ? 'Tracks'
+                : source?.mode.toUpperCase() ?? audioMode.toUpperCase(),
+            centerLabel: isTitle ? request!.subtitle : 'Episode $episode',
+            stripes: spans,
+            playFocus: playFocus,
+            onBack: () => Navigator.pop(context),
+            onPlayPause: () {
+              unawaited(playPause());
+              showControls();
+            },
+            casting: casting,
+            onCast: () => unawaited(castMenu()),
+            onSeekBy: (seconds) => unawaited(skipBy(seconds)),
+            onSeekStart: (_) {
+              scrubbing = true;
+              hideTimer?.cancel();
+            },
+            onSeekChanged: (v) => position = Duration(milliseconds: v.round()),
+            onSeekEnd: (v) {
+              scrubbing = false;
+              unawaited(seekTo(Duration(milliseconds: v.round())));
+              showControls();
+            },
+            onNext: canNext ? () => unawaited(next()) : null,
+            onMute: toggleMute,
+            onTracks: () => unawaited(trackPanel()),
+            onQuality: () => unawaited(qualityPanel()),
+            onSkipTimes: isTitle ? null : () => unawaited(skipPanel()),
+            onFullscreen: () => unawaited(toggleFullscreen()),
+          ),
+        ),
+        Positioned(
+          right: 40,
+          bottom: 170,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (active != null) skipButton(),
+              if (countdownSeconds > 0) nextCard(context),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget skipButton() => Align(
+    alignment: Alignment.centerRight,
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: PlayerChip(
+        icon: LucideIcons.chevronsRight,
+        label: active!.type == 'op' ? 'Skip opening' : active!.label,
+        focusNode: skipFocus,
+        onPressed: () {
+          unawaited(skipSpan(active!));
+          playFocus.requestFocus();
+          showControls();
+        },
+        isTV: widget.isTV,
+      ),
+    ),
+  );
+
+  /// The title's second line: the episode and where it plays from.
+  String get titleLine => [
+    request?.subtitle ?? '',
+    media?.label ?? '',
+  ].where((s) => s.isNotEmpty).join(' · ');
+
+  /// Phones show the error buttons small, so they fit beside the picture.
+  ButtonSize get errorSize => widget.isTV ? ButtonSize.md : ButtonSize.sm;
+
+  /// Where the last double tap landed, across the screen.
+  double? doubleTapAt;
+
+  void doubleTapSeek() {
+    final width = MediaQuery.sizeOf(context).width;
+    final at = doubleTapAt;
+    if (at == null || busy || error.isNotEmpty || width <= 0) return;
+    final side = doubleTapSeconds(at, width);
+    if (side == 0) return;
+    unawaited(skipBy(side));
+  }
+
+  void cancelNext() => setState(upcoming.cancel);
+
+  /// Phones get one slim line: a mono kicker with the countdown, what plays
+  /// next, a small Play next and a close icon.
+  Widget phoneNextCard(BuildContext context) {
+    final prompt = widget.services.store.flag('NextEpisodePrompt');
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Container(
+        key: const Key('player-next'),
+        constraints: const BoxConstraints(maxWidth: 300),
+        margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        decoration: BoxDecoration(
+          color: panel.withValues(alpha: .92),
+          border: Border.all(color: line),
+          borderRadius: BorderRadius.circular(KageRadius.md),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    prompt ? 'UP NEXT' : 'UP NEXT · ${countdownSeconds}S',
+                    style: mono.copyWith(
+                      fontSize: 11,
+                      letterSpacing: 1.2,
+                      color: accentText,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    isTitle ? upNext?.subtitle ?? '' : 'Episode ${episode + 1}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: fgBright,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            AppButton(
+              label: 'Play next',
+              variant: ButtonVariant.primary,
+              size: ButtonSize.sm,
+              autofocus: isTitle,
+              onPressed: () => next(),
+            ),
+            AppButton(
+              label: 'Cancel',
+              icon: LucideIcons.x,
+              iconOnly: true,
+              variant: ButtonVariant.text,
+              size: ButtonSize.sm,
+              onPressed: cancelNext,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Redraws on its own each second of the countdown.
+  Widget nextCard(BuildContext context) => ValueListenableBuilder(
+    valueListenable: upcoming.seconds,
+    builder: (context, _, _) => nextCardBody(context),
+  );
+
+  Widget nextCardBody(BuildContext context) => !widget.isTV
+      ? phoneNextCard(context)
+      : Align(
+          alignment: Alignment.centerRight,
+          child: Container(
+            key: const Key('player-next'),
+            // Sized to what it says, up to a readable width.
+            constraints: BoxConstraints(maxWidth: widget.isTV ? 440 : 360),
+            margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            padding: EdgeInsets.all(widget.isTV ? 12 : 10),
+            decoration: BoxDecoration(
+              color: panel,
+              border: Border.all(color: line),
+              borderRadius: BorderRadius.circular(KageRadius.md),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (anime.cover.isNotEmpty) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(KageRadius.md),
+                    child: widget.isTV
+                        ? CoverImage(anime.cover, width: 54, height: 81)
+                        : CoverImage(anime.cover, width: 40, height: 60),
+                  ),
+                  SizedBox(width: widget.isTV ? 16 : 12),
+                ],
+                Flexible(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isTitle
+                            ? 'Next · ${upNext?.subtitle ?? ''}'
+                            : 'Next · Episode ${episode + 1}',
+                        style: uiStyle(
+                          context,
+                          size: 15,
+                          weight: FontWeight.w600,
+                        ),
+                      ),
+                      SizedBox(height: widget.isTV ? 6 : 2),
+                      Text(
+                        widget.services.store.flag('NextEpisodePrompt')
+                            ? 'Continue the story?'
+                            : 'Playing in $countdownSeconds seconds',
+                        style: uiStyle(
+                          context,
+                          size: 15,
+                          color: widget.isTV ? fg : muted,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      LinearProgressIndicator(
+                        minHeight: 2,
+                        value: countdownSeconds / 10,
+                        color: shu,
+                        backgroundColor: line,
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          AppButton(
+                            label: 'Play next',
+                            variant: ButtonVariant.primary,
+                            size: ButtonSize.sm,
+                            autofocus: isTitle,
+                            onPressed: () => next(),
+                            isTV: widget.isTV,
+                          ),
+                          AppButton(
+                            label: 'Cancel',
+                            variant: ButtonVariant.text,
+                            size: ButtonSize.sm,
+                            onPressed: cancelNext,
+                            isTV: widget.isTV,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+
+  /// Which episode or title the end screen is for.
+  String get endKey => isTitle
+      ? 'title:${identityHashCode(request)}'
+      : 'anime:${anime.key}:$episode';
+
+  /// Whether nothing plays after this: a film, a show's last episode or the
+  /// newest episode out.
+  bool get lastOne {
+    if (!isTitle) return !canNext;
+    // A title builds its next request to tell; once per title is enough.
+    if (lastFor != endKey || lastKnown == null) {
+      lastFor = endKey;
+      lastKnown = request!.next?.call() == null;
+    }
+    return lastKnown!;
+  }
+
+  /// What the end screen says, looked up once while the last one plays.
+  Future<EndingInfo> ending() {
+    if (endFor != endKey || endLoading == null) {
+      endFor = endKey;
+      endLoading = isTitle
+          ? titleEnding(widget.services, request!, open: openTitleAtEnd)
+          : animeEnding(widget.services, anime, episode, open: openAnimeAtEnd);
+    }
+    return endLoading!;
+  }
+
+  Future<EndingInfo> endingOrPlain() async {
+    try {
+      return await ending().timeout(const Duration(seconds: 8));
+    } catch (_) {
+      return EndingInfo(title: isTitle ? request!.title : anime.title);
+    }
+  }
+
+  /// The credits of a finished show's last episode or of a film start: 完
+  /// lands, the show is marked complete, and the picture moves to the
+  /// corner beside the stats. True while the credits belong to the end
+  /// screen, so they are never skipped automatically.
+  bool creditsMoment(Duration p) {
+    if (stampFor != endKey) {
+      // Another episode or title: its credits are its own.
+      stampFor = endKey;
+      endStamped = false;
+      creditsDismissed = false;
+    }
+    if (endStamped) return true;
+    if (endStage != null ||
+        creditsDismissed ||
+        casting ||
+        !lastOne ||
+        !copyLengthOk ||
+        !viewing.credits(p, duration, spans)) {
+      return false;
+    }
+    endStamped = true;
+    unawaited(startCredits());
+    return true;
+  }
+
+  Future<void> startCredits() async {
+    final key = endKey;
+    final info = await endingOrPlain();
+    if (!mounted || key != endKey || finished || endStage != null) return;
+    if (info.caughtUp || !info.canScore) {
+      // The newest episode out, or a file: its credits play as usual and
+      // the end screen waits for the real end.
+      creditsDismissed = true;
+      endStamped = false;
+      return;
+    }
+    // Watched to the credits counts as watched, as leaving here would.
+    if (isTitle) {
+      if (!watchProgress.markedWatched) {
+        watchProgress.markedWatched = true;
+        unawaited(save(completed: true));
+        sendStop();
+      }
+    } else {
+      unawaited(save(completed: true));
+    }
+    hideTimer?.cancel();
+    setState(() {
+      endInfo = info;
+      endScore = currentScore();
+      endStage = EndStage.stamp;
+      overlay = false;
+    });
+    endTimer?.cancel();
+    endTimer = Timer(KageMotion.stampHold, () {
+      if (mounted && endStage == EndStage.stamp) {
+        setState(() => endStage = EndStage.credits);
+      }
+    });
+  }
+
+  /// The last one ended: 完 and the stats, then where to next; the newest
+  /// episode out shows when the next comes; with nothing to offer, a short
+  /// quiet end goes back to the page.
+  Future<void> showEnding() async {
+    final key = endKey;
+    final info = await endingOrPlain();
+    if (!mounted || key != endKey) return;
+    endScoreAsked();
+    hideTimer?.cancel();
+    final EndStage stage;
+    if (info.caughtUp) {
+      stage = EndStage.caughtUp;
+    } else if (endStamped || !info.canScore) {
+      stage = afterStats(info);
+    } else {
+      stage = EndStage.stamp;
+    }
+    setState(() {
+      endInfo = info;
+      endScore = currentScore();
+      endStage = stage;
+      overlay = false;
+    });
+    if (stage != EndStage.stamp) return;
+    endStamped = true;
+    endTimer?.cancel();
+    endTimer = Timer(KageMotion.stampHold, () {
+      if (mounted && endStage == EndStage.stamp) {
+        setState(
+          () => endStage = info.hasStats ? EndStage.stats : afterStats(info),
+        );
+      }
+    });
+  }
+
+  EndStage afterStats(EndingInfo info) =>
+      info.picks.isEmpty ? EndStage.quiet : EndStage.picks;
+
+  /// The end screen asks for the score itself, so the score dialog does not
+  /// follow once the player closes.
+  void endScoreAsked() {
+    if (endInfo?.canScore != true) return;
+    widget.services.ratingDue = null;
+    widget.services.titleRatingDue = null;
+  }
+
+  int currentScore() {
+    if (!isTitle) return animeScore(widget.services, anime);
+    final item = request!.item;
+    return item == null ? 0 : widget.services.movies.score(item);
+  }
+
+  Future<void> scoreAtEnd(int score) async {
+    setState(() => endScore = score);
+    try {
+      if (!isTitle) {
+        await saveAnimeScore(widget.services, anime, score);
+      } else if (request!.item case final item?) {
+        await widget.services.movies.rate(item, score);
+      }
+      if (mounted) flash.show('Scored $score / 10');
+    } catch (_) {
+      if (mounted) flash.show('The score was not saved');
+    }
+  }
+
+  /// Skip credits: straight to what comes next.
+  void skipCredits() {
+    finished = true;
+    playRequested = false;
+    stall.cancel();
+    unawaited(pausePlayback());
+    unawaited(showEnding());
+  }
+
+  void creditsFullScreen() {
+    creditsDismissed = true;
+    setState(() => endStage = null);
+    showControls();
+  }
+
+  void leaveEnd() {
+    endScoreAsked();
+    unawaited(Navigator.maybePop(context));
+  }
+
+  void openAnimeAtEnd(Anime a) {
+    endScoreAsked();
+    unawaited(
+      Navigator.pushReplacement(
+        context,
+        OtakaseRoute<void>(
+          builder: (_) =>
+              ShowPage(services: widget.services, anime: a, isTV: widget.isTV),
+        ),
+      ),
+    );
+  }
+
+  void openTitleAtEnd(MediaTitle t) {
+    endScoreAsked();
+    unawaited(
+      Navigator.pushReplacement(
+        context,
+        OtakaseRoute<void>(
+          builder: (_) =>
+              TitlePage(services: widget.services, title: t, isTV: widget.isTV),
+        ),
+      ),
+    );
+  }
+
+  /// A film plays again from the start; a show is not, its page is a
+  /// press away.
+  VoidCallback? get watchAgain {
+    final film = isTitle
+        ? request!.item != null && !request!.item!.isShow
+        : anime.format == 'MOVIE';
+    if (!film) return null;
+    return () {
+      endScoreAsked();
+      final again = isTitle
+          ? PlayerPage.title(
+              services: widget.services,
+              request: request!,
+              isTV: widget.isTV,
+            )
+          : PlayerPage(
+              services: widget.services,
+              anime: anime,
+              episode: episode,
+              isTV: widget.isTV,
+              mode: audioMode,
+            );
+      unawaited(
+        Navigator.pushReplacement(
+          context,
+          OtakaseRoute<void>(builder: (_) => again),
+        ),
+      );
+    };
+  }
+
+  /// The picture, full size while playing; in the corner while the credits
+  /// of the last one play beside the stats.
+  Widget endVideo(Widget picture) => Positioned.fill(
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final small = endStage == EndStage.credits;
+        final full = Offset.zero & box.biggest;
+        return Stack(
+          children: [
+            if (small) EndBackdrop(art: endInfo?.art ?? '', shade: .86),
+            AnimatedPositioned.fromRect(
+              rect: small ? EndCreditsPanel.creditsPicture(box.biggest) : full,
+              duration: KageMotion.shrink,
+              curve: KageMotion.move,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(
+                  small ? KageRadius.tile : 0,
+                ),
+                child: picture,
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+
+  Widget endScreen(EndStage stage) {
+    final info = endInfo ?? EndingInfo(title: anime.title);
+    final isTV = widget.isTV;
+    return Positioned.fill(
+      child: AnimatedSwitcher(
+        duration: KageMotion.slow,
+        child: KeyedSubtree(
+          key: ValueKey(stage),
+          child: switch (stage) {
+            EndStage.stamp => EndStamp(info: info),
+            EndStage.credits => EndCreditsPanel(
+              info: info,
+              isTV: isTV,
+              score: endScore,
+              onScore: (s) => unawaited(scoreAtEnd(s)),
+              onSkip: skipCredits,
+              onFullScreen: creditsFullScreen,
+            ),
+            EndStage.stats => EndStatsView(
+              info: info,
+              isTV: isTV,
+              score: endScore,
+              onScore: (s) => unawaited(scoreAtEnd(s)),
+              onNext: info.picks.isEmpty
+                  ? null
+                  : () => setState(() => endStage = EndStage.picks),
+              onBack: leaveEnd,
+            ),
+            EndStage.picks => EndPicksView(
+              info: info,
+              isTV: isTV,
+              heading: info.caughtUp ? 'While you wait' : 'Where to next?',
+              onAgain: info.caughtUp ? null : watchAgain,
+              onBack: leaveEnd,
+            ),
+            EndStage.caughtUp => EndCaughtUpView(
+              info: info,
+              isTV: isTV,
+              alertsOn: widget.services.store.flag('EpisodeAlerts'),
+              onAlerts: isTitle
+                  ? null
+                  : () async {
+                      await widget.services.store.set('EpisodeAlerts', true);
+                      if (mounted) setState(() {});
+                    },
+              onWait: info.picks.isEmpty
+                  ? null
+                  : () => setState(() => endStage = EndStage.picks),
+              onBack: leaveEnd,
+            ),
+            EndStage.quiet => EndQuietView(
+              title: info.title,
+              isTV: isTV,
+              onDone: leaveEnd,
+            ),
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop:
+        endStage != null ||
+        marking == null && (!overlay || busy || error.isNotEmpty),
+    onPopInvokedWithResult: (popped, result) {
+      if (popped && endStage != null) {
+        endScoreAsked();
+      } else if (!popped && marking != null) {
+        closeMarker();
+      } else if (!popped) {
+        setState(() => overlay = false);
+        surface.requestFocus();
+      }
+    },
+    child: Scaffold(
+      backgroundColor: bgDeep,
+      body: Focus(
+        skipTraversal: true,
+        onKeyEvent: remote,
+        // With a mouse, moving it brings the controls back and keeps them up,
+        // and the pointer hides with them.
+        child: MouseRegion(
+          onHover: isDesktop ? (_) => showControls() : null,
+          cursor: isDesktop && !overlay && !busy && error.isEmpty
+              ? SystemMouseCursors.none
+              : MouseCursor.defer,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              endVideo(
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  // Phones seek 10 s with a double tap on either side; the
+                  // middle third stays a plain tap.
+                  onDoubleTapDown: isDesktop || widget.isTV
+                      ? null
+                      : (d) => doubleTapAt = d.localPosition.dx,
+                  onDoubleTap: isDesktop
+                      ? () => unawaited(toggleFullscreen())
+                      : widget.isTV
+                      ? null
+                      : doubleTapSeek,
+                  onTap: () {
+                    if (overlay) {
+                      setState(() => overlay = false);
+                      surface.requestFocus();
+                    } else {
+                      showControls();
+                    }
+                  },
+                  child: Focus(
+                    focusNode: surface,
+                    autofocus: true,
+                    // The picture never takes taps itself, so a tap anywhere
+                    // on it reaches the detector above (on the web the video
+                    // is a page element that would otherwise keep them).
+                    child: IgnorePointer(
+                      child: Video(
+                        controller: video,
+                        controls: NoVideoControls,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (casting && !busy && error.isEmpty)
+                CastPanel(
+                  status: castStatus,
+                  deviceName: castDevice!.name,
+                  isTV: widget.isTV,
+                  onStop: () => unawaited(stopCast()),
+                  onAllow: () => unawaited(allowCast()),
+                ),
+              if (marking != null && !busy && error.isEmpty)
+                Positioned(
+                  top: isDesktop ? 72 : 88,
+                  right: 24,
+                  left: widget.isTV || isDesktop ? null : 16,
+                  child: SafeArea(child: markerCard()),
+                ),
+              if (!isTitle)
+                PartyOverlay(
+                  party: widget.services.party,
+                  controls: overlay && !busy,
+                  isTV: widget.isTV,
+                ),
+              ValueListenableBuilder<String>(
+                valueListenable: flash,
+                builder: (_, text, _) => PlayerFlash(text: text),
+              ),
+              if (busy)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        OtakaseSeal(size: widget.isTV ? 96 : 64),
+                        const SizedBox(height: 24),
+                        // A moving thread, so a slow source never looks frozen.
+                        const SizedBox(
+                          width: 160,
+                          child: WorkingLine(label: 'Loading'),
+                        ),
+                        const SizedBox(height: 24),
+                        Text(status, style: uiStyle(context)),
+                        const SizedBox(height: 16),
+                        AppButton(
+                          label: 'Back',
+                          variant: ButtonVariant.text,
+                          onPressed: () => Navigator.pop(context),
+                          isTV: widget.isTV,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (error.isNotEmpty)
+                Center(
+                  child: ColoredBox(
+                    color: bgDeep90,
+                    child: EmptyState(
+                      error: true,
+                      message: error,
+                      action: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          if (unsubtitledCopy case final fallback?)
+                            AppButton(
+                              label: 'Play without subtitles',
+                              variant: ButtonVariant.secondary,
+                              onPressed: () {
+                                skipEpisodeSubtitles = true;
+                                unawaited(
+                                  open(
+                                    onlyProvider: fallback.provider,
+                                    mirror: fallback.copy,
+                                  ),
+                                );
+                              },
+                              size: errorSize,
+                              isTV: widget.isTV,
+                            ),
+                          if (isTitle)
+                            AppButton(
+                              label: 'Try again',
+                              icon: LucideIcons.refreshCw,
+                              filled: true,
+                              autofocus: true,
+                              onPressed: () {
+                                failedSources.clear();
+                                source = null;
+                                unawaited(open(resumeFrom: resumePoint));
+                              },
+                              size: errorSize,
+                              isTV: widget.isTV,
+                            ),
+                          if (!isTitle || (media?.copy ?? '').isNotEmpty)
+                            AppButton(
+                              label: 'Try another copy',
+                              // Anime has no Try again, so this leads there.
+                              variant: isTitle
+                                  ? ButtonVariant.secondary
+                                  : ButtonVariant.primary,
+                              autofocus: !isTitle,
+                              onPressed: tryAnotherCopy,
+                              size: errorSize,
+                              isTV: widget.isTV,
+                            ),
+                          PlaybackReportButton(
+                            services: widget.services,
+                            isTV: widget.isTV,
+                            title: anime.title,
+                            episode: isTitle
+                                ? request!.subtitle
+                                : 'Episode $episode',
+                            problem: error,
+                            position: position,
+                            provider: source?.provider ?? '',
+                            variant: ButtonVariant.text,
+                          ),
+                          // Desktop hides the title bar behind the error,
+                          // so there must be a way out besides Esc.
+                          AppButton(
+                            label: 'Back',
+                            variant: ButtonVariant.text,
+                            size: errorSize,
+                            onPressed: () => Navigator.pop(context),
+                            isTV: widget.isTV,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              if (overlay &&
+                  !busy &&
+                  error.isEmpty &&
+                  isDesktop &&
+                  endStage == null)
+                desktopControls(context)
+              else if (isDesktop)
+                Builder(
+                  builder: (_) {
+                    liftSubtitles(false);
+                    return const SizedBox.shrink();
+                  },
+                ),
+              if (overlay &&
+                  !busy &&
+                  error.isEmpty &&
+                  !isDesktop &&
+                  endStage == null)
+                ValueListenableBuilder<Duration>(
+                  valueListenable: positionValue,
+                  builder: (context, position, _) => PhonePlayerControls(
+                    isTV: widget.isTV,
+                    title: anime.title,
+                    subtitle: isTitle
+                        ? titleLine
+                        : 'Episode $episode · ${source?.mode ?? audioMode}',
+                    position: position,
+                    duration: duration,
+                    spans: spans,
+                    playing: isPlaying,
+                    buffering: casting
+                        ? castStatus?.state == 'buffering'
+                        : player.state.buffering,
+                    playFocus: playFocus,
+                    onBack: () => Navigator.pop(context),
+                    onPlayPause: () {
+                      unawaited(playPause());
+                      showControls();
+                    },
+                    onSeekBy: (s) => unawaited(skipBy(s)),
+                    onSeekStart: (_) {
+                      scrubbing = true;
+                      hideTimer?.cancel();
+                    },
+                    onSeekChanged: (v) =>
+                        position = Duration(milliseconds: v.round()),
+                    onSeekEnd: (v) {
+                      scrubbing = false;
+                      unawaited(seekTo(Duration(milliseconds: v.round())));
+                      showControls();
+                    },
+                    topActions: [
+                      if (!widget.isTV)
+                        IconButton(
+                          key: const Key('player-cast'),
+                          tooltip: casting ? 'Casting' : 'Cast',
+                          onPressed: () => unawaited(castMenu()),
+                          icon: Icon(
+                            LucideIcons.cast,
+                            color: casting ? accentText : fgBright,
+                          ),
+                        ),
+                    ],
+                    above: [
+                      if (active != null) skipButton(),
+                      if (countdownSeconds > 0) nextCard(context),
+                    ],
+                    actions: [
+                      PlayerButton(
+                        icon: LucideIcons.skipForward,
+                        label: 'Next',
+                        onPressed: canNext ? () => next() : null,
+                      ),
+                      PlayerButton(
+                        icon: LucideIcons.captions,
+                        label: 'Audio & subs',
+                        onPressed: trackPanel,
+                      ),
+                      PlayerButton(
+                        icon: LucideIcons.gauge,
+                        label: 'Quality',
+                        onPressed: qualityPanel,
+                      ),
+                      if (!isTitle)
+                        PlayerButton(
+                          icon: LucideIcons.chevronsRight,
+                          label: 'Skip times',
+                          onPressed: skipPanel,
+                        ),
+                    ],
+                  ),
+                ),
+              if (endStage case final stage?) endScreen(stage),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
