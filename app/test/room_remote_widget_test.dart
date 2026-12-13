@@ -440,6 +440,22 @@ void main() {
     await tester.tap(find.text('4').last);
     await tester.pumpAndSettle();
     expect(lan.commands.last, 'episode:{"episode":4}');
+    // A picked volume is sent once, and the slider keeps it while the TV,
+    // still at 50 here, walks there.
+    final volume = find.byKey(const Key('remote-volume'));
+    await tester.ensureVisible(volume);
+    final box = tester.getRect(volume);
+    await tester.tapAt(Offset(box.left + box.width * .3, box.center.dy));
+    await tester.pump(const Duration(seconds: 3));
+    expect(lan.commands.last, startsWith('volume:'));
+    final sent = tester.widget<Slider>(volume).value;
+    expect(sent, lessThan(45));
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.widget<Slider>(volume).value, sent);
+    // The TV never got there: after a while the slider shows the TV's level.
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(volume).value, 50);
     await tester.pumpWidget(const SizedBox());
     await active.close();
   });

@@ -81,11 +81,61 @@ class MainActivity : FlutterActivity() {
         val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
         if (audio.isVolumeFixed) return
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        if (max <= 0) return
         val index = Math.round(level.coerceIn(0, 100) * max / 100f)
+        volumeHandler.removeCallbacks(volumeStep)
         try {
             audio.setStreamVolume(AudioManager.STREAM_MUSIC, index, AudioManager.FLAG_SHOW_UI)
         } catch (_: SecurityException) {
             // Do Not Disturb can refuse volume changes.
+            return
+        }
+        // Some TVs, mostly with sound going to a sound bar or receiver over
+        // HDMI, take a set level as one press of the volume key. Step the
+        // rest of the way, watching that each press still moves it.
+        volumeTarget = index
+        volumeLast = -1
+        volumeStill = 0
+        volumeSteps = 0
+        volumeUp = 0
+        volumeHandler.postDelayed(volumeStep, 200)
+    }
+
+    private val volumeHandler = Handler(Looper.getMainLooper())
+    private var volumeTarget = -1
+    private var volumeLast = -1
+    private var volumeStill = 0
+    private var volumeSteps = 0
+    private var volumeUp = 0
+
+    private val volumeStep: Runnable = object : Runnable {
+        override fun run() {
+            val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            val now = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+            if (now == volumeTarget || volumeSteps >= 150) return
+            val up = if (now < volumeTarget) 1 else -1
+            // Passed the level (steps bigger than one): stop instead of
+            // swinging around it.
+            if (volumeUp != 0 && up != volumeUp) return
+            volumeUp = up
+            if (now == volumeLast) {
+                // Presses no longer move it: this TV can't go further.
+                if (++volumeStill >= 4) return
+            } else {
+                volumeStill = 0
+            }
+            volumeLast = now
+            volumeSteps++
+            try {
+                audio.adjustStreamVolume(
+                    AudioManager.STREAM_MUSIC,
+                    if (up > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
+                    AudioManager.FLAG_SHOW_UI,
+                )
+            } catch (_: SecurityException) {
+                return
+            }
+            volumeHandler.postDelayed(this, 120)
         }
     }
 

@@ -30,6 +30,10 @@
 
 ### Fixed
 
+- **The phone remote's volume goes to the level you pick.** On some TVs,
+  mostly with sound going to a sound bar or receiver, picking 30 from 50
+  only moved the volume one step (to 48 or so). The TV now steps the rest
+  of the way, and the phone's slider stays on your pick while it does.
 - **The end screens work with a TV remote.** After a film or a show's last
   episode, the remote stayed on the hidden picture and could not reach
   the score, Where to next or Back. The first button now takes the focus.

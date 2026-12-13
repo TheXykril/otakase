@@ -82,6 +82,7 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
   @override
   void dispose() {
     startingTimer?.cancel();
+    volumeHold?.cancel();
     ScreenOrientation.release();
     super.dispose();
   }
@@ -698,8 +699,21 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
     );
   }
 
+  /// When the picked volume was sent. Some TVs walk there a step at a
+  /// time, so the slider keeps the pick until the TV reaches it (or a few
+  /// seconds pass) instead of jumping back to a level on the way.
+  Timer? volumeHold;
+
   Widget volumeRow(Json status) {
-    final level = volume ?? number(status['volume']).toDouble().clamp(0, 100);
+    final reported = number(status['volume']).toDouble().clamp(0, 100);
+    final picked = volume;
+    if (volumeHold?.isActive == true &&
+        picked != null &&
+        (reported - picked).abs() <= 2) {
+      volumeHold?.cancel();
+      volume = null;
+    }
+    final level = volume ?? reported;
     return Row(
       children: [
         const Icon(LucideIcons.volume2, size: 18, color: muted),
@@ -717,10 +731,12 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
               semanticFormatterCallback: (v) => 'Volume ${v.round()}',
               value: level.toDouble(),
               max: 100,
+              onChangeStart: (_) => volumeHold?.cancel(),
               onChanged: (v) => setState(() => volume = v),
               onChangeEnd: (v) {
                 unawaited(send('volume', args: {'volume': v.round()}));
-                Timer(const Duration(seconds: 1), () {
+                volumeHold?.cancel();
+                volumeHold = Timer(const Duration(seconds: 6), () {
                   if (mounted) setState(() => volume = null);
                 });
               },
