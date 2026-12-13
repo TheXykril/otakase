@@ -97,6 +97,12 @@ nothing playing, it starts straight away.
 When a show or film finishes while a phone controls the TV, the score is
 asked on the phone and the TV only shows **Rate it on your phone**. Pick a
 score or **Not now**. With no answer in 10 seconds the score is skipped.
+Once it ends, the phone also lists the TV's **Where to next?** picks: tap
+one to open it on the phone, then Play on.
+
+The TV button at the top of the phone app opens the remote. When one of your
+TVs or computers is playing something as you open the app, the now playing
+bar shows on its own.
 
 TVs, computers and phones show under their own device name: the name set in
 Android's settings (else the maker and model), or the computer's name. The

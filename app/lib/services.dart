@@ -164,7 +164,11 @@ class AppServices {
     Future<List<TVDevice>> Function()? findTVs,
   }) {
     final old = remoteLink.value;
-    if (old != null && old.tv.id == tv.id) return old;
+    if (old != null && old.tv.id == tv.id) {
+      // Chosen now: no longer one to let go in the background.
+      if (autoLink == old) autoLink = null;
+      return old;
+    }
     unawaited(old?.close());
     final link = RemoteLink(
       tvRemote,
@@ -227,6 +231,63 @@ class AppServices {
         !closed &&
         tvRemote.id.isNotEmpty &&
         store.flag('RemoteAnywhere');
+  }
+
+  /// The connection [findPlayingTV] made on its own, not one the viewer
+  /// opened, so it can be let go when the app goes to the background.
+  RemoteLink? autoLink;
+
+  /// Looks for a paired TV or computer, or one on this phone's Otakase
+  /// account, that plays something now. The first one found is
+  /// controlled, so the now playing bar shows; true when one was.
+  Future<bool> findPlayingTV({
+    Duration wait = const Duration(seconds: 4),
+    int most = 4,
+  }) async {
+    if (remoteLink.value != null || closed) return false;
+    await tvRemote.initialize();
+    final tvs = <String, TVDevice>{for (final tv in tvRemote.paired) tv.id: tv};
+    try {
+      for (final tv in await relay.tvs()) {
+        tvs.putIfAbsent(tv.id, () => tv);
+      }
+    } catch (_) {
+      /* Paired TVs on this Wi-Fi still count. */
+    }
+    for (final tv in tvs.values.take(most)) {
+      if (remoteLink.value != null || closed) return false;
+      final link = RemoteLink(
+        tvRemote,
+        tv,
+        findTVs: () async => [],
+        relay: relay,
+        phoneName: tvRemote.name,
+      );
+      link.start();
+      try {
+        await link.ready(timeout: wait);
+        for (var i = 0; i < 20 && link.status.isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+        if (link.status['has_player'] == true &&
+            remoteLink.value == null &&
+            !closed) {
+          remoteLink.value = autoLink = link;
+          return true;
+        }
+      } catch (_) {
+        /* Off, or not reachable from here. */
+      }
+      await link.close();
+    }
+    return false;
+  }
+
+  /// Lets go of a TV [findPlayingTV] connected to on its own.
+  Future<void> leaveAutoTV() async {
+    final link = autoLink;
+    autoLink = null;
+    if (link != null && remoteLink.value == link) await leaveTV();
   }
 
   /// Stops controlling the TV.

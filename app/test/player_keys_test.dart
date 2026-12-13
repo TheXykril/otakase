@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/ui/player_keys.dart';
+import 'package:otakase/ui/progress_thread.dart';
 
 void main() {
   test('quick skips add up and reset after a pause or a turn', () {
@@ -31,6 +32,55 @@ void main() {
     now = now.add(const Duration(seconds: 3));
     tally.add(-10, const Duration(seconds: 110), length);
     expect(tally.label, '−10 s');
+  });
+
+  test('skipping fast the same way grows the step', () {
+    var now = DateTime(2026);
+    final tally = SkipTally(clock: () => now);
+    const length = Duration(hours: 2);
+    var at = Duration.zero;
+    final steps = <int>[];
+    for (var i = 0; i < 9; i++) {
+      final next = tally.add(10, at, length);
+      steps.add((next - at).inSeconds);
+      at = next;
+      now = now.add(const Duration(milliseconds: 200));
+    }
+    expect(steps, [10, 10, 10, 30, 30, 30, 60, 60, 60]);
+    expect(tally.label, '+5:00');
+    // A pause starts small again; frame steps never grow.
+    now = now.add(const Duration(seconds: 3));
+    expect((tally.add(-10, at, length) - at).inSeconds, -10);
+    expect(SkipTally.grown(1, 20), 1);
+  });
+
+  testWidgets('arrows on the focused timebar step instead of jumping', (
+    tester,
+  ) async {
+    final steps = <(int, bool)>[];
+    var changed = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: KageSeekSlider(
+            value: 600000,
+            max: 7200000,
+            onChanged: (_) => changed++,
+            onChangeStart: (_) {},
+            onChangeEnd: (_) {},
+            onStep: (d, held) => steps.add((d, held)),
+          ),
+        ),
+      ),
+    );
+    final slider = tester.widget<Slider>(find.byType(Slider));
+    slider.focusNode!.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowLeft);
+    expect(steps, [(1, false), (-1, false), (-1, true)]);
+    expect(changed, 0);
   });
 
   test('skips stop at the start and end and show minutes', () {

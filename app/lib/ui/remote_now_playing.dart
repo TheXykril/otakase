@@ -351,25 +351,64 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
                         tools(status, visible),
                         queueList(status),
                       ],
-                      if (problem != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 16),
-                          child: Text(
-                            problem,
-                            textAlign: TextAlign.center,
-                            style: uiStyle(context, color: warn),
-                          ),
-                        ),
                     ],
                   ),
                 ),
               ),
             ),
           ),
+          if (problem != null)
+            Positioned(
+              left: 20,
+              right: 20,
+              top: MediaQuery.viewPaddingOf(context).top + 60,
+              child: Center(child: problemChip(problem)),
+            ),
         ],
       ),
     );
   }
+
+  /// A connection problem as one small line over the page, never pushing
+  /// the controls down; a tap shows all of it.
+  Widget problemChip(String problem) => Material(
+    color: panel.withValues(alpha: .92),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(KageRadius.toast),
+      side: const BorderSide(color: warn),
+    ),
+    child: InkWell(
+      key: const Key('remote-problem'),
+      borderRadius: BorderRadius.circular(KageRadius.toast),
+      onTap: () => ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        placeNote(
+          context,
+          SnackBar(
+            content: Text(problem),
+            duration: const Duration(seconds: 6),
+          ),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(LucideIcons.wifiOff, size: 16, color: warn),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                problem,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: uiStyle(context, size: 13, color: fgBright),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   /// What the phone queued on the TV, in order, each with a way off.
   Widget queueList(Json status) {

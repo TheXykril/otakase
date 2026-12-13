@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'components.dart';
 
@@ -79,7 +80,7 @@ class EpisodeThreadPainter extends CustomPainter {
       old.episode != episode || old.current != current || old.x != x;
 }
 
-class KageSeekSlider extends StatelessWidget {
+class KageSeekSlider extends StatefulWidget {
   const KageSeekSlider({
     super.key,
     required this.value,
@@ -87,6 +88,7 @@ class KageSeekSlider extends StatelessWidget {
     required this.onChanged,
     required this.onChangeStart,
     required this.onChangeEnd,
+    this.onStep,
     this.inactiveColor = trackRest,
   });
   final double value, max;
@@ -95,12 +97,46 @@ class KageSeekSlider extends StatelessWidget {
   /// rail under the slider and passes a clear colour here.
   final Color inactiveColor;
   final ValueChanged<double> onChanged, onChangeStart, onChangeEnd;
+
+  /// Left and Right on the focused timebar: -1 or 1, and whether the key
+  /// is held. Without it they move the slider by a twentieth of the
+  /// length, minutes in a film.
+  final void Function(int direction, bool held)? onStep;
+  @override
+  State<KageSeekSlider> createState() => _KageSeekSliderState();
+}
+
+class _KageSeekSliderState extends State<KageSeekSlider> {
+  late final focus = FocusNode(debugLabel: 'Timebar', onKeyEvent: key);
+
+  /// The focused slider sees keys first, before its own arrow shortcuts.
+  KeyEventResult key(FocusNode _, KeyEvent event) {
+    final step = widget.onStep;
+    if (step == null || (event is! KeyDownEvent && event is! KeyRepeatEvent)) {
+      return KeyEventResult.ignored;
+    }
+    final direction = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowLeft => -1,
+      LogicalKeyboardKey.arrowRight => 1,
+      _ => 0,
+    };
+    if (direction == 0) return KeyEventResult.ignored;
+    step(direction, event is KeyRepeatEvent);
+    return KeyEventResult.handled;
+  }
+
+  @override
+  void dispose() {
+    focus.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => SliderTheme(
     data: SliderTheme.of(context).copyWith(
       trackHeight: 5,
       activeTrackColor: shu,
-      inactiveTrackColor: inactiveColor,
+      inactiveTrackColor: widget.inactiveColor,
       thumbShape: const _ThreadThumb(),
     ),
     // Directional navigation: Left and Right seek, while Up and Down move
@@ -110,11 +146,12 @@ class KageSeekSlider extends StatelessWidget {
       data: MediaQuery.of(context)
           .copyWith(navigationMode: NavigationMode.directional),
       child: Slider(
-        value: value,
-        max: max,
-        onChanged: onChanged,
-        onChangeStart: onChangeStart,
-        onChangeEnd: onChangeEnd,
+        focusNode: focus,
+        value: widget.value,
+        max: widget.max,
+        onChanged: widget.onChanged,
+        onChangeStart: widget.onChangeStart,
+        onChangeEnd: widget.onChangeEnd,
       ),
     ),
   );

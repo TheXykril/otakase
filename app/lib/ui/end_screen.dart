@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../data/trakt.dart' show MediaTitle;
 import 'components.dart';
 
 /// What the player shows once a film, a show's last episode or the newest
@@ -30,8 +31,24 @@ enum EndStage {
 
 /// A show or film offered at the end.
 class EndPick {
-  const EndPick({required this.card, required this.note, required this.open});
+  const EndPick({
+    required this.card,
+    required this.note,
+    required this.open,
+    this.title,
+  });
   final Anime card;
+
+  /// The film or show behind [card], for a pick that is no anime.
+  final MediaTitle? title;
+
+  /// What a phone remote needs to list this pick and open it there.
+  Json get remote => {
+    'name': card.title,
+    'note': note,
+    'cover': card.coverLarge.isNotEmpty ? card.coverLarge : card.cover,
+    if (title case final t?) 'title': t.remote else 'anilist_id': card.id,
+  };
 
   /// Why it is offered: Sequel, Similar.
   final String note;

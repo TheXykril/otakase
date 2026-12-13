@@ -335,18 +335,38 @@ class SkipTally {
   int _sign = 0;
   Duration _start = Duration.zero;
   Duration _target = Duration.zero;
+  int _streak = 0;
+
+  /// How far one skip of [seconds] goes after [streak] quick skips the
+  /// same way: the first three keep their size, then 30 s, then a
+  /// minute, so holding or tapping fast covers ground. Small steps, such
+  /// as a frame, never grow.
+  static int grown(int seconds, int streak) {
+    if (seconds.abs() < 10) return seconds;
+    final size = streak <= 3
+        ? seconds.abs()
+        : streak <= 6
+        ? math.max(seconds.abs(), 30)
+        : math.max(seconds.abs(), 60);
+    return size * seconds.sign;
+  }
 
   /// Where a skip of [seconds] from [position] lands, kept within
-  /// [length]. Call [label] after it for the running total.
+  /// [length]. Quick skips the same way add up and grow (see [grown]).
+  /// Call [label] after it for the running total.
   Duration add(int seconds, Duration position, Duration length) {
     final now = _clock();
     final last = _last;
     final fresh =
         last == null || now.difference(last) > window || seconds.sign != _sign;
-    if (fresh) _start = position;
+    if (fresh) {
+      _start = position;
+      _streak = 0;
+    }
+    _streak++;
     final from = fresh ? position : _target;
     final max = length > Duration.zero ? length : Duration.zero;
-    final ms = (from.inMilliseconds + seconds * 1000).clamp(
+    final ms = (from.inMilliseconds + grown(seconds, _streak) * 1000).clamp(
       0,
       max.inMilliseconds,
     );

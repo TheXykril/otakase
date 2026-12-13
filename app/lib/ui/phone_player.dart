@@ -42,6 +42,7 @@ class PhonePlayerControls extends StatelessWidget {
     required this.onBack,
     required this.onPlayPause,
     required this.onSeekBy,
+    this.onSeekKey,
     required this.onSeekStart,
     required this.onSeekChanged,
     required this.onSeekEnd,
@@ -58,6 +59,10 @@ class PhonePlayerControls extends StatelessWidget {
   final FocusNode? playFocus;
   final VoidCallback onBack, onPlayPause;
   final ValueChanged<int> onSeekBy;
+
+  /// Left or Right on the focused timebar: 10 s either way, and whether
+  /// the key is held.
+  final void Function(int seconds, bool held)? onSeekKey;
   final ValueChanged<double> onSeekStart, onSeekChanged, onSeekEnd;
   final List<PlayerButton> actions;
 
@@ -222,6 +227,9 @@ class PhonePlayerControls extends StatelessWidget {
                           onChangeStart: onSeekStart,
                           onChanged: onSeekChanged,
                           onChangeEnd: onSeekEnd,
+                          onStep: onSeekKey == null
+                              ? null
+                              : (d, held) => onSeekKey!(d * 10, held),
                         ),
                       ],
                     ),

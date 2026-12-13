@@ -222,7 +222,12 @@ Future<EndingInfo> titleEnding(
   final cards = titleCardsOf(services);
   final picks = [
     for (final t in related.take(endPicks))
-      EndPick(card: cards.card(t), note: 'Similar', open: () => open(t)),
+      EndPick(
+        card: cards.card(t),
+        title: t,
+        note: 'Similar',
+        open: () => open(t),
+      ),
   ];
   final art = item.fanart.isNotEmpty ? item.fanart : item.poster;
   if (titleOngoing(item)) {

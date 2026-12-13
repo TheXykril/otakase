@@ -1692,11 +1692,18 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   /// Adds up quick repeated skips for [skipBy].
   final skipTally = SkipTally();
+  DateTime lastHeldSkip = DateTime(0);
+  static const heldEvery = Duration(milliseconds: 180);
 
   /// A skip the viewer made (keys, remote, buttons, double tap): seeks and
   /// shows the running total, so three quick +10s read "+30 s".
-  Future<void> skipBy(int seconds) async {
+  Future<void> skipBy(int seconds, {bool held = false}) async {
     if (seconds == 0) return;
+    // A held key repeats some 20 times a second: take a step every 180 ms
+    // so holding speeds up through the tally instead of racing away.
+    final now = DateTime.now();
+    if (held && now.difference(lastHeldSkip) < heldEvery) return;
+    lastHeldSkip = now;
     showControls();
     final target = skipTally.add(seconds, position, duration);
     flash.show(skipTally.label);
@@ -2656,9 +2663,28 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   /// What a phone remote shows beyond the basics: art, skip marks, the
   /// skip button and the track and quality choices.
+  /// Where to next, for a phone remote: once the end screen offers picks,
+  /// the phone lists them too, so they can be opened there.
+  Json? endRemote() {
+    final info = endInfo, stage = endStage;
+    if (info == null ||
+        info.picks.isEmpty ||
+        (stage != EndStage.picks && stage != EndStage.caughtUp)) {
+      return null;
+    }
+    return {
+      'id': endKey,
+      'title': info.title,
+      'heading': info.caughtUp ? 'While you wait' : 'Where to next?',
+      'adult': !isTitle && anime.isAdult,
+      'picks': [for (final p in info.picks.take(12)) p.remote],
+    };
+  }
+
   Json remoteExtras() {
     final tracks = player.state.tracks, chosen = player.state.track;
     return {
+      'end': endRemote(),
       'cover': isTitle
           ? request!.cover
           : anime.coverLarge.isNotEmpty
@@ -2755,18 +2781,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       toggleMute();
       return KeyEventResult.handled;
     }
+    final held = event is KeyRepeatEvent;
     if (key == LogicalKeyboardKey.mediaRewind) {
-      unawaited(skipBy(-10));
+      unawaited(skipBy(-10, held: held));
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.mediaFastForward) {
-      unawaited(skipBy(10));
+      unawaited(skipBy(10, held: held));
       return KeyEventResult.handled;
     }
     if (surface.hasPrimaryFocus) {
       if (key == LogicalKeyboardKey.arrowLeft ||
           key == LogicalKeyboardKey.arrowRight) {
-        unawaited(skipBy(key == LogicalKeyboardKey.arrowLeft ? -10 : 10));
+        unawaited(
+          skipBy(key == LogicalKeyboardKey.arrowLeft ? -10 : 10, held: held),
+        );
         return KeyEventResult.handled;
       }
       if ([LogicalKeyboardKey.select, LogicalKeyboardKey.enter].contains(key)) {
@@ -2853,7 +2882,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         unawaited(playPause());
         showControls();
       case PlayerAction.seekBack || PlayerAction.seekForward:
-        unawaited(skipBy(action == PlayerAction.seekBack ? -10 : 10));
+        unawaited(
+          skipBy(action == PlayerAction.seekBack ? -10 : 10, held: repeat),
+        );
       case PlayerAction.stepBack || PlayerAction.stepForward:
         unawaited(skipBy(action == PlayerAction.stepBack ? -1 : 1));
       case PlayerAction.volumeUp ||
@@ -3152,6 +3183,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             casting: casting,
             onCast: () => unawaited(castMenu()),
             onSeekBy: (seconds) => unawaited(skipBy(seconds)),
+            onSeekKey: (seconds, held) =>
+                unawaited(skipBy(seconds, held: held)),
             onSeekStart: (_) {
               scrubbing = true;
               hideTimer?.cancel();
@@ -3986,6 +4019,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       showControls();
                     },
                     onSeekBy: (s) => unawaited(skipBy(s)),
+                    onSeekKey: (s, held) => unawaited(skipBy(s, held: held)),
                     onSeekStart: (_) {
                       scrubbing = true;
                       hideTimer?.cancel();

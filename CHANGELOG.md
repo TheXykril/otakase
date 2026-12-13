@@ -13,6 +13,23 @@
   queue plays after what is on now, in order, and the remote lists it under
   "Up next on TV", where you can take things off. With nothing playing it
   just starts.
+- **Where to next on your phone.** When a show or film ends on the TV while
+  a phone remote is connected, the phone lists the same picks (sequel,
+  similar titles). Tap one to open it on the phone, then Play on.
+- **Your TV from the main screen.** A TV button at the top of the phone app
+  opens the remote. When a TV or computer you paired, or one on your
+  Otakase account, is playing something as you open the app, the now
+  playing bar shows on its own.
+- **Smarter skipping.** Skip quickly the same way and the steps grow: the
+  first three skips are 10 seconds, then 30, then a minute. Holding the
+  arrow does the same at a steady pace.
+
+### Fixed
+
+- **Left and Right on the TV timebar skip 10 seconds.** They jumped by a
+  twentieth of the length, around five minutes in a film.
+- **Connection problems no longer push the phone remote's controls down.**
+  They show as one small line at the top; tap it to read all of it.
 
 ## 26.6.0 - 2026-12-07
 

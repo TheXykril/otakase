@@ -23,6 +23,7 @@ import 'community_page.dart';
 import 'movie_page.dart';
 import 'movies_pages.dart';
 import 'rate_prompt.dart';
+import 'remote_end_picks.dart';
 import 'remote_now_playing.dart';
 import 'tv_remote_page.dart';
 import '../data/tv_remote.dart';
@@ -62,7 +63,7 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int selected = 0;
   int? focusedNav;
 
@@ -117,6 +118,14 @@ class _AppShellState extends State<AppShell> {
     widget.services.tvRemote.addListener(remoteAsk);
     widget.services.remoteLink.addListener(watchTVScore);
     watchTVScore();
+    if (findsTV) {
+      WidgetsBinding.instance.addObserver(this);
+      // A little after start, so the first pages load first.
+      tvLookup = Timer(
+        const Duration(seconds: 2),
+        () => unawaited(widget.services.findPlayingTV()),
+      );
+    }
     if (!widget.isTV) CarScreen.instance.play = playOnCar;
     if (widget.isTV) {
       widget.services.tvRemote.start = startFromPhone;
@@ -252,6 +261,8 @@ class _AppShellState extends State<AppShell> {
     searchField.dispose();
     if (CarScreen.instance.play == playOnCar) CarScreen.instance.play = null;
     widget.services.remoteLink.removeListener(watchTVScore);
+    tvLookup?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     scoreLink?.removeListener(tvScoreAsked);
     if (!widget.services.tvRemote.closed) {
       widget.services.tvRemote.removeListener(remoteAsk);
@@ -267,9 +278,58 @@ class _AppShellState extends State<AppShell> {
 
   String? askShown;
 
+  /// A phone looks for its TVs playing something whenever it opens, and
+  /// shows the now playing bar for the first one found.
+  bool get findsTV => !widget.isTV && !isDesktop;
+  Timer? tvLookup;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      tvLookup?.cancel();
+      unawaited(widget.services.findPlayingTV());
+    } else if (state == AppLifecycleState.paused) {
+      // A phone in a pocket is no remote: the TV asks for scores itself.
+      unawaited(widget.services.leaveAutoTV());
+    }
+  }
+
+  /// The phone's way to its TV from the main screen: the remote when one
+  /// is connected, else the TV list to pick or pair one.
+  Widget tvButton() => ValueListenableBuilder(
+    valueListenable: widget.services.remoteLink,
+    builder: (context, link, _) => SizedBox(
+      width: 48,
+      height: 28,
+      // A full size button that keeps the header as tall as before.
+      child: OverflowBox(
+        maxHeight: 48,
+        child: IconButton(
+          key: const Key('top-control-tv'),
+          iconSize: 20,
+          tooltip: link == null ? 'Control TV' : link.tv.name,
+          icon: Icon(LucideIcons.tv, color: link == null ? fg : shu),
+          onPressed: () {
+            if (link != null) widget.services.autoLink = null;
+            unawaited(
+              Navigator.push(
+                context,
+                OtakaseRoute<void>(
+                  builder: (_) => link != null
+                      ? RemoteNowPlaying(services: widget.services)
+                      : TVRemotePage(services: widget.services, isTV: false),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    ),
+  );
+
   /// The TV this phone controls, watched for a score it asks for.
   RemoteLink? scoreLink;
-  String? scoreShown;
+  String? scoreShown, endShown;
 
   void watchTVScore() {
     final link = widget.services.remoteLink.value;
@@ -281,13 +341,22 @@ class _AppShellState extends State<AppShell> {
   }
 
   /// The TV asks this phone for a score once something finished there.
+  /// Also lists the TV's "Where to next?" picks once its end screen
+  /// offers them.
   void tvScoreAsked() {
     final link = scoreLink;
-    final ask = link?.status['rate'];
-    if (!mounted || link == null || ask is! Map) return;
-    if (ask['id'] == scoreShown) return;
-    scoreShown = '${ask['id']}';
-    unawaited(answerTVScore(context, widget.services, link, ask));
+    if (!mounted || link == null) return;
+    final ask = link.status['rate'];
+    if (ask is Map && ask['id'] != scoreShown) {
+      scoreShown = '${ask['id']}';
+      unawaited(answerTVScore(context, widget.services, link, ask));
+      return;
+    }
+    final end = link.status['end'];
+    if (ask == null && end is Map && end['id'] != endShown) {
+      endShown = '${end['id']}';
+      unawaited(showTVEndPicks(context, widget.services, link, end));
+    }
   }
 
   /// A phone asked to control this TV or computer: ask whoever is
@@ -837,7 +906,13 @@ class _AppShellState extends State<AppShell> {
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 runSpacing: 8,
-                children: const [Brand(), TopBarEnd()],
+                children: [
+                  const Brand(),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [tvButton(), const TopBarEnd()],
+                  ),
+                ],
               ),
             ),
           ),
