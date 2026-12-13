@@ -270,6 +270,57 @@ void main() {
       expect(find.byKey(const Key('end-score-7')), findsNothing);
     });
 
+    testWidgets('a TV remote reaches the end screen over the playing picture', (
+      tester,
+    ) async {
+      final surface = FocusNode(debugLabel: 'Picture');
+      addTearDown(surface.dispose);
+      var stats = false, backs = 0;
+      late StateSetter set;
+      await tester.pumpWidget(
+        host(
+          StatefulBuilder(
+            builder: (context, setState) {
+              set = setState;
+              return Stack(
+                children: [
+                  Focus(
+                    focusNode: surface,
+                    autofocus: true,
+                    child: const SizedBox(),
+                  ),
+                  if (stats)
+                    EndFocus(
+                      child: EndStatsView(
+                        info: const EndingInfo(
+                          title: 'Show 1',
+                          hero: EndStat('You watched', '4h 48m', '12 episodes'),
+                          canScore: true,
+                        ),
+                        isTV: true,
+                        score: 0,
+                        onScore: (_) {},
+                        onNext: null,
+                        onBack: () => backs++,
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(surface.hasPrimaryFocus, isTrue);
+      set(() => stats = true);
+      await tester.pump();
+      await tester.pump();
+      expect(surface.hasPrimaryFocus, isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      expect(backs, 1);
+    });
+
     testWidgets('caught up counts down to the next episode', (tester) async {
       final now = DateTime(2026, 11, 29, 18);
       await tester.pumpWidget(

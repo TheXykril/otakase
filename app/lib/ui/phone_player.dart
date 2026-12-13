@@ -72,8 +72,163 @@ class PhonePlayerControls extends StatelessWidget {
   /// Shown right above the timeline (skip chip, next episode card).
   final List<Widget> above;
 
+  Widget timeline(double max) => SizedBox(
+    height: isTV ? 44 : 32,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: CustomPaint(
+            size: const Size(double.infinity, 6),
+            painter: SkipPainter(spans, duration),
+          ),
+        ),
+        KageSeekSlider(
+          key: const Key('player-timeline'),
+          value: position.inMilliseconds.clamp(0, max).toDouble(),
+          max: max,
+          onChangeStart: onSeekStart,
+          onChanged: onSeekChanged,
+          onChangeEnd: onSeekEnd,
+          onStep: onSeekKey == null
+              ? null
+              : (d, held) => onSeekKey!(d * 10, held),
+        ),
+      ],
+    ),
+  );
+
+  List<Widget> transport() => [
+    TransportButton(
+      label: 'Rewind 10 seconds',
+      icon: LucideIcons.rewind,
+      onPressed: () => onSeekBy(-10),
+    ),
+    TransportButton(
+      label: playing ? 'Pause' : 'Play',
+      icon: playing ? LucideIcons.pause : LucideIcons.play,
+      primary: true,
+      focusNode: playFocus,
+      onPressed: onPlayPause,
+    ),
+    TransportButton(
+      label: 'Forward 10 seconds',
+      icon: LucideIcons.fastForward,
+      onPressed: () => onSeekBy(10),
+    ),
+  ];
+
+  /// On TV everything sits along the bottom, like a TV's own player: the
+  /// title, the timebar, then play and the tools in one row. The middle
+  /// of the picture stays clear; the top only keeps the clock.
+  Widget tvLayout(BuildContext context) {
+    final max = math.max(1, duration.inMilliseconds).toDouble();
+    final timeStyle = mono.copyWith(fontSize: 20, color: fg, letterSpacing: 0);
+    return Column(
+      children: [
+        Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [bgDeep80, bgDeepClear],
+            ),
+          ),
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              const Spacer(),
+              ...topActions,
+              TopBarEnd(isTV: isTV),
+              const SizedBox(width: 12),
+              const SizedBox(
+                width: 48,
+                height: 48,
+                child: Center(child: OtakaseSeal(size: 32)),
+              ),
+            ],
+          ),
+        ),
+        const Spacer(),
+        ...above,
+        Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [bgDeepClear, bgDeep],
+            ),
+          ),
+          padding: const EdgeInsets.fromLTRB(48, 32, 48, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: uiStyle(
+                  context,
+                  size: 28,
+                  weight: FontWeight.w700,
+                  color: fgBright,
+                ),
+              ),
+              if (subtitle.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  subtitle.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: mono.copyWith(
+                    fontSize: 15,
+                    letterSpacing: 1.2,
+                    color: fg,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 8),
+              timeline(max),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  for (final (i, b) in transport().indexed) ...[
+                    if (i > 0) const SizedBox(width: 12),
+                    b,
+                  ],
+                  const SizedBox(width: 24),
+                  Text(
+                    '${DesktopPlayerBar.time(position)} / ${DesktopPlayerBar.time(duration)}',
+                    style: timeStyle,
+                  ),
+                  if (buffering) ...[
+                    const SizedBox(width: 16),
+                    Text(
+                      'Buffering',
+                      style: uiStyle(context, size: 15, color: muted),
+                    ),
+                  ],
+                  const Spacer(),
+                  for (final a in actions)
+                    PlayerIconButton(action: a, isTV: isTV),
+                  SizedBox(width: actions.isEmpty ? 0 : 12),
+                  Text(
+                    '−${DesktopPlayerBar.time(duration - position)}',
+                    style: timeStyle,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (isTV) return tvLayout(context);
     final max = math.max(1, duration.inMilliseconds).toDouble();
     final timeStyle = mono.copyWith(
       fontSize: isTV ? 20 : 13,

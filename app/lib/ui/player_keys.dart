@@ -287,8 +287,12 @@ Future<void> showPlayerKeys(
 /// A short note in the middle top of the player ("Speed 1.25x"), as mpv's
 /// on-screen messages did.
 class PlayerFlash extends StatelessWidget {
-  const PlayerFlash({super.key, required this.text});
+  const PlayerFlash({super.key, required this.text, this.progress});
   final String text;
+
+  /// A thin line under the text showing where in the episode a skip
+  /// landed, on TV when the controls stay hidden.
+  final double? progress;
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: Align(
@@ -304,7 +308,32 @@ class PlayerFlash extends StatelessWidget {
             borderRadius: BorderRadius.circular(KageRadius.toast),
             border: Border.all(color: line),
           ),
-          child: Text(text, style: uiStyle(context, color: fgBright)),
+          child: progress == null
+              ? Text(text, style: uiStyle(context, color: fgBright))
+              : SizedBox(
+                  width: 280,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        text,
+                        style: uiStyle(context, color: fgBright),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(KageRadius.full),
+                        child: LinearProgressIndicator(
+                          key: const Key('player-flash-progress'),
+                          value: progress!.clamp(0, 1),
+                          minHeight: 3,
+                          color: shu,
+                          backgroundColor: trackRest,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
         ),
       ),
     ),
@@ -398,8 +427,14 @@ class FlashText extends ValueNotifier<String> {
   FlashText() : super('');
   Timer? _timer;
 
+  /// Where a skip landed, from 0 to 1, drawn as a thin line under the
+  /// note; null for a note that is no skip.
+  double? progress;
+
   /// [long] keeps it up long enough to read a sentence, such as an error.
-  void show(String text, {bool long = false}) {
+  void show(String text, {bool long = false, double? progress}) {
+    this.progress = progress;
+    if (value == text) notifyListeners();
     value = text;
     _timer?.cancel();
     _timer = Timer(

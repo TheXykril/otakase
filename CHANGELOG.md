@@ -24,8 +24,19 @@
   first three skips are 10 seconds, then 30, then a minute. Holding the
   arrow does the same at a steady pace.
 
+- **A TV player made for the TV.** The title, timebar, play buttons and
+  tools now sit together along the bottom, so the middle of the picture
+  stays clear.
+
 ### Fixed
 
+- **The end screens work with a TV remote.** After a film or a show's last
+  episode, the remote stayed on the hidden picture and could not reach
+  the score, Where to next or Back. The first button now takes the focus.
+- **Skipping on TV keeps the picture clear.** Left, Right, rewind and fast
+  forward with the controls hidden show a small note at the top (how far,
+  the new time and a thin progress line) instead of opening all the
+  controls.
 - **Left and Right on the TV timebar skip 10 seconds.** They jumped by a
   twentieth of the length, around five minutes in a film.
 - **Connection problems no longer push the phone remote's controls down.**

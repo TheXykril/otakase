@@ -1704,9 +1704,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final now = DateTime.now();
     if (held && now.difference(lastHeldSkip) < heldEvery) return;
     lastHeldSkip = now;
-    showControls();
     final target = skipTally.add(seconds, position, duration);
-    flash.show(skipTally.label);
+    if (widget.isTV && !overlay) {
+      // The controls stay hidden on TV: a small note at the top says how
+      // far and where, so the picture stays clear.
+      flash.show(
+        '${skipTally.label}  ·  ${DesktopPlayerBar.time(target)} / '
+        '${DesktopPlayerBar.time(duration)}',
+        progress: duration > Duration.zero
+            ? target.inMilliseconds / duration.inMilliseconds
+            : 0,
+      );
+    } else {
+      showControls();
+      flash.show(skipTally.label);
+    }
     await seekTo(target);
   }
 
@@ -3718,7 +3730,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     return Positioned.fill(
       child: AnimatedSwitcher(
         duration: KageMotion.slow,
-        child: KeyedSubtree(
+        child: EndFocus(
           key: ValueKey(stage),
           child: switch (stage) {
             EndStage.stamp => EndStamp(info: info),
@@ -3870,7 +3882,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 ),
               ValueListenableBuilder<String>(
                 valueListenable: flash,
-                builder: (_, text, _) => PlayerFlash(text: text),
+                builder: (_, text, _) =>
+                    PlayerFlash(text: text, progress: flash.progress),
               ),
               if (busy)
                 Center(

@@ -284,22 +284,25 @@ void longPageTests() {
     );
     play.requestFocus();
     await tester.pumpAndSettle();
-    await key(tester, LogicalKeyboardKey.arrowDown);
+    // Everything sits along the bottom: the timebar right above Play.
+    await key(tester, LogicalKeyboardKey.arrowUp);
     final slider = find.byType(Slider);
     bool onSlider() => tester
         .widgetList<Focus>(
           find.descendant(of: slider, matching: find.byType(Focus)),
         )
         .any((f) => f.focusNode?.hasPrimaryFocus ?? false);
-    expect(onSlider(), isTrue, reason: 'Down from Play reaches the timebar');
+    expect(onSlider(), isTrue, reason: 'Up from Play reaches the timebar');
     // Left and Right on the timebar still seek.
     await key(tester, LogicalKeyboardKey.arrowRight);
     expect(seeks, isNotEmpty);
     await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(onSlider(), isFalse, reason: 'Down leaves the timebar');
+    // The tools share Play's row.
+    for (var i = 0; i < 4 && !focusedOn('Audio & subs'); i++) {
+      await key(tester, LogicalKeyboardKey.arrowRight);
+    }
     expect(focusedOn('Audio & subs'), isTrue);
-    await key(tester, LogicalKeyboardKey.arrowUp);
-    await key(tester, LogicalKeyboardKey.arrowUp);
-    expect(onSlider(), isFalse);
   });
 }
 

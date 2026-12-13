@@ -311,6 +311,18 @@ class EndScoreRow extends StatelessWidget {
   }
 }
 
+/// Holds an end screen's buttons in a focus scope of their own. The
+/// player keeps focus on the picture while it plays, so without one a TV
+/// remote stayed on the hidden picture and the buttons were out of reach:
+/// a fresh scope lets the stage's autofocus button take the focus.
+class EndFocus extends StatelessWidget {
+  const EndFocus({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) =>
+      FocusScope(debugLabel: 'End screen', child: child);
+}
+
 /// A line in place of the score buttons, such as "Rate it on your phone".
 class EndScoreNote extends StatelessWidget {
   const EndScoreNote(this.text, {super.key, this.scale = 1});
