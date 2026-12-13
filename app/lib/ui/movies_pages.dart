@@ -970,7 +970,7 @@ class _TitlePageState extends State<TitlePage> {
   /// Plays the film or [episode] where the viewer picks: here, on an
   /// Otakase TV this phone then controls, or on a cast device.
   Future<void> playOn([TitleEpisode? episode]) async {
-    final target = await pickPlayTarget(context, widget.services);
+    final target = await pickPlayTarget(context, widget.services, queue: true);
     if (target == null || !mounted) return;
     final request = titlePlay(
       widget.services,
@@ -981,6 +981,17 @@ class _TitlePageState extends State<TitlePage> {
     switch (target) {
       case PlayHere():
         await play(episode);
+      case PlayOnTV(:final tv, queue: true):
+        await queueOnTV(
+          context,
+          widget.services,
+          tv,
+          request.remote!,
+          [
+            request.title,
+            request.subtitle,
+          ].where((s) => s.isNotEmpty).join(' · '),
+        );
       case PlayOnCast(:final device):
         await Navigator.push(
           context,

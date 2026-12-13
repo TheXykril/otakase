@@ -394,8 +394,22 @@ class HubRemoteHost {
     this.statusEvery = const Duration(seconds: 1),
   }) {
     _subs.add(live.messages.listen((m) => unawaited(_frame(m))));
-    _subs.add(live.offline.listen(_phones.remove));
+    _subs.add(live.offline.listen(_gone));
   }
+
+  /// What the TV knows [phone] by: one host per account, so a key per both.
+  String _key(String phone) => '${identityHashCode(this)}:$phone';
+
+  void _here(String phone) {
+    _phones.add(phone);
+    remote.phoneAway(_key(phone), true);
+  }
+
+  void _gone(String phone) {
+    _phones.remove(phone);
+    remote.phoneAway(_key(phone), false);
+  }
+
   final AccountLive live;
   final TVRemote remote;
   final Duration statusEvery;
@@ -410,12 +424,12 @@ class HubRemoteHost {
     final body = m.body;
     switch (body['type']) {
       case 'join':
-        _phones.add(m.from);
+        _here(m.from);
         _status(always: true);
         _push ??= Timer.periodic(statusEvery, (_) => _status());
         return;
       case 'leave':
-        _phones.remove(m.from);
+        _gone(m.from);
         if (_phones.isEmpty) {
           _push?.cancel();
           _push = null;
@@ -428,7 +442,7 @@ class HubRemoteHost {
         return;
     }
     if (body['action'] is! String) return;
-    _phones.add(m.from);
+    _here(m.from);
     final (code, reply) = remote.control(
       body['action'] as String,
       (body['args'] as Map? ?? {}).cast<String, dynamic>(),
@@ -453,6 +467,9 @@ class HubRemoteHost {
 
   Future<void> close() async {
     _push?.cancel();
+    for (final p in _phones.toList()) {
+      _gone(p);
+    }
     for (final s in _subs) {
       await s.cancel();
     }

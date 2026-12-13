@@ -321,11 +321,21 @@ class _ShowPageState extends State<ShowPage> {
   /// Plays [ep] where the viewer picks: here, on an Otakase TV this phone
   /// then controls, or on a cast device.
   Future<void> playOn(int ep) async {
-    final target = await pickPlayTarget(context, widget.services);
+    final target = await pickPlayTarget(context, widget.services, queue: true);
     if (target == null || !mounted) return;
     switch (target) {
       case PlayHere():
         await play(ep);
+      case PlayOnTV(:final tv, queue: true):
+        await queueOnTV(
+          context,
+          widget.services,
+          tv,
+          {'anilist_id': anime.id, 'episode': ep, 'mode': mode},
+          anime.airedEpisodes == 1
+              ? anime.title
+              : '${anime.title} · Episode $ep',
+        );
       case PlayOnCast(:final device):
         await Navigator.push(
           context,

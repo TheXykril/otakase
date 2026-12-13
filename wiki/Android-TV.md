@@ -89,6 +89,15 @@ the phone, the player's cast button offers the same list: pick a paired TV
 and it moves there at the same spot. Downloads still play on the phone or go
 through casting.
 
+While the TV plays something, **Play on…** also offers **Add to queue**:
+the episode or film plays on the TV after what is on now. The remote lists
+the queue under **Up next on TV**, where the cross takes something off. With
+nothing playing, it starts straight away.
+
+When a show or film finishes while a phone controls the TV, the score is
+asked on the phone and the TV only shows **Rate it on your phone**. Pick a
+score or **Not now**. With no answer in 10 seconds the score is skipped.
+
 TVs, computers and phones show under their own device name: the name set in
 Android's settings (else the maker and model), or the computer's name. The
 remote stays upright on the phone and does not turn sideways.

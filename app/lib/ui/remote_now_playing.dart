@@ -349,6 +349,7 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
                         const Divider(color: line, height: 1),
                         const SizedBox(height: 12),
                         tools(status, visible),
+                        queueList(status),
                       ],
                       if (problem != null)
                         Padding(
@@ -365,6 +366,49 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  /// What the phone queued on the TV, in order, each with a way off.
+  Widget queueList(Json status) {
+    final queue = [
+      for (final q in status['queue'] as List? ?? const [])
+        if (q is Map) q,
+    ];
+    if (queue.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: Column(
+        key: const Key('remote-queue'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('UP NEXT ON TV', style: mono.copyWith(letterSpacing: 1.2)),
+          const SizedBox(height: 6),
+          for (final (i, q) in queue.indexed)
+            Row(
+              children: [
+                SizedBox(
+                  width: 28,
+                  child: Text('${i + 1}', style: mono.copyWith(color: muted)),
+                ),
+                Expanded(
+                  child: Text(
+                    '${q['label'] ?? ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: uiStyle(context, color: fgBright),
+                  ),
+                ),
+                IconButton(
+                  key: Key('remote-unqueue-$i'),
+                  tooltip: 'Remove from queue',
+                  icon: const Icon(LucideIcons.x, size: 18, color: muted),
+                  onPressed: () => send('unqueue', args: {'id': q['id']}),
+                ),
+              ],
+            ),
         ],
       ),
     );

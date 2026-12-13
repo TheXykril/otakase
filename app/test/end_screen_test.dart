@@ -242,6 +242,34 @@ void main() {
       expect(find.byKey(const Key('end-where-next')), findsNothing);
     });
 
+    testWidgets('with a phone remote the score waits on the phone', (
+      tester,
+    ) async {
+      Widget view({String? note, bool shown = true}) => host(
+        EndStatsView(
+          info: const EndingInfo(
+            title: 'Show 1',
+            hero: EndStat('You watched', '4h 48m', '12 episodes'),
+            canScore: true,
+          ),
+          isTV: true,
+          score: 0,
+          onScore: (_) {},
+          scoreNote: note,
+          scoreShown: shown,
+          onNext: null,
+          onBack: () {},
+        ),
+      );
+      await tester.pumpWidget(view(note: 'Rate it on your phone'));
+      expect(find.text('Rate it on your phone'), findsOneWidget);
+      expect(find.byKey(const Key('end-score-7')), findsNothing);
+      // Skipped on the phone: no score on the TV either.
+      await tester.pumpWidget(view(shown: false));
+      expect(find.text('YOUR SCORE'), findsNothing);
+      expect(find.byKey(const Key('end-score-7')), findsNothing);
+    });
+
     testWidgets('caught up counts down to the next episode', (tester) async {
       final now = DateTime(2026, 11, 29, 18);
       await tester.pumpWidget(

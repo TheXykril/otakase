@@ -523,6 +523,145 @@ void lookupTests() {
     expect(link.error, contains('Pair this phone'));
   });
 
+  test(
+    'the TV asks the connected phone for a score, skipped after the wait',
+    () async {
+      HttpOverrides.global = _RealHttp();
+      addTearDown(() => HttpOverrides.global = null);
+      final (tv, phone, device) = await tvAndPhone();
+      final code = await tv.beginPair();
+      await phone.pair(device, code.code);
+      tv.status = () => {'has_player': true, 'title': 'A story'};
+      expect(tv.phoneConnected, isFalse);
+      final link = RemoteLink(phone, device, findTVs: () async => []);
+      addTearDown(link.close);
+      link.start();
+      Future<void> until(bool Function() ok) async {
+        for (var i = 0; i < 200 && !ok(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        expect(ok(), isTrue);
+      }
+
+      await until(() => link.status['title'] == 'A story');
+      expect(tv.phoneConnected, isTrue);
+      expect(link.status['queue'], isEmpty);
+
+      // Picked on the phone: the TV gets the score.
+      final asked = tv.askScore('A story', 7);
+      await until(() => link.status['rate'] is Map);
+      final ask = link.status['rate'] as Map;
+      expect(ask['name'], 'A story');
+      expect(ask['score'], 7);
+      expect(ask['seconds'], 10);
+      await expectLater(
+        link.send('rate', args: {'id': 'other', 'score': 9}),
+        throwsStateError,
+      );
+      await expectLater(
+        link.send('rate', args: {'id': ask['id'], 'score': 11}),
+        throwsStateError,
+      );
+      await link.send('rate', args: {'id': ask['id'], 'score': 9});
+      expect(await asked, 9);
+      await until(() => link.status['rate'] == null);
+
+      // Not now on the phone skips it.
+      final skipped = tv.askScore('A story', 0);
+      await until(() => link.status['rate'] is Map);
+      await link.send(
+        'rate',
+        args: {'id': (link.status['rate'] as Map)['id'], 'score': 0},
+      );
+      expect(await skipped, isNull);
+
+      // No answer within the wait skips it too.
+      final ignored = tv.askScore(
+        'A story',
+        0,
+        wait: const Duration(milliseconds: 50),
+      );
+      expect(await ignored, isNull);
+      expect(tv.scoreAsked, isFalse);
+    },
+  );
+
+  test('a phone queues on the TV and the queue plays in order', () async {
+    final (tv, phone, device) = await tvAndPhone();
+    final code = await tv.beginPair();
+    await phone.pair(device, code.code);
+    var playing = false;
+    tv.status = () => {'has_player': playing};
+    final started = <String>[];
+    tv.start = (id, episode, position, mode) async {
+      started.add('$id:$episode');
+    };
+    tv.startTitle = (title, season, episode, position) async {
+      started.add('${title['title']}:$season:$episode');
+    };
+    Future<void> settle() =>
+        Future<void>.delayed(const Duration(milliseconds: 20));
+
+    // Nothing playing: it starts right away instead of waiting.
+    await phone.send(
+      device,
+      action: 'queue',
+      args: {'anilist_id': 1, 'episode': 1, 'label': 'One · Episode 1'},
+    );
+    await settle();
+    expect(started, ['1:1']);
+    expect(tv.queued, isEmpty);
+
+    playing = true;
+    await phone.send(
+      device,
+      action: 'queue',
+      args: {'anilist_id': 2, 'episode': 3, 'label': 'Two · Episode 3'},
+    );
+    final reply = await phone.send(
+      device,
+      action: 'queue',
+      args: {
+        'title': {'kind': 'movie', 'trakt': 9, 'title': 'Film'},
+        'label': 'Film',
+      },
+    );
+    expect(
+      [for (final q in reply['queue'] as List) q['label']],
+      ['Two · Episode 3', 'Film'],
+    );
+    for (final bad in [
+      {'anilist_id': 0, 'episode': 1, 'label': 'Bad'},
+      {'anilist_id': 2, 'episode': 1},
+      {
+        'title': {'kind': 'show', 'trakt': 9, 'title': 'Show'},
+        'label': 'Show',
+      },
+    ]) {
+      await expectLater(
+        phone.send(device, action: 'queue', args: bad),
+        throwsStateError,
+      );
+    }
+    expect(tv.queued, ['Two · Episode 3', 'Film']);
+
+    // Taken off on the phone.
+    final first = (reply['queue'] as List).first as Map;
+    await phone.send(device, action: 'unqueue', args: {'id': first['id']});
+    expect(tv.queued, ['Film']);
+
+    await phone.send(
+      device,
+      action: 'queue',
+      args: {'anilist_id': 3, 'episode': 2, 'label': 'Three · Episode 2'},
+    );
+    expect(tv.playQueued(), isTrue);
+    expect(tv.playQueued(), isTrue);
+    expect(tv.playQueued(), isFalse);
+    await settle();
+    expect(started, ['1:1', 'Film:0:0', '3:2']);
+  });
+
   test('a phone starts an episode on the TV with nothing playing', () async {
     final (tv, phone, device) = await tvAndPhone();
     final code = await tv.beginPair();

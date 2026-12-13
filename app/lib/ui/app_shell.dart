@@ -22,6 +22,7 @@ import 'show_page.dart';
 import 'community_page.dart';
 import 'movie_page.dart';
 import 'movies_pages.dart';
+import 'rate_prompt.dart';
 import 'remote_now_playing.dart';
 import 'tv_remote_page.dart';
 import '../data/tv_remote.dart';
@@ -114,6 +115,8 @@ class _AppShellState extends State<AppShell> {
     });
     unawaited(startRemote());
     widget.services.tvRemote.addListener(remoteAsk);
+    widget.services.remoteLink.addListener(watchTVScore);
+    watchTVScore();
     if (!widget.isTV) CarScreen.instance.play = playOnCar;
     if (widget.isTV) {
       widget.services.tvRemote.start = startFromPhone;
@@ -248,6 +251,8 @@ class _AppShellState extends State<AppShell> {
     }
     searchField.dispose();
     if (CarScreen.instance.play == playOnCar) CarScreen.instance.play = null;
+    widget.services.remoteLink.removeListener(watchTVScore);
+    scoreLink?.removeListener(tvScoreAsked);
     if (!widget.services.tvRemote.closed) {
       widget.services.tvRemote.removeListener(remoteAsk);
       if (widget.services.tvRemote.start == startFromPhone) {
@@ -261,6 +266,29 @@ class _AppShellState extends State<AppShell> {
   }
 
   String? askShown;
+
+  /// The TV this phone controls, watched for a score it asks for.
+  RemoteLink? scoreLink;
+  String? scoreShown;
+
+  void watchTVScore() {
+    final link = widget.services.remoteLink.value;
+    if (link == scoreLink) return;
+    scoreLink?.removeListener(tvScoreAsked);
+    scoreLink = link;
+    link?.addListener(tvScoreAsked);
+    tvScoreAsked();
+  }
+
+  /// The TV asks this phone for a score once something finished there.
+  void tvScoreAsked() {
+    final link = scoreLink;
+    final ask = link?.status['rate'];
+    if (!mounted || link == null || ask is! Map) return;
+    if (ask['id'] == scoreShown) return;
+    scoreShown = '${ask['id']}';
+    unawaited(answerTVScore(context, widget.services, link, ask));
+  }
 
   /// A phone asked to control this TV or computer: ask whoever is
   /// watching, over any page or the player.

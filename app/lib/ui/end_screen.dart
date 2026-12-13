@@ -294,6 +294,33 @@ class EndScoreRow extends StatelessWidget {
   }
 }
 
+/// A line in place of the score buttons, such as "Rate it on your phone".
+class EndScoreNote extends StatelessWidget {
+  const EndScoreNote(this.text, {super.key, this.scale = 1});
+  final String text;
+  final double scale;
+  @override
+  Widget build(BuildContext context) => Row(
+    key: const Key('end-score-note'),
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(LucideIcons.smartphone, size: 18 * scale, color: shu),
+      SizedBox(width: 8 * scale),
+      Flexible(
+        child: Text(
+          text,
+          style: uiStyle(
+            context,
+            size: math.max(13, 15 * scale),
+            weight: FontWeight.w600,
+            color: fgBright,
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
 /// The stats as tiles: the big number in Shu, the rest beside it.
 class EndStatsGrid extends StatelessWidget {
   const EndStatsGrid({
@@ -405,6 +432,8 @@ class EndCreditsPanel extends StatelessWidget {
     required this.isTV,
     required this.score,
     required this.onScore,
+    this.scoreNote,
+    this.scoreShown = true,
     required this.onSkip,
     required this.onFullScreen,
   });
@@ -412,6 +441,13 @@ class EndCreditsPanel extends StatelessWidget {
   final bool isTV;
   final int score;
   final ValueChanged<int> onScore;
+
+  /// Said in place of the score buttons, such as while a phone remote
+  /// asks for the score.
+  final String? scoreNote;
+
+  /// False leaves the score out, once a phone skipped it.
+  final bool scoreShown;
   final VoidCallback onSkip, onFullScreen;
 
   /// Where the picture goes while the credits play: the top left.
@@ -489,16 +525,19 @@ class EndCreditsPanel extends StatelessWidget {
                   Text('YOUR STATS', style: _label(context, s)),
                   SizedBox(height: 12 * s),
                   EndStatsGrid(info: info, scale: s, compact: true),
-                  if (info.canScore) ...[
+                  if (info.canScore && scoreShown) ...[
                     SizedBox(height: 20 * s),
                     Text('YOUR SCORE', style: _label(context, s)),
                     SizedBox(height: 8 * s),
-                    EndScoreRow(
-                      score: score,
-                      onScore: onScore,
-                      isTV: isTV,
-                      scale: s,
-                    ),
+                    if (scoreNote case final note?)
+                      EndScoreNote(note, scale: s)
+                    else
+                      EndScoreRow(
+                        score: score,
+                        onScore: onScore,
+                        isTV: isTV,
+                        scale: s,
+                      ),
                   ],
                 ],
               ),
@@ -518,6 +557,8 @@ class EndStatsView extends StatelessWidget {
     required this.isTV,
     required this.score,
     required this.onScore,
+    this.scoreNote,
+    this.scoreShown = true,
     required this.onNext,
     required this.onBack,
   });
@@ -525,6 +566,13 @@ class EndStatsView extends StatelessWidget {
   final bool isTV;
   final int score;
   final ValueChanged<int> onScore;
+
+  /// Said in place of the score buttons, such as while a phone remote
+  /// asks for the score.
+  final String? scoreNote;
+
+  /// False leaves the score out, once a phone skipped it.
+  final bool scoreShown;
 
   /// On to what to watch next, or null when there is nothing to offer.
   final VoidCallback? onNext;
@@ -549,16 +597,19 @@ class EndStatsView extends StatelessWidget {
                 ),
                 SizedBox(height: 18 * s),
                 EndStatsGrid(info: info, scale: s),
-                if (info.canScore) ...[
+                if (info.canScore && scoreShown) ...[
                   SizedBox(height: 26 * s),
                   Text('YOUR SCORE', style: _label(context, s)),
                   SizedBox(height: 8 * s),
-                  EndScoreRow(
-                    score: score,
-                    onScore: onScore,
-                    isTV: isTV,
-                    scale: s,
-                  ),
+                  if (scoreNote case final note?)
+                    EndScoreNote(note, scale: s)
+                  else
+                    EndScoreRow(
+                      score: score,
+                      onScore: onScore,
+                      isTV: isTV,
+                      scale: s,
+                    ),
                 ],
                 SizedBox(height: 30 * s),
                 _Buttons(

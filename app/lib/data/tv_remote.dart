@@ -416,6 +416,85 @@ class TVRemote extends ChangeNotifier {
   Future<void> Function(Json title, int season, int episode, int position)?
   startTitle;
   Json Function()? status;
+
+  /// What every phone sees: the player's [status], the score asked for and
+  /// what waits in the queue.
+  Json _state() => {
+    ...?status?.call(),
+    if (_rating case final r?)
+      'rate': {
+        'id': r.id,
+        'name': r.name,
+        'score': r.initial,
+        'seconds': r.wait.inSeconds,
+      },
+    'queue': [
+      for (final q in _queue) {'id': q.id, 'label': q.label},
+    ],
+  };
+
+  /// Phones reaching this TV through the Otakase account, by who and from
+  /// where (see [phoneAway]).
+  final _away = <String>{};
+
+  /// Marks a phone reaching this TV away from home as joined or gone.
+  void phoneAway(String key, bool here) {
+    final changed = here ? _away.add(key) : _away.remove(key);
+    if (changed) notifyListeners();
+  }
+
+  /// Whether a paired phone is controlling this TV right now, on the home
+  /// network or through the account.
+  bool get phoneConnected => _live.isNotEmpty || _away.isNotEmpty;
+
+  _RemoteRating? _rating;
+
+  /// Asks the phone controlling this TV for a score from 1 to 10 for
+  /// [name]: null when it skips or nobody answers within [wait].
+  Future<int?> askScore(
+    String name,
+    int initial, {
+    Duration wait = const Duration(seconds: 10),
+  }) {
+    _rating?.finish(null);
+    final r = _RemoteRating(
+      randomSecret(),
+      String.fromCharCodes(name.trim().runes.take(120)),
+      initial,
+      wait,
+    );
+    _rating = r;
+    r.timer = Timer(wait, () => r.finish(null));
+    notifyListeners();
+    return r.done.future.whenComplete(() {
+      if (_rating == r) {
+        _rating = null;
+        notifyListeners();
+      }
+    });
+  }
+
+  /// The score a phone asked for, if it is still waiting.
+  bool get scoreAsked => _rating != null;
+
+  final _queue = <_Queued>[];
+
+  /// What a phone queued to play after what plays now, in order.
+  List<String> get queued => [for (final q in _queue) q.label];
+  bool get hasQueued => _queue.isNotEmpty;
+
+  /// Starts the first thing in the queue, as a phone's start would; false
+  /// when the queue is empty or nothing can start it.
+  bool playQueued() {
+    if (_queue.isEmpty) return false;
+    final next = _queue.removeAt(0);
+    notifyListeners();
+    final (code, _) = next.args['title'] is Map
+        ? _startTitle(next.args)
+        : _start(next.args);
+    return code < 300;
+  }
+
   final _events = StreamController<String>.broadcast();
   Stream<String> get events => _events.stream;
   bool get hasPhones => (_phones['clients'] as Map? ?? {}).isNotEmpty;
@@ -673,7 +752,7 @@ class TVRemote extends ChangeNotifier {
         await _reply(r, code, reply);
         return;
       }
-      await _reply(r, 200, {'id': id, 'name': name, ...?status?.call()});
+      await _reply(r, 200, {'id': id, 'name': name, ..._state()});
     } catch (_) {
       try {
         await _reply(r, 400, {'error': 'TV control failed. Try again.'});
@@ -822,6 +901,9 @@ class TVRemote extends ChangeNotifier {
     'quality',
     'stop',
     'start',
+    'rate',
+    'queue',
+    'unqueue',
   ];
 
   /// Checks one control from a phone and queues it for the player.
@@ -831,6 +913,14 @@ class TVRemote extends ChangeNotifier {
     }
     if (action == 'start') {
       return args['title'] is Map ? _startTitle(args) : _start(args);
+    }
+    if (action == 'rate') return _rate(args);
+    if (action == 'queue') return _enqueue(args);
+    if (action == 'unqueue') {
+      final before = _queue.length;
+      _queue.removeWhere((q) => q.id == args['id']);
+      if (_queue.length != before) notifyListeners();
+      return (202, {'id': id, 'name': name, ..._state()});
     }
     if (command == null || status?.call()['has_player'] != true) {
       return (409, {'error': 'Open an episode on the TV first.'});
@@ -865,10 +955,12 @@ class TVRemote extends ChangeNotifier {
           }
         })
         .whenComplete(() => _pendingCommands--);
-    return (202, {'id': id, 'name': name, ...?status?.call()});
+    return (202, {'id': id, 'name': name, ..._state()});
   }
 
-  (int, Json) _start(Json args) {
+  /// Why a phone's start can't be read, or null when it can.
+  (int, Json)? _badStart(Json args) {
+    if (args['title'] is Map) return _badTitle(args);
     final show = args['anilist_id'], episode = args['episode'];
     final position = args['position'] ?? 0, mode = args['mode'] ?? 'sub';
     if (show is! int ||
@@ -881,29 +973,10 @@ class TVRemote extends ChangeNotifier {
         (mode != 'sub' && mode != 'dub')) {
       return (400, {'error': oldTVStartError});
     }
-    final begin = start;
-    if (begin == null) {
-      return (409, {'error': 'Open Otakase on the TV first.'});
-    }
-    if (_pendingCommands >= 10) {
-      return (429, {'error': 'Wait for the TV to finish this action.'});
-    }
-    _pendingCommands++;
-    _commands = (_commands ?? Future<void>.value())
-        .catchError((Object _) {})
-        .then((_) async {
-          if (closed) return;
-          try {
-            await begin(show, episode, position, mode as String);
-          } catch (e) {
-            if (!closed) _events.add('Could not start what the phone sent.');
-          }
-        })
-        .whenComplete(() => _pendingCommands--);
-    return (202, {'id': id, 'name': name, ...?status?.call()});
+    return null;
   }
 
-  (int, Json) _startTitle(Json args) {
+  (int, Json)? _badTitle(Json args) {
     final title = (args['title'] as Map).cast<String, dynamic>();
     final season = args['season'] ?? 0, episode = args['episode'] ?? 0;
     final position = args['position'] ?? 0;
@@ -923,6 +996,41 @@ class TVRemote extends ChangeNotifier {
         position < 0) {
       return (400, {'error': 'Choose a film or an episode.'});
     }
+    return null;
+  }
+
+  (int, Json) _start(Json args) {
+    if (_badStart(args) case final bad?) return bad;
+    final show = args['anilist_id'] as int, episode = args['episode'] as int;
+    final position = args['position'] ?? 0, mode = args['mode'] ?? 'sub';
+    final begin = start;
+    if (begin == null) {
+      return (409, {'error': 'Open Otakase on the TV first.'});
+    }
+    if (_pendingCommands >= 10) {
+      return (429, {'error': 'Wait for the TV to finish this action.'});
+    }
+    _pendingCommands++;
+    _commands = (_commands ?? Future<void>.value())
+        .catchError((Object _) {})
+        .then((_) async {
+          if (closed) return;
+          try {
+            await begin(show, episode, position, mode as String);
+          } catch (e) {
+            if (!closed) _events.add('Could not start what the phone sent.');
+          }
+        })
+        .whenComplete(() => _pendingCommands--);
+    return (202, {'id': id, 'name': name, ..._state()});
+  }
+
+  (int, Json) _startTitle(Json args) {
+    if (_badTitle(args) case final bad?) return bad;
+    final title = (args['title'] as Map).cast<String, dynamic>();
+    final season = args['season'] as int? ?? 0;
+    final episode = args['episode'] as int? ?? 0;
+    final position = args['position'] as int? ?? 0;
     final begin = startTitle;
     if (begin == null) {
       return (409, {'error': 'Update Otakase on the TV to play films there.'});
@@ -942,7 +1050,40 @@ class TVRemote extends ChangeNotifier {
           }
         })
         .whenComplete(() => _pendingCommands--);
-    return (202, {'id': id, 'name': name, ...?status?.call()});
+    return (202, {'id': id, 'name': name, ..._state()});
+  }
+
+  /// A phone's answer to [askScore]: a score from 1 to 10, or 0 to skip.
+  (int, Json) _rate(Json args) {
+    final r = _rating, score = args['score'];
+    if (r == null || args['id'] != r.id) {
+      return (409, {'error': 'The TV stopped waiting for a score.'});
+    }
+    if (score is! int || score < 0 || score > 10) {
+      return (400, {'error': 'Choose a score from 1 to 10.'});
+    }
+    r.finish(score == 0 ? null : score);
+    return (202, {'id': id, 'name': name, ..._state()});
+  }
+
+  /// Queues a start from a phone to play once what plays now ends; with
+  /// nothing playing it starts right away.
+  (int, Json) _enqueue(Json args) {
+    final label = '${args['label'] ?? ''}'.trim();
+    final sent = {...args}..remove('label');
+    if (status?.call()['has_player'] != true) {
+      return sent['title'] is Map ? _startTitle(sent) : _start(sent);
+    }
+    if (label.isEmpty || label.length > 200) {
+      return (400, {'error': 'Choose what to queue.'});
+    }
+    if (_queue.length >= 20) {
+      return (429, {'error': 'The queue is full.'});
+    }
+    if (_badStart(sent) case final bad?) return bad;
+    _queue.add(_Queued(randomSecret(), label, sent));
+    notifyListeners();
+    return (202, {'id': id, 'name': name, ..._state()});
   }
 
   /// A control that came another way than this TV's own port, such as
@@ -950,12 +1091,7 @@ class TVRemote extends ChangeNotifier {
   (int, Json) control(String action, Json args) => _command(action, args);
 
   /// What a phone can show for this TV, as the live connection sends it.
-  Json liveStatus() => {
-    'type': 'status',
-    'id': id,
-    'name': name,
-    ...?status?.call(),
-  };
+  Json liveStatus() => {'type': 'status', 'id': id, 'name': name, ..._state()};
 
   /// Pairs a phone that proved it belongs to the same account (the
   /// account only lets its own devices reach each other): no Allow
@@ -1031,7 +1167,7 @@ class TVRemote extends ChangeNotifier {
         'type': 'status',
         'id': id,
         'name': name,
-        ...?status?.call(),
+        ..._state(),
       });
       if (fresh != last) socket.add(last = fresh);
     }
@@ -1262,6 +1398,7 @@ class TVRemote extends ChangeNotifier {
     closed = true;
     code = null;
     _ask = null;
+    _rating?.finish(null);
     _discovery?.close();
     for (final socket in _live.keys.toList()) {
       unawaited(socket.close());
@@ -1278,6 +1415,28 @@ class TVRemote extends ChangeNotifier {
     await _events.close();
     super.dispose();
   }
+}
+
+/// A score the TV asked the phone for.
+class _RemoteRating {
+  _RemoteRating(this.id, this.name, this.initial, this.wait);
+  final String id, name;
+  final int initial;
+  final Duration wait;
+  final done = Completer<int?>();
+  Timer? timer;
+
+  void finish(int? score) {
+    timer?.cancel();
+    if (!done.isCompleted) done.complete(score);
+  }
+}
+
+/// Something a phone queued: a start, played once what plays ends.
+class _Queued {
+  _Queued(this.id, this.label, this.args);
+  final String id, label;
+  final Json args;
 }
 
 enum LinkState { connecting, live, polling, away, lost }

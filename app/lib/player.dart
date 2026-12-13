@@ -165,6 +165,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// went back to watching them full screen.
   bool endStamped = false, creditsDismissed = false;
   int endScore = 0;
+
+  /// The phone remote's part in the end screen's score: asked and waiting,
+  /// skipped (nothing within ten seconds), or null when the TV asks itself.
+  String? phoneScore;
+  String phoneScoreFor = '';
   Timer? endTimer;
   bool? lastKnown;
   String lastFor = '', stampFor = '';
@@ -1479,6 +1484,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       return;
     }
     unawaited(save(completed: watched));
+    if (playQueue()) return;
     if (watched && lastOne) {
       unawaited(showEnding());
     } else if (watched) {
@@ -1491,6 +1497,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// its spot and the player closes.
   Future<void> titleEnded(bool watched) async {
     if (!watched) {
+      if (playQueue()) return;
       if (mounted) unawaited(Navigator.maybePop(context));
       return;
     }
@@ -1499,6 +1506,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       await save(completed: true);
     }
     sendStop();
+    if (playQueue()) return;
     final next = request!.next?.call();
     if (!mounted) return;
     if (next == null) {
@@ -1507,6 +1515,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
     upcoming.title = next;
     offerNext();
+  }
+
+  /// What a phone remote queued on this TV plays once this ends, in place
+  /// of the next episode or the end screen.
+  bool playQueue() {
+    final remote = widget.services.tvRemote;
+    if (!mounted || !remote.hasQueued) return false;
+    final label = remote.queued.first;
+    if (!remote.playQueued()) return false;
+    flash.show('Up next: $label');
+    return true;
   }
 
   void watchForStall() {
@@ -3461,6 +3480,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       endStage = EndStage.stamp;
       overlay = false;
     });
+    scoreOnPhone(info);
     endTimer?.cancel();
     endTimer = Timer(KageMotion.stampHold, () {
       if (mounted && endStage == EndStage.stamp) {
@@ -3492,6 +3512,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       endStage = stage;
       overlay = false;
     });
+    if (stage == EndStage.stamp) scoreOnPhone(info);
     if (stage != EndStage.stamp) return;
     endStamped = true;
     endTimer?.cancel();
@@ -3502,6 +3523,25 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         );
       }
     });
+  }
+
+  /// With a phone remote on this TV, the score is asked on the phone and
+  /// the end screen only says so; no answer in ten seconds skips it.
+  void scoreOnPhone(EndingInfo info) {
+    if (phoneScoreFor == endKey) return;
+    phoneScoreFor = endKey;
+    phoneScore = null;
+    final remote = widget.services.tvRemote;
+    if (!info.canScore || !remote.phoneConnected) return;
+    setState(() => phoneScore = 'waiting');
+    final key = endKey;
+    unawaited(
+      remote.askScore(info.title, endScore).then((score) {
+        if (!mounted || key != endKey) return;
+        setState(() => phoneScore = score == null ? 'skipped' : 'done');
+        if (score != null) unawaited(scoreAtEnd(score));
+      }),
+    );
   }
 
   EndStage afterStats(EndingInfo info) =>
@@ -3654,6 +3694,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               isTV: isTV,
               score: endScore,
               onScore: (s) => unawaited(scoreAtEnd(s)),
+              scoreNote: phoneScore == 'waiting'
+                  ? 'Rate it on your phone'
+                  : null,
+              scoreShown: phoneScore != 'skipped',
               onSkip: skipCredits,
               onFullScreen: creditsFullScreen,
             ),
@@ -3662,6 +3706,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               isTV: isTV,
               score: endScore,
               onScore: (s) => unawaited(scoreAtEnd(s)),
+              scoreNote: phoneScore == 'waiting'
+                  ? 'Rate it on your phone'
+                  : null,
+              scoreShown: phoneScore != 'skipped',
               onNext: info.picks.isEmpty
                   ? null
                   : () => setState(() => endStage = EndStage.picks),

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added
+
+- **Score on your phone.** When a phone remote controls the TV and a show
+  or film finishes, the score buttons show on the phone instead of the TV.
+  The TV only says "Rate it on your phone". Pick a score or Not now; with
+  no answer in 10 seconds the score is skipped and nothing waits on the TV.
+- **A queue from the phone remote.** While something plays on the TV,
+  Play on… on an anime, film or show page offers **Add to queue**. What you
+  queue plays after what is on now, in order, and the remote lists it under
+  "Up next on TV", where you can take things off. With nothing playing it
+  just starts.
+
 ## 26.6.0 - 2026-12-07
 
 A proper ending for films and finales, English movie and show sources playing again, watched episodes and resume spots syncing properly, the phone remote reaching your TV away from home, steadier reconnects that keep your spot and audio, movies and shows on older Android TVs, clearer skips and Diagnostics, and a failing source no longer closing the app.

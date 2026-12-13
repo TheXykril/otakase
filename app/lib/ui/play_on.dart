@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../cast/cast.dart';
+import '../data/models.dart';
 import '../data/tv_remote.dart';
 import '../desktop/desktop_core.dart';
 import '../services.dart';
@@ -20,8 +21,46 @@ class PlayHere extends PlayTarget {
 }
 
 class PlayOnTV extends PlayTarget {
-  const PlayOnTV(this.tv);
+  const PlayOnTV(this.tv, {this.queue = false});
   final TVDevice tv;
+
+  /// Plays after what the TV plays now instead of in its place.
+  final bool queue;
+}
+
+/// Whether the TV this phone controls plays something and keeps a queue
+/// (older TVs have none).
+bool remoteQueues(RemoteLink? link) =>
+    link != null &&
+    link.live &&
+    link.status['has_player'] == true &&
+    link.status['queue'] is List;
+
+/// Queues [args], a start as the TV reads it, on [tv] to play once what
+/// plays there now ends. [label] is how the queue lists it.
+Future<void> queueOnTV(
+  BuildContext context,
+  AppServices services,
+  TVDevice tv,
+  Json args,
+  String label,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  String text;
+  try {
+    final link = services.controlTV(tv);
+    await link.ready();
+    await link.send('queue', args: {...args, 'label': label});
+    text = 'Added to the queue on ${tv.name}';
+  } on StateError catch (e) {
+    text = e.message == 'Unknown control.'
+        ? 'Update Otakase on ${tv.name} to use the queue.'
+        : e.message;
+  } catch (e) {
+    text = '$e';
+  }
+  final note = SnackBar(content: Text(text));
+  messenger.showSnackBar(context.mounted ? placeNote(context, note) : note);
 }
 
 class PlayOnCast extends PlayTarget {
@@ -38,6 +77,7 @@ Future<PlayTarget?> pickPlayTarget(
   bool here = true,
   bool otakase = true,
   bool cast = true,
+  bool queue = false,
   CastClient? caster,
 }) => showModalBottomSheet<PlayTarget>(
   context: context,
@@ -49,6 +89,7 @@ Future<PlayTarget?> pickPlayTarget(
     here: here,
     otakase: otakase,
     cast: cast,
+    queue: queue,
     caster: caster ?? CastClient(services.core),
   ),
 );
@@ -60,12 +101,16 @@ class _PlayOnSheet extends StatefulWidget {
     required this.otakase,
     required this.cast,
     required this.caster,
+    this.queue = false,
   });
   final AppServices services;
 
   /// [cast] off leaves out cast devices, for a file on this device that
   /// only another Otakase can find again.
   final bool here, otakase, cast;
+
+  /// Offers Add to queue on the TV this phone controls.
+  final bool queue;
   final CastClient caster;
   @override
   State<_PlayOnSheet> createState() => _PlayOnSheetState();
@@ -194,6 +239,20 @@ class _PlayOnSheetState extends State<_PlayOnSheet> {
                       ? 'Your Otakase account'
                       : 'Paired',
                   onTap: () => Navigator.pop(context, PlayOnTV(tv)),
+                ),
+              if (widget.queue &&
+                  remoteQueues(widget.services.remoteLink.value) &&
+                  widget.services.remoteLink.value!.tv.id == linked)
+                row(
+                  key: Key('play-on-queue-$linked'),
+                  icon: LucideIcons.listPlus,
+                  title: 'Add to queue',
+                  subtitle:
+                      'Plays on ${widget.services.remoteLink.value!.tv.name} after what is on now',
+                  onTap: () => Navigator.pop(
+                    context,
+                    PlayOnTV(widget.services.remoteLink.value!.tv, queue: true),
+                  ),
                 ),
               row(
                 key: const Key('play-on-pair'),
