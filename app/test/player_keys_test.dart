@@ -225,4 +225,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Play / pause'), findsNothing);
   });
+
+  test('phone remote skips keep hidden TV controls hidden', () {
+    for (final action in ['seek', 'seek_to', 'skip', 'party_skip']) {
+      expect(
+        remoteKeepsControlsHidden(action, tv: true, controlsShown: false),
+        isTrue,
+        reason: action,
+      );
+      // Controls already up stay up; phones and computers show them.
+      expect(
+        remoteKeepsControlsHidden(action, tv: true, controlsShown: true),
+        isFalse,
+      );
+      expect(
+        remoteKeepsControlsHidden(action, tv: false, controlsShown: false),
+        isFalse,
+      );
+    }
+    for (final action in ['toggle', 'pause', 'volume', 'subtitle', 'next']) {
+      expect(
+        remoteKeepsControlsHidden(action, tv: true, controlsShown: false),
+        isFalse,
+        reason: action,
+      );
+    }
+  });
 }

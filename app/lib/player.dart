@@ -1705,16 +1705,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (held && now.difference(lastHeldSkip) < heldEvery) return;
     lastHeldSkip = now;
     final target = skipTally.add(seconds, position, duration);
-    if (widget.isTV && !overlay) {
-      // The controls stay hidden on TV: a small note at the top says how
-      // far and where, so the picture stays clear.
-      flash.show(
-        '${skipTally.label}  ·  ${DesktopPlayerBar.time(target)} / '
-        '${DesktopPlayerBar.time(duration)}',
-        progress: duration > Duration.zero
-            ? target.inMilliseconds / duration.inMilliseconds
-            : 0,
-      );
+    if (quietSkips) {
+      skipNote(skipTally.label, target);
     } else {
       showControls();
       flash.show(skipTally.label);
@@ -1722,16 +1714,35 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     await seekTo(target);
   }
 
+  /// On TV with the controls hidden, skips keep them hidden: only a small
+  /// note at the top says how far and where (see [skipNote]).
+  bool get quietSkips => widget.isTV && !overlay;
+
+  /// The small note a quiet TV skip shows at the top: how far, where it
+  /// landed and a thin line for the place in the episode.
+  void skipNote(String label, Duration target) {
+    flash.show(
+      '$label  ·  ${DesktopPlayerBar.time(target)} / '
+      '${DesktopPlayerBar.time(duration)}',
+      progress: duration > Duration.zero
+          ? target.inMilliseconds / duration.inMilliseconds
+          : 0,
+    );
+  }
+
   Future<void> seek(int seconds) async {
-    showControls();
-    await seekTo(
-      Duration(
-        milliseconds: (position.inMilliseconds + seconds * 1000).clamp(
-          0,
-          math.max(0, duration.inMilliseconds),
-        ),
+    final target = Duration(
+      milliseconds: (position.inMilliseconds + seconds * 1000).clamp(
+        0,
+        math.max(0, duration.inMilliseconds),
       ),
     );
+    if (quietSkips) {
+      skipNote(skipLabel(seconds), target);
+    } else {
+      showControls();
+    }
+    await seekTo(target);
   }
 
   Future<void> playPause() => isPlaying ? pausePlayback() : resumePlayback();
@@ -2003,6 +2014,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   Future<void> control(String action, Json args) async {
     if (!mounted || profileStopped) return;
+    final quiet = remoteKeepsControlsHidden(
+      action,
+      tv: widget.isTV,
+      controlsShown: overlay,
+    );
     switch (action) {
       case 'pause':
         await pausePlayback();
@@ -2017,19 +2033,31 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       case 'seek_to':
         // A watch party follows the host: an absolute position.
         final to = (args['position'] as num?)?.toDouble() ?? 0;
-        await seekTo(
-          Duration(
-            milliseconds: (to * 1000).round().clamp(
-              0,
-              math.max(0, duration.inMilliseconds),
-            ),
+        final target = Duration(
+          milliseconds: (to * 1000).round().clamp(
+            0,
+            math.max(0, duration.inMilliseconds),
           ),
         );
+        if (quiet) {
+          skipNote(
+            skipLabel(((target - position).inMilliseconds / 1000).round()),
+            target,
+          );
+        }
+        await seekTo(target);
       case 'party_skip':
         // What a party voted to skip: the opening or ending when it is on,
         // else 85 s, as in the CLI.
         final span = active;
         if (span != null) {
+          if (quiet) {
+            final target = Duration(milliseconds: (span.end * 1000).round());
+            skipNote(
+              skipLabel(((target - position).inMilliseconds / 1000).round()),
+              target,
+            );
+          }
           await skipSpan(span);
         } else {
           await seek(85);
@@ -2091,7 +2119,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         await player.stop();
         if (mounted) Navigator.pop(context);
     }
-    if (mounted) showControls();
+    if (mounted && !quiet) showControls();
   }
 
   Json remoteStatus() => {...baseStatus(), ...remoteExtras()};

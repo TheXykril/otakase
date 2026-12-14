@@ -40,7 +40,9 @@
 - **Skipping on TV keeps the picture clear.** Left, Right, rewind and fast
   forward with the controls hidden show a small note at the top (how far,
   the new time and a thin progress line) instead of opening all the
-  controls.
+  controls. Skips sent from the phone remote (back and forward 10 s,
+  dragging its timebar, Skip opening) and a watch party jumping to the
+  host's spot do the same.
 - **Left and Right on the TV timebar skip 10 seconds.** They jumped by a
   twentieth of the length, around five minutes in a film.
 - **Connection problems no longer push the phone remote's controls down.**

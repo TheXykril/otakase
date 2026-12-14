@@ -553,3 +553,15 @@ extension PlayerKeyOps on Player {
     return 'Screenshot saved in Pictures/Otakase';
   }
 }
+
+/// Phone remote and watch party actions that only move the playback spot.
+const remoteSeekActions = {'skip', 'seek', 'seek_to', 'party_skip'};
+
+/// Whether a remote [action] leaves the controls hidden: on a TV whose
+/// controls are hidden, a skip from the phone shows only the small note at
+/// the top, the same as a D-pad skip. Everything else brings them up.
+bool remoteKeepsControlsHidden(
+  String action, {
+  required bool tv,
+  required bool controlsShown,
+}) => tv && !controlsShown && remoteSeekActions.contains(action);
