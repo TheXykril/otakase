@@ -134,12 +134,10 @@ func TestKodiPlayerDrivesPlayback(t *testing.T) {
 		t.Fatalf("before play: %+v, %v", progress, err)
 	}
 
-	if err := player.Play("http://10.0.0.2:8000/playlist.m3u8"); err != nil {
+	if err := player.PlayMedia(Media{URL: "http://10.0.0.2:8000/playlist.m3u8"}); err != nil {
 		t.Fatal(err)
 	}
-	// Kodi joins a growing HLS playlist at its newest segment; it gets the
-	// plain stream instead.
-	if kodi.opened != "http://10.0.0.2:8000/"+ProgressiveName {
+	if kodi.opened != "http://10.0.0.2:8000/playlist.m3u8" {
 		t.Fatalf("opened %q", kodi.opened)
 	}
 
@@ -179,7 +177,7 @@ func TestKodiSeekFallsBackForKodi18(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := player.Play("http://10.0.0.2:8000/playlist.m3u8"); err != nil {
+	if err := player.PlayMedia(Media{URL: "http://10.0.0.2:8000/playlist.m3u8"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := player.SeekToTime(125.25); err != nil {
@@ -196,7 +194,7 @@ func TestKodiLogin(t *testing.T) {
 
 	SetKodi(KodiSettings{})
 	t.Cleanup(func() { SetKodi(KodiSettings{}) })
-	if _, err := Connect(device); err == nil || !strings.Contains(err.Error(), "KodiPassword") {
+	if _, err := Connect(device); err == nil || !strings.Contains(err.Error(), "Require authentication") {
 		t.Fatalf("expected a login hint, got %v", err)
 	}
 

@@ -511,21 +511,8 @@ func connectDLNA(d Device) (*dlnaPlayer, error) {
 	return p, nil
 }
 
-// progressiveURL turns the playlist URL the caller serves into the plain
-// transport stream the same server offers beside it.
-func progressiveURL(u string) string {
-	if strings.HasSuffix(u, "/"+PlaylistName) {
-		return strings.TrimSuffix(u, PlaylistName) + ProgressiveName
-	}
-	return u
-}
-
 func (p *dlnaPlayer) av(action string, args ...[2]string) (map[string]string, error) {
 	return soapCall(p.avTransport, avTransportType, action, append([][2]string{{"InstanceID", "0"}}, args...))
-}
-
-func (p *dlnaPlayer) Play(streamURL string) error {
-	return p.playURI(progressiveURL(streamURL), dlnaProtocolInfo, "otakase")
 }
 
 func (p *dlnaPlayer) playURI(streamURL, protocolInfo, title string) error {

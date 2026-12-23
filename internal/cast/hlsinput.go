@@ -48,7 +48,7 @@ func IsWholeFile(streamURL string) bool {
 	switch strings.ToLower(path.Ext(parsed.Path)) {
 	case ".m3u8", ".m3u":
 		return false
-	case ".mkv", ".mp4", ".webm", ".avi", ".m4v":
+	case ".mkv", ".mp4", ".webm", ".avi", ".m4v", ".mov", ".ts":
 		return true
 	}
 	switch strings.ToLower(parsed.Hostname()) {

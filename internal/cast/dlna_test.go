@@ -75,12 +75,6 @@ func TestUPnPTime(t *testing.T) {
 	}
 }
 
-func TestProgressiveURL(t *testing.T) {
-	if got := progressiveURL("http://10.0.0.2:8010/g1/playlist.m3u8"); got != "http://10.0.0.2:8010/g1/stream.ts" {
-		t.Fatalf("got %q", got)
-	}
-}
-
 // fakeRenderer answers AVTransport calls from a script of states.
 type fakeRenderer struct {
 	mu      sync.Mutex
@@ -136,7 +130,7 @@ func TestDLNAPlayerPlaysTheProgressiveStream(t *testing.T) {
 	defer server.Close()
 	p := &dlnaPlayer{name: "TV", avTransport: server.URL + "/av", renderingCtl: server.URL + "/rc"}
 
-	if err := p.Play("http://10.0.0.2:8010/g0/playlist.m3u8"); err != nil {
+	if err := p.PlayMedia(Media{URL: "http://10.0.0.2:8010/g0/stream.ts", ContentType: "video/mp2t", Title: "Tom & Jerry"}); err != nil {
 		t.Fatal(err)
 	}
 	fake.mu.Lock()

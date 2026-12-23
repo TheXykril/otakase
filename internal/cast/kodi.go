@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -259,7 +260,7 @@ func (c kodiClient) call(ctx context.Context, method string, params any, result 
 		return err
 	}
 	if resp.StatusCode == http.StatusUnauthorized {
-		return fmt.Errorf("cast: Kodi wants a login; set KodiUser and KodiPassword to the ones in its web server settings")
+		return errors.New(`it asks for a password; in Kodi, turn off "Require authentication" under Settings, Services, Control`)
 	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("cast: Kodi answered %s to %s", resp.Status, method)
@@ -330,14 +331,6 @@ func (p *kodiPlayer) videoPlayer() (int, error) {
 		}
 	}
 	return -1, nil
-}
-
-func (p *kodiPlayer) Play(streamURL string) error {
-	streamURL = progressiveURL(streamURL)
-	p.mu.Lock()
-	p.playing = false
-	p.mu.Unlock()
-	return p.call("Player.Open", map[string]any{"item": map[string]any{"file": streamURL}}, nil)
 }
 
 type kodiTime struct {

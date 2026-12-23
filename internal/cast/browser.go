@@ -35,8 +35,7 @@ const DefaultBrowserPort = 8012
 
 // browserGone is how long the page may go without reporting before the cast
 // counts it as closed. Long enough for a TV browser reloading the page or a
-// phone waking its screen; short of castStallTimeout, so a closed tab ends the
-// cast as lost rather than as a stall.
+// phone waking its screen.
 var browserGone = 30 * time.Second
 
 // browserGonePaused is the same while paused. A phone that locks its screen
@@ -145,6 +144,7 @@ type browserReport struct {
 	Load      int     `json:"load"`
 	Seek      int     `json:"seek"`
 	Position  float64 `json:"pos"`
+	Duration  float64 `json:"duration"`
 	Paused    bool    `json:"paused"`
 	Ended     bool    `json:"ended"`
 	Buffering bool    `json:"buffering"`
@@ -176,16 +176,10 @@ type browserHub struct {
 	// load and seek number the orders, so a report about a stream the page
 	// has since been told to leave is recognised as such.
 	load, seek int
-	// seekBase is where in the stream the last seek within it landed: the
-	// position is reported from there, as from the start of a new load.
-	seekBase  float64
-	paused    bool
-	volume    float64
-	contactAt time.Time
-	lastError string
-	// status is the last thing otakase said it was doing, for a page that
-	// opens while nothing is playing.
-	status string
+	paused     bool
+	volume     float64
+	contactAt  time.Time
+	lastError  string
 }
 
 func startBrowserHub(settings BrowserSettings) (*browserHub, error) {
@@ -289,9 +283,6 @@ func (h *browserHub) serveEvents(w http.ResponseWriter, r *http.Request) {
 	h.contactAt = time.Now()
 	hello := map[string]any{"cmd": "hello", "client": client.id}
 	current := h.current
-	if current == nil && h.status != "" {
-		current = map[string]any{"cmd": "status", "text": h.status}
-	}
 	h.mu.Unlock()
 	Log(fmt.Sprintf("cast: browser %s opened the player (viewer %d)", r.RemoteAddr, client.id))
 
@@ -411,7 +402,7 @@ func (h *browserHub) broadcast(message map[string]any) {
 
 // primary is the page whose position the cast follows: the longest connected
 // of those reporting now. Each page plays on its own; following one keeps the
-// panel and the tracking steady. Called with mu held.
+// position and the tracking steady. Called with mu held.
 func (h *browserHub) primary() *browserClient {
 	var best *browserClient
 	for _, client := range h.clients {
@@ -425,22 +416,9 @@ func (h *browserHub) primary() *browserClient {
 	return best
 }
 
-// BrowserMedia is what the page is told about what it plays, besides the
-// stream itself.
-type BrowserMedia struct {
-	Title string
-	// Subtitles is a WebVTT file in episode time; empty for none.
-	Subtitles string
-	// SubtitleSize is the size of the subtitles as a percentage of normal.
-	SubtitleSize int
-	// Duration is the episode's length in seconds, 0 when not known.
-	Duration float64
-}
-
 // BrowserPlayer is the open player page, as a cast device.
 type BrowserPlayer struct {
-	hub   *browserHub
-	media BrowserMedia
+	hub *browserHub
 }
 
 func connectBrowser(Device) (*BrowserPlayer, error) {
@@ -454,61 +432,28 @@ func connectBrowser(Device) (*BrowserPlayer, error) {
 // Link is the address of the page.
 func (p *BrowserPlayer) Link() string { return p.hub.link() }
 
-// Describe sets what the page shows beside the next stream it is given.
-func (p *BrowserPlayer) Describe(media BrowserMedia) { p.media = media }
-
-// Play loads a stream that starts at the beginning of the episode.
-func (p *BrowserPlayer) Play(url string) error { return p.PlayFrom(url, 0) }
-
-// PlayFrom loads a stream that starts start seconds into the episode, which the
-// page needs to line the subtitles up with it.
-func (p *BrowserPlayer) PlayFrom(url string, start float64) error {
+// PlayMedia loads m in every open page. A page that connects later is told the
+// same thing.
+func (p *BrowserPlayer) PlayMedia(m Media) error {
 	h := p.hub
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.load++
 	h.seek = 0
-	h.seekBase = 0
 	h.paused = false
 	h.lastError = ""
-	size := p.media.SubtitleSize
-	if size <= 0 {
-		size = 100
-	}
 	h.current = map[string]any{
-		"cmd":      "load",
-		"load":     h.load,
-		"url":      url,
-		"ts":       strings.TrimSuffix(url, PlaylistName) + ProgressiveName,
-		"file":     !strings.HasSuffix(strings.SplitN(url, "?", 2)[0], ".m3u8"),
-		"start":    start,
-		"title":    p.media.Title,
-		"duration": p.media.Duration,
-		"subs":     p.media.Subtitles,
-		"subSize":  size,
-		"volume":   h.volume,
+		"cmd":    "load",
+		"load":   h.load,
+		"url":    m.URL,
+		"ts":     strings.TrimSuffix(m.URL, PlaylistName) + ProgressiveName,
+		"file":   !strings.HasSuffix(strings.SplitN(m.URL, "?", 2)[0], ".m3u8"),
+		"at":     m.Start,
+		"title":  m.Title,
+		"subs":   m.Subtitles,
+		"volume": h.volume,
 	}
 	h.broadcast(h.current)
-	return nil
-}
-
-// SeekWithin moves the page to offset seconds into the stream it already has.
-// Unlike a receiver, a browser seeks within what is written itself, so this
-// needs no new stream. The position is then reported from there, the way a
-// device counts a stream it was just handed.
-func (p *BrowserPlayer) SeekWithin(offset float64) error {
-	h := p.hub
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.current == nil {
-		return errors.New("cast: nothing is loaded in the browser")
-	}
-	h.seek++
-	h.seekBase = offset
-	h.paused = false
-	h.current["seek"] = h.seek
-	h.current["at"] = offset
-	h.broadcast(map[string]any{"cmd": "seek", "load": h.load, "seek": h.seek, "at": offset})
 	return nil
 }
 
@@ -530,15 +475,28 @@ func (p *BrowserPlayer) Progress() (Progress, error) {
 		return Progress{Settling: true}, nil
 	}
 	return Progress{
-		Position:  client.report.Position - h.seekBase,
+		Position:  client.report.Position,
+		Duration:  client.report.Duration,
 		Idle:      client.report.Ended,
 		Buffering: client.report.Buffering,
 	}, nil
 }
 
-// SeekToTime seeks within the stream as loaded, in the stream's own time.
+// SeekToTime moves every page, which seeks within the stream by itself.
 func (p *BrowserPlayer) SeekToTime(seconds float64) error {
-	return p.SeekWithin(seconds)
+	h := p.hub
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.current == nil {
+		return errors.New("cast: nothing is loaded in the browser")
+	}
+	h.seek++
+	h.paused = false
+	h.current["seek"] = h.seek
+	h.current["at"] = seconds
+	h.current["paused"] = false
+	h.broadcast(map[string]any{"cmd": "seek", "load": h.load, "seek": h.seek, "at": seconds})
+	return nil
 }
 
 func (p *BrowserPlayer) Pause() error   { return p.setPaused(true) }

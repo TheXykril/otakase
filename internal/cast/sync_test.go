@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -121,7 +122,7 @@ func measureSync(t *testing.T, ffmpegBin, input, video string) syncMarks {
 // decoded output of the command a seek actually runs: both tracks begin
 // together, the flash and the beep still coincide the way they do in the
 // source, and the stream begins at the target -- which a trim at the wrong
-// point, or subtitles shifted against the wrong zero, would each break.
+// point would break.
 func TestARestartedStreamStartsAudioAndVideoTogether(t *testing.T) {
 	ffmpegBin, err := exec.LookPath("ffmpeg")
 	if err != nil {
@@ -134,14 +135,8 @@ func TestARestartedStreamStartsAudioAndVideoTogether(t *testing.T) {
 	// Between the keyframes at 20s and 30s, and between audio segment
 	// boundaries at 20s and 24s. The next flash is at 25s: 3s in.
 	const target = 22.0
-	outDir := filepath.Join(t.TempDir(), "restart")
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	args := BuildBurnArgsFrom(master, "", "", outDir, Encoder{Name: "libx264"}, target, nil, nil)
-	if out, err := exec.Command(ffmpegBin, args...).CombinedOutput(); err != nil {
-		t.Fatalf("restarting the stream: %v\n%s", err, out)
-	}
+	outDir := t.TempDir()
+	runFFmpeg(t, ffmpegBin, outDir, BuildBurnArgs(master, "", Encoder{Name: "libx264"}, target, nil))
 	got := measureSync(t, ffmpegBin, filepath.Join(outDir, PlaylistName), "0:v:0")
 	t.Logf("source: %+v", source)
 	t.Logf("restart at %.0fs: %+v", target, got)
@@ -162,5 +157,67 @@ func TestARestartedStreamStartsAudioAndVideoTogether(t *testing.T) {
 	// reordering delay, which says nothing about where the stream begins.
 	if lead := got.beep - got.audioStart; math.Abs(lead-3) > tolerance {
 		t.Errorf("the first beep is %.3fs in, want 3s: the stream did not start at the target", lead)
+	}
+}
+
+// runFFmpeg runs args to the end in dir.
+func runFFmpeg(t *testing.T, ffmpegBin, dir string, args []string) {
+	t.Helper()
+	cmd := exec.Command(ffmpegBin, args...)
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("ffmpeg %s: %v\n%s", strings.Join(args, " "), err, out)
+	}
+}
+
+// Subtitles are in the episode's time and a restarted stream counts from its
+// target. A line written for second 25 has to appear 3 seconds into a stream
+// restarted at 22, and not 25 seconds in.
+func TestARestartedStreamDrawsItsSubtitlesOnTime(t *testing.T) {
+	ffmpegBin, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg is not installed")
+	}
+	source := filepath.Join(t.TempDir(), "black.mkv")
+	runFFmpeg(t, ffmpegBin, filepath.Dir(source), []string{"-hide_banner", "-loglevel", "error",
+		"-f", "lavfi", "-i", "color=c=black:s=640x360:r=24000/1001:d=32",
+		"-f", "lavfi", "-i", "anullsrc=r=48000:d=32", "-shortest",
+		"-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", source})
+
+	for _, target := range []float64{0, 6, 22} {
+		outDir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(outDir, "subtitles.srt"),
+			[]byte("1\n00:00:25,000 --> 00:00:27,000\nHELLO HELLO HELLO\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		runFFmpeg(t, ffmpegBin, outDir, BuildBurnArgs(source, "subtitles.srt", Encoder{Name: "libx264"}, target, nil))
+
+		// The brightest pixel of a frame says whether anything is drawn on it.
+		out, err := exec.Command(ffmpegBin, "-hide_banner", "-i", filepath.Join(outDir, PlaylistName),
+			"-an", "-vf", "setpts=PTS-STARTPTS,signalstats,metadata=print:key=lavfi.signalstats.YMAX:file=-", "-f", "null", "-").Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		at, first, last, frames := 0.0, math.NaN(), math.NaN(), 0
+		for _, line := range strings.Split(string(out), "\n") {
+			if i := strings.Index(line, "pts_time:"); i >= 0 {
+				at, _ = strconv.ParseFloat(strings.TrimSpace(line[i+len("pts_time:"):]), 64)
+				frames++
+				continue
+			}
+			value, ok := strings.CutPrefix(line, "lavfi.signalstats.YMAX=")
+			if level, _ := strconv.ParseFloat(value, 64); ok && level > 100 {
+				if math.IsNaN(first) {
+					first = at
+				}
+				last = at
+			}
+		}
+		if math.Abs(first-(25-target)) > 0.1 || math.Abs(last-(27-target)) > 0.1 {
+			t.Errorf("started at %.0fs, the line shows from %.2fs to %.2fs, want %.2fs to %.2fs", target, first, last, 25-target, 27-target)
+		}
+		if want := (32 - target) * 24000 / 1001; math.Abs(float64(frames)-want) > 2 {
+			t.Errorf("started at %.0fs, %d frames came out, want %.0f", target, frames, want)
+		}
 	}
 }

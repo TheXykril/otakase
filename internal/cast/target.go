@@ -32,13 +32,12 @@ func (k Kind) Label() string {
 }
 
 // Player is a connected device playing one stream. Everything past device
-// choice -- the watch loop, skips, seeking by rebuilding the stream, the
-// panel, tracking -- talks to this and nothing more specific, so a new kind of
-// device is a new Player and a way to find it, not a change to any of that.
+// choice -- following the position, seeking by rebuilding the stream -- talks
+// to this, so a new kind of device is a new Player and a way to find it.
 type Player interface {
-	// Play loads a URL served from this machine and starts it, returning as
-	// soon as the device has been told: the caller's watch loop polls it.
-	Play(url string) error
+	// PlayMedia starts a stream, returning as soon as the device has been
+	// told: the caller polls Progress.
+	PlayMedia(m Media) error
 	Progress() (Progress, error)
 	SeekToTime(seconds float64) error
 	Pause() error

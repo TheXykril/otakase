@@ -25,9 +25,9 @@ type fakeDevice struct {
 	position float64
 	idle     bool
 	down     bool
+	paused   bool
 }
 
-func (f *fakeDevice) Play(url string) error { return f.PlayMedia(cast.Media{URL: url}) }
 func (f *fakeDevice) PlayMedia(m cast.Media) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -48,11 +48,17 @@ func (f *fakeDevice) SeekToTime(s float64) error {
 	f.seeks = append(f.seeks, s)
 	return nil
 }
-func (f *fakeDevice) Pause() error            { return nil }
-func (f *fakeDevice) Unpause() error          { return nil }
+func (f *fakeDevice) Pause() error            { return f.setPaused(true) }
+func (f *fakeDevice) Unpause() error          { return f.setPaused(false) }
 func (f *fakeDevice) SetVolume(float64) error { return nil }
 func (f *fakeDevice) Volume() float64         { return 0.5 }
 func (f *fakeDevice) Stop() error             { return nil }
+func (f *fakeDevice) setPaused(paused bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.paused = paused
+	return nil
+}
 func (f *fakeDevice) last() (cast.Media, int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -172,6 +178,99 @@ func TestCastKodiSeeksAfterStart(t *testing.T) {
 	device.idle = true
 	device.mu.Unlock()
 	waitFor(t, "the end", func() bool { return status(t, c)["state"] == "ended" })
+}
+
+func TestCastSeekWhilePausedPlaysOn(t *testing.T) {
+	if cast.LocalAddress() == "" {
+		t.Skip("no LAN address in this environment")
+	}
+	c := NewCore()
+	defer c.Close()
+	device := &fakeDevice{position: 10}
+	s := fakeSession(t, c, cast.KindKodi, device)
+	startOn(t, c, s, `"url":"https://cdn.example/ep.mp4"`)
+	waitFor(t, "it to play", func() bool { return status(t, c)["state"] == "playing" })
+	run(t, c, `{"version":1,"operation":"cast_control","cast":{"action":"pause"}}`)
+	if got := status(t, c); got["state"] != "paused" || !device.paused {
+		t.Fatalf("after the pause: %v", got)
+	}
+	run(t, c, `{"version":1,"operation":"cast_control","cast":{"action":"seek","value":60}}`)
+	waitFor(t, "it to play on", func() bool { return status(t, c)["state"] == "playing" })
+	device.mu.Lock()
+	defer device.mu.Unlock()
+	if device.paused || len(device.seeks) != 1 || device.seeks[0] != 60 {
+		t.Fatalf("the device is paused: %v, seeks %v", device.paused, device.seeks)
+	}
+}
+
+// A stream with every dub in it, cast in the one picked: with ffmpeg and
+// without, nothing but that dub's sound is asked for.
+func TestCastPlaysTheAudioPicked(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg is not installed")
+	}
+	if cast.LocalAddress() == "" {
+		t.Skip("no LAN address in this environment")
+	}
+	src := t.TempDir()
+	for name, input := range map[string][]string{
+		"v":  {"-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:duration=8", "-c:v", "libx264", "-preset", "ultrafast"},
+		"ja": {"-f", "lavfi", "-i", "sine=duration=8", "-c:a", "aac"},
+		"en": {"-f", "lavfi", "-i", "sine=duration=8", "-c:a", "aac"},
+	} {
+		args := append([]string{"-hide_banner", "-loglevel", "error"}, input...)
+		args = append(args, "-f", "hls", "-hls_playlist_type", "vod", "-hls_segment_filename", filepath.Join(src, name+"%d.ts"), filepath.Join(src, name+".m3u8"))
+		if out, err := exec.Command(ffmpeg, args...).CombinedOutput(); err != nil {
+			t.Skipf("ffmpeg cannot make a test stream: %v %s", err, out)
+		}
+	}
+	os.WriteFile(filepath.Join(src, "subs.srt"), []byte("1\n00:00:00,500 --> 00:00:10,000\nHello\n"), 0o600)
+	os.WriteFile(filepath.Join(src, "master.m3u8"), []byte(`#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Japanese",LANGUAGE="ja",DEFAULT=YES,URI="ja.m3u8"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="English",LANGUAGE="en",URI="en.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=100000,AUDIO="a"
+v.m3u8
+`), 0o600)
+
+	for _, subtitle := range []string{"", "/subs.srt"} {
+		var mu sync.Mutex
+		asked := map[string]bool{}
+		files := http.FileServer(http.Dir(src))
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			asked[r.URL.Path] = r.Header.Get("Origin") == "https://player.test"
+			mu.Unlock()
+			files.ServeHTTP(w, r)
+		}))
+		c := NewCore()
+		device := &fakeDevice{}
+		s := fakeSession(t, c, cast.KindChromecast, device)
+		body := `"url":"` + upstream.URL + `/master.m3u8","hls":true,"duration":8,"audio":"en","headers":{"Origin":"https://player.test"}`
+		if subtitle != "" {
+			body += `,"subtitle":"` + upstream.URL + subtitle + `"`
+		}
+		startOn(t, c, s, body)
+		waitFor(t, "the device to be told", func() bool {
+			if st := status(t, c); st["state"] == "error" {
+				t.Fatalf("cast failed: %v", st)
+			}
+			_, n := device.last()
+			return n == 1
+		})
+		media, _ := device.last()
+		out, err := exec.Command(ffmpeg, "-hide_banner", "-allowed_extensions", "ALL", "-i", media.URL, "-f", "null", "-").CombinedOutput()
+		if err != nil || !strings.Contains(string(out), "Audio: aac") {
+			t.Errorf("the cast stream does not play with sound: %v\n%s", err, out)
+		}
+		mu.Lock()
+		if !asked["/en0.ts"] || asked["/ja.m3u8"] {
+			t.Errorf("with subtitles %q the source was asked for %v", subtitle, asked)
+		}
+		mu.Unlock()
+		c.Close()
+		upstream.Close()
+	}
 }
 
 func TestCastBurnsSubtitlesWithFFmpeg(t *testing.T) {

@@ -57,21 +57,7 @@ func connectChromecast(d Device) (*Session, error) {
 	return &Session{app: app}, nil
 }
 
-// Play loads a URL on the device and starts it.
-//
-// The content type is stated rather than guessed: the stream is served from a
-// directory with no meaningful extension handling, and the Default Media
-// Receiver picks its player from this.
-//
-// Play returns as soon as the device has been told to start, rather than
-// waiting for the episode to finish: the detach flag passed to Load is what
-// makes that happen, and the caller's polling loop -- watched threshold,
-// opening/ending skips, deferred Stop -- depends on Play not blocking.
-func (s *Session) Play(url string) error {
-	return s.PlayWithin(url, DefaultLaunchTimeout)
-}
-
-// DefaultLaunchTimeout is how long PlayWithin keeps trying to get the receiver
+// DefaultLaunchTimeout is how long PlayMedia keeps trying to get the receiver
 // running.
 //
 // The vendored library waits five seconds for any response and then gives up
@@ -87,23 +73,11 @@ const DefaultLaunchTimeout = 90 * time.Second
 // app; polling it faster does not make that quicker.
 var launchRetryInterval = 2 * time.Second
 
-// PlayWithin loads a URL, retrying the launch until the deadline passes.
+// playWithin loads a URL, retrying the launch until the deadline passes.
 //
 // Only the timeout is retried. A device that refuses the stream refuses it the
 // same way every time, so retrying that would turn a clear failure into a long
 // one.
-func (s *Session) PlayWithin(url string, within time.Duration) error {
-	err := playWithin(func(u string) error {
-		return s.app.Load(u, 0, "application/x-mpegURL", false, true, false)
-	}, url, within)
-	if err == nil {
-		s.loaded, s.loadedAt = url, time.Now()
-	}
-	return err
-}
-
-// playWithin holds the retry rule, separated from the device so it can be
-// tested without one.
 func playWithin(load func(string) error, url string, within time.Duration) error {
 	deadline := time.Now().Add(within)
 	var lastErr error

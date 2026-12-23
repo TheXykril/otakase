@@ -110,6 +110,11 @@
 - **Crash reports say more on Android 12 and later.** When the player or the
   screen drawing closes the app, the report now includes what failed and
   where, instead of only "native crash".
+- **Casting picks up at the right spot.** Subtitles on a Chromecast or DLNA
+  TV came late by as much as you had resumed or skipped ahead. Casting to a
+  browser saved the wrong spot after a resume or skip, and its page showed no
+  length. An episode without subtitles no longer gets those of the one
+  before it, and skipping while paused plays on everywhere.
 
 ## 26.6.0 - 2026-12-07
 

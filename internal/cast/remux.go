@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,33 +14,25 @@ const PlaylistName = "playlist.m3u8"
 
 // Log receives ffmpeg's stderr once it exits, whenever there is any -- even on
 // a clean exit, since ffmpeg can leave the stream broken while still reporting
-// success (Critical 1: "AAC bitstream not in ADTS format and extradata
-// missing", 260 lines of it, exit status 0). It defaults to discarding: this
-// package must not import internal to reach the real logger, so
-// internal/cast_playback.go wires this to it at init.
+// success ("AAC bitstream not in ADTS format and extradata missing", 260 lines
+// of it, exit status 0). It discards until the app core sets it.
 var Log = func(string) {}
 
-// BuildRemuxArgsFrom is BuildRemuxArgs starting the stream at an offset.
+// segmentNames is the pattern ffmpeg names the pieces of the stream with.
+const segmentNames = "seg%05d.ts"
+
+// BuildRemuxArgs copies the stream from its start, encoding nothing.
 //
-// A cast episode cannot be seeked on the device: the receiver accepts SEEK and
-// ignores it, because an event playlist has no length it can seek within. The
-// stream is therefore rebuilt from the target instead, and the offset belongs
-// before -i, where ffmpeg seeks the input rather than decoding everything up to
-// the target and throwing it away.
-//
-// Copying cannot start both tracks at an offset in sync, though. A copied
-// track can only start on a whole packet -- video on a keyframe -- and a host
-// that serves audio and video as separate HLS playlists cuts each on its own
+// Only from its start: a cast episode is moved by rebuilding the stream at the
+// target, and copying cannot start both tracks there in sync. A copied track
+// can only start on a whole packet -- video on a keyframe -- and a host that
+// serves audio and video as separate HLS playlists cuts each on its own
 // boundaries. Measured on anizone, a copy restarted at 476.8s began its audio
 // at 471.2s and its video at 475.0s: timestamps still consistent, but a
 // receiver that plays each track from its first sample runs the sound 3.8s
-// behind the picture. So only a stream starting at zero is copied; every
-// restart goes through BuildBurnArgsFrom, which trims both tracks at the
-// target. See castStreamSource.start.
-//
-// maps are -map arguments from SelectTracks, or nil to leave the choice of
-// streams to ffmpeg. headers are any the provider needs beyond the referrer.
-func BuildRemuxArgsFrom(streamURL, referrer, outDir string, startAt float64, maps []string, headers map[string]string) []string {
+// behind the picture. Every restart goes through BuildBurnArgs, which trims
+// both tracks at the target.
+func BuildRemuxArgs(streamURL string, headers map[string]string) []string {
 	args := []string{"-hide_banner", "-loglevel", "error", "-stats_period", "1"}
 
 	// Providers routinely disguise HLS segments as images (…/seg-1-f1-v1-a1.jpg)
@@ -51,12 +42,10 @@ func BuildRemuxArgsFrom(streamURL, referrer, outDir string, startAt float64, map
 	args = append(args, InputArgs(streamURL)...)
 
 	// -headers is a per-input option: it applies only to the next -i.
-	args = append(args, inputHeaderArgs(referrer, headers)...)
-	args = append(args, seekArgs(startAt)...)
+	args = append(args, inputHeaderArgs(headers)...)
 	args = append(args, "-i", streamURL)
-	args = append(args, maps...)
 
-	// No -bsf:a aac_adtstoasc here, unlike download.go: that filter strips ADTS
+	// No -bsf:a aac_adtstoasc here: that filter strips ADTS
 	// headers for an MP4 container, and these segments are MPEG-TS, which needs
 	// AAC *in* ADTS. With it, ffmpeg logs "AAC bitstream not in ADTS format and
 	// extradata missing" for every frame, still exits 0, and the device plays
@@ -79,10 +68,10 @@ func BuildRemuxArgsFrom(streamURL, referrer, outDir string, startAt float64, map
 		"-hls_time", "4",
 		"-hls_playlist_type", "event",
 		"-hls_flags", "independent_segments",
-		"-hls_segment_filename", filepath.Join(outDir, "seg%05d.ts"),
+		"-hls_segment_filename", segmentNames,
 	)
 
-	args = append(args, "-nostdin", "-y", filepath.Join(outDir, PlaylistName))
+	args = append(args, "-nostdin", "-y", PlaylistName)
 	return args
 }
 
@@ -95,8 +84,12 @@ type Remux struct {
 	stderr strings.Builder
 }
 
-// StartFFmpeg runs a prepared ffmpeg command and watches it the same way,
-// whether it is copying the stream or burning subtitles into it.
+// StartFFmpeg runs a prepared ffmpeg command in outDir and watches it the same
+// way, whether it is copying the stream or burning subtitles into it.
+//
+// The command names its files without a directory. ffmpeg gives : ' % and \ a
+// meaning of their own inside filters and file patterns, and the path to a
+// temporary folder can hold any of them: C:\Users\O'Brien.
 func StartFFmpeg(ffmpegPath string, args []string, outDir string) (*Remux, error) {
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return nil, fmt.Errorf("cast: could not create the stream directory: %w", err)
@@ -104,6 +97,7 @@ func StartFFmpeg(ffmpegPath string, args []string, outDir string) (*Remux, error
 
 	remux := &Remux{done: make(chan struct{})}
 	remux.cmd = quiet(exec.Command(ffmpegPath, args...))
+	remux.cmd.Dir = outDir
 	remux.cmd.Stderr = &remux.stderr
 
 	if err := remux.cmd.Start(); err != nil {
@@ -114,9 +108,7 @@ func StartFFmpeg(ffmpegPath string, args []string, outDir string) (*Remux, error
 		defer close(remux.done)
 		err := remux.cmd.Wait()
 		stderr := strings.TrimSpace(remux.stderr.String())
-		// Logged unconditionally, not only on a non-zero exit: Critical 1 is
-		// exactly a case where ffmpeg exits 0 with stderr explaining the stream
-		// it just wrote is broken.
+		// Logged on a clean exit too: see Log.
 		if stderr != "" {
 			Log(fmt.Sprintf("cast: ffmpeg stderr: %s", stderr))
 		}
@@ -157,7 +149,7 @@ func (r *Remux) Done() <-chan struct{} {
 	return r.done
 }
 
-// seekArgs is the input-side seek shared by the remux and the burn.
+// seekArgs is the input-side seek.
 //
 // Before -i and not after it: after -i ffmpeg decodes the whole episode up to
 // the target before writing anything, which on a twenty-four minute episode is

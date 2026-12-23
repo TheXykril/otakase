@@ -39,21 +39,6 @@ func TestParseProbedStreamReadsTracksAndLength(t *testing.T) {
 	}
 }
 
-func TestTheMapsReachFFmpegAfterTheInput(t *testing.T) {
-	maps := []string{"-map", "0:4", "-map", "0:1"}
-	for name, args := range map[string][]string{
-		"remux": BuildRemuxArgsFrom("https://host/master.m3u8", "", "/tmp/out", 0, maps, nil),
-		"burn":  BuildBurnArgsFrom("https://host/master.m3u8", "", "/tmp/s.vtt", "/tmp/out", Encoder{Name: "libx264"}, 0, maps, nil),
-	} {
-		joined := strings.Join(args, " ")
-		input := strings.Index(joined, "-i https://host/master.m3u8")
-		mapped := strings.Index(joined, "-map 0:4 -map 0:1")
-		if input < 0 || mapped < input {
-			t.Errorf("%s: the maps are missing or precede the input:\n%s", name, joined)
-		}
-	}
-}
-
 // Trimmed from what ffprobe reports for a fansub release from nyaa: the
 // subtitles and the fonts their styles name travel inside the Matroska file.
 const releaseProbe = `{
@@ -87,7 +72,7 @@ func TestParseProbedStreamReadsEmbeddedSubtitlesAndFonts(t *testing.T) {
 }
 
 func TestTheProbeAsksForWhatTheSubtitleChoiceNeeds(t *testing.T) {
-	args := strings.Join(ProbeStreamArgs("http://127.0.0.1:4000/abc", "", nil), " ")
+	args := strings.Join(ProbeStreamArgs("http://127.0.0.1:4000/abc", nil), " ")
 	for _, want := range []string{"codec_name", "forced", "title", "mimetype", "filename"} {
 		if !strings.Contains(args, want) {
 			t.Errorf("probe args %q do not ask for %s", args, want)
@@ -122,7 +107,7 @@ func TestProbeStreamGivesUpOnASilentStream(t *testing.T) {
 	defer func() { ProbeTimeout = previous }()
 
 	start := time.Now()
-	_, err = ProbeStream(ffprobe, "http://"+listener.Addr().String()+"/abc", "", nil)
+	_, err = ProbeStream(ffprobe, "http://"+listener.Addr().String()+"/abc", nil)
 	if !errors.Is(err, ErrProbeTimeout) {
 		t.Fatalf("got %v, want ErrProbeTimeout", err)
 	}

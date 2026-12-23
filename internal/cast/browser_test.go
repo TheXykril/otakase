@@ -114,16 +114,15 @@ func TestBrowserPlayerFollowsThePage(t *testing.T) {
 	hub := startTestHub(t)
 	viewer := openTestViewer(t, hub)
 	player := &BrowserPlayer{hub: hub}
-	player.Describe(BrowserMedia{Title: "Show · Episode 3", Subtitles: "http://x/subs.vtt", SubtitleSize: 120, Duration: 1440})
 
-	if err := player.PlayFrom("http://host:1/g0/"+PlaylistName, 90); err != nil {
+	if err := player.PlayMedia(Media{URL: "http://host:1/g0/" + PlaylistName, Title: "Show · Episode 3", Subtitles: "http://x/subs.vtt", Start: 90}); err != nil {
 		t.Fatal(err)
 	}
 	load := viewer.next("load")
 	if load["url"] != "http://host:1/g0/"+PlaylistName || load["ts"] != "http://host:1/g0/"+ProgressiveName {
 		t.Errorf("load names %v and %v", load["url"], load["ts"])
 	}
-	if load["start"] != 90.0 || load["subs"] != "http://x/subs.vtt" || load["subSize"] != 120.0 || load["duration"] != 1440.0 {
+	if load["at"] != 90.0 || load["subs"] != "http://x/subs.vtt" || load["title"] != "Show · Episode 3" {
 		t.Errorf("load carries %v", load)
 	}
 
@@ -131,18 +130,17 @@ func TestBrowserPlayerFollowsThePage(t *testing.T) {
 	if progress, err := player.Progress(); err != nil || !progress.Settling {
 		t.Fatalf("before a report: %+v, %v", progress, err)
 	}
-	viewer.report(browserReport{Load: 1, Position: 12.5, Volume: 0.8})
+	viewer.report(browserReport{Load: 1, Position: 102.5, Duration: 1440, Volume: 0.8})
 	progress, err := player.Progress()
-	if err != nil || progress.Settling || progress.Position != 12.5 || progress.Idle {
+	if err != nil || progress != (Progress{Position: 102.5, Duration: 1440}) {
 		t.Fatalf("after a report: %+v, %v", progress, err)
 	}
 	if got := player.Volume(); got != 0.8 {
 		t.Errorf("volume %v, want the page's 0.8", got)
 	}
 
-	// A seek within the stream is counted from where it lands, the way a
-	// receiver counts a stream it was just handed.
-	if err := player.SeekWithin(300); err != nil {
+	// The position after a seek is still the one in the episode.
+	if err := player.SeekToTime(300); err != nil {
 		t.Fatal(err)
 	}
 	seek := viewer.next("seek")
@@ -154,8 +152,8 @@ func TestBrowserPlayerFollowsThePage(t *testing.T) {
 		t.Errorf("a report from before the seek was believed: %+v", progress)
 	}
 	viewer.report(browserReport{Load: 1, Seek: 1, Position: 304})
-	if progress, _ := player.Progress(); progress.Settling || progress.Position != 4 {
-		t.Errorf("after the seek: %+v, want position 4", progress)
+	if progress, _ := player.Progress(); progress.Settling || progress.Position != 304 {
+		t.Errorf("after the seek: %+v, want position 304", progress)
 	}
 
 	viewer.report(browserReport{Load: 1, Seek: 1, Position: 900, Ended: true})
@@ -177,15 +175,23 @@ func TestBrowserPlayerFollowsThePage(t *testing.T) {
 		t.Fatal(err)
 	}
 	viewer.next("stop")
+
+	// The next episode has no subtitles of its own and must not get these.
+	if err := player.PlayMedia(Media{URL: "http://host:1/g1/" + PlaylistName}); err != nil {
+		t.Fatal(err)
+	}
+	if next := viewer.next("load"); next["subs"] != "" || next["title"] != "" {
+		t.Errorf("the next episode was sent the last one's title or subtitles: %v", next)
+	}
 }
 
 func TestBrowserLateViewerGetsWhatIsPlaying(t *testing.T) {
 	hub := startTestHub(t)
 	player := &BrowserPlayer{hub: hub}
-	if err := player.PlayFrom("http://host:1/g2/"+PlaylistName, 0); err != nil {
+	if err := player.PlayMedia(Media{URL: "http://host:1/g2/" + PlaylistName}); err != nil {
 		t.Fatal(err)
 	}
-	if err := player.SeekWithin(60); err != nil {
+	if err := player.SeekToTime(60); err != nil {
 		t.Fatal(err)
 	}
 	late := openTestViewer(t, hub)
@@ -202,7 +208,7 @@ func TestBrowserPlayerLosesAClosedPage(t *testing.T) {
 	browserGone = 50 * time.Millisecond
 
 	viewer := openTestViewer(t, hub)
-	_ = player.PlayFrom("http://host:1/g0/"+PlaylistName, 0)
+	_ = player.PlayMedia(Media{URL: "http://host:1/g0/" + PlaylistName})
 	viewer.report(browserReport{Load: 1, Position: 1})
 	if _, err := player.Progress(); err != nil {
 		t.Fatal(err)
@@ -254,7 +260,7 @@ func TestBrowserPlayerWaitsLongerForAPausedPage(t *testing.T) {
 	browserGone = 50 * time.Millisecond
 
 	viewer := openTestViewer(t, hub)
-	_ = player.PlayFrom("http://host:1/g0/"+PlaylistName, 0)
+	_ = player.PlayMedia(Media{URL: "http://host:1/g0/" + PlaylistName})
 	viewer.report(browserReport{Load: 1, Position: 1})
 	_ = player.Pause()
 	time.Sleep(100 * time.Millisecond)
@@ -267,7 +273,7 @@ func TestBrowserPlayerReportsBuffering(t *testing.T) {
 	hub := startTestHub(t)
 	viewer := openTestViewer(t, hub)
 	player := &BrowserPlayer{hub: hub}
-	_ = player.PlayFrom("http://host:1/g0/"+PlaylistName, 0)
+	_ = player.PlayMedia(Media{URL: "http://host:1/g0/" + PlaylistName})
 	viewer.report(browserReport{Load: 1, Position: 3, Buffering: true})
 	if progress, _ := player.Progress(); !progress.Buffering {
 		t.Errorf("a waiting page is not buffering: %+v", progress)

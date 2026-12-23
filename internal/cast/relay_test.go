@@ -90,7 +90,7 @@ func TestRelayPassesHeadersAndRewrites(t *testing.T) {
 	defer upstream.Close()
 
 	r := newTestRelay(t)
-	stream := r.Serve(upstream.URL+"/master.m3u8", map[string]string{"Referer": "https://site.example/"})
+	stream := r.Serve(upstream.URL+"/master.m3u8", map[string]string{"Referer": "https://site.example/"}, "")
 	resp, master := get(t, stream.Playlist)
 	if resp.StatusCode != 200 || !strings.Contains(master, "/x/p/") || strings.Contains(master, upstream.URL) {
 		t.Fatalf("master not rewritten: %d %s", resp.StatusCode, master)
@@ -134,7 +134,7 @@ func TestRelayPassesHeadersAndRewrites(t *testing.T) {
 
 func TestRelayRefusesUnsignedAddresses(t *testing.T) {
 	r := newTestRelay(t)
-	stream := r.Serve("https://cdn.example/master.m3u8", nil)
+	stream := r.Serve("https://cdn.example/master.m3u8", nil, "")
 	base := strings.TrimSuffix(stream.Playlist, PlaylistName)
 	forged := base + "x/s/AAAA/aHR0cDovLzEyNy4wLjAuMS9zZWNyZXQ/secret.ts"
 	if resp, _ := get(t, forged); resp.StatusCode != http.StatusNotFound {
@@ -144,7 +144,7 @@ func TestRelayRefusesUnsignedAddresses(t *testing.T) {
 	if resp, _ := get(t, wrongToken); resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("wrong token answered %d", resp.StatusCode)
 	}
-	next := r.Serve("https://cdn.example/other.m3u8", nil)
+	next := r.Serve("https://cdn.example/other.m3u8", nil, "")
 	if next.Playlist == stream.Playlist {
 		t.Fatal("a new source kept the old address")
 	}
@@ -158,7 +158,7 @@ func TestRelayFileRangeAndType(t *testing.T) {
 	}))
 	defer upstream.Close()
 	r := newTestRelay(t)
-	stream := r.Serve(upstream.URL+"/episode.mkv", nil)
+	stream := r.Serve(upstream.URL+"/episode.mkv", nil, "")
 	req, _ := http.NewRequest(http.MethodGet, stream.File, nil)
 	req.Header.Set("Range", "bytes=10-19")
 	resp, err := http.DefaultClient.Do(req)
@@ -205,7 +205,7 @@ func TestRelayDecryptsProgressive(t *testing.T) {
 	}))
 	defer upstream.Close()
 	r := newTestRelay(t)
-	stream := r.Serve(upstream.URL+"/index.m3u8", nil)
+	stream := r.Serve(upstream.URL+"/index.m3u8", nil, "")
 	_, joined := get(t, stream.Progressive)
 	if joined != string(plain)+string(plain) {
 		t.Fatalf("decrypted %d bytes, want %d", len(joined), 2*len(plain))
@@ -287,10 +287,41 @@ func TestRelaySignedSourceTokenReachesEveryAddress(t *testing.T) {
 		}
 	}
 	// An ordinary source keeps the addresses as the playlist names them.
-	plain := r.Serve(upstream.URL+"/pl/master?token=abc", nil)
+	plain := r.Serve(upstream.URL+"/pl/master?token=abc", nil, "")
 	_, master = get(t, plain.Playlist)
 	variant = strings.TrimSpace(strings.Split(master, "\n")[2])
 	if resp, _ := get(t, variant); resp.StatusCode == 200 {
 		t.Fatal("token added to an ordinary source")
+	}
+}
+
+// Hosts put every dub in one stream with Japanese marked default. A viewer who
+// picked the dub heard Japanese, because the device was given all of them.
+func TestKeepAudioLeavesTheLanguagePicked(t *testing.T) {
+	const master = `#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Hindi",LANGUAGE="hi",URI="hi.m3u8"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Japanese",LANGUAGE="jpn",DEFAULT=YES,AUTOSELECT=YES,URI="ja.m3u8"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="English",LANGUAGE="en-US",DEFAULT=NO,AUTOSELECT=YES,URI="en.m3u8"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="English",LANGUAGE="en",URI="en-commentary.m3u8"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="b",NAME="Japanese",LANGUAGE="ja",DEFAULT=YES,URI="ja-b.m3u8"
+#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="Japanese",LANGUAGE="ja",URI="subs.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"
+v.m3u8
+`
+	const dub = `#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="English",LANGUAGE="en-US",DEFAULT=YES,AUTOSELECT=YES,URI="en.m3u8"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="English",LANGUAGE="en",URI="en-commentary.m3u8",DEFAULT=NO
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="b",NAME="Japanese",LANGUAGE="ja",DEFAULT=YES,URI="ja-b.m3u8"
+#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="Japanese",LANGUAGE="ja",URI="subs.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"
+v.m3u8
+`
+	if got := keepAudio(master, "eng"); got != dub {
+		t.Errorf("the dub was left as:\n%s", got)
+	}
+	for _, language := range []string{"", "fr"} {
+		if got := keepAudio(master, language); got != master {
+			t.Errorf("asked for %q, the stream was changed to:\n%s", language, got)
+		}
 	}
 }

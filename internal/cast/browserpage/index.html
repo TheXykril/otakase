@@ -27,7 +27,6 @@
     transition: opacity .3s; }
   #top { position: absolute; left: 0; right: 0; top: 0; padding: 18px 20px 48px; padding-top: calc(18px + env(safe-area-inset-top));
     background: linear-gradient(rgba(8, 7, 7, .85), transparent); transition: opacity .3s; font-size: 18px; }
-  #top small { display: block; color: #8a8276; font-size: 13px; margin-top: 4px; }
   .hidden { opacity: 0; pointer-events: none; }
   #bar { height: 4px; background: #2a2724; border-radius: 2px; overflow: hidden; margin-bottom: 14px; }
   #fill { height: 100%; width: 0; background: #d2492f; }
@@ -47,27 +46,22 @@
     button.big svg { width: 34px; height: 34px; }
     #clock { font-size: 13px; margin-left: 4px; }
   }
-  #banner { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); max-width: 86%;
-    background: rgba(8, 7, 7, .82); border-left: 3px solid #d2492f; padding: 10px 16px; border-radius: 8px;
-    font-size: 17px; white-space: pre-line; display: none; text-align: left; }
   #spinner { position: absolute; top: 50%; left: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px;
     border: 4px solid rgba(236, 228, 214, .25); border-top-color: #d2492f; border-radius: 50%;
     animation: spin .9s linear infinite; display: none; pointer-events: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
   #toast { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(8, 7, 7, .8);
     padding: 12px 20px; border-radius: 12px; font-size: 18px; display: none; }
-  #cuesize { display: none; }
 </style>
-<style id="cuestyle">video::cue { font-size: 100%; }</style>
 </head>
 <body>
 <div id="stage">
   <video id="video" playsinline webkit-playsinline preload="auto"></video>
-  <div id="top" class="hidden"><span id="title"></span><small id="note"></small></div>
+  <div id="top" class="hidden"><span id="title"></span></div>
   <div id="controls" class="hidden">
     <div id="bar"><div id="fill"></div></div>
     <div id="row">
-      <button id="back" title="Back 30s (←)"><svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7c3.3 0 6 2.7 6 6s-2.7 6-6 6-6-2.7-6-6H4c0 4.4 3.6 8 8 8s8-3.6 8-8-3.6-8-8-8z"/></svg></button>
+      <button id="back" title="Back 10s (←)"><svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7c3.3 0 6 2.7 6 6s-2.7 6-6 6-6-2.7-6-6H4c0 4.4 3.6 8 8 8s8-3.6 8-8-3.6-8-8-8z"/></svg></button>
       <button id="toggle" class="big" title="Play / pause (space)"><svg viewBox="0 0 24 24"><path id="toggleicon" d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg></button>
       <button id="forward" title="Forward 30s (→)"><svg viewBox="0 0 24 24"><path d="M12 5V1l5 5-5 5V7c-3.3 0-6 2.7-6 6s2.7 6 6 6 6-2.7 6-6h2c0 4.4-3.6 8-8 8s-8-3.6-8-8 3.6-8 8-8z"/></svg></button>
       <span id="clock">0:00</span>
@@ -79,7 +73,6 @@
   <div id="tap" class="layer"><div><svg viewBox="0 0 24 24" width="48" height="48" fill="#fff8ec"><path d="M8 5v14l11-7z"/></svg></div><p>Tap to play</p></div>
   <div id="waiting" class="layer"><h1>otakase<span>.</span></h1><p id="waittext">Connecting…</p><p id="fullhint">Tap anywhere for full screen</p></div>
   <div id="spinner"></div>
-  <div id="banner"></div>
   <div id="toast"></div>
 </div>
 <script src="hls.js"></script>
@@ -97,14 +90,10 @@
   var toggleIcon = document.getElementById("toggleicon");
   var ccButton = document.getElementById("cc");
   var toast = document.getElementById("toast");
-  var banner = document.getElementById("banner");
-  var bannerTimer = null;
 
   var client = 0;
   var load = 0;
   var seek = 0;
-  var start = 0;
-  var duration = 0;
   var wantPaused = false;
   var hls = null;
   var track = null;
@@ -134,14 +123,20 @@
     if (!client) { return; }
     post("state", {
       client: client, load: load, seek: seek,
-      pos: video.currentTime || 0, paused: video.paused, ended: video.ended, buffering: buffering(),
+      pos: video.currentTime || 0, duration: length(), paused: video.paused, ended: video.ended, buffering: buffering(),
       vol: video.volume, error: lastError, player: player
     });
   }
   setInterval(report, 1000);
 
+  // length is 0 until the video says how long it is, and for a stream that is
+  // still being written, which has no end yet.
+  function length() {
+    return isFinite(video.duration) ? video.duration : 0;
+  }
+
   // buffering is a video meant to be playing that has run out of what it can
-  // play: the spinner shows, and otakase's panel says so too.
+  // play: the spinner shows, and the app is told.
   function buffering() {
     return load > 0 && !wantPaused && !video.ended && (video.seeking || video.readyState < 3);
   }
@@ -156,7 +151,7 @@
   }
 
   function redraw() {
-    var at = start + (video.currentTime || 0);
+    var at = video.currentTime || 0, duration = length();
     clock.textContent = clockText(at) + (duration > 0 ? " / " + clockText(duration) : "");
     fill.style.width = duration > 0 ? Math.min(100, at / duration * 100) + "%" : "0";
     toggleIcon.setAttribute("d", video.paused ? PLAY_ICON : PAUSE_ICON);
@@ -180,19 +175,6 @@
     toast.style.display = "block";
     if (toastTimer) { clearTimeout(toastTimer); }
     toastTimer = setTimeout(function () { toast.style.display = "none"; }, 1500);
-  }
-
-  // status shows what otakase's panel says: on the waiting screen while
-  // nothing plays, over the video for a few seconds while something does.
-  function status(text) {
-    if (!load) {
-      setWaiting(text || "Waiting for otakase to start an episode…");
-      return;
-    }
-    banner.textContent = text;
-    banner.style.display = text ? "block" : "none";
-    if (bannerTimer) { clearTimeout(bannerTimer); }
-    bannerTimer = setTimeout(function () { banner.style.display = "none"; }, 5000);
   }
 
   function setWaiting(text) {
@@ -227,27 +209,7 @@
     try { video.load(); } catch (e) {}
   }
 
-  // vttTime and shiftVTT move every cue by the stream's start, since the file
-  // is in the episode's time and the stream may begin partway in.
-  function vttTime(text) {
-    var parts = text.split(":"), seconds = 0;
-    for (var i = 0; i < parts.length; i++) { seconds = seconds * 60 + parseFloat(parts[i]); }
-    return seconds;
-  }
-  function vttStamp(seconds) {
-    if (seconds < 0) { seconds = 0; }
-    var ms = Math.round(seconds * 1000);
-    var h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60, f = ms % 1000;
-    function pad(n, w) { n = String(n); while (n.length < w) { n = "0" + n; } return n; }
-    return pad(h, 2) + ":" + pad(m, 2) + ":" + pad(s, 2) + "." + pad(f, 3);
-  }
-  function shiftVTT(body, by) {
-    return body.replace(/((?:\d+:)?\d{1,2}:\d{2}\.\d{3}) --> ((?:\d+:)?\d{1,2}:\d{2}\.\d{3})/g, function (all, a, b) {
-      return vttStamp(vttTime(a) - by) + " --> " + vttStamp(vttTime(b) - by);
-    });
-  }
-
-  function addSubtitles(url, by, forLoad) {
+  function addSubtitles(url, forLoad) {
     var xhr = new XMLHttpRequest();
     xhr.open("GET", url, true);
     xhr.onload = function () {
@@ -258,7 +220,7 @@
       track.label = "Subtitles";
       track.srclang = "en";
       track["default"] = true;
-      trackURL = URL.createObjectURL(new Blob([shiftVTT(xhr.responseText, by)], { type: "text/vtt" }));
+      trackURL = URL.createObjectURL(new Blob([xhr.responseText], { type: "text/vtt" }));
       track.src = trackURL;
       video.appendChild(track);
       setTimeout(applySubs, 50);
@@ -285,13 +247,10 @@
     teardown();
     load = msg.load;
     seek = msg.seek || 0;
-    start = msg.start || 0;
-    duration = msg.duration || 0;
     wantPaused = !!msg.paused;
     lastError = "";
     document.getElementById("title").textContent = msg.title || "";
     document.title = msg.title ? msg.title + " · otakase" : "otakase";
-    document.getElementById("cuestyle").textContent = "video::cue { font-size: " + (msg.subSize || 100) + "%; }";
     ccButton.style.display = "none";
     if (typeof msg.volume === "number") { try { video.volume = msg.volume; } catch (e) {} }
     setWaiting("");
@@ -335,7 +294,7 @@
       player = "ts";
       video.src = msg.ts;
     }
-    if (msg.subs) { addSubtitles(msg.subs, start, load); }
+    if (msg.subs) { addSubtitles(msg.subs, load); }
     if (!wantPaused) { play(); }
     showControls();
   }
@@ -397,9 +356,6 @@
         case "play":
           wantPaused = false;
           play();
-          break;
-        case "status":
-          status(msg.text);
           break;
         case "volume":
           try { video.volume = msg.volume; } catch (err) {}

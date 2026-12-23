@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"os/exec"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -32,24 +31,13 @@ func (e Encoder) Hardware() bool { return e.Device != "" }
 // afterwards the way the copy path has to.
 const castBurnLevel = "4.1"
 
-// BuildBurnArgsFrom is BuildBurnArgs starting the stream at an offset.
+// BuildBurnArgs starts the stream startAt seconds into the episode with both
+// tracks encoded again, drawing subtitles on the picture. subtitles names a
+// file in the directory ffmpeg runs in, in the episode's own time.
 //
-// The subtitle file passed here must already be shifted by the same offset --
-// see ShiftSubtitles. The filter reads cue timings as they are written, and a
-// stream restarted at the target plays from zero, so an unshifted file would
-// show every line the seek distance too late.
-//
-// An empty subtitlePath re-encodes without drawing anything. That is how a
-// stream with no subtitles to burn is restarted at an offset: see
-// BuildRemuxArgsFrom for why copying cannot start it there in sync.
-func BuildBurnArgsFrom(streamURL, referrer, subtitlePath, outDir string, enc Encoder, startAt float64, maps []string, headers map[string]string) []string {
-	return BuildBurnArgsWithFonts(streamURL, referrer, subtitlePath, "", outDir, enc, startAt, maps, headers)
-}
-
-// BuildBurnArgsWithFonts is BuildBurnArgsFrom drawing with the fonts in
-// fontsDir as well as the system's: the ones a release ships for its ASS
-// styles. An empty fontsDir is BuildBurnArgsFrom exactly.
-func BuildBurnArgsWithFonts(streamURL, referrer, subtitlePath, fontsDir, outDir string, enc Encoder, startAt float64, maps []string, headers map[string]string) []string {
+// With no subtitles it draws nothing. That is how such a stream starts partway
+// in: see BuildRemuxArgs for why copying cannot start it there in sync.
+func BuildBurnArgs(streamURL, subtitles string, enc Encoder, startAt float64, headers map[string]string) []string {
 	args := []string{"-hide_banner"}
 
 	// Named before the input, because it sets up the device the filter chain
@@ -63,18 +51,16 @@ func BuildBurnArgsWithFonts(streamURL, referrer, subtitlePath, fontsDir, outDir 
 	args = append(args, InputArgs(streamURL)...)
 
 	// -headers is a per-input option: it applies only to the next -i.
-	args = append(args, inputHeaderArgs(referrer, headers)...)
+	args = append(args, inputHeaderArgs(headers)...)
 	// The input is seeked short of the target and the rest is trimmed away
 	// frame by frame, below. See castSeekPreroll.
 	preroll := math.Min(startAt, castSeekPreroll)
 	args = append(args, seekArgs(startAt-preroll)...)
 	args = append(args, "-i", streamURL)
-	args = append(args, maps...)
 
 	var filters []string
 	if preroll > 0 {
-		// First, so everything after it -- the subtitles above all, which were
-		// shifted by the whole target -- sees the target as zero.
+		// First, so everything after it sees the target as zero.
 		filters = append(filters, fmt.Sprintf("trim=start=%s,setpts=PTS-%s/TB", seconds(preroll), seconds(preroll)))
 	}
 	// The backstop for a keyframe further past the seek point than the
@@ -82,12 +68,16 @@ func BuildBurnArgsWithFonts(streamURL, referrer, subtitlePath, fontsDir, outDir 
 	// so the picture still starts where the sound does. With the preroll
 	// doing its job this holds nothing.
 	filters = append(filters, "fps=source_fps:start_time=0")
-	if subtitlePath != "" {
-		filter := "subtitles=" + escapeFilterPath(subtitlePath)
-		if fontsDir != "" {
-			filter += ":fontsdir=" + escapeFilterPath(fontsDir)
+	if subtitles != "" {
+		draw := "subtitles=" + subtitles
+		if startAt > 0 {
+			// The filter draws the line written for a frame's timestamp, and
+			// these frames count from the target. They are put back on the
+			// episode's clock while it draws. round keeps both shifts whole
+			// frames: a frame rounded onto its neighbour's timestamp is lost.
+			draw = fmt.Sprintf("setpts=PTS+round(%s/TB),%s,setpts=PTS-round(%s/TB)", seconds(startAt), draw, seconds(startAt))
 		}
-		filters = append(filters, filter)
+		filters = append(filters, draw)
 	}
 	if enc.Hardware() {
 		// The subtitles are drawn on the CPU, then the frames go to the GPU in
@@ -144,10 +134,10 @@ func BuildBurnArgsWithFonts(streamURL, referrer, subtitlePath, fontsDir, outDir 
 		"-hls_time", "4",
 		"-hls_playlist_type", "event",
 		"-hls_flags", "independent_segments",
-		"-hls_segment_filename", filepath.Join(outDir, "seg%05d.ts"),
+		"-hls_segment_filename", segmentNames,
 	)
 
-	args = append(args, "-nostdin", "-y", filepath.Join(outDir, PlaylistName))
+	args = append(args, "-nostdin", "-y", PlaylistName)
 	return args
 }
 
@@ -165,23 +155,6 @@ const castSeekPreroll = 15.0
 // seconds formats a filter argument in seconds, to the millisecond.
 func seconds(value float64) string {
 	return strconv.FormatFloat(value, 'f', 3, 64)
-}
-
-// escapeFilterPath makes a path safe to embed in an ffmpeg filter argument.
-//
-// Filter syntax gives \ : ' and [ ] their own meanings, so a storage path
-// containing any of them -- and a person's home directory may well -- would
-// otherwise be parsed as filter syntax rather than read as a filename.
-func escapeFilterPath(path string) string {
-	replacer := strings.NewReplacer(
-		`\`, `\\`,
-		`:`, `\:`,
-		`'`, `\'`,
-		`[`, `\[`,
-		`]`, `\]`,
-		`,`, `\,`,
-	)
-	return "'" + replacer.Replace(path) + "'"
 }
 
 // ChooseEncoder picks how to re-encode, preferring the GPU when it actually

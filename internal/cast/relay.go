@@ -56,6 +56,8 @@ type relaySource struct {
 	id      int
 	url     string
 	headers map[string]string
+	// audio is the language to hear, for a source that carries several.
+	audio string
 	// signHost and signQuery: addresses on signHost without a query get
 	// signQuery (ServeSigned).
 	signHost  string
@@ -131,12 +133,13 @@ func newRelayOn(client *http.Client, address string) (*Relay, error) {
 }
 
 // Serve makes url the source the relay hands out, replacing the last one.
-// Addresses of the last source stop working.
-func (r *Relay) Serve(source string, headers map[string]string) RelayStream {
+// Addresses of the last source stop working. audio is the language to play a
+// source in when it carries several, or empty for the one it marks as default.
+func (r *Relay) Serve(source string, headers map[string]string, audio string) RelayStream {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.nextID++
-	r.source = &relaySource{id: r.nextID, url: source, headers: headers}
+	r.source = &relaySource{id: r.nextID, url: source, headers: headers, audio: audio}
 	return r.streamFor(source)
 }
 
@@ -405,7 +408,7 @@ func (r *Relay) servePlaylist(w http.ResponseWriter, req *http.Request, src *rel
 		return
 	}
 	base := resp.Request.URL
-	rewritten := rewritePlaylist(string(body), base, func(kind, u string) string {
+	rewritten := rewritePlaylist(keepAudio(string(body), src.audio), base, func(kind, u string) string {
 		return r.nested(src.id, kind, u)
 	})
 	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
@@ -458,6 +461,67 @@ func rewritePlaylist(body string, base *url.URL, address func(kind, u string) st
 		out.WriteByte('\n')
 	}
 	return strings.TrimRight(out.String(), "\n") + "\n"
+}
+
+var (
+	languageAttribute = regexp.MustCompile(`[:,]LANGUAGE="([^"]*)"`)
+	nameAttribute     = regexp.MustCompile(`[:,]NAME="([^"]*)"`)
+	defaultAttribute  = regexp.MustCompile(`([:,]DEFAULT=)(?:YES|NO)`)
+)
+
+// keepAudio leaves a master playlist only its sound in language, wherever it
+// has that. Hosts put every dub in one stream with Japanese marked default,
+// and a device given all of them plays that one whatever the viewer picked.
+func keepAudio(body, language string) string {
+	language = NormaliseLanguage(language)
+	if language == "" {
+		return body
+	}
+	lines := strings.Split(body, "\n")
+	audio := func(line string) (group string, wanted, ok bool) {
+		if !strings.HasPrefix(line, "#EXT-X-MEDIA:") || !strings.Contains(line, "TYPE=AUDIO") {
+			return "", false, false
+		}
+		if m := groupIDAttribute.FindStringSubmatch(line); m != nil {
+			group = m[1]
+		}
+		spoken := languageAttribute.FindStringSubmatch(line)
+		if spoken == nil {
+			spoken = nameAttribute.FindStringSubmatch(line)
+		}
+		if spoken != nil {
+			code, _, _ := strings.Cut(spoken[1], "-")
+			wanted = NormaliseLanguage(code) == language
+		}
+		return group, wanted, true
+	}
+	has := map[string]bool{}
+	for _, line := range lines {
+		if group, wanted, ok := audio(line); ok && wanted {
+			has[group] = true
+		}
+	}
+	kept := lines[:0]
+	marked := map[string]bool{}
+	for _, line := range lines {
+		group, wanted, ok := audio(line)
+		if ok && has[group] {
+			if !wanted {
+				continue
+			}
+			value := "${1}NO"
+			if !marked[group] {
+				marked[group], value = true, "${1}YES"
+			}
+			if defaultAttribute.MatchString(line) {
+				line = defaultAttribute.ReplaceAllString(line, value)
+			} else {
+				line = strings.TrimRight(line, "\r") + ",DEFAULT=" + strings.TrimPrefix(value, "${1}")
+			}
+		}
+		kept = append(kept, line)
+	}
+	return strings.Join(kept, "\n")
 }
 
 func (r *Relay) servePassThrough(w http.ResponseWriter, req *http.Request, src *relaySource, target, kind string) {

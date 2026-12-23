@@ -6,8 +6,7 @@ import (
 	"time"
 )
 
-// Media is one stream for PlayMedia: unlike Play, its address is used as it
-// is, and the device is told what it is.
+// Media is one stream for PlayMedia.
 type Media struct {
 	URL string
 	// ContentType is the stream's media type, such as
@@ -21,13 +20,6 @@ type Media struct {
 	// Subtitles is the address of a subtitle file, for devices that load
 	// one beside the stream. Empty for none.
 	Subtitles string
-}
-
-// MediaPlayer is a Player that can play a stream it is told the type of.
-// Every device kind otakase casts to is one.
-type MediaPlayer interface {
-	Player
-	PlayMedia(m Media) error
 }
 
 // HLSContentType is the type a receiver is told an HLS playlist is.
@@ -91,21 +83,4 @@ func (p *kodiPlayer) addSubtitles(address string) {
 		}
 		time.Sleep(time.Second)
 	}
-}
-
-// PlayMedia loads m in the browser page, which takes its subtitles itself.
-func (p *BrowserPlayer) PlayMedia(m Media) error {
-	if m.Subtitles != "" {
-		p.media.Subtitles = m.Subtitles
-	}
-	if m.Title != "" {
-		p.media.Title = m.Title
-	}
-	if err := p.PlayFrom(m.URL, 0); err != nil {
-		return err
-	}
-	if m.Start > 0 {
-		return p.SeekWithin(m.Start)
-	}
-	return nil
 }

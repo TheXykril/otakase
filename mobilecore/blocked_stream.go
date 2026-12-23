@@ -37,11 +37,12 @@ func (c *Core) bypassBlockedHost(ctx context.Context, s *stream) func() {
 	if err != nil {
 		return nil
 	}
-	served := relay.Serve
+	relayed := cast.RelayStream{}
 	if s.signed {
-		served = relay.ServeSigned
+		relayed = relay.ServeSigned(s.URL, s.Headers)
+	} else {
+		relayed = relay.Serve(s.URL, s.Headers, "")
 	}
-	relayed := served(s.URL, s.Headers)
 	if s.HLS {
 		s.URL = relayed.Playlist
 	} else {

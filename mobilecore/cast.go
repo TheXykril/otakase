@@ -26,8 +26,11 @@ type castRequest struct {
 	HLS     bool              `json:"hls"`
 	// Subtitle is the address of an external subtitle file, fetched with
 	// Headers. Empty for none.
-	Subtitle string  `json:"subtitle"`
-	Start    float64 `json:"start"`
+	Subtitle string `json:"subtitle"`
+	// Audio is the language to hear, such as "en" or "ja", for a stream that
+	// carries several. Empty leaves it to the stream.
+	Audio string  `json:"audio"`
+	Start float64 `json:"start"`
 	// Duration is the episode's length when the app knows it.
 	Duration float64 `json:"duration"`
 	Title    string  `json:"title"`
@@ -118,7 +121,7 @@ type castSession struct {
 	op sync.Mutex
 
 	mu       sync.Mutex
-	player   cast.MediaPlayer
+	player   cast.Player
 	relay    *cast.Relay
 	server   *cast.Server
 	remux    *cast.Remux
@@ -364,15 +367,8 @@ func (s *castSession) begin(c *Core, load int) {
 			s.fail(load, err)
 			return
 		}
-		mp, ok := p.(cast.MediaPlayer)
-		if !ok {
-			_ = p.Stop()
-			s.fail(load, errors.New("this device cannot be cast to from the app"))
-			return
-		}
-		player = mp
 		s.mu.Lock()
-		s.player = mp
+		s.player = p
 		if bp, ok := p.(*cast.BrowserPlayer); ok {
 			s.link = bp.Link()
 		}
@@ -431,7 +427,7 @@ func (s *castSession) play(c *Core, load int, req castRequest, start float64) er
 		if err != nil {
 			return err
 		}
-		stream := relay.Serve(req.URL, req.Headers)
+		stream := relay.Serve(req.URL, req.Headers, req.Audio)
 		media := cast.Media{Title: req.Title, Start: start}
 		subtitles := ""
 		if req.Subtitle != "" && (kind == cast.KindBrowser || kind == cast.KindKodi) {
@@ -545,25 +541,35 @@ func (s *castSession) playFFmpeg(c *Core, load int, req castRequest, start float
 	if err := os.MkdirAll(out, 0o700); err != nil {
 		return err
 	}
-	subtitlePath := ""
+	source, headers := req.URL, req.Headers
+	if req.HLS && req.Audio != "" {
+		// ffmpeg takes the sound marked as default. The relay leaves it only
+		// the one to hear.
+		relay, err := s.ensureRelay(c)
+		if err != nil {
+			return err
+		}
+		source, headers = relay.Serve(req.URL, req.Headers, req.Audio).Playlist, nil
+	}
+	subtitles := ""
 	note := ""
 	if req.Subtitle != "" {
-		path, err := fetchSubtitleFile(s.ctx, c, req, out)
+		name, err := fetchSubtitleFile(s.ctx, c, req, out)
 		if err != nil {
 			cast.Log("cast: subtitles failed: " + err.Error())
 			note = "The subtitles could not be loaded, so this plays without them."
 		} else {
-			subtitlePath = path
+			subtitles = name
 		}
 	}
 	var args []string
-	if subtitlePath == "" && start <= 0 {
-		args = cast.BuildRemuxArgsFrom(req.URL, "", out, 0, nil, req.Headers)
+	if subtitles == "" && start <= 0 {
+		args = cast.BuildRemuxArgs(source, headers)
 	} else {
 		enc := cast.ChooseEncoder(ffmpeg, cast.DefaultRenderNode, func(e cast.Encoder) error {
 			return cast.ProbeEncoder(ffmpeg, e)
 		}, func(p string) bool { _, err := os.Stat(p); return err == nil })
-		args = cast.BuildBurnArgsWithFonts(req.URL, "", subtitlePath, "", out, enc, start, nil, req.Headers)
+		args = cast.BuildBurnArgs(source, subtitles, enc, start, headers)
 	}
 	remux, err := cast.StartFFmpeg(ffmpeg, args, out)
 	if err != nil {
@@ -658,7 +664,7 @@ func (s *castSession) probeDuration(load int, ffmpeg string, req castRequest) {
 	if err != nil {
 		return
 	}
-	info, err := cast.ProbeStream(ffprobe, req.URL, "", req.Headers)
+	info, err := cast.ProbeStream(ffprobe, req.URL, req.Headers)
 	if err != nil || info.Duration <= 0 {
 		return
 	}
@@ -996,7 +1002,7 @@ func (s *castSession) seek(target float64) {
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
-	mode, load, req, player := s.mode, s.load, s.req, s.player
+	mode, req, player, paused := s.mode, s.req, s.player, s.paused
 	if s.duration > 0 {
 		target = min(target, s.duration-1)
 	}
@@ -1008,12 +1014,24 @@ func (s *castSession) seek(target float64) {
 	if mode == castRelay {
 		if err := player.SeekToTime(target); err != nil {
 			cast.Log("cast: seek failed: " + err.Error())
+			return
+		}
+		if paused {
+			// Some devices play on after a seek and some stay paused. A stream
+			// rebuilt at the target plays, so they all do.
+			if err := player.Unpause(); err != nil {
+				cast.Log("cast: could not play on after the seek: " + err.Error())
+				return
+			}
+			s.mu.Lock()
+			s.paused = false
+			s.mu.Unlock()
 		}
 		return
 	}
 	s.mu.Lock()
 	s.load++
-	load = s.load
+	load := s.load
 	s.seen, s.state, s.paused = false, "loading", false
 	s.mu.Unlock()
 	if err := s.play(s.core, load, req, target); err != nil && !s.stale(load) {
@@ -1080,14 +1098,13 @@ func fetchSubtitlesVTT(ctx context.Context, c *Core, req castRequest) ([]byte, e
 	return subtitlesToVTT(body)
 }
 
-// fetchSubtitleFile saves the subtitles for ffmpeg, under a name that says
-// their format.
+// fetchSubtitleFile saves the subtitles in dir for ffmpeg and returns the
+// file's name, which says their format.
 func fetchSubtitleFile(ctx context.Context, c *Core, req castRequest, dir string) (string, error) {
 	body, err := fetchSubtitles(ctx, c, req)
 	if err != nil {
 		return "", err
 	}
 	name := "subtitles" + subtitleExtension(body)
-	path := filepath.Join(dir, name)
-	return path, os.WriteFile(path, body, 0o600)
+	return name, os.WriteFile(filepath.Join(dir, name), body, 0o600)
 }

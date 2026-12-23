@@ -69,7 +69,7 @@ func NormaliseLanguage(code string) string {
 
 // ProbeStreamArgs assembles the ffprobe command that reads a stream's length
 // and tracks in one pass.
-func ProbeStreamArgs(streamURL, referrer string, headers map[string]string) []string {
+func ProbeStreamArgs(streamURL string, headers map[string]string) []string {
 	args := []string{"-hide_banner", "-v", "error"}
 
 	// The same two allowances the remux needs: providers disguise HLS segments
@@ -78,7 +78,7 @@ func ProbeStreamArgs(streamURL, referrer string, headers map[string]string) []st
 	args = append(args, InputArgs(streamURL)...)
 
 	// Per-input option, so it has to precede -i, the same as in BuildRemuxArgs.
-	args = append(args, inputHeaderArgs(referrer, headers)...)
+	args = append(args, inputHeaderArgs(headers)...)
 
 	args = append(args,
 		"-show_entries", "format=duration:stream=index,codec_type,codec_name,width,height:stream_disposition=default,forced:stream_tags=language,title,mimetype,filename",
@@ -153,10 +153,10 @@ func ParseProbedStream(output []byte) (StreamInfo, error) {
 // It is bounded by ProbeTimeout. A torrent with nobody to download from never
 // sends a byte, and ffprobe waits for one forever: the cast sat on "Preparing
 // the stream" with nothing to say why.
-func ProbeStream(ffprobePath, streamURL, referrer string, headers map[string]string) (StreamInfo, error) {
+func ProbeStream(ffprobePath, streamURL string, headers map[string]string) (StreamInfo, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), ProbeTimeout)
 	defer cancel()
-	out, err := quiet(exec.CommandContext(ctx, ffprobePath, ProbeStreamArgs(streamURL, referrer, headers)...)).Output()
+	out, err := quiet(exec.CommandContext(ctx, ffprobePath, ProbeStreamArgs(streamURL, headers)...)).Output()
 	if ctx.Err() != nil {
 		return StreamInfo{}, fmt.Errorf("cast: the stream sent nothing to read in %s: %w", ProbeTimeout, ErrProbeTimeout)
 	}

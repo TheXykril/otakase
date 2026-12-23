@@ -34,7 +34,7 @@ func TestChooseEncoderSkipsTheProbeWithoutARenderNode(t *testing.T) {
 // A restart with nothing to burn still goes through the encoder, and draws
 // nothing: an empty subtitles filter is an error that fails the whole stream.
 func TestBuildBurnArgsWithoutSubtitlesDrawsNothing(t *testing.T) {
-	software := strings.Join(BuildBurnArgsFrom("https://host.test/master.m3u8", "", "", "/tmp/out", Encoder{Name: "libx264"}, 90, nil, nil), " ")
+	software := strings.Join(BuildBurnArgs("https://host.test/master.m3u8", "", Encoder{Name: "libx264"}, 90, nil), " ")
 	if strings.Contains(software, "subtitles=") {
 		t.Errorf("a software re-encode with no subtitles still draws some:\n%s", software)
 	}
@@ -42,21 +42,20 @@ func TestBuildBurnArgsWithoutSubtitlesDrawsNothing(t *testing.T) {
 		t.Errorf("the re-encode lost its encoder:\n%s", software)
 	}
 
-	hardware := strings.Join(BuildBurnArgsFrom("https://host.test/master.m3u8", "", "", "/tmp/out", Encoder{Name: "h264_vaapi", Device: "/dev/dri/renderD128"}, 90, nil, nil), " ")
+	hardware := strings.Join(BuildBurnArgs("https://host.test/master.m3u8", "", Encoder{Name: "h264_vaapi", Device: "/dev/dri/renderD128"}, 90, nil), " ")
 	if strings.Contains(hardware, "subtitles=") || !strings.HasSuffix(strings.Split(strings.SplitN(hardware, "-vf ", 2)[1], " ")[0], "format=nv12,hwupload") {
 		t.Errorf("a hardware re-encode with no subtitles should end its filters on the upload:\n%s", hardware)
 	}
 }
 
 // A seek is taken short of the target and trimmed to it, both tracks by the
-// same amount, and the trim comes before the subtitles: they were shifted by
-// the whole target, so they have to see the target as zero.
+// same amount.
 func TestBuildBurnArgsSeeksShortAndTrimsToTheTarget(t *testing.T) {
-	args := strings.Join(BuildBurnArgsFrom("https://host.test/master.m3u8", "", "/tmp/subs.ass", "/tmp/out", Encoder{Name: "libx264"}, 493, nil, nil), " ")
+	args := strings.Join(BuildBurnArgs("https://host.test/master.m3u8", "subs.ass", Encoder{Name: "libx264"}, 493, nil), " ")
 
 	for _, want := range []string{
 		"-ss 478.000 -i",
-		"-vf trim=start=15.000,setpts=PTS-15.000/TB,fps=source_fps:start_time=0,subtitles=",
+		"-vf trim=start=15.000,setpts=PTS-15.000/TB,fps=source_fps:start_time=0,",
 		"-af atrim=start=15.000,asetpts=PTS-15.000/TB,aresample=async=1:first_pts=0",
 	} {
 		if !strings.Contains(args, want) {
@@ -66,11 +65,11 @@ func TestBuildBurnArgsSeeksShortAndTrimsToTheTarget(t *testing.T) {
 
 	// Near the start there is not a full preroll to take: the input is read
 	// from zero and trimmed to the target.
-	early := strings.Join(BuildBurnArgsFrom("https://host.test/master.m3u8", "", "", "/tmp/out", Encoder{Name: "libx264"}, 6, nil, nil), " ")
+	early := strings.Join(BuildBurnArgs("https://host.test/master.m3u8", "", Encoder{Name: "libx264"}, 6, nil), " ")
 	if strings.Contains(early, "-ss ") || !strings.Contains(early, "trim=start=6.000") {
 		t.Errorf("a seek to 6s should read from zero and trim 6s:\n%s", early)
 	}
-	start := strings.Join(BuildBurnArgsFrom("https://host.test/master.m3u8", "", "", "/tmp/out", Encoder{Name: "libx264"}, 0, nil, nil), " ")
+	start := strings.Join(BuildBurnArgs("https://host.test/master.m3u8", "", Encoder{Name: "libx264"}, 0, nil), " ")
 	if strings.Contains(start, "trim=") {
 		t.Errorf("a stream from zero has nothing to trim:\n%s", start)
 	}
