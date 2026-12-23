@@ -4,6 +4,10 @@
 
 ### Added
 
+- **Updates install by themselves on Android 12 and later.** Phones and TVs
+  no longer show Android's installer screen for every update. It asks once
+  for the update that brings this, then Install update is all it takes.
+  Otakase closes while it updates; a notification opens the new version.
 - **Notifications from Otakase.** News and new versions now pop up on phones
   and computers, once each, and stay in the new inbox behind the bell at the
   top. Phones check in the background about once an hour; computers while

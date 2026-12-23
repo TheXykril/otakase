@@ -69,6 +69,7 @@ class _AppUpdatePanelState extends State<AppUpdatePanel>
         UpdatePhase.downloading => 'Downloading and verifying the update…',
         UpdatePhase.ready => platform.readyText,
         UpdatePhase.permission => 'Allow Otakase to install updates in Android settings, then return here.',
+        UpdatePhase.installing => platform.installingText,
         UpdatePhase.installer => 'Confirm the update in the Android installer.',
         UpdatePhase.manual =>
           'An Otakase update is available. ${updates.manualReason ?? ''}',

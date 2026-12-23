@@ -26,6 +26,9 @@ class UpdateHost extends AndroidUpdatePlatform {
   int validated = 0, installs = 0, code = 3;
   String name = '0.1.0';
   bool allowed = true, reject = false;
+
+  /// Set to hold the install open, as Android does while it replaces the app.
+  Completer<bool>? installing;
   @override
   Future<InstalledApp> installed() async => InstalledApp(name, code);
   @override
@@ -46,7 +49,7 @@ class UpdateHost extends AndroidUpdatePlatform {
   @override
   Future<bool> install(File file, AppUpdate update) async {
     installs++;
-    return allowed;
+    return installing?.future ?? allowed;
   }
 
   @override
@@ -382,6 +385,28 @@ void main() {
     await updates.resume();
     expect(updates.phase, UpdatePhase.ready);
     expect(host.installs, 1);
+  });
+
+  test('shows the update installing until Android answers', () async {
+    await updates.check();
+    await updates.download();
+    host.installing = Completer<bool>();
+    final running = updates.install();
+    expect(updates.phase, UpdatePhase.installing);
+    expect(updates.busy, isTrue);
+    // Coming back to the app does not start it a second time.
+    await updates.resume();
+    await updates.install();
+    expect(host.installs, 1);
+    expect(updates.phase, UpdatePhase.installing);
+    host.installing!.completeError(
+      PlatformException(code: 'storage', message: 'Not enough space.'),
+    );
+    await running;
+    expect(updates.phase, UpdatePhase.failed);
+    expect(updates.error, 'Not enough space.');
+    expect(updates.downloaded, isTrue);
+    expect(updates.busy, isFalse);
   });
 
   test(

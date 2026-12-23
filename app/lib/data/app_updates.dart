@@ -19,6 +19,7 @@ enum UpdatePhase {
   downloading,
   ready,
   permission,
+  installing,
   installer,
   manual,
   failed,
@@ -263,6 +264,10 @@ abstract class UpdatePlatform {
   String get idleText;
   String get readyText;
   String get installLabel;
+
+  /// Shown from the moment the user starts the update until the app closes
+  /// or a system screen takes over.
+  String get installingText;
   String get footnote;
 
   Future<InstalledApp> installed();
@@ -289,8 +294,11 @@ class AndroidUpdatePlatform extends UpdatePlatform {
   @override
   String get installLabel => 'Install update';
   @override
+  String get installingText =>
+      'Installing the update… Otakase closes when it is done. Open it again to use the new version.';
+  @override
   String get footnote =>
-      'Your profiles, accounts and watch progress stay on this device. Android asks you to approve installation.';
+      'Your profiles, accounts and watch progress stay on this device. Android may ask you to approve the installation; on Android 12 and later it usually asks only once.';
 
   @override
   Future<InstalledApp> installed() async {
@@ -628,7 +636,7 @@ class AppUpdates extends ChangeNotifier {
     final generation = ++_generation;
     error = null;
     _installPending = true;
-    _emit(UpdatePhase.installer);
+    _emit(UpdatePhase.installing);
     try {
       final opened = await platform.install(_download!, update!);
       if (_active(generation)) {

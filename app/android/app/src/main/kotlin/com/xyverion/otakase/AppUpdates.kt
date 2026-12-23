@@ -26,6 +26,11 @@ class AppUpdates(private val activity: FlutterActivity, messenger: BinaryMesseng
     private val directory = File(activity.cacheDir, "updates")
     private var closed = false
 
+    // Android 12 and later: updates install without the installer screen.
+    private val installer: UpdateInstaller? =
+        if (Build.VERSION.SDK_INT >= 31) UpdateInstaller(activity, ::onInstallStep) else null
+    private var installing: Pair<File, MethodChannel.Result>? = null
+
     init {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -49,7 +54,7 @@ class AppUpdates(private val activity: FlutterActivity, messenger: BinaryMesseng
                         main.post {
                             if (!closed) {
                                 if (call.method == "validate") result.success(null)
-                                else launchInstaller(file, result)
+                                else install(file, call.argument<String>("name"), result)
                             }
                         }
                     } catch (e: Exception) {
@@ -145,6 +150,40 @@ class AppUpdates(private val activity: FlutterActivity, messenger: BinaryMesseng
 
     private fun installationAllowed() = Build.VERSION.SDK_INT < 26 || activity.packageManager.canRequestPackageInstalls()
 
+    /// The answer to the app: true when an Android screen took over, false
+    /// when the permission to install is missing. An update that installs by
+    /// itself gives no answer, because Android closes the app.
+    private fun install(file: File, version: String?, result: MethodChannel.Result) {
+        val direct = installer
+        if (Build.VERSION.SDK_INT < 31 || direct == null || version == null || !installationAllowed()) {
+            launchInstaller(file, result)
+            return
+        }
+        installing = file to result
+        worker.execute {
+            try {
+                direct.install(file, version)
+            } catch (_: Exception) {
+                main.post { onInstallStep(InstallStep.SYSTEM_INSTALLER) }
+            }
+        }
+    }
+
+    private fun onInstallStep(step: InstallStep) {
+        if (closed || step == InstallStep.DONE) return
+        // Nothing waits for an answer once Android's screen is open.
+        val (file, result) = installing ?: return
+        installing = null
+        when (step) {
+            InstallStep.SYSTEM_INSTALLER -> launchInstaller(file, result)
+            InstallStep.NO_SPACE ->
+                result.error("storage", "Not enough space to install the update. Free some space and try again.", null)
+            InstallStep.STOPPED ->
+                result.error("installer", "Android stopped the update. Please try again.", null)
+            else -> result.success(true)
+        }
+    }
+
     private fun launchInstaller(file: File, result: MethodChannel.Result) {
         try {
             if (!installationAllowed()) {
@@ -168,6 +207,8 @@ class AppUpdates(private val activity: FlutterActivity, messenger: BinaryMesseng
     fun close() {
         closed = true
         channel.setMethodCallHandler(null)
+        if (Build.VERSION.SDK_INT >= 31) installer?.close()
+        installing = null
         worker.shutdownNow()
     }
 }

@@ -197,6 +197,7 @@ class MainActivity : FlutterActivity() {
             }
         }
         super.onCreate(savedInstanceState)
+        UpdateDone.clear(this)
     }
     private var pendingPage: String? = null
 

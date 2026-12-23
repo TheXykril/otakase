@@ -87,7 +87,9 @@ keeps your profiles and progress.
 ### Updates
 
 The app checks for new releases itself. On Android open **More > About &
-updates**, choose **Download update**, then **Install update**. On the
+updates**, choose **Download update**, then **Install update**. Android asks
+you to confirm the first time. After that, on Android 12 and later, updates
+install without asking: Otakase closes, and you open it again. On the
 computer it offers the update and installs it for you. Your profiles and
 progress stay in place.
 

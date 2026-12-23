@@ -76,6 +76,9 @@ class DesktopUpdatePlatform extends UpdatePlatform {
   @override
   String get installLabel => 'Restart and update';
   @override
+  String get installingText =>
+      'Installing the update. Otakase restarts to finish.';
+  @override
   String get footnote =>
       'Your profiles, accounts and watch progress are kept. Otakase closes for a moment and opens again on the new version.';
 
