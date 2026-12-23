@@ -201,48 +201,103 @@ void longPageTests() {
     expect(focusedOn('Top'), isTrue);
   });
 
-  testWidgets('TV player controls are all reachable with the remote', (
-    tester,
-  ) async {
-    tvScreen(tester);
-    final play = FocusNode();
-    addTearDown(play.dispose);
-    await tester.pumpWidget(
-      tvApp(
-        Scaffold(
-          body: PhonePlayerControls(
-            isTV: true,
-            title: 'Frieren',
-            subtitle: 'Episode 8 · sub',
-            position: const Duration(minutes: 8),
-            duration: const Duration(minutes: 24),
-            spans: const [],
-            playing: true,
-            buffering: false,
-            playFocus: play,
-            onBack: () {},
-            onPlayPause: () {},
-            onSeekBy: (_) {},
-            onSeekStart: (_) {},
-            onSeekChanged: (_) {},
-            onSeekEnd: (_) {},
-            topActions: const [],
-            actions: [
-              for (final label in ['Next', 'Audio & subs', 'Quality'])
-                PlayerButton(
-                  icon: LucideIcons.captions,
-                  label: label,
-                  onPressed: () {},
-                ),
-            ],
+  // The video fills the screen behind the controls and holds focus while
+  // they are hidden, so the remote must never land on it between buttons.
+  for (final size in const [
+    Size(1280, 720),
+    Size(1920, 1080),
+    Size(960, 540),
+  ]) {
+    for (final canNext in const [true, false]) {
+      testWidgets('TV player reaches every control over the video '
+          '(${size.width.toInt()} wide, next: $canNext)', (tester) async {
+        tvScreen(tester);
+        tester.view.physicalSize = size;
+        final play = FocusNode(), surface = FocusNode();
+        addTearDown(play.dispose);
+        addTearDown(surface.dispose);
+        await tester.pumpWidget(
+          tvApp(
+            Scaffold(
+              body: Stack(
+                fit: StackFit.expand,
+                children: [
+                  PlayerSurface(
+                    focusNode: surface,
+                    child: const SizedBox.expand(),
+                  ),
+                  PhonePlayerControls(
+                    isTV: true,
+                    title: 'Frieren',
+                    subtitle: 'Episode 8 · sub',
+                    position: const Duration(minutes: 8),
+                    duration: const Duration(minutes: 24),
+                    playing: true,
+                    buffering: false,
+                    playFocus: play,
+                    onBack: () {},
+                    onPlayPause: () {},
+                    onSeekBy: (_) {},
+                    onSeekStart: (_) {},
+                    onSeekChanged: (_) {},
+                    onSeekEnd: (_) {},
+                    above: [
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: PlayerChip(
+                          icon: LucideIcons.chevronsRight,
+                          label: 'Skip opening',
+                          onPressed: () {},
+                          isTV: true,
+                        ),
+                      ),
+                    ],
+                    actions: [
+                      for (final label in const [
+                        'Next',
+                        'Audio & subs',
+                        'Quality',
+                        'Skip times',
+                      ])
+                        PlayerButton(
+                          icon: LucideIcons.captions,
+                          label: label,
+                          onPressed: label == 'Next' && !canNext ? null : () {},
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-      ),
-    );
-    play.requestFocus();
-    await tester.pumpAndSettle();
-    expect(await unreachable(tester), isEmpty);
-  });
+        );
+        await tester.pumpAndSettle();
+        expect(surface.hasPrimaryFocus, isTrue);
+        play.requestFocus();
+        await tester.pumpAndSettle();
+        // Right walks the whole row and Left walks it back.
+        for (final label in [
+          if (canNext) 'Next',
+          'Audio & subs',
+          'Quality',
+          'Skip times',
+        ]) {
+          for (var i = 0; i < 2 && !focusedOn(label); i++) {
+            await key(tester, LogicalKeyboardKey.arrowRight);
+            expect(surface.hasPrimaryFocus, isFalse);
+          }
+          expect(focusedOn(label), isTrue, reason: 'Right reaches $label');
+        }
+        for (var i = 0; i < 6 && !play.hasPrimaryFocus; i++) {
+          await key(tester, LogicalKeyboardKey.arrowLeft);
+          expect(surface.hasPrimaryFocus, isFalse);
+        }
+        expect(play.hasPrimaryFocus, isTrue, reason: 'Left returns to Play');
+        expect(await unreachable(tester), isEmpty);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 
   testWidgets('TV remote leaves the player timebar with Up and Down', (
     tester,

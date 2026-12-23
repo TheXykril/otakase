@@ -39,6 +39,10 @@
 
 ### Fixed
 
+- **Every TV player button works with the remote.** Moving right from
+  Forward got lost on the picture before it reached Next, Audio & subs,
+  Quality and Skip times. The buttons on the loading and error screens, the
+  next episode card and the skip time marker can be reached now too.
 - **Watched episodes stay watched.** Finishing an anime episode now counts
   the ones before it, so one missed episode no longer holds AniList and
   MyAnimeList back for the rest of the season. Episodes are marked as they

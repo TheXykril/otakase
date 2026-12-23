@@ -25,6 +25,26 @@ class PlayerButton {
   final Key? key;
 }
 
+/// The video behind the controls. It holds focus while they are hidden, but
+/// arrow keys never move onto it: it fills the screen, so a remote going
+/// from one side of the button row to the other would stop on it instead.
+class PlayerSurface extends StatelessWidget {
+  const PlayerSurface({
+    super.key,
+    required this.focusNode,
+    required this.child,
+  });
+  final FocusNode focusNode;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Focus(
+    focusNode: focusNode,
+    autofocus: true,
+    skipTraversal: true,
+    child: child,
+  );
+}
+
 /// Phone and TV player controls, shared by the anime and the film/series
 /// players so both look the same: top bar (back, title, cast, status, seal),
 /// −10 / play / +10 in the middle, timeline with skip stripes, and the

@@ -210,6 +210,7 @@ class SkipMarkerCard extends StatefulWidget {
     required this.onClose,
     required this.isTV,
     this.existing,
+    this.focusNode,
   });
   final String type;
   final double Function() position;
@@ -223,6 +224,9 @@ class SkipMarkerCard extends StatefulWidget {
 
   /// The span being fixed, when there is one.
   final SkipSpan? existing;
+
+  /// The first button, for a player that moves the remote here.
+  final FocusNode? focusNode;
   @override
   State<SkipMarkerCard> createState() => SkipMarkerCardState();
 }
@@ -367,6 +371,7 @@ class SkipMarkerCardState extends State<SkipMarkerCard> {
                 icon: LucideIcons.play,
                 isTV: widget.isTV,
                 autofocus: true,
+                focusNode: widget.focusNode,
                 onPressed: () =>
                     unawaited(widget.seekTo(math.max(0, start - 2))),
               ),

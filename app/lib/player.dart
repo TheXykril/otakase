@@ -241,6 +241,35 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   final surface = FocusNode(debugLabel: 'Playback surface');
   final playFocus = FocusNode(debugLabel: 'Play pause');
   final skipFocus = FocusNode(debugLabel: 'Skip segment');
+  final nextFocus = FocusNode(debugLabel: 'Play next');
+  final markerFocus = FocusNode(debugLabel: 'Skip marker');
+  final errorFocus = FocusNode(debugLabel: 'Player error');
+  final loadingFocus = FocusNode(debugLabel: 'Loading back');
+
+  /// Where Up or Down goes from the picture: the first button of what is on
+  /// screen, so a remote is never left on the picture behind an error.
+  FocusNode get remoteTarget => error.isNotEmpty
+      ? errorFocus
+      : busy
+      ? loadingFocus
+      : marking != null
+      ? markerFocus
+      : widget.isTV && countdownSeconds > 0
+      ? nextFocus
+      : playFocus;
+
+  /// Moves a TV remote to [node] once it is on screen. The picture keeps
+  /// focus otherwise, and autofocus does nothing while it does.
+  void focusOnTV(FocusNode node) {
+    if (!widget.isTV) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || node.context == null) return;
+      // A panel opened over the player keeps the remote.
+      if (ModalRoute.of(context)?.isCurrent == false) return;
+      node.requestFocus();
+    });
+  }
+
   Timer? hideTimer, loadingTimer;
   final stall = PlaybackStallWatchdog();
   bool playRequested = false;
@@ -260,6 +289,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   set error(String text) {
     if (text.isNotEmpty) appLog('player', 'shown to the viewer: $text');
     _error = text;
+    if (text.isNotEmpty) focusOnTV(errorFocus);
   }
 
   final failedSources = <String>{};
@@ -1735,7 +1765,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           !casting &&
           player.state.playing) {
         setState(() => overlay = false);
-        surface.requestFocus();
+        // Loading and error buttons stay on screen and keep the remote.
+        if (!busy && error.isEmpty) surface.requestFocus();
       }
     });
   }
@@ -2553,6 +2584,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           marking = type;
           markingExisting = spans.where((s) => s.type == type).firstOrNull;
         });
+        focusOnTV(markerFocus);
       case WatchSpan(:final span):
         await seekTo(
           Duration(milliseconds: (math.max(0, span.start - 2) * 1000).round()),
@@ -2591,6 +2623,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   Widget markerCard() => SkipMarkerCard(
     key: markerKey,
+    focusNode: markerFocus,
     type: marking!,
     existing: markingExisting,
     position: () => position.inMilliseconds / 1000,
@@ -2891,6 +2924,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       return KeyEventResult.handled;
     }
     if (surface.hasPrimaryFocus) {
+      // Nothing plays behind an error: every key goes to its buttons.
+      if (widget.isTV && error.isNotEmpty) {
+        errorFocus.requestFocus();
+        return KeyEventResult.handled;
+      }
       if (key == LogicalKeyboardKey.arrowLeft ||
           key == LogicalKeyboardKey.arrowRight) {
         unawaited(
@@ -2906,7 +2944,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       if (key == LogicalKeyboardKey.arrowDown ||
           key == LogicalKeyboardKey.arrowUp) {
         showControls();
-        playFocus.requestFocus();
+        remoteTarget.requestFocus();
         return KeyEventResult.handled;
       }
     }
@@ -3184,6 +3222,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     surface.dispose();
     playFocus.dispose();
     skipFocus.dispose();
+    nextFocus.dispose();
+    markerFocus.dispose();
+    errorFocus.dispose();
+    loadingFocus.dispose();
     final availability = widget.services.availability;
     final core = widget.services.core;
     unawaited(
@@ -3531,6 +3573,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                             variant: ButtonVariant.primary,
                             size: ButtonSize.sm,
                             autofocus: isTitle,
+                            focusNode: nextFocus,
                             onPressed: () => next(),
                             isTV: widget.isTV,
                           ),
@@ -3963,9 +4006,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       showControls();
                     }
                   },
-                  child: Focus(
+                  child: PlayerSurface(
                     focusNode: surface,
-                    autofocus: true,
                     // The picture never takes taps itself, so a tap anywhere
                     // on it reaches the detector above (on the web the video
                     // is a page element that would otherwise keep them).
@@ -4024,6 +4066,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         AppButton(
                           label: 'Back',
                           variant: ButtonVariant.text,
+                          focusNode: loadingFocus,
                           onPressed: () => Navigator.pop(context),
                           isTV: widget.isTV,
                         ),
@@ -4065,6 +4108,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                               icon: LucideIcons.refreshCw,
                               filled: true,
                               autofocus: true,
+                              focusNode: errorFocus,
                               onPressed: () {
                                 failedSources.clear();
                                 source = null;
@@ -4081,6 +4125,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                   ? ButtonVariant.secondary
                                   : ButtonVariant.primary,
                               autofocus: !isTitle,
+                              focusNode: isTitle ? null : errorFocus,
                               onPressed: tryAnotherCopy,
                               size: errorSize,
                               isTV: widget.isTV,
