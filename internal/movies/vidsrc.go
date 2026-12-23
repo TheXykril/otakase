@@ -240,8 +240,9 @@ func (v *Vidsrc) decrypt(encoded, wasmURL string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	ctx := context.Background()
-	runtime := wazero.NewRuntime(ctx)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	runtime := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(512))
 	defer runtime.Close(ctx)
 	instance, err := runtime.Instantiate(ctx, module)
 	if err != nil {
@@ -508,7 +509,7 @@ func saveGzipped(client *http.Client, rawURL, name string) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	path := filepath.Join(dir, name)
+	path := filepath.Join(dir, safeFileName(name))
 	out, err := os.Create(path)
 	if err != nil {
 		return "", err

@@ -369,10 +369,13 @@ func TestSkipMemoryStaysSmall(t *testing.T) {
 func TestPlaybackRelayLifecycle(t *testing.T) {
 	c := NewCore()
 	var stopped atomic.Int32
-	if !c.replaceRelays([]func(){func() { stopped.Add(1) }}) {
+	relay := func(mark int32) playbackRelay {
+		return playbackRelay{stop: func() { stopped.Add(mark) }}
+	}
+	if !c.replaceRelays(relay(1)) {
 		t.Fatal("open core refused relay")
 	}
-	if !c.replaceRelays([]func(){func() { stopped.Add(10) }}) || stopped.Load() != 1 {
+	if !c.replaceRelays(relay(10)) || stopped.Load() != 1 {
 		t.Fatal("replacing playback did not close previous relay")
 	}
 	out := c.Result(c.Start(`{"version":1,"operation":"stop"}`))
@@ -383,7 +386,7 @@ func TestPlaybackRelayLifecycle(t *testing.T) {
 	if stopped.Load() != 11 {
 		t.Fatal("relay stopped twice")
 	}
-	c.replaceRelays([]func(){func() { stopped.Add(100) }})
+	c.replaceRelays(relay(100))
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Go(c.Close)
@@ -393,7 +396,7 @@ func TestPlaybackRelayLifecycle(t *testing.T) {
 	if stopped.Load() != 111 {
 		t.Fatalf("concurrent close: %d", stopped.Load())
 	}
-	if c.replaceRelays([]func(){func() { stopped.Add(1000) }}) || stopped.Load() != 1111 {
+	if c.replaceRelays(relay(1000)) || stopped.Load() != 1111 {
 		t.Fatal("closed core retained relay")
 	}
 }

@@ -195,7 +195,7 @@ func (c *Core) executeExtra(ctx context.Context, input string) string {
 		if err == nil && req.Probe {
 			err = probeStream(client, found.stream)
 		} else if err == nil {
-			if stop := c.bypassBlockedHost(ctx, &found.stream); stop != nil && !c.keepRelays([]func(){stop}) {
+			if stop := c.bypassBlockedHost(ctx, &found.stream); stop != nil && !c.keepRelays(playbackRelay{found.stream.URL, stop}) {
 				return failure("cancelled", "Playback closed.", false)
 			}
 		}

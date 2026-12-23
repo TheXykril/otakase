@@ -17,10 +17,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/thexykril/otakase/internal/cast"
 )
 
 // Downloads save an episode or a film to a file for watching offline. The
@@ -132,8 +135,10 @@ func (c *Core) executeDownload(req movieRequest) string {
 		set.items[id] = d
 		set.mu.Unlock()
 		job := downloadJob{url: req.URL, headers: req.Headers, hls: req.HLS || strings.Contains(strings.ToLower(u.Path), ".m3u8"), base: base, quality: req.Quality, transport: c.transport, d: d}
+		stopRelay := c.takeRelay(req.URL)
 		go func() {
 			defer cancel()
+			defer stopRelay()
 			defer func() {
 				if r := recover(); r != nil {
 					notePanic(req.Operation, r)
@@ -312,28 +317,66 @@ func fileExtension(link string) string {
 	return ".mp4"
 }
 
+// resumeOverlap is how much of a .part is fetched again before the rest is
+// added to it. A retry may have found another copy of the film, and the two
+// joined would not play.
+const resumeOverlap = 64 << 10
+
+// resume asks for what follows the part in out. The answer is nil when the
+// part is empty or not the start of the file at this address.
+func (j downloadJob) resume(ctx context.Context, out *os.File) (resp *http.Response, have int64, err error) {
+	have, err = out.Seek(0, io.SeekEnd)
+	if err != nil || have == 0 {
+		return nil, 0, err
+	}
+	tail := make([]byte, min(have, resumeOverlap))
+	from := have - int64(len(tail))
+	if _, err := out.ReadAt(tail, from); err != nil {
+		return nil, 0, err
+	}
+	resp, err = j.get(ctx, j.url, map[string]string{"Range": fmt.Sprintf("bytes=%d-", from)})
+	var refused downloadHTTPError
+	if errors.As(err, &refused) && refused.status == http.StatusRequestedRangeNotSatisfiable {
+		return nil, 0, nil // This file is shorter.
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+	if resp.StatusCode == http.StatusPartialContent {
+		again := make([]byte, len(tail))
+		_, err = io.ReadFull(resp.Body, again)
+		if err == nil && bytes.Equal(again, tail) {
+			if resp.ContentLength >= 0 {
+				resp.ContentLength -= int64(len(again))
+			}
+			return resp, have, nil
+		}
+		if resp.ContentLength < int64(len(again)) {
+			err = nil // Too short to be the same file.
+		}
+	}
+	resp.Body.Close()
+	return nil, 0, err
+}
+
 // file fetches a whole file, resuming a .part an earlier try left.
 func (j downloadJob) file(ctx context.Context) (string, error) {
 	final := j.base + fileExtension(j.url)
 	part := final + ".part"
-	out, err := os.OpenFile(part, os.O_CREATE|os.O_WRONLY, 0o644)
+	out, err := os.OpenFile(part, os.O_CREATE|os.O_RDWR, 0o644)
 	if err != nil {
 		return "", err
 	}
 	defer out.Close()
-	have, _ := out.Seek(0, io.SeekEnd)
-	extra := map[string]string{}
-	if have > 0 {
-		extra["Range"] = "bytes=" + strconv.FormatInt(have, 10) + "-"
+	resp, have, err := j.resume(ctx, out)
+	if err == nil && resp == nil {
+		resp, err = j.get(ctx, j.url, nil)
 	}
-	resp, err := j.get(ctx, j.url, extra)
 	if err != nil {
 		return "", err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusPartialContent {
-		// The server sent the whole file again.
-		have = 0
+	if have == 0 {
 		if err := out.Truncate(0); err != nil {
 			return "", err
 		}
@@ -388,7 +431,17 @@ func (j downloadJob) ffmpeg(ctx context.Context, ffmpeg string) (string, error) 
 	if headers.Len() > 0 {
 		args = append(args, "-headers", headers.String())
 	}
-	args = append(args, "-i", j.url, "-map", "0:v:0?", "-map", "0:a?", "-map", "0:s?", "-c", "copy", part)
+	streams := "0"
+	body, err := j.text(ctx, j.url)
+	if err != nil || strings.Contains(body, "#EXTM3U") {
+		args = append(args, cast.HLSInputArgs()...)
+		// ffmpeg numbers a playlist's variants as programs and by itself
+		// takes the first, whatever its quality.
+		if variants, _ := masterPlaylist(body, j.url); len(variants) > 1 {
+			streams = fmt.Sprintf("0:p:%d", slices.Index(variants, pickVariant(variants, j.quality)))
+		}
+	}
+	args = append(args, "-i", j.url, "-map", streams+":v:0?", "-map", streams+":a?", "-map", "0:s?", "-c", "copy", part)
 	cmd := exec.CommandContext(ctx, ffmpeg, args...)
 	hideWindow(cmd)
 	stdout, err := cmd.StdoutPipe()
@@ -535,6 +588,43 @@ func pickVariant(variants []hlsVariant, quality int) hlsVariant {
 	return best
 }
 
+// masterPlaylist reads the variants a master playlist lists, and the audio
+// groups that are playlists of their own.
+func masterPlaylist(body, link string) (variants []hlsVariant, separateAudio map[string]bool) {
+	separateAudio = map[string]bool{}
+	lines := strings.Split(body, "\n")
+	for i := 0; i < len(lines); i++ {
+		line := strings.TrimSpace(lines[i])
+		if strings.HasPrefix(line, "#EXT-X-MEDIA:") {
+			a := attributes(line)
+			if a["TYPE"] == "AUDIO" && a["URI"] != "" {
+				separateAudio[a["GROUP-ID"]] = true
+			}
+		}
+		if !strings.HasPrefix(line, "#EXT-X-STREAM-INF") {
+			continue
+		}
+		a := attributes(line)
+		v := hlsVariant{audio: a["AUDIO"]}
+		v.bandwidth, _ = strconv.Atoi(a["BANDWIDTH"])
+		if _, h, ok := strings.Cut(a["RESOLUTION"], "x"); ok {
+			v.height, _ = strconv.Atoi(h)
+		}
+		for i+1 < len(lines) {
+			i++
+			next := strings.TrimSpace(lines[i])
+			if next != "" && !strings.HasPrefix(next, "#") {
+				v.uri = resolveURL(link, next)
+				break
+			}
+		}
+		if v.uri != "" {
+			variants = append(variants, v)
+		}
+	}
+	return variants, separateAudio
+}
+
 // playlist fetches an HLS stream's segments in order and joins them.
 func (j downloadJob) playlist(ctx context.Context) (string, error) {
 	link := j.url
@@ -543,38 +633,7 @@ func (j downloadJob) playlist(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if strings.Contains(body, "#EXT-X-STREAM-INF") {
-		var variants []hlsVariant
-		separateAudio := map[string]bool{}
-		lines := strings.Split(body, "\n")
-		for i := 0; i < len(lines); i++ {
-			line := strings.TrimSpace(lines[i])
-			if strings.HasPrefix(line, "#EXT-X-MEDIA:") {
-				a := attributes(line)
-				if a["TYPE"] == "AUDIO" && a["URI"] != "" {
-					separateAudio[a["GROUP-ID"]] = true
-				}
-			}
-			if !strings.HasPrefix(line, "#EXT-X-STREAM-INF") {
-				continue
-			}
-			a := attributes(line)
-			v := hlsVariant{audio: a["AUDIO"]}
-			v.bandwidth, _ = strconv.Atoi(a["BANDWIDTH"])
-			if _, h, ok := strings.Cut(a["RESOLUTION"], "x"); ok {
-				v.height, _ = strconv.Atoi(h)
-			}
-			for i+1 < len(lines) {
-				i++
-				next := strings.TrimSpace(lines[i])
-				if next != "" && !strings.HasPrefix(next, "#") {
-					v.uri = resolveURL(link, next)
-					break
-				}
-			}
-			if v.uri != "" {
-				variants = append(variants, v)
-			}
-		}
+		variants, separateAudio := masterPlaylist(body, link)
 		if len(variants) == 0 {
 			return "", errors.New("the playlist lists no streams")
 		}

@@ -201,46 +201,46 @@ func TestHLSRelayKeepsInlineKeys(t *testing.T) {
 	}
 }
 
-func TestHLSRelayRejectsUnknownHostsWithoutLeakingURLs(t *testing.T) {
+func TestHLSRelayRejectsPrivateHostsWithoutLeakingURLs(t *testing.T) {
 	p := &hlsRelay{items: make(map[string]relayItem), lookup: make(map[string]string)}
 	base, _ := url.Parse("https://fetch8.flixcloud.cc/stream/index.m3u8")
 	const secret = "private-signed-media-token"
-	_, err := p.rewrite([]byte("#EXTM3U\nhttps://unlisted-cdn.example.net/seg.ttf?token="+secret+"\n"), base)
+	_, err := p.rewrite([]byte("#EXTM3U\nhttps://router.lan/seg.ttf?token="+secret+"\n"), base)
 	if err == nil {
-		t.Fatal("unknown CDN was accepted")
+		t.Fatal("a host in the home was accepted")
 	}
-	if !strings.Contains(err.Error(), "unlisted-cdn.example.net") ||
+	if !strings.Contains(err.Error(), "router.lan") ||
 		!strings.Contains(err.Error(), `scheme="https"`) ||
 		strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), "seg.ttf") {
-		t.Fatalf("unsafe CDN error omitted host or leaked URL: %s", err)
+		t.Fatalf("error omitted the host or leaked the URL: %s", err)
 	}
 }
 
-func TestFlixMediaHostAllowsOnlyNumberedSirenVaults(t *testing.T) {
+func TestFlixMediaURLKeepsToPublicHosts(t *testing.T) {
 	for _, raw := range []string{
 		"https://vault-95.sirencdn.top/video/segment.ttf",
-		"https://vault-1.sirencdn.top/video/segment.ttf",
-		"https://vault-950.sirencdn.top/stream/playlist.m3u8",
-		"https://vault-95.zenithcdn.top/video/segment.ttf",
+		"https://vault-95.zenithcdn.top/stream/playlist.m3u8",
+		"https://fernbucket.cc/video/segment.ttf",
+		"https://fetch8.flixcloud.cc/stream/index.m3u8",
 	} {
 		if !flixMediaURL(raw) {
-			t.Errorf("rejected allowed CDN host: %s", raw)
+			t.Errorf("rejected a video host: %s", raw)
 		}
 	}
 	for _, raw := range []string{
-		"https://sirencdn.top/video/segment.ttf",
-		"https://other.sirencdn.top/video/segment.ttf",
-		"https://vault-x.sirencdn.top/video/segment.ttf",
-		"https://vault-95.sirencdn.top.evil.example/video/segment.ttf",
-		"https://notvault-95.sirencdn.top/video/segment.ttf",
-		"https://vault-95.example.com/video/segment.ttf",
-		"https://vault-95.a.zenithcdn.top/video/segment.ttf",
+		"https://192.168.1.1/video/segment.ttf",
+		"https://127.1/video/segment.ttf",
+		"https://[::1]/video/segment.ttf",
+		"https://localhost/video/segment.ttf",
+		"https://router/video/segment.ttf",
+		"https://nas.local/video/segment.ttf",
+		"https://box.home.arpa/video/segment.ttf",
 		"http://vault-95.sirencdn.top/video/segment.ttf",
 		"https://vault-95.sirencdn.top:8443/video/segment.ttf",
 		"https://user@vault-95.sirencdn.top/video/segment.ttf",
 	} {
 		if flixMediaURL(raw) {
-			t.Errorf("accepted unsafe CDN URL: %s", raw)
+			t.Errorf("accepted an unsafe URL: %s", raw)
 		}
 	}
 }

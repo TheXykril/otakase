@@ -10,6 +10,7 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -40,7 +41,7 @@ type Core struct {
 	mu        sync.Mutex
 	next      int64
 	closed    bool
-	relays    []func()
+	relays    []playbackRelay
 	tasks     map[int64]*task
 	transport http.RoundTripper
 	timeout   time.Duration
@@ -54,6 +55,12 @@ type Core struct {
 	// presence is the viewer's Discord status on desktop.
 	presence presence
 	skips    skipMemory
+}
+
+// playbackRelay is a server on this device that a stream plays through.
+type playbackRelay struct {
+	url  string
+	stop func()
 }
 
 type task struct {
@@ -224,11 +231,11 @@ func (c *Core) Close() {
 	for _, t := range c.tasks {
 		t.cancel()
 	}
-	stops := c.relays
+	relays := c.relays
 	c.relays = nil
 	c.mu.Unlock()
-	for _, stop := range stops {
-		stop()
+	for _, relay := range relays {
+		relay.stop()
 	}
 	c.caster.closeCast()
 	c.downloads.cancelAll()
@@ -238,11 +245,11 @@ func (c *Core) Close() {
 // StopPlayback releases loopback relays after a player stops or changes source.
 func (c *Core) StopPlayback() {
 	c.mu.Lock()
-	stops := c.relays
+	relays := c.relays
 	c.relays = nil
 	c.mu.Unlock()
-	for _, stop := range stops {
-		stop()
+	for _, relay := range relays {
+		relay.stop()
 	}
 }
 
@@ -250,37 +257,47 @@ func (c *Core) StopPlayback() {
 // copy plays (the other audio lookup, a download, the next episode), so it
 // must not close the relay the player is reading from; StopPlayback, which
 // the player calls before it looks for a new copy, releases them all.
-func (c *Core) keepRelays(stops []func()) bool {
-	if len(stops) == 0 {
-		return true
-	}
+func (c *Core) keepRelays(relays ...playbackRelay) bool {
 	c.mu.Lock()
 	if c.closed {
 		c.mu.Unlock()
-		for _, stop := range stops {
-			stop()
+		for _, relay := range relays {
+			relay.stop()
 		}
 		return false
 	}
-	c.relays = append(c.relays, stops...)
+	c.relays = append(c.relays, relays...)
 	c.mu.Unlock()
 	return true
 }
 
-func (c *Core) replaceRelays(stops []func()) bool {
+// takeRelay hands the relay serving url to the caller, who stops it: a
+// download outlives StopPlayback. The result does nothing when url is not
+// served by a relay.
+func (c *Core) takeRelay(url string) (stop func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i, relay := range c.relays {
+		if relay.url == url {
+			c.relays = slices.Delete(c.relays, i, i+1)
+			return relay.stop
+		}
+	}
+	return func() {}
+}
+
+func (c *Core) replaceRelays(relay playbackRelay) bool {
 	c.mu.Lock()
 	if c.closed {
 		c.mu.Unlock()
-		for _, stop := range stops {
-			stop()
-		}
+		relay.stop()
 		return false
 	}
 	old := c.relays
-	c.relays = stops
+	c.relays = []playbackRelay{relay}
 	c.mu.Unlock()
-	for _, stop := range old {
-		stop()
+	for _, relay := range old {
+		relay.stop()
 	}
 	return true
 }
@@ -434,7 +451,7 @@ func (c *Core) execute(ctx context.Context, input string) string {
 		var hints map[string]providers.StreamPlaybackHint
 		urls, hints, err = p.Streams(req.ShowID, req.Episode, req.Mode)
 		streams := make([]stream, 0, len(urls))
-		relayStops := []func(){}
+		relays := []playbackRelay{}
 		var lastRelayErr error
 		for _, u := range urls {
 			h := hints[u]
@@ -444,7 +461,7 @@ func (c *Core) execute(ctx context.Context, input string) string {
 					lastRelayErr = relayErr
 					continue
 				}
-				relayStops = append(relayStops, stop)
+				relays = append(relays, playbackRelay{local, stop})
 				u = local
 			}
 			headers := maps.Clone(h.Headers)
@@ -460,7 +477,7 @@ func (c *Core) execute(ctx context.Context, input string) string {
 			}
 			st := stream{URL: u, Headers: headers, Referrer: h.Referrer, HLS: h.HLS || strings.Contains(strings.ToLower(u), ".m3u8"), Subtitle: h.Subtitle, Subtitles: subs}
 			if stop := c.bypassBlockedHost(ctx, &st); stop != nil {
-				relayStops = append(relayStops, stop)
+				relays = append(relays, playbackRelay{st.URL, stop})
 			}
 			streams = append(streams, st)
 		}
@@ -468,10 +485,10 @@ func (c *Core) execute(ctx context.Context, input string) string {
 			err = lastRelayErr
 		}
 		if ctx.Err() != nil || err != nil || len(streams) == 0 {
-			for _, stop := range relayStops {
-				stop()
+			for _, relay := range relays {
+				relay.stop()
 			}
-		} else if !c.keepRelays(relayStops) {
+		} else if !c.keepRelays(relays...) {
 			return failure("cancelled", "Playback closed.", false)
 		}
 		if err == nil && len(streams) == 0 {

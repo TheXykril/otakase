@@ -83,6 +83,79 @@ func TestDownloadFileResumesAPart(t *testing.T) {
 	}
 }
 
+// A retry looks for a copy again and may find another one. What an earlier
+// try left is only added to when it is the start of the same file.
+func TestDownloadChecksThePart(t *testing.T) {
+	film := make([]byte, 3*resumeOverlap)
+	for i := range film {
+		film[i] = byte(i * 7 / 5)
+	}
+	other := bytes.Repeat([]byte("another copy "), len(film)/13)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.ServeContent(w, r, "film.mp4", time.Time{}, bytes.NewReader(film))
+	}))
+	defer server.Close()
+	for name, part := range map[string][]byte{
+		"same file":         film[:2*resumeOverlap],
+		"complete":          film,
+		"another copy":      other[:2*resumeOverlap],
+		"a longer copy":     append(bytes.Clone(film), other...),
+		"a bit too long":    append(bytes.Clone(film), other[:100]...),
+		"zeros after crash": append(bytes.Clone(film[:1000]), make([]byte, 1000)...),
+	} {
+		t.Run(name, func(t *testing.T) {
+			base := filepath.Join(t.TempDir(), "Film")
+			if err := os.WriteFile(base+".mp4.part", part, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			c := NewCore()
+			defer c.Close()
+			s := waitDownload(t, c, startDownload(t, c, map[string]any{"url": server.URL + "/film.mp4", "path": base}))
+			if s.State != downloadDone || s.Bytes != int64(len(film)) || s.Total != int64(len(film)) {
+				t.Fatalf("status = %+v", s)
+			}
+			if got, _ := os.ReadFile(base + ".mp4"); !bytes.Equal(got, film) {
+				t.Fatal("the saved file is not the film")
+			}
+		})
+	}
+}
+
+// Starting to play something stops the relays of the last playback. One that
+// a download reads from is the download's until it ends.
+func TestDownloadKeepsItsRelay(t *testing.T) {
+	more := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "10")
+		fmt.Fprint(w, "first")
+		w.(http.Flusher).Flush()
+		<-more
+		fmt.Fprint(w, "after")
+	}))
+	defer server.Close()
+	c := NewCore()
+	defer c.Close()
+	stopped := make(chan struct{})
+	link := server.URL + "/film.mp4"
+	c.keepRelays(playbackRelay{link, func() { close(stopped) }})
+	id := startDownload(t, c, map[string]any{"url": link, "path": filepath.Join(t.TempDir(), "Film")})
+	c.StopPlayback()
+	select {
+	case <-stopped:
+		t.Fatal("playback stopped the download's relay")
+	default:
+	}
+	close(more)
+	if s := waitDownload(t, c, id); s.State != downloadDone {
+		t.Fatalf("status = %+v", s)
+	}
+	select {
+	case <-stopped:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the relay outlived the download")
+	}
+}
+
 func encrypt(t *testing.T, plain, key, iv []byte) []byte {
 	pad := aes.BlockSize - len(plain)%aes.BlockSize
 	plain = append(append([]byte{}, plain...), bytes.Repeat([]byte{byte(pad)}, pad)...)
@@ -205,22 +278,36 @@ func TestDownloadPlaylistWithFFmpeg(t *testing.T) {
 		t.Skip("no ffmpeg on this machine")
 	}
 	dir := t.TempDir()
-	gen := exec.Command(ffmpeg, "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=10", "-f", "lavfi", "-i", "sine", "-t", "2", "-c:v", "mpeg2video", "-c:a", "mp2", "-f", "hls", "-hls_time", "1", filepath.Join(dir, "index.m3u8"))
-	if out, err := gen.CombinedOutput(); err != nil {
-		t.Skipf("ffmpeg cannot make a test playlist: %v %s", err, out)
+	for _, height := range []string{"90", "180", "360"} {
+		gen := exec.Command(ffmpeg, "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=160x"+height+":rate=10", "-f", "lavfi", "-i", "sine", "-t", "2", "-c:v", "mpeg2video", "-c:a", "mp2", "-f", "hls", "-hls_time", "1", filepath.Join(dir, height+".m3u8"))
+		if out, err := gen.CombinedOutput(); err != nil {
+			t.Skipf("ffmpeg cannot make a test playlist: %v %s", err, out)
+		}
+	}
+	const master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=160x90\n90.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=2,RESOLUTION=160x180\n180.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=3,RESOLUTION=160x360\n360.m3u8\n"
+	if err := os.WriteFile(filepath.Join(dir, "master.m3u8"), []byte(master), 0o644); err != nil {
+		t.Fatal(err)
 	}
 	server := httptest.NewServer(http.FileServer(http.Dir(dir)))
 	defer server.Close()
-	c := NewCore()
-	defer c.Close()
-	base := filepath.Join(t.TempDir(), "clip")
-	id := startDownload(t, c, map[string]any{"url": server.URL + "/index.m3u8", "path": base, "hls": true})
-	s := waitDownload(t, c, id)
-	if s.State != downloadDone || s.Path != base+".mkv" {
-		t.Fatalf("status = %+v", s)
-	}
-	if info, err := os.Stat(base + ".mkv"); err != nil || info.Size() == 0 {
-		t.Fatalf("no file: %v", err)
+	for _, tt := range []struct {
+		playlist string
+		quality  int
+		want     string
+	}{{"90", 0, "160x90"}, {"master", 0, "160x360"}, {"master", 200, "160x180"}} {
+		c := NewCore()
+		defer c.Close()
+		base := filepath.Join(t.TempDir(), "clip")
+		id := startDownload(t, c, map[string]any{"url": server.URL + "/" + tt.playlist + ".m3u8", "path": base, "hls": true, "quality": tt.quality})
+		s := waitDownload(t, c, id)
+		if s.State != downloadDone || s.Path != base+".mkv" {
+			t.Fatalf("status = %+v", s)
+		}
+		// Asked for no output, ffmpeg lists the streams and fails.
+		streams, _ := exec.Command(ffmpeg, "-hide_banner", "-i", base+".mkv").CombinedOutput()
+		if strings.Count(string(streams), "Video:") != 1 || !strings.Contains(string(streams), tt.want) || strings.Count(string(streams), "Audio:") != 1 {
+			t.Errorf("%s at %d is not %s with sound:\n%s", tt.playlist, tt.quality, tt.want, streams)
+		}
 	}
 }
 

@@ -1,6 +1,7 @@
 package cast
 
 import (
+	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
 	"encoding/binary"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -132,6 +134,39 @@ func TestRelayPassesHeadersAndRewrites(t *testing.T) {
 	}
 }
 
+func TestRelayFindsVideoBehindAWholePhoto(t *testing.T) {
+	photo := append([]byte("\xff\xd8\xff\xfe"), bytes.Repeat([]byte("G photo "), 140_000/8)...)
+	video := tsPackets(2000, 1)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/media.m3u8" {
+			io.WriteString(w, "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nseg1.jpg\n#EXT-X-ENDLIST\n")
+			return
+		}
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Header().Set("Content-Length", strconv.Itoa(len(photo)+len(video)))
+		w.Write(photo)
+		w.Write(video)
+	}))
+	defer upstream.Close()
+
+	r := newTestRelay(t)
+	stream := r.Serve(upstream.URL+"/media.m3u8", nil, "")
+	_, media := get(t, stream.Playlist)
+	var seg string
+	for line := range strings.Lines(media) {
+		if strings.Contains(line, "/x/s/") {
+			seg = strings.TrimSpace(line)
+		}
+	}
+	resp, body := get(t, seg)
+	if resp.Header.Get("Content-Type") != "video/mp2t" || body != string(video) {
+		t.Fatalf("segment not cleaned: %s, %d of %d bytes", resp.Header.Get("Content-Type"), len(body), len(video))
+	}
+	if _, joined := get(t, stream.Progressive); joined != string(video) {
+		t.Fatalf("one-file stream not cleaned: %d of %d bytes", len(joined), len(video))
+	}
+}
+
 func TestRelayRefusesUnsignedAddresses(t *testing.T) {
 	r := newTestRelay(t)
 	stream := r.Serve("https://cdn.example/master.m3u8", nil, "")
@@ -230,6 +265,12 @@ func TestTransportStreamStart(t *testing.T) {
 	}
 	if _, ok := transportStreamStart([]byte("ftypisom not a transport stream at all")); ok {
 		t.Fatal("found sync in an mp4")
+	}
+	// Three sync bytes a packet apart turn up in other video by chance.
+	chance := make([]byte, 10*188)
+	chance[7], chance[7+188], chance[7+2*188] = 0x47, 0x47, 0x47
+	if skip, ok := transportStreamStart(chance); ok {
+		t.Fatalf("cut other video at %d", skip)
 	}
 }
 

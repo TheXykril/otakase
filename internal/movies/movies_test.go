@@ -1,8 +1,10 @@
 package movies
 
 import (
+	"compress/gzip"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -327,5 +329,25 @@ func TestVidsrcStreamTokenUsesAPIToken(t *testing.T) {
 	}
 	if s, _ := v.withToken(host.URL+"/pl/__TOKEN__/m.m3u8", "tok.en", ""); s.URL != host.URL+"/pl/a.b.c/m.m3u8" || s.Referrer != "" {
 		t.Errorf("stream = %+v", s)
+	}
+}
+
+// The subtitle site names the format, which ends up in the file's name.
+func TestSubtitleFilesStayInTheirFolder(t *testing.T) {
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		z := gzip.NewWriter(w)
+		z.Write([]byte("1\n00:00:01,000 --> 00:00:02,000\nHello\n"))
+		z.Close()
+	}))
+	defer site.Close()
+	dir := t.TempDir()
+	t.Setenv("TMPDIR", dir)
+	t.Setenv("TMP", dir)
+	got, err := saveGzipped(site.Client(), site.URL, "tt1-eng-1.x/../../../outside")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Dir(got) != filepath.Join(dir, "otakase-subtitles") {
+		t.Errorf("saved as %s", got)
 	}
 }

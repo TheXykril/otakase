@@ -148,8 +148,10 @@ func TestLaterResolveKeepsPlayingRelay(t *testing.T) {
 	c := NewCore()
 	defer c.Close()
 	closed := map[string]bool{}
-	stop := func(name string) func() { return func() { closed[name] = true } }
-	if !c.keepRelays([]func(){stop("playing")}) || !c.keepRelays([]func(){stop("lookup")}) {
+	relay := func(name string) playbackRelay {
+		return playbackRelay{name, func() { closed[name] = true }}
+	}
+	if !c.keepRelays(relay("playing")) || !c.keepRelays(relay("lookup")) {
 		t.Fatal("relays refused")
 	}
 	if closed["playing"] || closed["lookup"] {

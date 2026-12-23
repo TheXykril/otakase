@@ -534,8 +534,20 @@ func (r *Relay) servePassThrough(w http.ResponseWriter, req *http.Request, src *
 	defer resp.Body.Close()
 	if kind == relaySegment && resp.StatusCode == http.StatusOK {
 		body := bufio.NewReaderSize(resp.Body, 64<<10)
-		head, _ := body.Peek(32 << 10)
-		if skip, ok := transportStreamStart(head); ok {
+		head, _ := body.Peek(segmentHead)
+		skip, ok := transportStreamStart(head)
+		if !ok && isPicture(head) {
+			body = bufio.NewReaderSize(body, largestPicture)
+			for size := 2 * segmentHead; !ok && size <= largestPicture; size *= 2 {
+				var err error
+				head, err = body.Peek(size)
+				skip, ok = transportStreamStart(head)
+				if err != nil {
+					break
+				}
+			}
+		}
+		if ok {
 			// A segment dressed up as an image starts with the picture;
 			// the transport stream begins at the first run of sync bytes.
 			_, _ = body.Discard(skip)
@@ -607,16 +619,35 @@ func VideoTypeFor(target string) string {
 	}
 }
 
+const (
+	// segmentHead is how far into a segment its video is looked for, and
+	// largestPicture how far when it starts with a picture: hosts put a whole
+	// photo in front.
+	segmentHead    = 32 << 10
+	largestPicture = 1 << 20
+)
+
+// isPicture reports whether head starts like a JPEG, PNG, GIF or WebP file.
+func isPicture(head []byte) bool {
+	return bytes.HasPrefix(head, []byte("\xff\xd8\xff")) || bytes.HasPrefix(head, []byte("\x89PNG")) ||
+		bytes.HasPrefix(head, []byte("GIF8")) || bytes.HasPrefix(head, []byte("RIFF"))
+}
+
 // transportStreamStart finds where an MPEG transport stream starts in head:
-// three sync bytes a packet apart. A segment that starts with one already is
-// left alone (ok false), as is anything that is not a transport stream.
+// sync bytes a packet apart, five of them where head goes on that long and
+// never fewer than three. A segment that starts with one already is left
+// alone (ok false), as is anything that is not a transport stream.
 func transportStreamStart(head []byte) (int, bool) {
 	const packet = 188
 	if len(head) > 0 && head[0] == 0x47 {
 		return 0, false
 	}
 	for i := 0; i+2*packet < len(head); i++ {
-		if head[i] == 0x47 && head[i+packet] == 0x47 && head[i+2*packet] == 0x47 {
+		packets := 0
+		for at := i; packets < 5 && at < len(head) && head[at] == 0x47; at += packet {
+			packets++
+		}
+		if packets == 5 || packets >= 3 && i+packets*packet >= len(head) {
 			return i, true
 		}
 	}
@@ -952,7 +983,11 @@ func (r *Relay) segmentBytes(ctx context.Context, src *relaySource, segment medi
 			return nil, err
 		}
 	}
-	if skip, ok := transportStreamStart(body[:min(len(body), 32<<10)]); ok {
+	window := segmentHead
+	if isPicture(body) {
+		window = largestPicture
+	}
+	if skip, ok := transportStreamStart(body[:min(len(body), window)]); ok {
 		body = body[skip:]
 	}
 	return body, nil

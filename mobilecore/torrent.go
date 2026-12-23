@@ -114,12 +114,12 @@ func (c *Core) resolveTorrent(ctx context.Context, p *nyaa.Provider, req request
 			stop()
 			return nil, ctx.Err()
 		}
-		if !c.replaceRelays([]func(){stop}) {
-			return nil, errPlaybackClosed
-		}
 		c.mu.Lock()
 		c.torrent = s
 		c.mu.Unlock()
+		if !c.replaceRelays(playbackRelay{s.URL, stop}) {
+			return nil, errPlaybackClosed
+		}
 		return []stream{{URL: s.URL, Headers: map[string]string{}, Subtitles: []subtitle{}, Torrent: true}}, nil
 	}
 	if lastErr == nil {

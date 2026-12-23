@@ -38,10 +38,10 @@ var flixSegmentMask = [...]byte{157, 42, 241, 71, 179, 142, 92, 112, 166, 25, 22
 
 var (
 	flixURI = regexp.MustCompile(`URI="([^"]+)"`)
-	// HLS child playlists reference numbered vault hosts on a CDN whose
-	// domain changes (sirencdn.top, then zenithcdn.top). Only a numbered
-	// vault directly under a "...cdn" domain is allowed, nothing else on it.
-	flixVaultHost = regexp.MustCompile(`^vault-[0-9]+\.[a-z0-9-]*cdn\.[a-z]{2,}$`)
+	// A name on the internet: not an address, and not a bare name.
+	publicName = regexp.MustCompile(`^(?:[a-z0-9_-]+\.)+[a-z][a-z0-9-]+$`)
+	// Endings that only a home network knows.
+	homeName = regexp.MustCompile(`\.(?:local|lan|home|internal|localhost|home\.arpa)$`)
 )
 
 // DecodeManifest reverses the player's Base64/XOR mask on FlixCloud playlists.
@@ -95,15 +95,18 @@ func DecodeSegment(body []byte) ([]byte, error) {
 	return data, nil
 }
 
-func flixMediaHost(host string) bool {
-	host = strings.ToLower(host)
-	return flixHost(host) || host == "overcdn.site" || strings.HasSuffix(host, ".overcdn.site") ||
-		flixVaultHost.MatchString(host)
-}
-
+// flixMediaURL reports whether the relay may fetch raw. The playlists name
+// video hosts whose domains change every few weeks (sirencdn.top,
+// zenithcdn.top, fernbucket.cc), so any public one is allowed. A playlist
+// still cannot send the relay to a device in the home: that has no
+// certificate for a public name.
 func flixMediaURL(raw string) bool {
 	u, err := url.Parse(raw)
-	return err == nil && u.Scheme == "https" && u.User == nil && u.Port() == "" && flixMediaHost(u.Hostname())
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	return publicName.MatchString(host) && !homeName.MatchString(host)
 }
 
 type relayItem struct {
@@ -171,8 +174,7 @@ func (p *hlsRelay) reference(base *url.URL, reference, kind string) (string, err
 	}
 	if !flixMediaURL(u.String()) {
 		// Never log the full URL: FlixCloud resources can contain signed
-		// tokens and media IDs. Only the scheme and hostname are useful
-		// when deciding whether a new CDN belongs on the allowlist.
+		// tokens and media IDs.
 		host := u.Hostname()
 		if len(host) > 253 {
 			host = host[:253]
@@ -337,8 +339,7 @@ func StartRelay(streamURL, key string, client *http.Client) (string, func(), err
 	if client == nil {
 		client = http.DefaultClient
 	}
-	// Redirects must not let a playlist lead the local relay to a private
-	// host. The source hosts are checked again on every redirect.
+	// A redirect must not lead the relay to a private host either.
 	httpClient := *client
 	httpClient.CheckRedirect = func(req *http.Request, previous []*http.Request) error {
 		if len(previous) >= 5 || !flixMediaURL(req.URL.String()) {

@@ -153,6 +153,12 @@
 - **Skip opening and Skip ending show up more often.** One source sent the times
   but the app lost them, and for the others they are there about a second
   sooner.
+- **The main film and show source plays again.** Its videos started with a
+  picture so large that the app no longer found the video behind it.
+- **Fewer broken downloads.** Starting to watch something stopped a running download
+  from some sources. Trying again after a failure could join two different
+  copies into one broken file. On computers a download now has the quality
+  picked in Settings.
 
 ## 26.6.0 - 2026-12-07
 

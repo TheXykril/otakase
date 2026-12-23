@@ -124,7 +124,7 @@ func request(method, path string, body []byte, dest any) error {
 	}
 	defer resp.Body.Close()
 
-	payload, err := io.ReadAll(resp.Body)
+	payload, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
 		return fmt.Errorf("kickassanime: read response: %w", err)
 	}
@@ -198,7 +198,7 @@ func fetchPlayerPage(src string) ([]byte, error) {
 	}
 	defer resp.Body.Close()
 
-	page, err := io.ReadAll(resp.Body)
+	page, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
 		return nil, fmt.Errorf("kickassanime: read player page: %w", err)
 	}
