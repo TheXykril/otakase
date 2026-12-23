@@ -225,25 +225,6 @@ func TestProviderListingMatchLooksUpMyAnimeListCoversOnce(t *testing.T) {
 	}
 }
 
-func TestAutoMatchProviderListingPrefersTheMALKey(t *testing.T) {
-	anime := &Anime{AnilistId: 154587, MalId: 52991, Title: AnimeTitle{English: "Frieren"}}
-	options := []SelectionOption{
-		{Key: "frieren", Title: "Frieren"},
-		{Key: "52991", Title: "Sousou no Frieren"},
-	}
-	if key, ok := autoMatchProviderListing(&Config{}, anime, options, "Frieren", nil); !ok || key != "52991" {
-		t.Fatalf("got (%q, %v), want the result keyed by the MAL id", key, ok)
-	}
-
-	// Without one, a clear title match is taken.
-	if key, ok := autoMatchProviderListing(&Config{}, anime, options[:1], "Frieren", nil); !ok || key != "frieren" {
-		t.Fatalf("got (%q, %v), want the exact title", key, ok)
-	}
-	if _, ok := autoMatchProviderListing(&Config{}, anime, []SelectionOption{{Key: "x", Title: "Something else"}}, "Frieren", nil); ok {
-		t.Fatal("an unrelated result was matched")
-	}
-}
-
 func TestMalIDFromProviderExtraData(t *testing.T) {
 	if got := malIDFromProviderExtraData(providers.SearchHit{MalID: 7}); got != 7 {
 		t.Fatalf("got %d", got)

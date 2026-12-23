@@ -1,7 +1,6 @@
 package internal
 
 import (
-	"fmt"
 	"sync"
 	"time"
 )
@@ -42,77 +41,3 @@ var (
 	dualSyncMu      sync.Mutex
 	dualSyncRunning bool
 )
-
-// startDualSyncWrites performs the queued writes in the background. A second
-// call while one is running is ignored rather than queued: the next launch
-// reconciles from scratch anyway, so duplicating in-flight work only doubles
-// the rate limit pressure.
-func startDualSyncWrites(config *Config, writes dualSyncWrites) {
-	if config == nil || writes.count() == 0 {
-		return
-	}
-
-	dualSyncMu.Lock()
-	if dualSyncRunning {
-		dualSyncMu.Unlock()
-		Log("Dual sync: writes already in flight; skipping this round")
-		return
-	}
-	dualSyncRunning = true
-	done := make(chan struct{})
-
-	dualSyncMu.Unlock()
-
-	Log(fmt.Sprintf("Dual sync: writing %d update(s) in the background", writes.count()))
-
-	go func() {
-		defer func() {
-			dualSyncMu.Lock()
-			dualSyncRunning = false
-			dualSyncMu.Unlock()
-			close(done)
-		}()
-		runDualSyncWrites(config, writes)
-	}()
-}
-
-func runDualSyncWrites(config *Config, writes dualSyncWrites) {
-	failures := 0
-
-	for index, entry := range writes.aniList {
-		if index > 0 {
-			sleepBetweenRemoteWrites()
-		}
-		if err := saveAniListTrackedEntry(writes.aniListToken, entry); err != nil {
-			Log(fmt.Sprintf("Dual sync: AniList update for %q failed: %v", mediaDisplayTitle(entry.Media, config), err))
-			failures++
-		}
-	}
-
-	for index, entry := range writes.myAnimeList {
-		if index > 0 {
-			sleepBetweenRemoteWrites()
-		}
-		if err := saveMyAnimeListTrackedEntry(config, entry); err != nil {
-			// One entry that cannot be written must not stop the rest: an anime
-			// missing from MyAnimeList, or a single rejected write, used to abort
-			// the whole sync.
-			Log(fmt.Sprintf("Dual sync: MyAnimeList update for %q failed: %v", mediaDisplayTitle(entry.Media, config), err))
-			failures++
-		}
-	}
-
-	if failures == 0 {
-		Log(fmt.Sprintf("Dual sync: %d update(s) written", writes.count()))
-		return
-	}
-
-	// Worth saying out loud only when most of it failed. A couple of entries
-	// MyAnimeList will not accept is normal and not worth a notification on
-	// every launch; wholesale failure means something is actually wrong.
-	Log(fmt.Sprintf("Dual sync: %d of %d update(s) failed", failures, writes.count()))
-	if failures*2 > writes.count() {
-		Out(fmt.Sprintf("Dual tracking: %d of %d updates could not be synced; see the log.",
-			failures, writes.count()))
-	}
-}

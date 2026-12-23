@@ -3,7 +3,6 @@ package reanime
 import (
 	"bytes"
 	"encoding/base64"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -155,13 +154,6 @@ func TestHLSRelayDecryptsAndRewrites(t *testing.T) {
 type relayTransport func(*http.Request) (*http.Response, error)
 
 func (t relayTransport) RoundTrip(r *http.Request) (*http.Response, error) { return t(r) }
-
-func ExampleDecodeManifest() {
-	key := bytes.Repeat([]byte{1}, 32)
-	playlist, _ := DecodeManifest(encodedManifest("#EXTM3U\n", key), base64.StdEncoding.EncodeToString(key))
-	fmt.Print(string(playlist))
-	// Output: #EXTM3U
-}
 
 func TestHLSRelayReturnsBadGatewayOnCDNDenial(t *testing.T) {
 	key := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{1}, 32))

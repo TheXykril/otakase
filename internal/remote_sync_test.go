@@ -78,13 +78,3 @@ func TestRemoteSyncMALDateOutOfRange(t *testing.T) {
 		}
 	}
 }
-
-func TestRemoteSyncEntryMapDropsUnknownIDs(t *testing.T) {
-	byID := mapEntriesByMediaID(AnimeList{Paused: []Entry{
-		{Media: Media{ID: 0}, Progress: 4},
-		{Media: Media{ID: 42}, Progress: 9},
-	}})
-	if len(byID) != 1 || byID[42].Progress != 9 {
-		t.Fatalf("got %#v", byID)
-	}
-}

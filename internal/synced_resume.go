@@ -173,76 +173,6 @@ func syncedResumeFor(anime *Anime) int {
 	return anime.syncedResume.Seconds
 }
 
-// pushSyncedResume writes p into every configured tracker's entry for the
-// show.
-func pushSyncedResume(config *Config, anilistID int, p syncedResume) error {
-	return editSyncedResume(config, anilistID, func(notes string) string {
-		return withSyncedResumeTag(notes, p)
-	})
-}
-
-// pushEpisodeFinished moves the tag on past an episode watched through.
-func pushEpisodeFinished(config *Config, anilistID, finished, total int) error {
-	return editSyncedResume(config, anilistID, func(notes string) string {
-		return syncedResumeAfterEpisode(notes, finished, total)
-	})
-}
-
-// editSyncedResume rewrites every configured tracker's entry for the show
-// with edit. A show that is not on a list is left alone: writing the note
-// would add it.
-func editSyncedResume(config *Config, anilistID int, edit func(string) string) error {
-	// The trackers are written side by side: this runs from the exit cleanup,
-	// which has a short budget for everything.
-	var (
-		wg       sync.WaitGroup
-		mu       sync.Mutex
-		firstErr error
-	)
-	keep := func(err error) {
-		mu.Lock()
-		defer mu.Unlock()
-		if err != nil && firstErr == nil {
-			firstErr = err
-		}
-	}
-	update := func(fetch func() (string, bool, error), save func(string) error) {
-		defer wg.Done()
-		notes, onList, err := fetch()
-		if err != nil || !onList {
-			keep(err)
-			return
-		}
-		if updated := edit(notes); updated != notes {
-			keep(save(updated))
-		}
-	}
-	if UsesAniListTracking(config) {
-		wg.Add(1)
-		go update(
-			func() (string, bool, error) { return fetchAniListEntryNotes(anilistID) },
-			func(notes string) error { return saveAniListEntryNotes(anilistID, notes) },
-		)
-	}
-	if UsesMyAnimeListTracking(config) {
-		wg.Add(1)
-		go func() {
-			malID, err := resolveMyAnimeListID(anilistID)
-			if err != nil {
-				keep(err)
-				wg.Done()
-				return
-			}
-			update(
-				func() (string, bool, error) { return fetchMyAnimeListEntryComments(config, malID) },
-				func(comments string) error { return saveMyAnimeListEntryComments(config, malID, comments) },
-			)
-		}()
-	}
-	wg.Wait()
-	return firstErr
-}
-
 func aniListResumeHeaders() map[string]string {
 	token := ""
 	if user := GetGlobalUser(); user != nil {
@@ -327,18 +257,6 @@ type resumePusher struct {
 	now    func() time.Time
 	push   func(config *Config, anilistID int, p syncedResume) error
 	finish func(config *Config, anilistID, finished, total int) error
-}
-
-var syncedResumePusher = &resumePusher{now: time.Now, push: pushSyncedResume, finish: pushEpisodeFinished}
-
-// noteEpisodeFinished moves the tag past an episode whose progress was just
-// written, when it is the show now playing.
-func noteEpisodeFinished(config *Config, anilistID, finished int) {
-	anime := GetGlobalAnime()
-	if anime == nil || anime.AnilistId != anilistID || anime.Untracked || !ShouldWriteRemoteTracking(config, anime) {
-		return
-	}
-	syncedResumePusher.episodeDone(config, anilistID, finished, anime.TotalEpisodes)
 }
 
 // stale reports whether p is for an episode already watched through. Hold

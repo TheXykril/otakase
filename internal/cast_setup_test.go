@@ -75,13 +75,6 @@ func TestCastShellCommandQuotes(t *testing.T) {
 	}
 }
 
-// A rofi cast's own terminal has no menu to ask in, so it is never offered.
-func TestCastNoDevicesMenuSkipsNonInteractive(t *testing.T) {
-	if castNoDevicesMenu(&Config{CastNonInteractive: true}, "ufw", true) != "" {
-		t.Error("asked with no menu to ask in")
-	}
-}
-
 // The password prompt lists every command it will run, before the ask.
 func TestCastSetupPasswordPromptListsCommands(t *testing.T) {
 	rules, _ := castDiscoveryFirewallRules(&Config{CastPort: 8010, CastDiscoveryPort: 8011}, "192.168.0.0/24", "ufw")

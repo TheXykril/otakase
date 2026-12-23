@@ -1,7 +1,6 @@
 package internal
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 )
@@ -94,18 +93,6 @@ func mergeAnimeEntries(existing, incoming Entry) Entry {
 	return mergeEntryMetadata(newer, older)
 }
 
-// mapEntriesByMediaID indexes a list by AniList ID. Entries without one have
-// nothing to be matched on and are left out.
-func mapEntriesByMediaID(list AnimeList) map[int]Entry {
-	byID := map[int]Entry{}
-	for _, entry := range getEntriesByCategory(list, "ALL") {
-		if id := entry.Media.ID; id != 0 {
-			byID[id] = entry
-		}
-	}
-	return byID
-}
-
 // sortedMediaIDs is the union of the indexes' keys in ascending order, so a
 // plan built from maps comes out the same every time.
 func sortedMediaIDs(indexes ...map[int]Entry) []int {
@@ -154,53 +141,6 @@ type dualRemoteSyncPlan struct {
 	MyAnimeListUpdates []Entry
 }
 
-// buildDualRemoteSyncPlan reconciles the two lists. A show on one tracker
-// only is copied to the other, except that an AniList-private entry never
-// goes to MyAnimeList, which has no way to hide it.
-func buildDualRemoteSyncPlan(aniList, myAnimeList AnimeList) dualRemoteSyncPlan {
-	fromAniList := mapEntriesByMediaID(aniList)
-	fromMAL := mapEntriesByMediaID(myAnimeList)
-	noteAniListPrivateEntries(aniList)
-
-	var plan dualRemoteSyncPlan
-	toAniList := func(e Entry) { plan.AniListUpdates = append(plan.AniListUpdates, e) }
-	toMAL := func(e Entry) { plan.MyAnimeListUpdates = append(plan.MyAnimeListUpdates, e) }
-
-	reconciled := make(map[int]Entry, len(fromAniList)+len(fromMAL))
-	for _, id := range sortedMediaIDs(fromAniList, fromMAL) {
-		ani, onAniList := fromAniList[id]
-		mal, onMAL := fromMAL[id]
-
-		if !onAniList {
-			reconciled[id] = mal
-			toAniList(mal)
-			continue
-		}
-		if !onMAL {
-			reconciled[id] = ani
-			if !ani.Private {
-				toMAL(ani)
-			}
-			continue
-		}
-
-		winner := mergeAnimeEntries(ani, mal)
-		// Privacy is AniList-only: take it from there whichever side won,
-		// so it is neither lost nor carried over stale.
-		winner.Private = ani.Private
-		reconciled[id] = winner
-		if !entriesEquivalentForSync(ani, winner) {
-			toAniList(winner)
-		}
-		if !ani.Private && !entriesEquivalentForSync(mal, winner) {
-			toMAL(winner)
-		}
-	}
-
-	plan.Merged = animeListFromEntryMap(reconciled)
-	return plan
-}
-
 // saveMergedListCaches stores the reconciled list as both trackers' cache, so
 // the next launch starts from it. A failure only costs that head start.
 func saveMergedListCaches(config *Config, aniListUser, myAnimeListUser *User, list AnimeList, logPrefix string) {
@@ -216,35 +156,6 @@ func saveMergedListCaches(config *Config, aniListUser, myAnimeListUser *User, li
 			Log(fmt.Sprintf("%s: failed to save %s cache: %v", logPrefix, cache.tracker, saveErr))
 		}
 	}
-}
-
-// syncDualRemoteTrackers merges the two users' lists, gives both the result
-// and queues the writes that bring each tracker in line.
-func syncDualRemoteTrackers(config *Config, aniListToken string, aniListUser, myAnimeListUser *User) (AnimeList, error) {
-	switch {
-	case config == nil:
-		return AnimeList{}, errors.New("missing config")
-	case aniListUser == nil || myAnimeListUser == nil:
-		return AnimeList{}, errors.New("missing tracker users")
-	}
-
-	// Merging is local and instant; the writes are neither, and nothing on
-	// screen waits for them since the merged list is already what is shown.
-	// So they go to the background and the launch carries on.
-	plan := buildDualRemoteSyncPlan(aniListUser.AnimeList, myAnimeListUser.AnimeList)
-	Log(fmt.Sprintf("Dual sync: %d AniList and %d MyAnimeList update(s) queued",
-		len(plan.AniListUpdates), len(plan.MyAnimeListUpdates)))
-	startDualSyncWrites(config, dualSyncWrites{
-		aniListToken: aniListToken,
-		aniList:      plan.AniListUpdates,
-		myAnimeList:  plan.MyAnimeListUpdates,
-	})
-
-	for _, side := range []*User{aniListUser, myAnimeListUser} {
-		side.AnimeList = plan.Merged
-	}
-	saveMergedListCaches(config, aniListUser, myAnimeListUser, plan.Merged, "Dual sync")
-	return plan.Merged, nil
 }
 
 // bothTrackerTokens reads the saved AniList token and a current MyAnimeList
@@ -268,37 +179,5 @@ func refreshOrInitialize(config *Config, user *User, refresh, initialize func(*C
 	if refreshErr := refresh(config, user); refreshErr != nil {
 		return initialize(config, user)
 	}
-	return nil
-}
-
-// RefreshCombinedRemoteAnimeList re-reads both trackers and publishes the
-// merge, queuing whatever writes it calls for.
-func RefreshCombinedRemoteAnimeList(config *Config, user *User) error {
-	aniListToken, myAnimeListToken, tokenErr := bothTrackerTokens(config, nil)
-	if tokenErr != nil {
-		return tokenErr
-	}
-
-	aniListUser := &User{Token: aniListToken}
-	myAnimeListUser := &User{Token: myAnimeListToken}
-	loads := []struct {
-		who                 *User
-		refresh, initialize func(*Config, *User) error
-	}{
-		{aniListUser, RefreshAniListUserAnimeList, InitializeAniListUserAnimeList},
-		{myAnimeListUser, RefreshMyAnimeListUserAnimeList, InitializeMyAnimeListUserAnimeList},
-	}
-	for _, load := range loads {
-		if loadErr := refreshOrInitialize(config, load.who, load.refresh, load.initialize); loadErr != nil {
-			return loadErr
-		}
-	}
-
-	merged, syncErr := syncDualRemoteTrackers(config, aniListToken, aniListUser, myAnimeListUser)
-	if syncErr != nil {
-		return syncErr
-	}
-	user.Token = aniListToken
-	publishAnimeList(user, merged)
 	return nil
 }

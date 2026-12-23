@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os/exec"
 	"runtime"
-	"slices"
 	"strings"
 	"time"
 
@@ -256,91 +255,6 @@ func playbackStartTimeout(config *Config, links []string) time.Duration {
 		return torrentPlaybackStartTimeout
 	}
 	return timeout
-}
-
-// StartVideoWithProviderFallback plays the episode's links and, when mpv
-// never gets a frame up, works through the other providers. Every provider in
-// the configured audio is tried first; only then is the other audio offered,
-// behind a prompt. Returns the socket of the player that started and exits
-// the program when nothing plays.
-func StartVideoWithProviderFallback(config *Config, anime *Anime, title string) string {
-	// Nothing upstream can do anything useful once this gives up.
-	giveUp := func(logLine, outLine string) {
-		if logLine != "" {
-			Log(logLine)
-		}
-		if outLine != "" {
-			Out(outLine)
-		}
-		restoreAndExit(1)
-	}
-	if config == nil || anime == nil {
-		giveUp("StartVideoWithProviderFallback: missing config or anime", "")
-	}
-	if len(strings.Fields(title)) == 0 {
-		title = defaultEpisodeTitle(anime)
-	}
-
-	wantAudio := normalizeTranslationType(config.SubOrDub)
-	audio := wantAudio
-	var skip []string // providers that already failed in this audio
-	askedOtherAudio := false
-
-	for {
-		if links := anime.Ep.Links; len(links) < 1 {
-			giveUp("", "No episode links found")
-		}
-		socket, startErr := StartVideo(BestLink(anime.Ep.Links), nil, title, anime)
-		if startErr != nil {
-			giveUp("Failed to start mpv", "")
-		}
-		wait := playbackStartTimeout(config, anime.Ep.Links)
-		if socket == androidIntentSocket || WaitForMPVPlaybackStart(socket, wait) {
-			return socket
-		}
-
-		bad := CurrentAnimeProviderName(anime)
-		badLinks := slices.Clone(anime.Ep.Links)
-		Log(fmt.Sprintf("Playback did not start with provider %s/%s within %s", bad, audio, wait))
-		noteProviderResult(bad, "playback", fmt.Errorf("playback did not start within %s", wait))
-		Out("Playback failed to start. Trying another copy...")
-		if socket != "" {
-			ExitMPV(socket)
-		}
-		anime.Ep.Player.SocketPath = "" // a fresh player for the next try
-		skip = append(skip, bad)
-
-		alt, err := ResolveEpisodeURLExcludingProvidersMode(*config, anime, anime.Ep.Number, skip, audio)
-		if err == nil && len(alt.Links) > 0 {
-			useFallbackLinks(anime, alt)
-			Log(fmt.Sprintf("Retrying playback with %s/%s: %+v", alt.ProviderName, alt.Mode, alt.Links))
-			Out("Retrying with another copy...")
-			continue
-		}
-
-		// Out of providers in this audio. The other audio is offered once,
-		// and starts from a clean slate: every provider is fair game again.
-		if !askedOtherAudio && audio == wantAudio {
-			askedOtherAudio = true
-			alt, err = ResolveEpisodeURLAlternateModeAfterFailure(*config, anime, anime.Ep.Number, nil, badLinks)
-			if err == nil && len(alt.Links) > 0 {
-				skip = nil
-				audio = normalizeTranslationType(alt.Mode)
-				// mpv's alang follows Ep.Mode.
-				anime.Ep.Mode = alt.Mode
-				useFallbackLinks(anime, alt)
-				Log(fmt.Sprintf("Retrying playback with %s/%s after audio fallback: %+v", alt.ProviderName, alt.Mode, alt.Links))
-				Out(fmt.Sprintf("Retrying with another copy (%s)...", alt.Mode))
-				continue
-			}
-		}
-
-		reason := ""
-		if err != nil {
-			reason = "Provider fallback failed: " + err.Error()
-		}
-		giveUp(reason, "No other copy could start playback for this episode.")
-	}
 }
 
 // defaultEpisodeTitle is "<show> - Episode <n>", the player title used when

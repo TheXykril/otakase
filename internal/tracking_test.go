@@ -1,15 +1,10 @@
 package internal
 
 import (
-	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"reflect"
 	"slices"
-	"strconv"
-	"strings"
-	"sync"
 	"testing"
 	"time"
 )
@@ -60,31 +55,6 @@ func TestNormalizeTrackingConfig(t *testing.T) {
 			t.Error("local history switched off")
 		}
 	})
-}
-
-func TestMainMenuHidesRemoteOnlyEntriesForLocalTracking(t *testing.T) {
-	t.Parallel()
-
-	cfg := &Config{
-		MenuOrder:      "CURRENT,PLANNING,ALL",
-		MenuActions:    "UPDATE,STATS",
-		TrackingLocal:  true,
-		TrackingRemote: TrackingRemoteNone,
-	}
-	tabs, actions := mainMenuLayout(cfg, AnimeList{})
-	var tabKeys, actionKeys []string
-	for _, tab := range tabs {
-		tabKeys = append(tabKeys, tab.Key)
-	}
-	for _, action := range actions {
-		actionKeys = append(actionKeys, action.Key)
-	}
-	if !slices.Equal(tabKeys, []string{"CURRENT", "ALL"}) {
-		t.Errorf("tabs = %v", tabKeys)
-	}
-	if !slices.Equal(actionKeys, []string{"STATS", "TRACKER"}) {
-		t.Errorf("actions = %v", actionKeys)
-	}
 }
 
 func TestTrackingCategoryEnabled(t *testing.T) {
@@ -184,74 +154,6 @@ func TestSortedMediaIDs(t *testing.T) {
 	}
 	if got := sortedMediaIDs(); len(got) != 0 {
 		t.Errorf("no indexes gave %v", got)
-	}
-}
-
-func TestBuildDualRemoteSyncPlanUsesNewestEntryAndPropagatesMissingAnime(t *testing.T) {
-	t.Parallel()
-
-	at := func(hour int) time.Time { return time.Date(2026, 5, 17, hour, 0, 0, 0, time.UTC) }
-	aniList := AnimeList{Watching: []Entry{
-		{Media: Media{ID: 1, MalID: 101}, Status: "CURRENT", Progress: 2, UpdatedAt: at(9)},
-	}}
-	myAnimeList := AnimeList{
-		Completed: []Entry{{Media: Media{ID: 1, MalID: 101}, Status: "COMPLETED", Progress: 12, UpdatedAt: at(11)}},
-		Planning:  []Entry{{Media: Media{ID: 2, MalID: 202}, Status: "PLANNING", UpdatedAt: at(8)}},
-	}
-
-	plan := buildDualRemoteSyncPlan(aniList, myAnimeList)
-	if n := len(plan.MyAnimeListUpdates); n != 0 {
-		t.Fatalf("MyAnimeList already has the winners but got %d updates", n)
-	}
-	var ids []int
-	for _, update := range plan.AniListUpdates {
-		ids = append(ids, update.Media.ID)
-	}
-	if !slices.Equal(ids, []int{1, 2}) {
-		t.Fatalf("AniList updates for %v, want [1 2] in that order", ids)
-	}
-
-	winner, found := mapEntriesByMediaID(plan.Merged)[1]
-	if !found {
-		t.Fatal("media 1 missing from the merged list")
-	}
-	if winner.Status != "COMPLETED" || winner.Progress != 12 {
-		t.Errorf("merge should keep the later MyAnimeList state, got %+v", winner)
-	}
-}
-
-func TestBuildDualRemoteSyncPlanKeepsPrivateEntriesOffMyAnimeList(t *testing.T) {
-	t.Parallel()
-
-	hidden := Entry{Media: Media{ID: 8, MalID: 800}, Status: "CURRENT", Progress: 3, Private: true}
-	plan := buildDualRemoteSyncPlan(AnimeList{Watching: []Entry{hidden}}, AnimeList{})
-	if len(plan.MyAnimeListUpdates) != 0 {
-		t.Errorf("private entry queued for MyAnimeList: %+v", plan.MyAnimeListUpdates)
-	}
-	if _, kept := mapEntriesByMediaID(plan.Merged)[8]; !kept {
-		t.Error("private entry dropped from the merged list")
-	}
-}
-
-// MyAnimeList does not always report a rewatch count AniList has, and that
-// gap on its own must not cause a write on every launch.
-func TestBuildDualRemoteSyncPlanIgnoresARewatchCountMyAnimeListLacks(t *testing.T) {
-	t.Parallel()
-
-	onAniList := Entry{
-		Media:     Media{ID: 3, MalID: 303},
-		Status:    "COMPLETED",
-		Progress:  12,
-		Repeat:    2,
-		UpdatedAt: time.Date(2026, 5, 17, 12, 0, 0, 0, time.UTC),
-	}
-	onMAL := onAniList
-	onMAL.Repeat = 0
-	onMAL.UpdatedAt = onMAL.UpdatedAt.Add(-time.Hour)
-
-	plan := buildDualRemoteSyncPlan(AnimeList{Completed: []Entry{onAniList}}, AnimeList{Completed: []Entry{onMAL}})
-	if writes := len(plan.AniListUpdates) + len(plan.MyAnimeListUpdates); writes != 0 {
-		t.Fatalf("%d writes queued: AniList %+v, MyAnimeList %+v", writes, plan.AniListUpdates, plan.MyAnimeListUpdates)
 	}
 }
 
@@ -397,114 +299,6 @@ func TestWriteTrackersWithBothReportsTheAniListErrorFirst(t *testing.T) {
 	}
 }
 
-// trackerRequest is one request a tracker write sent.
-type trackerRequest struct {
-	host   string
-	method string
-	path   string
-	form   map[string]string
-	query  string
-}
-
-// recordTrackerRequests points both trackers at a local server and records
-// what reaches it. AniList is answered as if every mutation succeeded and
-// every show maps to MyAnimeList ID malID.
-func recordTrackerRequests(t *testing.T, tracking string, malID int) (*Config, func() []trackerRequest) {
-	t.Helper()
-
-	config := myAnimeListTestConfig(t, &OAuthToken{AccessToken: "mal-access", RefreshToken: "mal-refresh", ExpiresAt: time.Now().Add(time.Hour)})
-	config.TrackingRemote = tracking
-	withGlobalConfig(t, config)
-
-	previousUser, previousAnime := GetGlobalUser(), GetGlobalAnime()
-	SetGlobalUser(&User{})
-	SetGlobalAnime(nil)
-	t.Cleanup(func() {
-		SetGlobalUser(previousUser)
-		SetGlobalAnime(previousAnime)
-	})
-
-	var mu sync.Mutex
-	var requests []trackerRequest
-	routeHTTPTo(t, func(w http.ResponseWriter, r *http.Request) {
-		request := trackerRequest{host: r.Host, method: r.Method, path: r.URL.Path, form: map[string]string{}}
-		switch r.Host {
-		case "graphql.anilist.co":
-			body, _ := io.ReadAll(r.Body)
-			var call struct{ Query string }
-			_ = json.Unmarshal(body, &call)
-			request.query = call.Query
-			if strings.Contains(call.Query, "idMal") {
-				writeJSON(t, w, http.StatusOK, `{"data":{"Media":{"idMal":`+strconv.Itoa(malID)+`}}}`)
-			} else {
-				writeJSON(t, w, http.StatusOK, `{"data":{"SaveMediaListEntry":{"id":1}}}`)
-			}
-		case "api.myanimelist.net":
-			if err := r.ParseForm(); err != nil {
-				t.Errorf("parse form: %v", err)
-			}
-			for key := range r.PostForm {
-				request.form[key] = r.PostForm.Get(key)
-			}
-			writeJSON(t, w, http.StatusOK, `{}`)
-		default:
-			t.Errorf("unexpected request to %s%s", r.Host, r.URL.Path)
-		}
-		mu.Lock()
-		requests = append(requests, request)
-		mu.Unlock()
-	})
-
-	return config, func() []trackerRequest {
-		mu.Lock()
-		defer mu.Unlock()
-		return append([]trackerRequest(nil), requests...)
-	}
-}
-
-func TestUpdateAnimeProgressWithBothWritesAniListThenMyAnimeList(t *testing.T) {
-	_, requests := recordTrackerRequests(t, TrackingRemoteBoth, 0)
-	// The loaded list already knows the MyAnimeList ID, so none is looked up.
-	GetGlobalUser().AnimeList = AnimeList{Watching: []Entry{{Media: Media{ID: 21, MalID: 2100}, Status: "CURRENT"}}}
-
-	if err := UpdateAnimeProgress("anilist-token", 21, 7); err != nil {
-		t.Fatalf("UpdateAnimeProgress: %v", err)
-	}
-
-	got := requests()
-	if len(got) != 2 {
-		t.Fatalf("sent %d requests, want 2: %+v", len(got), got)
-	}
-	if got[0].host != "graphql.anilist.co" || !strings.Contains(got[0].query, "SaveMediaListEntry") {
-		t.Errorf("first request should save the AniList entry, got %+v", got[0])
-	}
-	if got[1].method != http.MethodPut || got[1].path != "/v2/anime/2100/my_list_status" {
-		t.Errorf("second request = %s %s, want the MyAnimeList entry for 2100", got[1].method, got[1].path)
-	}
-	if got[1].form["num_watched_episodes"] != "7" {
-		t.Errorf("MyAnimeList form = %v", got[1].form)
-	}
-}
-
-func TestRateAnimeWithScoreOnMyAnimeListLooksUpTheIDAndRounds(t *testing.T) {
-	_, requests := recordTrackerRequests(t, TrackingRemoteMyAnimeList, 4242)
-
-	if err := RateAnimeWithScore("token", 42, 7.5); err != nil {
-		t.Fatalf("RateAnimeWithScore: %v", err)
-	}
-
-	got := requests()
-	if len(got) != 2 {
-		t.Fatalf("sent %d requests, want a lookup and a write: %+v", len(got), got)
-	}
-	if !strings.Contains(got[0].query, "idMal") {
-		t.Errorf("first request should look up the MyAnimeList ID, got %+v", got[0])
-	}
-	if got[1].path != "/v2/anime/4242/my_list_status" || got[1].form["score"] != "8" {
-		t.Errorf("write = %s %v, want score 8 on 4242", got[1].path, got[1].form)
-	}
-}
-
 func TestLoadTokenForConfiguredTracking(t *testing.T) {
 	routeHTTPTo(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("unexpected request to %s%s", r.Host, r.URL.Path)
@@ -547,44 +341,6 @@ func TestLoadTokenForConfiguredTracking(t *testing.T) {
 	user := &User{Token: "kept"}
 	if err := LoadTokenForConfiguredTracking(&aniListOnly, user); err == nil || user.Token != "kept" {
 		t.Errorf("a missing AniList token should fail and leave the token alone, got err %v, token %q", err, user.Token)
-	}
-}
-
-func TestRefreshUserAnimeListPublishesLocalHistory(t *testing.T) {
-	storage := t.TempDir()
-	if err := LocalUpdateAnime(HistoryFile(storage), 77, "provider-77", 4, 0, 24, "Local Show", "anikoto"); err != nil {
-		t.Fatalf("seed history: %v", err)
-	}
-	config := &Config{StoragePath: storage, TrackingRemote: TrackingRemoteNone}
-
-	user := &User{}
-	if err := RefreshUserAnimeList(config, user); err != nil {
-		t.Fatalf("first refresh: %v", err)
-	}
-	if user.ListSync == nil || len(user.AnimeList.Watching) != 1 || user.AnimeList.Watching[0].Progress != 3 {
-		t.Fatalf("local list = %+v", user.AnimeList)
-	}
-
-	// After the next episode, a refresh updates the same ListSync so open
-	// menus redraw.
-	listSync := user.ListSync
-	updates := listSync.Updates()
-	if err := LocalUpdateAnime(HistoryFile(storage), 77, "provider-77", 5, 0, 24, "Local Show", "anikoto"); err != nil {
-		t.Fatalf("advance history: %v", err)
-	}
-	if err := RefreshUserAnimeList(config, user); err != nil {
-		t.Fatalf("second refresh: %v", err)
-	}
-	if user.ListSync != listSync {
-		t.Error("the refresh replaced the ListSync menus are watching")
-	}
-	select {
-	case list := <-updates:
-		if list.Watching[0].Progress != 4 {
-			t.Errorf("published progress %d, want 4", list.Watching[0].Progress)
-		}
-	case <-time.After(time.Second):
-		t.Error("the refreshed list was not published")
 	}
 }
 

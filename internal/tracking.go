@@ -231,18 +231,6 @@ func ensureMyAnimeListCredentialsConfigured(cfg *Config) error {
 	return persistTrackingConfig(cfg)
 }
 
-// ensureAniListTrackerReady signs in to AniList when there is no saved token.
-// With one, it becomes user's token unless user already holds some token.
-func ensureAniListTrackerReady(cfg *Config, user *User) {
-	saved, readErr := storedAniListToken(cfg)
-	switch {
-	case !hasToken(saved, readErr):
-		ChangeToken(cfg, user)
-	case user != nil && user.Token == "":
-		user.Token = saved
-	}
-}
-
 // ensureMyAnimeListTrackerReady makes sure MAL has app credentials and a
 // sign-in, asking for whichever is missing.
 func ensureMyAnimeListTrackerReady(cfg *Config, user *User) error {
@@ -253,23 +241,6 @@ func ensureMyAnimeListTrackerReady(cfg *Config, user *User) error {
 		return ChangeMyAnimeListToken(cfg, user)
 	}
 	return nil
-}
-
-// EnsureConfiguredTrackersReady signs in to whichever trackers are configured
-// and lack a token, then loads the one the session runs on.
-func EnsureConfiguredTrackersReady(cfg *Config, user *User) error {
-	if cfg == nil {
-		return errors.New("missing config")
-	}
-	if UsesAniListTracking(cfg) {
-		ensureAniListTrackerReady(cfg, user)
-	}
-	if UsesMyAnimeListTracking(cfg) {
-		if malErr := ensureMyAnimeListTrackerReady(cfg, user); malErr != nil {
-			return malErr
-		}
-	}
-	return LoadTokenForConfiguredTracking(cfg, user)
 }
 
 // localAnimeListFromHistory presents local history as a watching list.
@@ -307,17 +278,6 @@ func BuildLocalAnimeList(storageDir string) AnimeList {
 	return localAnimeListFromHistory(history)
 }
 
-// countEntries counts the entries of list that match, each show once.
-func countEntries(list AnimeList, match func(Entry) bool) int {
-	matched := 0
-	for _, candidate := range getEntriesByCategory(list, "ALL") {
-		if match(candidate) {
-			matched++
-		}
-	}
-	return matched
-}
-
 // Predicates for countEntries.
 func anyEntry(Entry) bool        { return true }
 func lacksMalID(e Entry) bool    { return e.Media.MalID == 0 }
@@ -333,24 +293,6 @@ func publishAnimeList(user *User, list AnimeList) {
 		user.ListSync = NewAnimeListSync(list)
 	}
 	user.ListSync.MarkRefreshDone()
-}
-
-// RefreshUserAnimeList reloads the list for the configured tracker.
-func RefreshUserAnimeList(cfg *Config, user *User) error {
-	if cfg == nil || user == nil {
-		return errors.New("missing user or config")
-	}
-
-	refreshers := map[string]func(*Config, *User) error{
-		TrackingRemoteAniList:     RefreshAniListUserAnimeList,
-		TrackingRemoteMyAnimeList: RefreshMyAnimeListUserAnimeList,
-		TrackingRemoteBoth:        RefreshCombinedRemoteAnimeList,
-	}
-	if refresh, remote := refreshers[remoteTracker(cfg)]; remote {
-		return refresh(cfg, user)
-	}
-	publishAnimeList(user, BuildLocalAnimeList(cfg.StoragePath))
-	return nil
 }
 
 // LoadTokenForConfiguredTracking sets user.Token to the token the session
@@ -381,14 +323,6 @@ func LoadTokenForConfiguredTracking(cfg *Config, user *User) error {
 	}
 	user.Token = token
 	return nil
-}
-
-// exitOnError ends the program over a non-nil err.
-func exitOnError(err error) {
-	if err == nil {
-		return
-	}
-	Exit(err)
 }
 
 // RemoteTrackingDisplayName names the configured tracker for messages.

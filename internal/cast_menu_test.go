@@ -86,22 +86,3 @@ func TestCastMenuLabelReadsInBothUIs(t *testing.T) {
 		t.Error("the cast icon does not follow the state")
 	}
 }
-
-// CAST has to survive a menu that names it, or the button never appears.
-func TestCastAppearsInTheToolbar(t *testing.T) {
-	config := &Config{MenuOrder: "CURRENT", MenuActions: "TRACKER,CAST"}
-	tabs, actions := mainMenuLayout(config, AnimeList{})
-
-	found := false
-	for _, button := range mainRofiToolbar(config, tabs, actions).buttons {
-		if button.Key == "CAST" {
-			found = true
-			if !strings.Contains(button.Label, "Cast: Off") {
-				t.Errorf("the CAST button is labelled %q", button.Label)
-			}
-		}
-	}
-	if !found {
-		t.Error("CAST was named in MenuActions but produced no button")
-	}
-}

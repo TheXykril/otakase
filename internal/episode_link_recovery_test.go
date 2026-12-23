@@ -15,16 +15,6 @@ func optionKeys(options []SelectionOption) []string {
 	return keys
 }
 
-// anikotoExample is a show mapped to anikoto under "anikoto-id", on episode.
-func anikotoExample(episode int) *Anime {
-	return &Anime{
-		Title:        AnimeTitle{Romaji: "Example"},
-		ProviderName: "anikoto",
-		ProviderId:   "anikoto-id",
-		Ep:           Episode{Number: episode},
-	}
-}
-
 func TestEpisodeLinkFailureMenuReadsWell(t *testing.T) {
 	menu := episodeLinkFailureRecoveryOptions("sub", true)
 	if keys := optionKeys(menu); !slices.Equal(keys, []string{"remap", "audio", "episode"}) {
@@ -69,25 +59,5 @@ func TestEpisodeLinkFailureDiagnosisShortensTheReason(t *testing.T) {
 	}
 	if !strings.HasPrefix(msg, `Couldn't find Episode 0 (sub) for "this anime"`) {
 		t.Fatalf("diagnosis without an anime: %q", msg)
-	}
-}
-
-func TestEpisodeRecoveryMenuFoldsItsExitsIntoBackAndQuit(t *testing.T) {
-	cfg := &Config{SubOrDub: "sub", Provider: `["anikoto"]`}
-	anime := anikotoExample(1)
-
-	for key, want := range map[string]string{"-2": "back", "-1": "quit", "": "back", "unknown": "back", "audio": "audio"} {
-		withPromptSelect(t, func([]SelectionOption) (SelectionOption, error) {
-			return SelectionOption{Key: key}, nil
-		})
-		if got := promptEpisodeLinkFailureRecovery(cfg, anime, errors.New("fail"), true); got != want {
-			t.Errorf("%q: got %q, want %q", key, got, want)
-		}
-	}
-	withPromptSelect(t, func([]SelectionOption) (SelectionOption, error) {
-		return SelectionOption{}, errors.New("no terminal")
-	})
-	if got := promptEpisodeLinkFailureRecovery(cfg, anime, nil, false); got != "back" {
-		t.Errorf("a broken menu: got %q, want back", got)
 	}
 }

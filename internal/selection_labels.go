@@ -171,14 +171,3 @@ func ManualProviderSearchHint(config *Config, entry *Entry, query, subOrDub stri
 	}, func(part string) bool { return part == "" })
 	return strings.Join(parts, " · ") + tail
 }
-
-func promptProviderSearchSelectionWithHint(config *Config, results []SelectionOption, entry *Entry, hint string) (SelectionOption, error) {
-	if hint = strings.TrimSpace(hint); hint != "" {
-		Out(hint)
-	}
-	return DynamicSelect(ProviderSearchOptionsForDisplay(results, entry))
-}
-
-func promptProviderSearchSelection(config *Config, results []SelectionOption, entry *Entry) (SelectionOption, error) {
-	return promptProviderSearchSelectionWithHint(config, results, entry, TrackerEpisodeHint(config, entry))
-}

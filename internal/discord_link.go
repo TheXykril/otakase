@@ -12,8 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
-	"github.com/thexykril/otakase/internal/icons"
 )
 
 // The app talks to the Otakase Discord bot's public API (DiscordBotURL): it
@@ -26,9 +24,6 @@ import (
 const (
 	// DefaultDiscordBotURL is the bot's public API.
 	DefaultDiscordBotURL = "https://bot.xyverion.com"
-	// DiscordInviteURL is the invite to the Otakase Discord, which is also
-	// where the support forum lives.
-	DiscordInviteURL = "https://otakase.com/discord/"
 
 	discordRequestTimeout = 5 * time.Second
 	discordLinkFileName   = "discord_link.json"
@@ -37,13 +32,6 @@ const (
 // discordHTTPClient is used for every request to the bot. Its timeout is the
 // whole request, so a bot that hangs costs five seconds at most.
 var discordHTTPClient = &http.Client{Timeout: discordRequestTimeout}
-
-// discordOpenURL opens a link in the browser; tests replace it.
-var discordOpenURL = openInBrowser
-
-// discordPollInterval is how often a pending link is asked about. Tests
-// shorten it.
-var discordPollInterval = 3 * time.Second
 
 // errDiscordUnauthorized is a token the bot no longer knows: revoked from
 // Discord with /unlink-app or /linked-apps. The token has been forgotten by
@@ -204,211 +192,4 @@ func discordPostJSON(ctx context.Context, config *Config, path, token string, in
 		return 0, err
 	}
 	return discordDo(ctx, config, http.MethodPost, path, token, "application/json", bytes.NewReader(data), out)
-}
-
-// discordLinkStart is a pending link: the code the member runs in Discord
-// and the secret this app polls with.
-type discordLinkStart struct {
-	Code      string `json:"code"`
-	Poll      string `json:"poll"`
-	ExpiresIn int    `json:"expires_in"`
-}
-
-func startDiscordLink(config *Config) (discordLinkStart, error) {
-	var start discordLinkStart
-	if _, err := discordPostJSON(context.Background(), config, "/v1/link/start", "", struct{}{}, &start); err != nil {
-		return start, err
-	}
-	if start.Code == "" || start.Poll == "" {
-		return start, errors.New("Discord bot: no link code in the answer")
-	}
-	if start.ExpiresIn <= 0 {
-		start.ExpiresIn = 600
-	}
-	return start, nil
-}
-
-var errDiscordLinkExpired = errors.New("the link code expired; start again for a new one")
-
-// pollDiscordLink asks once whether the code was used. It returns the link
-// when it was, a zero link and no error while it is still pending.
-func pollDiscordLink(ctx context.Context, config *Config, poll string) (discordLink, error) {
-	var answer struct {
-		Token       string `json:"token"`
-		DiscordName string `json:"discord_name"`
-	}
-	status, err := discordPostJSON(ctx, config, "/v1/link/poll", "", map[string]string{"poll": poll}, &answer)
-	if status == http.StatusGone {
-		return discordLink{}, errDiscordLinkExpired
-	}
-	if err != nil {
-		return discordLink{}, err
-	}
-	if status != http.StatusOK || strings.TrimSpace(answer.Token) == "" {
-		return discordLink{}, nil
-	}
-	return discordLink{Token: strings.TrimSpace(answer.Token), DiscordName: answer.DiscordName, LinkedAt: time.Now().UTC()}, nil
-}
-
-// waitForDiscordLink polls until the code is used, expires, or ctx ends, and
-// saves the link it gets. A failed poll is retried: the bot restarting or a
-// moment offline should not throw the code away.
-func waitForDiscordLink(ctx context.Context, config *Config, start discordLinkStart) (discordLink, error) {
-	deadline := time.Now().Add(time.Duration(start.ExpiresIn) * time.Second)
-	ticker := time.NewTicker(discordPollInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return discordLink{}, ctx.Err()
-		case <-ticker.C:
-		}
-		link, err := pollDiscordLink(ctx, config, start.Poll)
-		switch {
-		case errors.Is(err, errDiscordLinkExpired):
-			return discordLink{}, err
-		case err != nil:
-			Log(fmt.Sprintf("Discord: link poll failed: %v", err))
-		case link.Token != "":
-			if err := saveDiscordLink(config, link); err != nil {
-				return discordLink{}, fmt.Errorf("could not save the Discord link: %w", err)
-			}
-			Log(fmt.Sprintf("Discord: linked as %s", link.DiscordName))
-			// The bot learns the version and OS from a heartbeat, and a dev
-			// build gets its role from the first one.
-			go func() {
-				if err := sendDiscordHeartbeat(config, nil, 0); err != nil {
-					Log(fmt.Sprintf("Discord: heartbeat after linking failed: %v", err))
-				}
-				claimPendingTouchGrass(config)
-			}()
-			return link, nil
-		}
-		if time.Now().After(deadline) {
-			return discordLink{}, errDiscordLinkExpired
-		}
-	}
-}
-
-// unlinkDiscord revokes the token on the bot and forgets it here. The token
-// is forgotten even when the bot cannot be reached: the user asked for it to
-// go, and /unlink-app in Discord revokes it there.
-func unlinkDiscord(config *Config) (reached bool, err error) {
-	link := loadDiscordLink(config)
-	if link.Token == "" {
-		forgetDiscordLink(config, false)
-		return true, nil
-	}
-	_, err = discordPostJSON(context.Background(), config, "/v1/unlink", link.Token, struct{}{}, nil)
-	forgetDiscordLink(config, false)
-	if err != nil && !errors.Is(err, errDiscordUnauthorized) {
-		Log(fmt.Sprintf("Discord: unlink request failed: %v", err))
-		return false, nil
-	}
-	return true, nil
-}
-
-func discordNameOr(link discordLink) string {
-	if strings.TrimSpace(link.DiscordName) != "" {
-		return link.DiscordName
-	}
-	return "your Discord account"
-}
-
-// linkDiscordFromMenu links from the Community menu. The code is shown as a
-// row (picking it copies it), the poll runs behind the menu, and "check"
-// waits a little for it to land. It reports whether the app is now linked.
-func linkDiscordFromMenu(config *Config) bool {
-	start, err := startDiscordLink(config)
-	if err != nil {
-		Log(fmt.Sprintf("Discord: link start failed: %v", err))
-		Out("Could not reach the Otakase Discord bot. Try again later.")
-		pauseAfterNotice(config)
-		return false
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	type result struct {
-		link discordLink
-		err  error
-	}
-	done := make(chan result, 1)
-	go func() {
-		link, err := waitForDiscordLink(ctx, config, start)
-		done <- result{link, err}
-	}()
-
-	note := ""
-	for {
-		select {
-		case r := <-done:
-			return reportMenuLinkResult(r.link, r.err)
-		default:
-		}
-		codeLabel := fmt.Sprintf("Code: %s · run /link-app code:%s in Discord", start.Code, start.Code)
-		options := []SelectionOption{
-			{Key: "copy", Label: codeLabel, Icon: icons.Tag},
-			{Key: "open", Label: "Open the Otakase Discord", Icon: icons.OpenLink},
-			{Key: "check", Label: "Done, check now" + note, Icon: icons.Refresh},
-		}
-		selected, err := promptSelectOrdered(options)
-		if err != nil {
-			Log(fmt.Sprintf("Discord: link menu: %v", err))
-			return false
-		}
-		selected = NormalizeSelectionKey(selected)
-		switch {
-		case SelectionMeansQuit(selected):
-			Exit(nil)
-		case SelectionMeansBack(selected):
-			return false
-		}
-		switch selected.Key {
-		case "copy":
-			if err := clipboardWriteAll(start.Code); err != nil {
-				Log(fmt.Sprintf("Discord: could not copy the code: %v", err))
-			}
-		case "open":
-			if err := discordOpenURL(DiscordInviteURL); err != nil {
-				Log(fmt.Sprintf("Discord: opening the invite: %v", err))
-				Out("Could not open a browser: " + DiscordInviteURL)
-			}
-		case "check":
-			select {
-			case r := <-done:
-				return reportMenuLinkResult(r.link, r.err)
-			case <-time.After(2 * discordPollInterval):
-				note = " · not linked yet"
-			}
-		}
-	}
-}
-
-func reportMenuLinkResult(link discordLink, err error) bool {
-	if err != nil {
-		Log(fmt.Sprintf("Discord: linking failed: %v", err))
-		Out("Linking failed: " + err.Error())
-		pauseAfterNotice(GetGlobalConfig())
-		return false
-	}
-	Out(fmt.Sprintf("Linked to Discord as %s.", discordNameOr(link)))
-	return true
-}
-
-// setDiscordShareWatching flips the option and writes it to the config file.
-func setDiscordShareWatching(config *Config, on bool) {
-	config.DiscordShareWatching = on
-	if strings.TrimSpace(ConfigFilePath) == "" {
-		return
-	}
-	configMap, err := LoadConfigFromFile(ConfigFilePath)
-	if err != nil {
-		Log(fmt.Sprintf("Discord: could not read the config to save DiscordShareWatching: %v", err))
-		return
-	}
-	configMap["DiscordShareWatching"] = fmt.Sprintf("%t", on)
-	if err := SaveConfigToFile(ConfigFilePath, configMap); err != nil {
-		Log(fmt.Sprintf("Discord: could not save DiscordShareWatching: %v", err))
-	}
 }

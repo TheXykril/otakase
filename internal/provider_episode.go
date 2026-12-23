@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-
-	"github.com/thexykril/otakase/internal/icons"
 )
 
 // noStreamsError is the alternate audio coming up empty on every provider,
@@ -163,83 +161,6 @@ func ResolveEpisodeURLExcludingProvidersMode(config Config, anime *Anime, epNo i
 	return episodeModeResultWithProviders(config, anime, epNo, mode, providerNames)
 }
 
-// ResolveEpisodeURLAlternateModeWithPrompt probes the non-preferred audio and,
-// with AutoAudioFallback off, asks before switching to it. The preferred
-// audio is never given up silently.
-func ResolveEpisodeURLAlternateModeWithPrompt(config Config, anime *Anime, epNo int, exclude []string) (ProviderEpisodeResult, error) {
-	// AutoAudioFallback is decided here rather than at each call site, so every
-	// route into the alternate audio -- the preferred-first resolve, the recovery
-	// menu, the playlist controller -- obeys the setting the same way.
-	return resolveEpisodeURLAlternateMode(config, anime, epNo, exclude, !config.AutoAudioFallback, nil)
-}
-
-// ResolveEpisodeURLAlternateModeAfterFailure is the prompt variant for a
-// stream that never started. When the other audio resolves to the very links
-// that just failed -- a dual-audio torrent serves both -- switching cannot
-// help, so it reports that instead of announcing a missing dub.
-func ResolveEpisodeURLAlternateModeAfterFailure(config Config, anime *Anime, epNo int, exclude []string, failed []string) (ProviderEpisodeResult, error) {
-	return resolveEpisodeURLAlternateMode(config, anime, epNo, exclude, !config.AutoAudioFallback, failed)
-}
-
-// ResolveEpisodeURLAlternateModeAuto switches to the other audio without asking.
-//
-// Some shows exist in one language only, and for those the prompt has a single
-// useful answer -- it just stands between the user and the episode. What was
-// played is still reported, so an automatic switch is never a silent one.
-func ResolveEpisodeURLAlternateModeAuto(config Config, anime *Anime, epNo int, exclude []string) (ProviderEpisodeResult, error) {
-	return resolveEpisodeURLAlternateMode(config, anime, epNo, exclude, false, nil)
-}
-
-func resolveEpisodeURLAlternateMode(config Config, anime *Anime, epNo int, exclude []string, ask bool, failed []string) (ProviderEpisodeResult, error) {
-	preferredMode := normalizeTranslationType(config.SubOrDub)
-	fallbackMode := alternateTranslationType(preferredMode)
-
-	providerNames := filterExcludedProviders(providerNamesForAnime(&config, anime), exclude)
-	if len(providerNames) == 0 {
-		return ProviderEpisodeResult{}, fmt.Errorf("no providers left to try for %s", fallbackMode)
-	}
-
-	// The probe resolves on a copy: until the switch is accepted, the anime
-	// keeps the mapping it had.
-	probe := anime
-	if anime != nil {
-		copied := *anime
-		probe = &copied
-	}
-	result, err := episodeModeResultWithProviders(config, probe, epNo, fallbackMode, providerNames)
-	if err != nil {
-		return ProviderEpisodeResult{}, err
-	}
-	if len(result.Links) == 0 {
-		return ProviderEpisodeResult{}, noStreamsError{mode: fallbackMode}
-	}
-	if len(failed) > 0 && slices.Equal(result.Links, failed) {
-		return ProviderEpisodeResult{}, fmt.Errorf("%s resolves to the same stream that failed to start", fallbackMode)
-	}
-
-	if ask {
-		Out(audioFallbackPrompt(preferredMode, fallbackMode))
-		selected, selectErr := promptSelect([]SelectionOption{
-			{Key: "play", Label: "Play " + fallbackMode, Icon: icons.Audio},
-			{Key: "cancel", Label: "Cancel", Icon: icons.No},
-		})
-		if selectErr != nil {
-			return ProviderEpisodeResult{}, selectErr
-		}
-		if selected.Key != "play" {
-			return ProviderEpisodeResult{}, fmt.Errorf("%s unavailable and %s fallback declined", preferredMode, fallbackMode)
-		}
-	} else {
-		Out(fmt.Sprintf("No %s for episode %d — playing %s.", preferredMode, epNo, fallbackMode))
-	}
-
-	if anime != nil {
-		anime.ProviderName = result.ProviderName
-		anime.ProviderId = result.ProviderID
-	}
-	return result, nil
-}
-
 // isNoStreamsError reports whether err says the other audio has nothing
 // anywhere, so offering it again is pointless.
 func isNoStreamsError(err error) bool {
@@ -250,25 +171,6 @@ func isNoStreamsError(err error) bool {
 // ResolveEpisodeURL resolves an episode in config.SubOrDub, with no fallback.
 func ResolveEpisodeURL(config Config, anime *Anime, epNo int) (ProviderEpisodeResult, error) {
 	return episodeModeResult(config, anime, epNo, config.SubOrDub)
-}
-
-// ResolveEpisodeURLForPlayback resolves an episode for playing. The preferred
-// audio is tried on every provider before the other audio is considered:
-// another host having the dub beats switching to the sub.
-func ResolveEpisodeURLForPlayback(config Config, anime *Anime, epNo int) (ProviderEpisodeResult, error) {
-	result, preferredErr := episodeModeResult(config, anime, epNo, config.SubOrDub)
-	if preferredErr == nil && len(result.Links) > 0 {
-		return result, nil
-	}
-
-	fallback, fallbackErr := ResolveEpisodeURLAlternateModeWithPrompt(config, anime, epNo, nil)
-	if fallbackErr != nil || len(fallback.Links) == 0 {
-		if preferredErr != nil {
-			return ProviderEpisodeResult{}, preferredErr
-		}
-		return ProviderEpisodeResult{}, fallbackErr
-	}
-	return fallback, nil
 }
 
 func audioFallbackPrompt(preferredMode, fallbackMode string) string {

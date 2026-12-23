@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -14,7 +13,6 @@ import (
 	"github.com/gen2brain/beeep"
 
 	"github.com/thexykril/otakase/internal/appicon"
-	"github.com/thexykril/otakase/internal/torrentstream"
 )
 
 // inAppScreen is set while EnterAppScreen has the terminal on its
@@ -80,64 +78,6 @@ func LeaveAppScreen() {
 		fmt.Print("\033[?1049l")
 		inAppScreen = false
 	}
-}
-
-func Exit(err error) {
-	LeaveAppScreen()
-
-	// Quitting during a slow launch must not leave a "starting..." notification
-	// on screen describing something that is no longer happening.
-	EndStartupProgress()
-	EndAllBusy()
-
-	// Torrent-backed playback keeps a client and a temporary cache directory
-	// alive for the session. Leaving either behind would mean a stray port and a
-	// download the user never asked to keep.
-	torrentstream.Shutdown()
-
-	// An mpv still open would outlive the program. What closing it returned
-	// is what gets reported below, in place of err.
-	socketPath := playingSocket()
-	if socketPath != "" {
-		err = ExitMPV(socketPath)
-	}
-
-	// Credits roll after the player has gone, not over it.
-	if err == nil {
-		celebrateMilestoneOnExit(GetGlobalConfig())
-	}
-
-	// A real terminal gets a one-line goodbye; rofi does not. otakase launched
-	// from rofi is a fresh process per action -- opening the menu, handing off
-	// a cast, adding a show -- and each one reaches this same Exit(), so a
-	// desktop notification here would fire after every one of them, not only
-	// when someone is actually done with the tool. Out() would turn this into
-	// exactly that notification whenever RofiSelection is set, so it is
-	// skipped there rather than shown and immediately regretted.
-	//
-	// Picking sleep at the next-episode prompt is the exception: the viewer
-	// asked to stop, so even rofi gets the one line back.
-	if sleepChosen.Load() {
-		Out(sleepGoodbye(rand.IntN))
-	} else if exitGreetingWanted(GetGlobalConfig()) {
-		line, rare := exitGreeting(rand.IntN)
-		Out(line)
-		if rare {
-			dropTouchGrassBadge(GetGlobalConfig(), rand.IntN)
-		}
-	}
-
-	if !exitErrorWorthShowing(err, socketPath) {
-		restoreAndExit(0)
-	}
-	Out(fmt.Sprintf("Error: %v", err))
-	// A console window on Windows closes with the program, taking the
-	// message with it.
-	if runtime.GOOS == "windows" {
-		fmt.Println("Press Enter to exit")
-		AwaitEnter()
-	}
-	restoreAndExit(1)
 }
 
 // playingSocket is the mpv socket of the episode playing, "" when none is.

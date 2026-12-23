@@ -96,16 +96,6 @@ func TestCastBrowserNamed(t *testing.T) {
 	}
 }
 
-// CastDevice=Browser casts there without looking for devices at all.
-func TestCastPickDeviceBrowserByName(t *testing.T) {
-	defer func(was string) { castSessionDevice = was }(castSessionDevice)
-	config := &Config{CastBrowser: true, CastDevice: "Browser", StoragePath: t.TempDir()}
-	device, rescan, err := castPickDevice(config)
-	if err != nil || rescan || !castIsBrowser(device) {
-		t.Fatalf("got %+v, rescan %t, err %v", device, rescan, err)
-	}
-}
-
 // A provider's ASS file is served to the browser as WebVTT.
 func TestCastBrowserSubtitleFileConvertsToWebVTT(t *testing.T) {
 	ffmpeg, err := exec.LookPath("ffmpeg")

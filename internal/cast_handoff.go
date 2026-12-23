@@ -275,60 +275,6 @@ func resolveCastTerminal(config *Config, lookPath func(string) (string, error)) 
 	return nil, fmt.Errorf("cast: no terminal emulator found; set CastTerminal in the config")
 }
 
-// handOffCastToTerminal starts the cast in a terminal of its own and returns.
-//
-// A rofi launch has no terminal, so a cast started from one has nowhere to show
-// its controls or its progress. Rather than casting here, the resolved episode
-// is written out and a terminal is opened to do the casting: that process owns
-// ffmpeg, the HTTP server, the device session and all tracking, so closing its
-// window ends the episode and exactly one process ever writes history.
-func handOffCastToTerminal(config *Config, anime *Anime) error {
-	sweepCastSessions(config, time.Hour)
-
-	device, err := castHandOffDevice(config)
-	if err != nil {
-		return err
-	}
-
-	path, err := writeCastSession(config, anime, device)
-	if err != nil {
-		return err
-	}
-	command, err := openCastWindow(config, path)
-	if err != nil {
-		return err
-	}
-
-	// The window announces the close when the cast ends; this process exiting
-	// now is not otakase closing.
-	disarmCloseNotice()
-
-	// Not waited on: this process is done, and the cast belongs to the window
-	// now. Release ties off the child so it is not left a zombie.
-	if err := command.Process.Release(); err != nil {
-		Log(fmt.Sprintf("cast: could not release the terminal process: %v", err))
-	}
-	return nil
-}
-
-// castHandOffDevice is the device a cast window should use.
-func castHandOffDevice(config *Config) (string, error) {
-	// The device is resolved here, in the process that still has a viewer at the
-	// keyboard, rather than in the window that does not. The spawned session runs
-	// with CastNonInteractive set, so with two or more devices on the network and
-	// no CastDevice configured its own picker refuses, CastEpisode returns the
-	// refusal, and the window closes on "interactive menu unavailable" without
-	// naming what to set. Asking now turns that dead end into one menu.
-	if device := config.CastDevice; device != "" {
-		return device, nil
-	}
-	chosen, err := chooseCastDevice(config)
-	if err != nil {
-		return "", fmt.Errorf("cast: no device to cast to -- set CastDevice in the config to skip this: %w", err)
-	}
-	return chosen.Name, nil
-}
-
 // openCastWindow starts a terminal that casts the handoff file at path. The
 // file is removed when no terminal could be started.
 var openCastWindow = func(config *Config, path string) (*exec.Cmd, error) {

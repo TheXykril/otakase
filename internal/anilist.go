@@ -647,23 +647,6 @@ func (list *AnimeList) add(entry Entry) {
 	}
 }
 
-// FindAnimeByAnilistID returns a copy of the entry for an AniList ID given as
-// a string, looking through every bucket.
-func FindAnimeByAnilistID(list AnimeList, rawID string) (*Entry, error) {
-	want, convErr := strconv.Atoi(rawID)
-	if convErr != nil {
-		return nil, fmt.Errorf("invalid ID format: %s", rawID)
-	}
-	for _, candidate := range getEntriesByCategory(list, "ALL") {
-		if candidate.Media.ID != want {
-			continue
-		}
-		found := candidate
-		return &found, nil
-	}
-	return nil, fmt.Errorf("anime with ID %d not found", want)
-}
-
 // mediaShapeError checks the two levels every single-Media answer must have.
 func mediaShapeError(hasData, hasMedia bool) error {
 	switch {

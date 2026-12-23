@@ -29,21 +29,6 @@ func TestDefaultMenuSplitsListsFromActions(t *testing.T) {
 	}
 }
 
-func TestMainMenuFollowsBothSettings(t *testing.T) {
-	config := &Config{MenuOrder: "ALL,CURRENT", MenuActions: "CAST,CONTINUE_LAST"}
-	tabs, actions := mainMenuLayout(config, AnimeList{})
-	keys := []string{}
-	for _, tab := range tabs {
-		keys = append(keys, tab.Key)
-	}
-	for _, action := range actions {
-		keys = append(keys, action.Key)
-	}
-	if got := strings.Join(keys, ","); got != "ALL,CURRENT,CAST,CONTINUE_LAST,TRACKER" {
-		t.Fatalf("menu = %s", got)
-	}
-}
-
 func TestSplitMenuActionsReplacesPastDefaults(t *testing.T) {
 	defaults := defaultConfigMap()
 	for _, past := range []string{

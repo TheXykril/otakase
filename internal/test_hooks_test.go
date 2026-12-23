@@ -7,17 +7,6 @@ import (
 	"testing"
 )
 
-// withPromptSelect answers every menu (ordered or not) with pick for the
-// rest of the test.
-func withPromptSelect(t *testing.T, pick func([]SelectionOption) (SelectionOption, error)) {
-	t.Helper()
-	savedSelect, savedOrdered := promptSelect, promptSelectOrdered
-	promptSelect, promptSelectOrdered = pick, pick
-	t.Cleanup(func() {
-		promptSelect, promptSelectOrdered = savedSelect, savedOrdered
-	})
-}
-
 // captureStdout runs fn with os.Stdout redirected and returns what it wrote.
 func captureStdout(t *testing.T, fn func()) string {
 	t.Helper()

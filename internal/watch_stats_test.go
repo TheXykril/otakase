@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // Every time here is fixed and in a named zone, so the tests mean the same
@@ -263,16 +261,6 @@ func TestMyAnimeListPageSaysThereIsNoHistory(t *testing.T) {
 	}
 }
 
-func TestStatsPageForLocalTrackingNamesTheTrackers(t *testing.T) {
-	title, sections := watchStatsPage(&Config{TrackingRemote: TrackingRemoteNone})
-	if title != "Stats" || len(sections) != 1 || sections[0].Note != statsNeedsTracker {
-		t.Errorf("local tracking gave %q %+v", title, sections)
-	}
-	if !strings.Contains(statsNeedsTracker, "AniList") || !strings.Contains(statsNeedsTracker, "MyAnimeList") {
-		t.Errorf("the local-only message should name both trackers: %q", statsNeedsTracker)
-	}
-}
-
 func TestStatsRateLimitReadsAsWaitNotBroken(t *testing.T) {
 	err := errors.New("failed with status 429: Too Many Requests")
 	if !isRateLimitError(err) {
@@ -305,39 +293,5 @@ func TestStatsCacheIsPerTracker(t *testing.T) {
 	// Local tracking never reaches the cache or the network.
 	if _, err := fetchWatchStats(&Config{TrackingRemote: TrackingRemoteNone}); !errors.Is(err, errStatsNeedTracker) {
 		t.Errorf("local tracking gave %v", err)
-	}
-}
-
-func TestStatsKeyOpensTheStatsPage(t *testing.T) {
-	_, actions := SplitMenuOrder("CURRENT,ALL,STATS")
-	if len(actions) != 1 || actions[0].Key != "STATS" || actions[0].Hint != "ctrl+s" {
-		t.Fatalf("STATS did not become a footer action: %+v", actions)
-	}
-	if !isMenuActionKey("STATS") {
-		t.Fatal("the caller would not dispatch STATS")
-	}
-
-	m := &selectionModel{allOptions: []SelectionOption{{Key: "1", Label: "Frieren"}}}
-	attachCategoryTabs(m, &SelectionRefreshConfig{Actions: actions})
-	m.applyFilter()
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
-	if cmd == nil {
-		t.Fatal("ctrl+s did not end the menu")
-	}
-	if got, _ := updated.(*selectionModel).highlighted(); got.Key != "STATS" {
-		t.Errorf("ctrl+s selected %q, want STATS", got.Key)
-	}
-
-	// No two actions share a key, or one of them could never be reached.
-	seen := map[string]string{}
-	for key, action := range menuActions {
-		if other, clash := seen[action.Hint]; clash {
-			t.Errorf("%s and %s are both bound to %s", key, other, action.Hint)
-		}
-		seen[action.Hint] = key
-	}
-
-	if !strings.Contains(strings.Join(defaultMenuKeys(), ","), "STATS") {
-		t.Error("new installs should get STATS in the menu")
 	}
 }

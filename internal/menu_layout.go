@@ -421,25 +421,6 @@ func SplitMenuOrder(menuOrder string) ([]Tab, []FooterAction) {
 	return tabs, actions
 }
 
-// attachDetailPane switches on the column beside the list.
-//
-// It shows text only. Posters were tried here and removed: a terminal image
-// protocol draws outside the text flow, occupies no cells, and is not erased by
-// a repaint, so Bubble Tea -- which repaints by counting lines and moving the
-// cursor up -- miscounted every frame, stacked them down the screen, and left
-// every poster ever drawn on screen at once. Making that work needs the
-// alternate screen, an explicit delete-images sequence each frame, and the
-// terminal's cell size to reserve the space. rofi already draws the poster grid
-// properly, so the terminal has not been left without one.
-func attachDetailPane(model *selectionModel) {
-	if model == nil || len(model.allOptions) == 0 {
-		return
-	}
-	model.layout.pane = true
-	model.metaOf = paneDetails
-	Log(fmt.Sprintf("Detail pane: on, %d entries", len(model.allOptions)))
-}
-
 // paneDetails is what is known about an entry beyond its title. The label
 // already carries the counts and the airing note, so the pane repeats neither;
 // it shows the parts a truncated row cannot.
@@ -476,37 +457,6 @@ func labelBeyondTitle(option SelectionOption) string {
 		return strings.TrimSpace(strings.TrimLeft(rest, "·:-– "))
 	}
 	return label
-}
-
-// attachCategoryTabs gives a menu its tab bar, when the caller supplied the
-// categories and a way to load one.
-//
-// The bar is only worth drawing for more than one category, and only when
-// switching actually leads somewhere, so both the list and the loader are
-// required. The active category is matched by key rather than assumed to be
-// first, or opening "Completed" would draw "Watching" as selected.
-func attachCategoryTabs(model *selectionModel, refresh *SelectionRefreshConfig) {
-	if model != nil && refresh != nil && len(refresh.Actions) > 0 {
-		// The actions bar does not depend on there being categories: a menu can
-		// usefully offer "continue last" with no tabs at all.
-		model.layout.footer = refresh.Actions
-	}
-	if model == nil || refresh == nil || refresh.LoadCategory == nil || len(refresh.Categories) < 2 {
-		if refresh != nil && len(refresh.Categories) < 2 {
-			Log(fmt.Sprintf("Category tabs: off, %d category in MenuOrder", len(refresh.Categories)))
-		}
-		return
-	}
-	model.layout.tabs = refresh.Categories
-	model.layout.activeTab = 0
-	for i, tab := range refresh.Categories {
-		if strings.EqualFold(tab.Key, refresh.ActiveCategory) {
-			model.layout.activeTab = i
-			break
-		}
-	}
-	model.loadTab = refresh.LoadCategory
-	Log(fmt.Sprintf("Category tabs: on, %d tabs, %q active", len(refresh.Categories), model.layout.activeTabKey()))
 }
 
 // isMenuActionKey reports whether a selection key names an action rather than

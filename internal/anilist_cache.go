@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strconv"
 	"sync"
 	"time"
 )
@@ -295,52 +294,4 @@ type categoryRow struct {
 	entry  Entry
 	resume string
 	fresh  bool
-}
-
-// categoryRows is the visible part of a category, most recent first.
-func categoryRows(source AnimeList, category string) []categoryRow {
-	cfg := GetGlobalConfig()
-	resumeAt := resumePointsByAnilistID(cfg)
-	visible := sortEntriesByRecency(visibleEntriesByCategory(source, category, cfg), cfg)
-
-	rows := make([]categoryRow, 0, len(visible))
-	for _, entry := range visible {
-		rows = append(rows, categoryRow{
-			key:    strconv.Itoa(entry.Media.ID),
-			title:  mediaDisplayTitle(entry.Media, cfg),
-			entry:  entry,
-			resume: resumeAt[entry.Media.ID],
-			fresh:  entryHasNewEpisodes(entry, cfg),
-		})
-	}
-	return rows
-}
-
-func buildCategorySelectionOptions(source AnimeList, category string) []SelectionOption {
-	opts := []SelectionOption{}
-	for _, row := range categoryRows(source, category) {
-		opts = append(opts, SelectionOption{
-			Key:            row.key,
-			Label:          WithEpisodeCountsAndNote(row.title, row.entry, row.resume),
-			Title:          row.title,
-			Thumbnail:      row.entry.CoverImage,
-			HasNewEpisodes: row.fresh,
-		})
-	}
-	return opts
-}
-
-// buildCategoryPreviewOptions is the image-grid form. The grid is a map and
-// so has no order, which is why each preview carries its rank.
-func buildCategoryPreviewOptions(source AnimeList, category string) map[string]RofiSelectPreview {
-	grid := map[string]RofiSelectPreview{}
-	for rank, row := range categoryRows(source, category) {
-		grid[row.key] = RofiSelectPreview{
-			Title:          WithEpisodeCountsForGrid(row.title, row.entry, row.resume),
-			Rank:           rank,
-			HasNewEpisodes: row.fresh,
-			CoverImage:     row.entry.CoverImage,
-		}
-	}
-	return grid
 }

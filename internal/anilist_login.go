@@ -95,46 +95,6 @@ func GetTokenFromFile(path string) (string, error) {
 	return "", errors.New("empty token file")
 }
 
-// ChangeToken signs in to AniList and stores the new token. It opens the
-// browser first; when that fails it asks for a token pasted by hand.
-func ChangeToken(config *Config, user *User) {
-	tokenPath := filepath.Join(os.ExpandEnv(config.StoragePath), "anilist_token.json")
-
-	fmt.Println("Starting browser-based authentication...")
-	token, err := anilistBrowserLogin(tokenPath)
-	if err != nil {
-		Log("AniList browser sign-in: " + err.Error())
-		fmt.Printf("Browser authentication failed: %v\n", err)
-		token = anilistPastedLogin(config)
-		if err := saveToken(tokenPath, newAniListToken(token)); err != nil {
-			Exit(fmt.Errorf("failed to save token: %w", err))
-		}
-	}
-	if token == "" {
-		Exit(errors.New("no token provided"))
-	}
-	user.Token = token
-	fmt.Println("Token saved successfully!")
-}
-
-// anilistPastedLogin asks for a token copied from AniList's implicit-grant
-// page. Backing out ends the program, since nothing works without one.
-func anilistPastedLogin(config *Config) string {
-	fmt.Println("Falling back to manual token entry...")
-	fmt.Printf("Please visit: %s/authorize?client_id=%s&response_type=token&redirect_uri=%s\n",
-		anilistOAuthBase, anilistClientID, anilistRedirectURI)
-	pasted, cancelled, err := promptCancelable(config, "Login",
-		"Paste your AniList access token",
-		"the part of the redirect URL after access_token=")
-	if err != nil {
-		Log("reading the pasted token: " + err.Error())
-	}
-	if cancelled || pasted == "" {
-		Exit(errors.New("no token provided"))
-	}
-	return pasted
-}
-
 // anilistBrowserLogin runs AniList's implicit sign-in, which needs no client
 // secret: AniList sends the browser back to the local callback with the token
 // in the URL fragment. Browsers never send the fragment to a server, so the

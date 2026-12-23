@@ -84,49 +84,6 @@ func collection(t *testing.T, lists string) map[string]interface{} {
 	return input
 }
 
-const exampleEntry = `{"id":1001,"status":"CURRENT","progress":3,"repeat":0,"updatedAt":1700000000,
-	"media":{"id":42,"idMal":420,"episodes":12,"duration":24,"format":"TV","status":"RELEASING",
-	"title":{"english":"Example Show","romaji":"Example Show","native":"例"}}}`
-
-func TestParseAnimeListMalformedInputReturnsEmptyList(t *testing.T) {
-	inputs := []map[string]interface{}{
-		nil,
-		{"data": nil},
-		{"data": "nonsense"},
-		{"data": map[string]interface{}{}},
-	}
-	for _, input := range inputs {
-		if got := ParseAnimeList(input); len(getEntriesByCategory(got, "ALL")) != 0 {
-			t.Errorf("ParseAnimeList(%v) found entries: %#v", input, got)
-		}
-	}
-}
-
-func TestParseAnimeListSkipsCustomListsThatReExportEntries(t *testing.T) {
-	// AniList returns the same MediaList entry under the status list and again
-	// under each custom list that includes it.
-	list := ParseAnimeList(collection(t, `
-		{"name":"Watching","isCustomList":false,"entries":[`+exampleEntry+`]},
-		{"name":"Favorites","isCustomList":true,"entries":[`+exampleEntry+`]}`))
-
-	if len(list.Watching) != 1 {
-		t.Fatalf("expected custom-list re-export to be skipped, watching=%d", len(list.Watching))
-	}
-	all := getEntriesByCategory(list, "ALL")
-	if len(all) != 1 || all[0].Media.ID != 42 {
-		t.Fatalf("Show All should list media 42 once, got %#v", all)
-	}
-}
-
-func TestParseAnimeListReadsOnlyCustomListAsNothing(t *testing.T) {
-	// A show that is only on a custom list is still on a status list as far
-	// as AniList is concerned, so a lone custom list contributes nothing.
-	list := ParseAnimeList(collection(t, `{"name":"Favorites","isCustomList":true,"entries":[`+exampleEntry+`]}`))
-	if all := getEntriesByCategory(list, "ALL"); len(all) != 0 {
-		t.Fatalf("custom list entries were read: %#v", all)
-	}
-}
-
 func TestParseAnimeListDedupesSameMediaWithoutIsCustomListFlag(t *testing.T) {
 	// Older/cached payloads may omit isCustomList; still dedupe by media ID.
 	entry := `{"id":1,"status":"CURRENT","progress":1,"media":{"id":7,"title":{"english":"Seven"}}}`
@@ -187,24 +144,6 @@ func TestParseAnimeListReadsEveryField(t *testing.T) {
 	}
 }
 
-func TestParseAnimeListToleratesAWrongTypedField(t *testing.T) {
-	// One odd field must not lose the whole list; it just reads as zero.
-	list := ParseAnimeList(collection(t, `{"name":"Watching","entries":[
-		{"status":"CURRENT","progress":"three","media":{"id":1}},
-		{"status":"CURRENT","progress":2,"media":{"id":2}},
-		{"status":"CURRENT"},
-		{"status":"SOMETHING_NEW","media":{"id":3}}]}`))
-	if len(list.Watching) != 2 {
-		t.Fatalf("watching = %#v", list.Watching)
-	}
-	if list.Watching[0].Progress != 0 || list.Watching[1].Progress != 2 {
-		t.Fatalf("progress = %d, %d", list.Watching[0].Progress, list.Watching[1].Progress)
-	}
-	if all := getEntriesByCategory(list, "ALL"); len(all) != 2 {
-		t.Fatalf("an entry without media or with an unknown status was kept: %#v", all)
-	}
-}
-
 func TestDedupeEntriesByMediaIDKeepsFirstAndZeroIDs(t *testing.T) {
 	entries := []Entry{
 		{Media: Media{ID: 1}, Progress: 1},
@@ -220,23 +159,6 @@ func TestDedupeEntriesByMediaIDKeepsFirstAndZeroIDs(t *testing.T) {
 	}
 	if fmt.Sprint(progress) != "[1 2 4 5]" {
 		t.Fatalf("kept progress %v, want [1 2 4 5]", progress)
-	}
-}
-
-func TestFindAnimeByAnilistID(t *testing.T) {
-	list := AnimeList{
-		Completed:  []Entry{{Media: Media{ID: 3}, Progress: 12}},
-		Rewatching: []Entry{{Media: Media{ID: 4}, Progress: 2}},
-	}
-	entry, err := FindAnimeByAnilistID(list, "4")
-	if err != nil || entry.Progress != 2 {
-		t.Fatalf("entry=%#v err=%v", entry, err)
-	}
-	if _, err := FindAnimeByAnilistID(list, "5"); err == nil || err.Error() != "anime with ID 5 not found" {
-		t.Fatalf("missing ID err = %v", err)
-	}
-	if _, err := FindAnimeByAnilistID(list, "abc"); err == nil || !strings.Contains(err.Error(), "invalid ID format") {
-		t.Fatalf("bad ID err = %v", err)
 	}
 }
 

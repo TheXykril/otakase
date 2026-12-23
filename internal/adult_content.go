@@ -22,11 +22,6 @@ func hideAdultEntries(entries []Entry, config *Config) []Entry {
 	return visible
 }
 
-// visibleEntriesByCategory is getEntriesByCategory as the menus show it.
-func visibleEntriesByCategory(list AnimeList, category string, config *Config) []Entry {
-	return hideAdultEntries(getEntriesByCategory(list, category), config)
-}
-
 // providerNamesForShow is the provider stack to look for one show on. An
 // adult show is carried only by adult providers, so with AdultContent on it
 // goes to those alone: the general hosts cannot have it, and asking them

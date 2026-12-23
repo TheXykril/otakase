@@ -110,43 +110,6 @@ const castRescanKey = "rescan"
 // castRescanOption is that entry, kept last so the devices come first.
 var castRescanOption = SelectionOption{Key: castRescanKey, Label: "Rescan for devices", Icon: icons.Refresh}
 
-// castNoDevicesMenu asks, from the menu the search was started from, what to
-// do about an empty search: cast to a browser instead, look again (a TV just
-// turned on), fix the firewall when one is on, or give up. It returns the key
-// of what was picked -- castRescanKey or castBrowserOption.Key -- or "" to give
-// up.
-//
-// A rofi cast's own terminal cannot show a menu, so it is not asked there;
-// the error still carries the rules and the pointer to -cast-setup.
-func castNoDevicesMenu(config *Config, firewall string, browser bool) string {
-	if config == nil || config.CastNonInteractive {
-		return ""
-	}
-	options := []SelectionOption{}
-	if browser {
-		options = append(options, castBrowserOption)
-	}
-	options = append(options, castRescanOption)
-	if firewall != "" {
-		options = append(options, SelectionOption{Key: "fix", Label: "Fix the firewall now (" + firewall + " may be blocking devices)", Icon: icons.Firewall})
-	}
-	options = append(options, SelectionOption{Key: "cancel", Label: "Cancel", Icon: icons.No})
-	Out("No cast devices found.")
-	selected, err := DynamicSelectPreserveOrder(options)
-	if err != nil {
-		return ""
-	}
-	switch selected.Key {
-	case castRescanKey, castBrowserOption.Key:
-		return selected.Key
-	case "fix":
-		if castFixFirewallNow(config, firewall) {
-			return castRescanKey
-		}
-	}
-	return ""
-}
-
 // castFixFirewallNow fixes the cast ports and allows them through the
 // firewall, asking for the password first. It reports whether the rules went
 // in.

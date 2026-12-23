@@ -380,27 +380,3 @@ func setShowQuality(config *Config, anilistID int, value string) error {
 	value = strings.ToLower(strings.TrimSpace(value))
 	return updateShowPrefs(showPrefsStorage(config), anilistID, func(p *ShowPrefs) { p.Quality = value })
 }
-
-// PromptShowQuality asks which quality one show should play at and stores the
-// answer. It reports false when the viewer backed out, leaving it unchanged.
-func PromptShowQuality(config *Config, anilistID int) (bool, error) {
-	current := loadShowPrefs(showPrefsStorage(config))[strconv.Itoa(anilistID)].Quality
-	Out(fmt.Sprintf("Current quality: %s", qualityLabel(current)))
-
-	selected, err := DynamicSelect(qualityChoices)
-	if err != nil {
-		return false, err
-	}
-	value := selected.Key
-	switch value {
-	case "-1", "-2", "":
-		return false, nil
-	case "setting":
-		value = ""
-	}
-	if err := setShowQuality(config, anilistID, value); err != nil {
-		return false, err
-	}
-	Out(fmt.Sprintf("Quality for this show: %s", qualityLabel(value)))
-	return true, nil
-}
