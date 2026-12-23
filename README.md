@@ -86,8 +86,9 @@ keeps your profiles and progress.
 
 ### Updates
 
-The app checks for new releases itself. On Android open **More > About &
-updates**, choose **Download update**, then **Install update**. Android asks
+The app checks for new releases itself and shows when one is out: a line
+above the tabs on a phone, an **Update** button beside the tabs on a TV or
+computer. Open it to see what is new and press **Update now**. Android asks
 you to confirm the first time. After that, on Android 12 and later, updates
 install without asking: Otakase closes, and you open it again. On the
 computer it offers the update and installs it for you. Your profiles and

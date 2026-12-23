@@ -8,7 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:otakase/data/app_updates.dart';
 import 'package:otakase/desktop/desktop_updates.dart';
-import 'package:otakase/ui/app_updates.dart';
+import 'package:otakase/ui/update_page.dart';
 
 const base = 'https://otakase.com/download/v26.8.0';
 
@@ -231,15 +231,13 @@ void main() {
     await tester.runAsync(app.check);
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: AppUpdatePanel(updates: app, isTV: false, autoCheck: false),
-        ),
+        home: Scaffold(body: UpdateView(updates: app, isTV: false)),
       ),
     );
     expect(find.textContaining('installed by a package'), findsOneWidget);
     expect(find.byKey(const Key('open-update-page')), findsOneWidget);
     expect(find.byKey(const Key('install-update')), findsNothing);
-    expect(find.textContaining('26.8.0 (build 26008000)'), findsOneWidget);
+    expect(find.text('Otakase 26.8.0'), findsOneWidget);
   });
 
   testWidgets('a desktop update restarts the app instead of an installer', (
@@ -258,9 +256,7 @@ void main() {
     });
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: AppUpdatePanel(updates: app, isTV: false, autoCheck: false),
-        ),
+        home: Scaffold(body: UpdateView(updates: app, isTV: false)),
       ),
     );
     expect(find.text('Update verified. Otakase restarts to finish.'), findsOne);

@@ -11,8 +11,8 @@ import '../services.dart';
 import 'community_page.dart' show communityMessage;
 import 'components.dart';
 import 'device_status.dart';
-import 'settings.dart' show openSettings;
 import 'show_page.dart';
+import 'update_page.dart';
 
 Future<void> openNotices(
   BuildContext context,
@@ -109,12 +109,7 @@ class _NoticesPageState extends State<NoticesPage> {
     try {
       switch (n.action['kind']) {
         case 'update':
-          await openSettings(
-            context,
-            services,
-            widget.isTV,
-            section: 'About & updates',
-          );
+          await openUpdate(context, services, widget.isTV);
         case 'show' when number(n.action['anilist_id']) > 0:
           await Navigator.push(
             context,

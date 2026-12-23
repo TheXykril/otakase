@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:otakase/core.dart';
+import 'package:otakase/data/app_updates.dart';
 import 'package:otakase/data/auth.dart';
 import 'package:otakase/data/catalog.dart';
 import 'package:otakase/data/store.dart';
@@ -19,7 +20,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_test.dart' show MemoryTokens, account, json;
 import 'widget_test.dart' as fixture;
 
-Future<AppServices> communityApp(WidgetTester tester, {bool tv = false}) async {
+Future<AppServices> communityApp(
+  WidgetTester tester, {
+  bool tv = false,
+  AppUpdates? updates,
+}) async {
   await fixture.launch(tester, tv: tv);
   await tester.pumpWidget(const SizedBox());
   final client = MockClient((r) async {
@@ -92,6 +97,7 @@ Future<AppServices> communityApp(WidgetTester tester, {bool tv = false}) async {
     store: store,
     core: CoreClient(),
     auth: auth,
+    appUpdates: updates,
   );
   await tester.pumpWidget(OtakaseApp(services: s, isTV: tv));
   await tester.pumpAndSettle();

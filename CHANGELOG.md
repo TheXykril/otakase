@@ -4,9 +4,15 @@
 
 ### Added
 
+- **A proper update screen.** It shows what is new, how far the download is,
+  and one Update now button does the rest. A waiting update now shows
+  itself: a line above the tabs and a dot on More on phones, an Update
+  button beside the tabs on TVs and computers. The pop-up about a new
+  version opens it too. Leave during the download and the update waits
+  instead of closing what you watch.
 - **Updates install by themselves on Android 12 and later.** Phones and TVs
   no longer show Android's installer screen for every update. It asks once
-  for the update that brings this, then Install update is all it takes.
+  for the update that brings this, then Update now is all it takes.
   Otakase closes while it updates; a notification opens the new version.
 - **Notifications from Otakase.** News and new versions now pop up on phones
   and computers, once each, and stay in the new inbox behind the bell at the

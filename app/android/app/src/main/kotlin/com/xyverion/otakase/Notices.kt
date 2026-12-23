@@ -144,7 +144,8 @@ class Notices : JobService() {
                 context, id.hashCode(),
                 Intent(context, MainActivity::class.java)
                     .setAction("com.xyverion.otakase.NOTICE")
-                    .putExtra("page", "notices")
+                    // A new version goes straight to its own page.
+                    .putExtra("page", if (n.optJSONObject("action")?.optString("kind") == "update") "update" else "notices")
                     .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )

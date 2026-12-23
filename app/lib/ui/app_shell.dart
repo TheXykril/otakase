@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/app_log.dart';
+import '../data/app_updates.dart';
 import '../cast/car_screen.dart';
 import '../core.dart';
 import '../data/models.dart';
@@ -30,6 +31,7 @@ import 'rate_prompt.dart';
 import 'remote_end_picks.dart';
 import 'remote_now_playing.dart';
 import 'tv_remote_page.dart';
+import 'update_page.dart';
 import '../data/tv_remote.dart';
 import '../desktop/desktop_core.dart';
 import '../desktop/top_bar.dart';
@@ -143,6 +145,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         widget.services.store.flag('CheckUpdates')) {
       unawaited(widget.services.updates.check());
     }
+    if (updates.available) updateShown = updates.update!.name;
+    updates.addListener(updateFound);
+    updateTimer = Timer.periodic(
+      const Duration(hours: 1),
+      (_) => lookForUpdate(),
+    );
     widget.services.party.open = partyOpen;
     widget.services.discord.notify = fromDiscord;
     widget.services.episodeAlerts.show = episodeOut;
@@ -239,12 +247,54 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     openPage(page);
   }
 
+  AppUpdates get updates => widget.services.updates;
+  Timer? updateTimer;
+
+  /// The version whose line above a phone's tabs was opened or closed.
+  static const _bannerKey = 'Updates.bannerClosed';
+
+  /// Looks again now and then, for an app that stays open for days.
+  void lookForUpdate() {
+    if ((Host.android || isDesktop) &&
+        widget.services.store.flag('CheckUpdates')) {
+      unawaited(updates.checkAgain());
+    }
+  }
+
+  /// The update the shell shows. Its download redraws only the sign.
+  String? updateShown;
+  void updateFound() {
+    final name = updates.available ? updates.update!.name : null;
+    // A new check forgets the old answer for a moment.
+    if (name == updateShown || updates.phase == UpdatePhase.checking) return;
+    if (mounted) setState(() => updateShown = name);
+  }
+
+  bool get updateBanner =>
+      !widget.isTV &&
+      updateShown != null &&
+      updates.available &&
+      widget.services.remoteLink.value == null &&
+      widget.services.store.preferences.getString(_bannerKey) != updateShown;
+
+  void closeUpdateBanner() {
+    unawaited(
+      widget.services.store.preferences.setString(_bannerKey, updateShown!),
+    );
+    setState(() {});
+  }
+
+  void showUpdate() {
+    if (updateBanner) closeUpdateBanner();
+    openPage('update');
+  }
+
   bool noticesOpen = false;
 
   /// Opens the page a pressed notification names. Playback goes on: over
   /// the player it only brings the app to the front.
   void openPage(String page) {
-    if (page != 'notices' ||
+    if (page != 'notices' && page != 'update' ||
         !mounted ||
         noticesOpen ||
         widget.services.playerStatus != null) {
@@ -252,7 +302,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
     noticesOpen = true;
     unawaited(
-      openNotices(
+      (page == 'update' ? openUpdate : openNotices)(
         context,
         widget.services,
         widget.isTV,
@@ -325,6 +375,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       SystemPopups.instance.onOpen = null;
     }
     bellFocus.dispose();
+    updateFocus.dispose();
+    updateTimer?.cancel();
+    updates.removeListener(updateFound);
     widget.services.auth.remoteLink = null;
     unawaited(remoteEvents?.cancel() ?? Future<void>.value());
     widget.services.selectRoot = null;
@@ -374,6 +427,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       tvLookup?.cancel();
       unawaited(widget.services.findPlayingTV());
       widget.services.notices.resumed();
+      lookForUpdate();
     } else if (state == AppLifecycleState.paused) {
       // A phone in a pocket is no remote: the TV asks for scores itself.
       unawaited(widget.services.leaveAutoTV());
@@ -444,7 +498,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           navFocus[rootTabs.length - 1].requestFocus();
         case LogicalKeyboardKey.arrowDown:
           focusContent(selected);
-        case LogicalKeyboardKey.arrowRight || LogicalKeyboardKey.arrowUp:
+        case LogicalKeyboardKey.arrowRight:
+          if (updateShown != null) updateFocus.requestFocus();
+        case LogicalKeyboardKey.arrowUp:
           break;
         default:
           return KeyEventResult.ignored;
@@ -471,6 +527,45 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           notices: widget.services.notices,
           size: 20,
           color: bellHot ? shu : muted,
+        ),
+      ),
+    ),
+  );
+
+  final updateFocus = FocusNode(debugLabel: 'Update');
+
+  /// A waiting update after the bell on a TV and a computer.
+  Widget updateTab() => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onKeyEvent: (_, event) {
+      if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+        return KeyEventResult.ignored;
+      }
+      switch (event.logicalKey) {
+        case LogicalKeyboardKey.arrowLeft:
+          bellFocus.requestFocus();
+        case LogicalKeyboardKey.arrowDown:
+          focusContent(selected);
+        case LogicalKeyboardKey.arrowRight || LogicalKeyboardKey.arrowUp:
+          break;
+        default:
+          return KeyEventResult.ignored;
+      }
+      return KeyEventResult.handled;
+    },
+    child: Padding(
+      // In line with the tab names, which have their mark below.
+      padding: const EdgeInsets.only(bottom: 10),
+      child: FocusBox(
+        key: const Key('nav-update'),
+        focusNode: updateFocus,
+        isTV: true,
+        radius: KageRadius.button,
+        onPressed: showUpdate,
+        child: ListenableBuilder(
+          listenable: updates,
+          builder: (context, _) => UpdateSign(updates: updates),
         ),
       ),
     ),
@@ -1019,6 +1114,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     label: label,
                     icon: _tabIcons[label] ?? LucideIcons.circle,
                     active: active,
+                    marked: label == 'More' && updateShown != null,
                     focused:
                         focusedNav == index &&
                         FocusManager.instance.highlightMode ==
@@ -1038,6 +1134,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         if (i < rootTabs.length - 1) const SizedBox(width: 14),
       ],
       if (widget.isTV) ...[const SizedBox(width: 14), bellTab()],
+      if (widget.isTV && updateShown != null) ...[
+        const SizedBox(width: 14),
+        updateTab(),
+      ],
     ],
   );
 
@@ -1216,8 +1316,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                             : _navHeight +
                                   _navBottom +
                                   // Room for the bar of a TV this phone
-                                  // controls.
-                                  (widget.services.remoteLink.value == null
+                                  // controls, or of a new version.
+                                  (widget.services.remoteLink.value == null &&
+                                          !updateBanner
                                       ? 0
                                       : 76) +
                                   math.max(
@@ -1282,6 +1383,24 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     ),
                   ),
                 if (!widget.isTV && !keyboard) remoteBar(),
+                if (updateBanner && !keyboard)
+                  Positioned(
+                    left: 12,
+                    right: 12,
+                    bottom:
+                        math.max(
+                          MediaQuery.viewPaddingOf(context).bottom,
+                          MediaQuery.paddingOf(context).bottom,
+                        ) +
+                        _navBottom +
+                        _navHeight +
+                        10,
+                    child: UpdateBanner(
+                      update: updates.update!,
+                      onOpen: showUpdate,
+                      onClose: closeUpdateBanner,
+                    ),
+                  ),
                 if (!widget.isTV && !keyboard) phoneNav(),
               ],
             ),
@@ -1345,10 +1464,14 @@ class _PhoneTab extends StatelessWidget {
     required this.icon,
     required this.active,
     required this.focused,
+    this.marked = false,
   });
   final String label;
   final IconData icon;
   final bool active, focused;
+
+  /// A dot for a new version of the app, on More where it waits.
+  final bool marked;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
@@ -1373,7 +1496,18 @@ class _PhoneTab extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 22, color: active ? accentText : muted),
+                  Badge(
+                    key: marked ? const Key('update-dot') : null,
+                    isLabelVisible: marked,
+                    backgroundColor: shu,
+                    smallSize: 8,
+                    child: Icon(
+                      icon,
+                      size: 22,
+                      color: active ? accentText : muted,
+                      semanticLabel: marked ? 'Update available' : null,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     label.toUpperCase(),

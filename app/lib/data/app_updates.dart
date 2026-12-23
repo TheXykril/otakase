@@ -109,8 +109,14 @@ class AppUpdate {
     required this.url,
     required this.size,
     required this.checksum,
+    this.notes = '',
+    this.published,
   });
   final String name, checksum;
+
+  /// What changed, as Markdown; empty when the site sent nothing.
+  final String notes;
+  final DateTime? published;
   final int code, size;
   final Uri url;
   String get label => '$name (build $code)';
@@ -170,6 +176,11 @@ class AppUpdate {
       url: url,
       size: size,
       checksum: checksum,
+      notes: switch (release['notes']) {
+        final String notes when notes.length <= 100000 => notes,
+        _ => '',
+      },
+      published: DateTime.tryParse('${release['published_at']}')?.toLocal(),
     );
   }
 }
@@ -485,8 +496,35 @@ class AppUpdates extends ChangeNotifier {
     return offer;
   }
 
+  /// When the last check started, for [checkAgain].
+  DateTime? _checked;
+
+  /// How long an open app waits before it looks for a new version again.
+  static const every = Duration(hours: 6);
+
+  /// The same check from time to time while the app stays open. An update
+  /// already on offer keeps its place.
+  Future<void> checkAgain() async {
+    final last = _checked;
+    if (available ||
+        last != null && DateTime.now().difference(last).abs() < every) {
+      return;
+    }
+    await check();
+  }
+
+  /// Downloads the update and installs it in one go. A download that ends
+  /// when [here] is no longer true, because the viewer went on to do
+  /// something else, waits for them instead of closing the app.
+  Future<void> updateNow({required bool Function() here}) async {
+    if (!downloaded) await download();
+    if (downloaded && phase == UpdatePhase.ready && !here()) return;
+    await install();
+  }
+
   Future<void> check() async {
     if (busy || _closed || downloaded) return;
+    _checked = DateTime.now();
     final generation = ++_generation;
     final client = _client = _newClient();
     error = null;

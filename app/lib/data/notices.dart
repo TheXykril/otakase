@@ -279,7 +279,11 @@ class Notices extends ChangeNotifier {
     for (final n in fresh.skip(
       fresh.length > popupsAtOnce ? fresh.length - popupsAtOnce : 0,
     )) {
-      if (!await popups.show(title: n.title, text: n.text, page: 'notices')) {
+      if (!await popups.show(
+        title: n.title,
+        text: n.text,
+        page: n.action['kind'] == 'update' ? 'update' : 'notices',
+      )) {
         fallback?.call(n.title);
       }
     }

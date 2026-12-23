@@ -14,6 +14,7 @@ import 'community_extras_page.dart';
 import 'components.dart';
 import 'device_status.dart';
 import 'app_updates.dart';
+import 'update_page.dart';
 import '../desktop/desktop_core.dart';
 import '../desktop/launcher_shortcut.dart';
 import '../desktop/system_install.dart';
@@ -764,6 +765,7 @@ class _SettingsPageState extends State<SettingsPage> {
           updates: widget.services.updates,
           isTV: widget.isTV,
           autoCheck: store.flag('CheckUpdates'),
+          onOpen: () => openUpdate(context, widget.services, widget.isTV),
         ),
       ]),
     ],

@@ -14,6 +14,7 @@ import 'catalog_pages.dart';
 import 'components.dart';
 import 'device_status.dart';
 import 'seal.dart';
+import 'update_page.dart';
 import 'settings.dart';
 import 'downloads_page.dart';
 import '../data/movies.dart';
@@ -256,6 +257,18 @@ List<(String, List<MoreDestination>)> moreDestinations(
   final store = services.store;
   final updates = services.updates;
   return [
+    if (updates.available)
+      (
+        'New version',
+        [
+          MoreDestination(
+            'Update Otakase',
+            LucideIcons.download,
+            subtitle: '${updates.update!.name} is out',
+            open: () => unawaited(openUpdate(context, services, isTV)),
+          ),
+        ],
+      ),
     (
       'Watching',
       [

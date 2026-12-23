@@ -7,8 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:otakase/data/app_updates.dart';
-import 'package:otakase/ui/app_updates.dart';
 import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/update_page.dart';
 
 import 'app_updates_test.dart' show UpdateHost, asset, apkBytes;
 
@@ -28,6 +28,9 @@ void main() {
               return http.Response(
                 jsonEncode({
                   'tag_name': 'v26.7.0',
+                  'notes':
+                      '### Fixed\n\n- **Subtitles stay in time.** They\n'
+                      '  drifted after a skip.\n',
                   'assets': [asset(androidApk)],
                 }),
                 200,
@@ -50,22 +53,14 @@ void main() {
                   alignment: Alignment.topRight,
                   child: SizedBox(
                     width: tv ? 432 : 360,
-                    child: ListView(
-                      children: [
-                        AppUpdatePanel(
-                          updates: updates,
-                          isTV: tv,
-                          autoCheck: false,
-                        ),
-                      ],
-                    ),
+                    child: UpdateView(updates: updates, isTV: tv),
                   ),
                 ),
               ),
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pump();
         Future<void> reach(UpdatePhase phase) async {
           for (var i = 0; i < 100 && updates.phase != phase; i++) {
             await tester.runAsync(
@@ -77,31 +72,27 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        if (tv) {
-          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        } else {
-          await tester.tap(find.byKey(const Key('check-update')));
-        }
+        // The page looks for the update itself.
         await reach(UpdatePhase.available);
-        expect(updates.phase, UpdatePhase.available, reason: updates.error);
-        expect(find.byType(AppUpdatePanel), findsOneWidget);
-        expect(find.text('Installed: 0.1.0 (build 3)'), findsOneWidget);
-        expect(find.text('Download update'), findsOneWidget);
-        if (tv) {
-          await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        } else {
-          await tester.tap(find.byKey(const Key('install-update')));
-        }
-        await reach(UpdatePhase.ready);
-        expect(find.text('Install update'), findsOneWidget);
+        expect(find.text('Otakase 26.7.0'), findsOneWidget);
+        expect(find.textContaining('You have 0.1.0'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('They drifted after a skip.'),
+          100,
+        );
+        expect(find.text('Fixed'), findsOneWidget);
+        expect(find.text('Subtitles stay in time.'), findsOneWidget);
+        expect(find.text('They drifted after a skip.'), findsOneWidget);
         expect(host.installs, 0);
+        await tester.drag(find.byType(ListView), const Offset(0, 1000));
+        await tester.pumpAndSettle();
+        // One press downloads and installs.
         if (tv) {
           await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         } else {
           await tester.tap(find.byKey(const Key('install-update')));
         }
-        await tester.pumpAndSettle();
+        await reach(UpdatePhase.installer);
         expect(host.installs, 1);
         expect(
           find.text('Confirm the update in the Android installer.'),
@@ -114,4 +105,36 @@ void main() {
       },
     );
   }
+
+  testWidgets('leaving the page keeps the download and does not install', (
+    tester,
+  ) async {
+    final directory = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('otakase-update-ui-'),
+    ))!;
+    final host = UpdateHost(directory);
+    final updates = AppUpdates(
+      platform: host,
+      client: () => MockClient(
+        (request) async => request.url.path == '/download/latest.json'
+            ? http.Response(
+                jsonEncode({
+                  'tag_name': 'v26.7.0',
+                  'assets': [asset(androidApk)],
+                }),
+                200,
+              )
+            : http.Response.bytes(apkBytes, 200),
+      ),
+    );
+    await tester.runAsync(updates.check);
+    await tester.runAsync(() => updates.updateNow(here: () => false));
+    expect(updates.phase, UpdatePhase.ready, reason: updates.error);
+    expect(host.installs, 0);
+    expect(updateWord(updates), 'Install');
+    await tester.runAsync(() => updates.updateNow(here: () => true));
+    expect(host.installs, 1);
+    updates.dispose();
+    await tester.runAsync(() => directory.delete(recursive: true));
+  });
 }
