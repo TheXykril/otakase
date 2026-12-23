@@ -1,0 +1,13 @@
+// The "otakase" Worker: the site's files and nothing else, no script. The
+// otakase.com/* route is set in the Cloudflare dashboard. Deployed by
+// workflows/site.yml.
+{
+  "name": "otakase",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "../site",
+    // site/404.html for addresses that do not exist; without it they get
+    // an empty page.
+    "not_found_handling": "404-page"
+  }
+}

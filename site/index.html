@@ -7,22 +7,23 @@
 <meta name="description" content="Anime, movies and shows, served on every screen you own. One app that plays whatever you want, remembers every episode and picks up wherever you are. You pick, Otakase handles the rest. Free for Android, Android TV, Windows, macOS and Linux.">
 <meta name="theme-color" content="#0e0d0c">
 <meta property="og:title" content="Otakase">
+<meta property="og:url" content="https://otakase.com/">
 <meta property="og:description" content="Anime, movies and shows, served on every screen you own. One app that plays whatever you want, remembers every episode and picks up wherever you are. You pick, Otakase handles the rest.">
 <meta property="og:image" content="https://otakase.com/img/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://otakase.com/">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Archivo+Black&family=JetBrains+Mono&display=swap">
-<!-- only the kanji the page uses, so the Japanese font stays a few kilobytes -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@700;900&text=%E4%BB%BB%E7%B6%9A%E9%A3%9B%E6%98%A0%E5%90%8C%E8%A6%8B%E3%81%8A%E3%81%9B&display=swap">
+<link rel="preload" href="fonts/archivo-black.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="style.css?v=dev">
 </head>
 <body>
+<main>
 <section class="pin" id="top" aria-label="What Otakase does">
   <div class="stage" id="stage">
     <div class="glow" id="glow"></div>
@@ -36,7 +37,7 @@
       <h1>Leave it to Otakase.</h1>
       <p>Anime, movies and shows, served on every screen you own. One app that plays whatever you want, remembers every episode and picks up wherever you are. You pick, Otakase handles the rest.</p>
       <div class="row"><a class="pill p" href="#download" id="hero-dl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg><span>Download</span></a><a class="pill" href="try/" id="hero-try"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z"/></svg><span>See the demo</span></a></div>
-      <p class="mono">Free · No ads · No sign-up</p>
+      <p class="mono" id="hero-note">Free · No ads · No sign-up</p>
     </header>
 
     <div class="cap" data-i="1"><span class="kj" aria-hidden="true">続</span><h2>Back to your story.</h2><p>Open Otakase and the show you stopped halfway is waiting at the top. One tap and it plays from the minute you left.</p></div>
@@ -44,12 +45,11 @@
     <div class="cap" data-i="3"><span class="kj" aria-hidden="true">映</span><h2>Made for the couch.</h2><p>On Android TV every button is in reach of the remote. Sign in by scanning a code with your phone, no typing on the TV.</p></div>
     <div class="cap" data-i="4"><span class="kj" aria-hidden="true">同</span><h2>One list, every screen.</h2><p>Stop on the phone, finish on the TV. Your list and your place in the episode come along, and your progress updates when the credits roll.</p><div class="chips"><span class="chip">AniList</span><span class="chip">MyAnimeList</span><span class="chip">Trakt</span></div></div>
 
-    <div class="dots" id="dots" aria-label="Jump to part"></div>
-    <div class="hint mono" id="hint">Scroll<i></i></div>
+    <nav class="dots" id="dots" aria-label="Parts of this page"></nav>
+    <div class="hint mono" id="hint" aria-hidden="true">Scroll<i></i></div>
   </div>
   <div class="snap" style="--i:0"></div><div class="snap" style="--i:1"></div><div class="snap" style="--i:2"></div><div class="snap" style="--i:3"></div><div class="snap" style="--i:4"></div>
 </section>
-
 
 <section class="dl wrap after" id="download" aria-labelledby="dl-h">
   <div class="dlgrid">
@@ -61,7 +61,7 @@
         <button role="tab" id="t-macos" aria-selected="false" aria-controls="panel">macOS</button>
         <button role="tab" id="t-linux" aria-selected="false" aria-controls="panel">Linux</button>
       </div>
-      <div class="panel" id="panel" role="tabpanel">
+      <div class="panel" id="panel" role="tabpanel" aria-labelledby="t-android">
         <div><h3 id="p-h"></h3><p id="p-t"></p></div>
         <div class="get">
           <a class="pill p" id="p-a" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg><span id="p-b"></span></a>
@@ -69,7 +69,7 @@
         </div>
       </div>
       <ul class="facts">
-        <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C9 3 12 8 12 8s3-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></span><b>Free</b><span>Nothing to pay, ever</span></li>
+        <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C9 3 12 8 12 8s3-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></span><b>Free</b><span>No account needed</span></li>
         <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg></span><b>No ads</b><span>Just your shows</span></li>
         <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></span><b>Updates itself</b><span>One tap in the app</span></li>
         <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13"/></svg></span><b>Your list</b><span>AniList, MAL, Trakt</span></li>
@@ -95,8 +95,9 @@
   </ul>
 </section>
 
-<div class="wrap"><footer><span>お任せ · Otakase · Otakase does not host or upload any video.</span><nav><a href="/help/">Help</a><a href="/changelog/">Changelog</a><a href="https://otakase.com/discord/">Discord</a></nav></footer></div>
+<div class="wrap"><footer><span>お任せ · Otakase · Otakase does not host or upload any video.</span><nav aria-label="More pages"><a href="/help/">Help</a><a href="/changelog/">Changelog</a><a href="/privacy/">Privacy</a><a href="https://otakase.com/discord/">Discord</a></nav></footer></div>
 </div>
+</main>
 <script src="app.js?v=dev"></script>
 </body>
 </html>

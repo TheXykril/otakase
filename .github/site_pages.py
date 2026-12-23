@@ -21,6 +21,7 @@ import markdown
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REPO = "https://github.com/TheXykril/otakase"
+SITE = "https://otakase.com"
 
 
 def anchor(text, sep="-"):
@@ -52,30 +53,37 @@ PAGE = """<!doctype html>
 <title>{title} · Otakase</title>
 <meta name="description" content="{description}">
 <meta name="theme-color" content="#0e0d0c">
+<meta property="og:title" content="{title} · Otakase">
+<meta property="og:description" content="{description}">
+<meta property="og:url" content="{url}">
+<meta property="og:image" content="https://otakase.com/img/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="{url}">
 <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/img/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Archivo+Black&family=JetBrains+Mono&display=swap">
+<link rel="preload" href="/fonts/archivo-black.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="/docs.css?v=dev">
 </head>
 <body>
 <header class="top"><a class="brand" href="/"><img src="/img/favicon.svg" alt="" width="28" height="28">Otakase</a>
-<nav><a href="/help/"{help_on}>Help</a><a href="/changelog/"{log_on}>Changelog</a><a href="/#download">Download</a><a href="/discord/">Discord</a></nav></header>
+<nav aria-label="Site"><a href="/help/"{help_on}>Help</a><a href="/changelog/"{log_on}>Changelog</a><a href="/#download">Download</a><a href="/discord/">Discord</a></nav></header>
 <div class="layout">
 {menu}<main class="doc">
 {body}
 </main>
 </div>
-<footer><span>お任せ · Otakase · Otakase does not host or upload any video.</span><nav><a href="/help/">Help</a><a href="/changelog/">Changelog</a><a href="/discord/">Discord</a></nav></footer>
+<footer><span>お任せ · Otakase · Otakase does not host or upload any video.</span><nav aria-label="More pages"><a href="/help/">Help</a><a href="/changelog/">Changelog</a><a href="/privacy/">Privacy</a><a href="/discord/">Discord</a></nav></footer>
 </body>
 </html>
 """
 
 
-def page(title, description, body, menu="", section="help"):
+def page(title, description, body, path, menu="", section="help"):
     return PAGE.format(title=html.escape(title), description=html.escape(description, quote=True),
+                       url=SITE + path,
                        body=body, menu=menu,
                        help_on=' aria-current="page"' if section == "help" else "",
                        log_on=' aria-current="page"' if section == "changelog" else "")
@@ -97,7 +105,7 @@ def build_help(site):
     sidebar = wiki / "_Sidebar.md"
     menu = ""
     if sidebar.exists():
-        menu = '<aside class="menu">\n' + render(sidebar.read_text(encoding="utf-8")) + "\n</aside>\n"
+        menu = '<aside class="menu" aria-label="Help pages">\n' + render(sidebar.read_text(encoding="utf-8")) + "\n</aside>\n"
     pages = sorted(p for p in wiki.glob("*.md") if not p.name.startswith("_"))
     for src in pages:
         md = src.read_text(encoding="utf-8")
@@ -105,7 +113,10 @@ def build_help(site):
         title = m.group(1).strip() if m else src.stem.replace("-", " ")
         if src.stem == "Home":
             title = "Help"
-        html_page = page(title, first_paragraph(md) or "Otakase help", render(md), menu)
+        # Home is the same page as /help/, so both name that address.
+        path = "/help/" if src.stem == "Home" else f"/help/{src.stem}"
+        here = menu.replace(f'<a href="{src.stem}">', f'<a href="{src.stem}" aria-current="page">')
+        html_page = page(title, first_paragraph(md) or "Otakase help", render(md), path, here)
         (out / f"{src.stem}.html").write_text(html_page, encoding="utf-8")
         if src.stem == "Home":
             (out / "index.html").write_text(html_page, encoding="utf-8")
@@ -130,7 +141,7 @@ def build_changelog(site):
     out = site / "changelog"
     out.mkdir(parents=True, exist_ok=True)
     (out / "index.html").write_text(
-        page("Changelog", "What changed in each Otakase release.", "\n".join(body), section="changelog"),
+        page("Changelog", "What changed in each Otakase release.", "\n".join(body), "/changelog/", section="changelog"),
         encoding="utf-8")
     return len(body) - 1
 

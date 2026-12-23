@@ -173,12 +173,14 @@ jobs:
       # Browsers keep app.js and style.css for hours, so each deploy gives
       # them a new address and a reload always gets the matching files.
       - name: Stamp asset versions
-        run: sed -i "s/?v=dev/?v=${GITHUB_SHA::7}/g" site/index.html site/try/index.html site/help/*.html site/changelog/index.html
+        run: sed -i "s/?v=dev/?v=${GITHUB_SHA::7}/g" site/index.html site/404.html site/try/index.html site/help/*.html site/changelog/index.html
+
+      - name: Leave out test files
+        run: rm site/app-login/callback.test.cjs
 
       # Cloudflare first, so a slow GitHub Pages deploy cannot hold it up.
-      # Assets only, no script. The otakase.com/* route is set in the
-      # Cloudflare dashboard, and the /download and /app-login Workers keep
-      # their own, more specific routes.
+      # The /download and /app-login Workers keep their own, more specific
+      # routes.
       - name: Publish to Cloudflare
         if: env.CLOUDFLARE_READY == 'true'
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
@@ -187,7 +189,7 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           # Same version as worker/account/package-lock.json.
           wranglerVersion: "4.160.1"
-          command: deploy --name otakase --assets site --compatibility-date 2026-11-01
+          command: deploy --config .github/site-worker.jsonc
 
       - uses: actions/upload-pages-artifact@v5
         with:

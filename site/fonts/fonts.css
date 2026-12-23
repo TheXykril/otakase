@@ -1,0 +1,8 @@
+/* The site's fonts, served from here so no visitor's address goes to a font
+   service. Latin only; other scripts use the system's fonts. Licence: OFL.txt */
+@font-face{font-family:"Archivo Black";font-weight:400;font-display:swap;src:url(archivo-black.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url(inter.woff2) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:400 800;font-display:swap;src:url(jetbrains-mono.woff2) format("woff2")}
+/* Only お せ 任 同 映 続 見 飛: the kanji on the home and demo pages. Another
+   one needs a new file. */
+@font-face{font-family:"Noto Serif JP";font-weight:200 900;font-display:swap;src:url(noto-serif-jp.woff2) format("woff2");unicode-range:U+304a,U+305b,U+4efb,U+540c,U+6620,U+7d9a,U+898b,U+98db}

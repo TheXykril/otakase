@@ -1,5 +1,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
+  // Reduced motion: scenes change in one step instead of sliding.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const glide = () => (calm.matches ? 'instant' : 'smooth');
 
   // Always open at the start of the story, unless a link asked for the
   // downloads (/#download from the demo page, the wiki or the desktop app).
@@ -143,7 +146,7 @@
 
   // dots
   const dots = $('dots');
-  const go = (i) => window.scrollTo({ top: pin.offsetTop + snaps[i].offsetTop, behavior: 'smooth' });
+  const go = (i) => window.scrollTo({ top: pin.offsetTop + snaps[i].offsetTop, behavior: glide() });
   ['Start', 'Back to your story', 'Straight to the good part', 'Made for the couch', 'One list, every screen'].forEach((label, i) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -155,7 +158,8 @@
   function frame() {
     const H = stage.clientHeight;
     const span = pin.offsetHeight - H;
-    const p = clamp((scrollY - pin.offsetTop) / span, 0, 1) * (N - 1);
+    let p = clamp((scrollY - pin.offsetTop) / span, 0, 1) * (N - 1);
+    if (calm.matches) p = Math.round(p);
     const a = Math.min(N - 2, Math.floor(p)), t = ease(p - a);
     for (const k in els) {
       const A = S[a][k], B = S[a + 1][k];
@@ -178,13 +182,12 @@
     caps.forEach((c) => {
       const d = p - +c.dataset.i;
       const o = clamp(1 - Math.abs(d) * 2.2, 0, 1);
-      c.style.opacity = o;
-      c.style.visibility = o ? 'visible' : 'hidden';
+      c.style.opacity = o; // stays readable for screen readers
       c.classList.toggle('live', o > .5);
       c.style.translate = `0 ${-d * 36}px`;
     });
     const cur = clamp(Math.round(p), 0, N - 1);
-    [...dots.children].forEach((d, i) => d.classList.toggle('on', i === cur));
+    [...dots.children].forEach((d, i) => { d.classList.toggle('on', i === cur); d.setAttribute('aria-current', i === cur); });
   }
   let raf = 0;
   const kick = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; frame(); }); };
@@ -201,18 +204,26 @@
   $('img-mpc').src = `img/shots/${pickShow}-computer.webp`;
   $('img-mph').src = `img/shots/${pickShow}-phone.webp`;
 
-  // one part per wheel or key gesture, however strong the touchpad flick
-  const stops = () => [...snaps.map((x) => pin.offsetTop + x.offsetTop), ...[...document.querySelectorAll('.after')].map((e) => e.offsetTop)];
+  // One part per wheel or key gesture, however strong the touchpad flick. A
+  // part taller than the window gets more stops, the last one at its bottom.
+  const after = [...document.querySelectorAll('.after')];
+  function stops() {
+    const H = innerHeight, list = snaps.map((x) => pin.offsetTop + x.offsetTop);
+    for (const e of after) {
+      const last = e.offsetTop + e.offsetHeight - H;
+      for (let y = e.offsetTop; y < last - 20; y += H * .8) list.push(y);
+      list.push(Math.max(e.offsetTop, last));
+    }
+    return list;
+  }
   let busy = false, quietAt = 0, timer = 0;
   function step(dir) {
     const list = stops(), y = scrollY;
-    let i = list.findIndex((v) => v > y + 4);
-    if (i < 0) i = list.length;
     const cur = list.reduce((best, v, k) => Math.abs(v - y) < Math.abs(list[best] - y) ? k : best, 0);
     const target = list[Math.max(0, Math.min(list.length - 1, cur + dir))];
     if (Math.abs(target - y) < 2) return;
     busy = true;
-    window.scrollTo({ top: target, behavior: 'smooth' });
+    window.scrollTo({ top: target, behavior: glide() });
     clearTimeout(timer);
     timer = setTimeout(function wait() {
       // stay locked until the touchpad stops sending its inertia
@@ -229,7 +240,8 @@
     step(e.deltaY > 0 ? 1 : -1);
   }, { passive: false });
   addEventListener('keydown', (e) => {
-    if (e.target.closest && e.target.closest('input,textarea,[role=tab]')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest && e.target.closest(e.key === ' ' ? 'button' : '[role=tab]')) return;
     const dir = { PageDown: 1, ArrowDown: 1, ' ': e.shiftKey ? -1 : 1, PageUp: -1, ArrowUp: -1 }[e.key];
     if (!dir) return;
     e.preventDefault();
@@ -248,15 +260,28 @@
   const tabs = [...document.querySelectorAll('#download [role=tab]')];
   function pick(key) {
     tabs.forEach((t) => { const on = t.id === 't-' + key; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; });
+    $('panel').setAttribute('aria-labelledby', 't-' + key);
     const [h, txt, btn, url] = P[key];
     $('p-h').textContent = h; $('p-t').innerHTML = txt; $('p-b').textContent = btn; $('p-a').href = url;
   }
-  tabs.forEach((t) => t.addEventListener('click', () => pick(t.id.slice(2))));
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => pick(t.id.slice(2)));
+    t.addEventListener('keydown', (e) => {
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: -1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      const next = tabs.at(to % tabs.length);
+      next.focus(); pick(next.id.slice(2));
+    });
+  });
   const ua = navigator.userAgent;
-  const os = /Android/i.test(ua) ? 'android' : /Win/i.test(ua) ? 'windows' : /Mac/i.test(ua) && !/iPhone|iPad/.test(ua) ? 'macos' : /Linux/i.test(ua) ? 'linux' : 'android';
+  // iPads call themselves Macs, but no Mac has a touch screen.
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
+  const os = ios || /Android/i.test(ua) ? 'android' : /Win/i.test(ua) ? 'windows' : /Mac/i.test(ua) ? 'macos' : /Linux/i.test(ua) ? 'linux' : 'android';
   pick(os);
   const names = { android: 'Android', windows: 'Windows', macos: 'macOS', linux: 'Linux' };
-  $('hero-dl').querySelector('span').textContent = 'Download for ' + names[os];
+  if (ios) $('hero-note').textContent = 'Not on iPhone or iPad';
+  else $('hero-dl').querySelector('span').textContent = 'Download for ' + names[os];
   // Newest version, from the same answer the apps read for updates. Stays
   // hidden if it does not come. "New" shows for a week after the release.
   fetch(R + 'latest.json').then((r) => (r.ok ? r.json() : null)).then((rel) => {
@@ -277,6 +302,6 @@
   // Go to the downloads without writing #download into the address.
   $('hero-dl').addEventListener('click', (e) => {
     e.preventDefault();
-    window.scrollTo({ top: $('download').offsetTop, behavior: 'smooth' });
+    window.scrollTo({ top: $('download').offsetTop, behavior: glide() });
   });
 })();

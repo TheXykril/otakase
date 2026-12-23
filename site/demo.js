@@ -55,11 +55,21 @@
     device = name;
     sideways = false;
     tabs.forEach((t) => { const on = t.dataset.device === name; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; });
+    dev.setAttribute('aria-labelledby', 'd-' + name);
     $('tour-hint').textContent = HINT[name];
     shape();
     if (started) load();
   }
-  tabs.forEach((t) => t.addEventListener('click', () => pick(t.dataset.device)));
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => pick(t.dataset.device));
+    t.addEventListener('keydown', (e) => {
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: -1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      const next = tabs.at(to % tabs.length);
+      next.focus(); pick(next.dataset.device);
+    });
+  });
   if (window.ResizeObserver) new ResizeObserver(fit).observe(scr); else addEventListener('resize', fit);
 
   // Only shown when the demo was deployed with the site.
