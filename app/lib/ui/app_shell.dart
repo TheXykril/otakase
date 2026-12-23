@@ -434,12 +434,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
+  /// The header buttons stand closer together on a narrow phone.
+  double get headerButtonWidth =>
+      MediaQuery.sizeOf(context).width < 390 ? 40 : 48;
+
   /// The phone's way to its TV from the main screen: the remote when one
   /// is connected, else the TV list to pick or pair one.
   Widget tvButton() => ValueListenableBuilder(
     valueListenable: widget.services.remoteLink,
     builder: (context, link, _) => SizedBox(
-      width: 48,
+      width: headerButtonWidth,
       height: 28,
       // A full size button that keeps the header as tall as before.
       child: OverflowBox(
@@ -469,7 +473,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   /// The inbox, from a phone's header.
   Widget bellButton() => SizedBox(
-    width: 48,
+    width: headerButtonWidth,
     height: 28,
     child: OverflowBox(
       maxHeight: 48,
@@ -1157,17 +1161,28 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 38),
-            child: SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                runSpacing: 8,
+            // One line on every phone: the clock and battery shrink when
+            // the logo and buttons leave them too little room.
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: 1,
+              child: Row(
                 children: [
-                  const Brand(),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [bellButton(), tvButton(), const TopBarEnd()],
+                  MediaQuery.withNoTextScaling(child: const Brand()),
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        bellButton(),
+                        tvButton(),
+                        const Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: TopBarEnd(),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
