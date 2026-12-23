@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../data/app_log.dart';
 import '../core.dart';
 import '../data/account.dart';
 import '../data/account_center.dart';
@@ -464,7 +465,8 @@ class _PairDialogState extends State<PairDialog> {
       } else if (mounted) {
         setState(() => error = e.message);
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('account_page', caught);
       /* Try again on the next tick. */
     } finally {
       polling = false;

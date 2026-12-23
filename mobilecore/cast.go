@@ -95,6 +95,10 @@ var castLog struct {
 }
 
 func castLogLine(line string) {
+	// One line per video piece asked for would push everything else out.
+	if !strings.Contains(line, " requested ") {
+		logLine("cast", "%s", strings.TrimPrefix(line, "cast: "))
+	}
 	castLog.Lock()
 	defer castLog.Unlock()
 	castLog.lines = append(castLog.lines, time.Now().Format("15:04:05 ")+line)
@@ -153,7 +157,6 @@ type castSession struct {
 
 func (c *Core) castOperation(ctx context.Context, req request) string {
 	castHooksOnce.Do(func() {
-		cast.Log = castLogLine
 		cast.SetApprovalNotice(func(device string) {
 			c.caster.note("Allow this device on " + device + " to start the cast.")
 		})

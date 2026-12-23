@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/app_log.dart';
 import '../data/models.dart';
 import '../data/skip_times.dart';
 import 'components.dart';
@@ -73,7 +74,8 @@ class _SkipTimesPanelState extends State<_SkipTimesPanel> {
     try {
       await widget.skipTimes.vote(span, up: up);
       if (mounted) setState(() => thanked.add(span.id));
-    } catch (_) {
+    } catch (caught) {
+      logCaught('skip_marker', caught);
       if (mounted) setState(() => error = 'AniSkip could not be reached.');
     }
   }

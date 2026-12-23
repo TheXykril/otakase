@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_log.dart';
 import '../core.dart';
 import '../desktop/desktop_core.dart';
 import 'models.dart';
@@ -159,7 +160,8 @@ class DownloadManager extends ChangeNotifier {
         }
         items.add(item);
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('downloads', caught);
       /* A damaged list starts empty; the files stay on disk. */
     }
   }
@@ -275,7 +277,8 @@ class DownloadManager extends ChangeNotifier {
           'label': track['label'] as String? ?? language,
           'language': language,
         });
-      } catch (_) {
+      } catch (caught) {
+        logCaught('downloads', caught);
         /* The video is still worth having without this track. */
       }
     }
@@ -295,7 +298,8 @@ class DownloadManager extends ChangeNotifier {
       d = await core.request({
         'operation': 'download_status',
       }, timeout: const Duration(seconds: 5));
-    } catch (_) {
+    } catch (caught) {
+      logCaught('downloads', caught);
       return;
     }
     final byId = {
@@ -337,7 +341,8 @@ class DownloadManager extends ChangeNotifier {
     if (item.coreId > 0) {
       try {
         await core.request({'operation': 'download_cancel', 'id': item.coreId});
-      } catch (_) {
+      } catch (caught) {
+        logCaught('downloads', caught);
         /* Removing it below still clears it from the list. */
       }
     }
@@ -349,7 +354,9 @@ class DownloadManager extends ChangeNotifier {
     if (item.running && item.coreId > 0) {
       try {
         await core.request({'operation': 'download_cancel', 'id': item.coreId});
-      } catch (_) {}
+      } catch (caught) {
+        logCaught('downloads', caught);
+      }
     }
     items.remove(item);
     _notify();
@@ -362,7 +369,8 @@ class DownloadManager extends ChangeNotifier {
         if (f is File && name.startsWith(prefix)) await f.delete();
       }
       if (await dir.exists() && await dir.list().isEmpty) await dir.delete();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('downloads', caught);
       /* Files the system holds open go when it lets them. */
     }
   }

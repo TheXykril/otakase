@@ -7,9 +7,9 @@ import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'core.dart';
 import 'data/account.dart';
 import 'data/account_center.dart';
+import 'data/app_log.dart';
 import 'data/auth.dart';
 import 'data/discord.dart' show appVersion;
 import 'data/tv_remote.dart' show localDeviceName;
@@ -37,6 +37,8 @@ Future<void> main([List<String> args = const []]) async {
   final reduceMotion =
       binding.platformDispatcher.accessibilityFeatures.disableAnimations;
   final wayland = launcherFadesContent;
+  logUncaughtErrors();
+  binding.addObserver(LifecycleLog());
   MediaKit.ensureInitialized();
   LauncherToggle? toggle;
   LauncherPlayback? playback;
@@ -75,7 +77,8 @@ Future<void> main([List<String> args = const []]) async {
     }
     await watchDesktopQuit();
   }
-  final core = CoreClient();
+  await openAppLog(launcher: playback != null || desktopLauncher.value);
+  final core = LoggedCore();
   final androidTV = !isDesktop && await core.isTV();
   Host.tv = androidTV;
   if (Host.android) limitImageMemory(tv: androidTV);
@@ -113,12 +116,14 @@ Future<void> main([List<String> args = const []]) async {
       ),
     );
     await profiles.accounts!.initialize();
-  } catch (_) {
+  } catch (caught) {
+    logCaught('main', caught);
     /* Accounts are optional: the app works signed out. */
   }
   try {
     await profiles.initialize(playbackProfile: playback?.profileId);
   } catch (e) {
+    logCaught('profiles', e);
     profiles.error = e.toString();
   }
   if (!isDesktop) {
@@ -174,6 +179,24 @@ Future<void> main([List<String> args = const []]) async {
       });
     }
   }
+}
+
+/// Starts writing the app log, headed by the app and system it is from.
+Future<void> openAppLog({required bool launcher}) async {
+  try {
+    final support = await getApplicationSupportDirectory();
+    AppLog.instance.open(
+      Directory('${support.path}${Platform.pathSeparator}logs'),
+      name: launcher ? 'launcher' : 'app',
+    );
+  } catch (e) {
+    // The log stays in memory.
+    logCaught('main', e);
+  }
+  appLog(
+    'app',
+    'started Otakase $appVersion on ${Host.name}, ${Platform.operatingSystemVersion}',
+  );
 }
 
 class ProfileHost extends StatefulWidget {

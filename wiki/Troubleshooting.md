@@ -122,6 +122,14 @@ on the same computer and finish there.
 It is not signed by Apple yet. Right-click Otakase in Applications and choose
 **Open** the first time.
 
+## Something is broken
+
+Open **More**, then **Report a problem**, and say in a few words what went
+wrong. Sending needs no account. The app log goes along unless you switch it
+off: what the app did lately, with the titles you opened and the sources it
+tried. Logins, names and addresses are taken out, and only the Otakase team can
+read it. When a video will not play, the player offers the same report.
+
 ---
 
 Still stuck? Ask in the support forum on

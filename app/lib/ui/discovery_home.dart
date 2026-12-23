@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/app_log.dart';
 import '../core.dart';
 import '../data/models.dart';
 import '../data/trakt.dart' show MediaTitle;
@@ -56,7 +57,8 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
     try {
       final rows = await shelvesOf(widget.services).load(refresh: refresh);
       if (mounted) setState(() => titleRows = rows);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('discovery_home', caught);
       // Anime still shows; the film rows come back on the next refresh.
     }
   }

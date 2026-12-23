@@ -4,6 +4,7 @@ import 'dart:math' show min;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/app_log.dart';
 import '../data/models.dart';
 import '../data/catalog.dart' show CatalogFailure;
 import '../data/movies.dart' show ContentMode, contentModeOf;
@@ -304,7 +305,8 @@ class _SearchPageState extends State<SearchPage> {
           ),
         );
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('catalog_pages', caught);
       if (mounted && g == titleGeneration) setState(() => titlesFailed = true);
     } finally {
       if (mounted && g == titleGeneration) setState(() => titlesBusy = false);

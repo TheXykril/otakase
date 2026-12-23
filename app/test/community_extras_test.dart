@@ -112,25 +112,8 @@ void main() {
     expect(calls.where((r) => r.method == 'DELETE'), isEmpty);
   });
 
-  test('reports are multipart, as the linked member, with details', () async {
-    late http.Request seen;
-    final tokens = MemoryTokens();
-    tokens.values['discord.link'] = jsonEncode({'token': 'app-secret'});
+  test('report details number the sources instead of naming them', () async {
     final store = AppStore(await SharedPreferences.getInstance());
-    final discord = DiscordService(
-      client: MockClient((r) async {
-        seen = r;
-        return json({'url': 'https://discord.com/channels/1/2'});
-      }),
-      storage: tokens,
-      store: store,
-    );
-    await discord.initialize(background: false);
-    final x = CommunityExtras(discord: discord, store: store);
-    addTearDown(() async {
-      x.dispose();
-      await discord.close();
-    });
     store.health('megavid', 'Working');
     store.health('sukebei', 'Unavailable');
     store.health('movie:8filmai', 'No match');
@@ -141,13 +124,6 @@ void main() {
     for (final name in [...sourceNames, 'sukebei', '8filmai', 'vidsrc']) {
       expect(diag.toLowerCase(), isNot(contains(name)));
     }
-    final url = await x.report('It broke', 'Details', diag);
-    expect(url, 'https://discord.com/channels/1/2');
-    expect(seen.url.path, '/v1/report');
-    expect(seen.headers['Authorization'], 'Bearer app-secret');
-    expect(seen.headers['content-type'], startsWith('multipart/form-data'));
-    expect(seen.body, contains('name="title"'));
-    expect(seen.body, contains('It broke'));
   });
 
   test('launcher shortcut: Hyprland block is added once and removed', () {

@@ -1,17 +1,14 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 
+import 'app_log.dart';
 import 'discord.dart';
 import 'models.dart';
 import 'movies.dart';
 import 'store.dart';
 import '../host.dart';
 
-// The CLI's other Community rows, now in the app: the server club and
-// Report a problem. Both talk to the Discord bot (bot/watchclub.go,
-// appreport.go). Settings backups used to live with the bot too
+// The server club, from the Discord bot (bot/watchclub.go), and what a
+// problem report says about the app (problem_report.dart sends it). Settings backups used to live with the bot too
 // (appbackup.go); the Otakase account syncs settings now, so an old backup
 // is moved into the profile once and deleted from the bot.
 
@@ -102,7 +99,8 @@ String get deviceSystem {
   if (kIsWeb) return 'web';
   try {
     return Host.name;
-  } catch (_) {
+  } catch (caught) {
+    logCaught('community_extras', caught);
     return 'unknown';
   }
 }
@@ -269,7 +267,8 @@ class CommunityExtras extends ChangeNotifier {
         'fetched_at': now().toUtc().toIso8601String(),
       });
       notifyListeners();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('community_extras', caught);
       /* The club row just stays hidden. */
     }
   }
@@ -313,39 +312,5 @@ class CommunityExtras extends ChangeNotifier {
     }
     await discord.request('DELETE', '/v1/backup');
     return n;
-  }
-
-  /// Posts a report to the support forum as the linked member; returns the
-  /// post's link.
-  Future<String> report(String title, String description, String diag) async {
-    final (base, token) = await discord.endpoint('/v1/report');
-    if (!discord.linked || token.isEmpty) {
-      throw const BotFailure(401, 'Not linked');
-    }
-    final r = http.MultipartRequest('POST', Uri.parse('$base/v1/report'));
-    r.headers.addAll({
-      'Accept': 'application/json',
-      'User-Agent': 'Otakase/$appVersion',
-      'Authorization': 'Bearer $token',
-    });
-    r.fields['title'] = clipRunes(title.trim(), 100);
-    r.fields['description'] = clipRunes(description.trim(), 4000);
-    r.fields['diag'] = clipRunes(diag, 8000);
-    final response = await http.Response.fromStream(
-      await discord.client.send(r),
-    ).timeout(const Duration(seconds: 60));
-    Json value = {};
-    try {
-      value = (jsonDecode(response.body) as Map).cast<String, dynamic>();
-    } catch (_) {}
-    if (response.statusCode ~/ 100 != 2) {
-      throw BotFailure(
-        response.statusCode,
-        value['error']?.toString() ?? 'Request failed',
-      );
-    }
-    // Queued by the account server while the bot is offline.
-    if (response.statusCode == 202) return '';
-    return value['url'] as String? ?? '';
   }
 }

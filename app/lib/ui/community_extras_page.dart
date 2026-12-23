@@ -3,9 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../core.dart';
+import '../data/app_log.dart';
 import '../data/community_extras.dart';
 import '../data/discord.dart';
+import '../data/problem_report.dart';
 import '../data/models.dart';
 import '../services.dart';
 import 'components.dart';
@@ -38,8 +39,8 @@ Scaffold _page(
   body: ListView(padding: const EdgeInsets.all(24), children: children),
 );
 
-/// Community → Report a problem: posts to the support forum as the linked
-/// member, with the app details attached.
+/// Report a problem: the viewer's words, with the app log sent along unless
+/// they leave it out. The log itself is not shown.
 class ReportPage extends StatefulWidget {
   const ReportPage({
     super.key,
@@ -48,8 +49,12 @@ class ReportPage extends StatefulWidget {
     this.initialTitle = '',
     this.initialBody = '',
     this.playbackDetails = '',
+    this.crash = false,
   });
   final String initialTitle, initialBody, playbackDetails;
+
+  /// Set when the app asked for the report after it closed on an error.
+  final bool crash;
   final AppServices services;
   final bool isTV;
   @override
@@ -58,8 +63,11 @@ class ReportPage extends StatefulWidget {
 
 class _ReportPageState extends State<ReportPage> {
   final title = TextEditingController(), body = TextEditingController();
-  bool sending = false, details = true;
-  String message = '', url = '';
+  bool sending = false, sent = false, details = true;
+  String message = '';
+
+  /// The report last tried, sent again as it is while nothing changed.
+  ProblemReport? tried;
 
   @override
   void initState() {
@@ -94,131 +102,160 @@ class _ReportPageState extends State<ReportPage> {
       message = '';
     });
     try {
-      final link = await widget.services.extras.report(
-        title.text,
-        body.text,
-        details ? diagnostics : '',
+      final report = tried = ProblemReport(
+        id: tried?.title == title.text && tried?.text == body.text
+            ? tried!.id
+            : null,
+        title: title.text,
+        text: body.text,
+        details: details ? diagnostics : '',
+        log: details ? await collectLog(widget.services) : '',
+        device: details ? await deviceModel() : '',
+        crash: widget.crash,
       );
+      final number = await sendReport(widget.services.catalog.client, report);
       if (!mounted) return;
       setState(() {
-        url = link;
-        message =
-            'Posted to the support forum. Replies come to you in Discord.';
+        sent = true;
+        message = number > 0
+            ? 'Sent as report $number. Thank you.'
+            : 'Report sent. Thank you.';
       });
     } catch (e) {
-      if (mounted) setState(() => message = errorMessage(e));
+      logCaught('report', e);
+      if (mounted) {
+        setState(
+          () => message = e is ReportFailure
+              ? e.message
+              : 'The report was not sent. Try again later.',
+        );
+      }
     } finally {
       if (mounted) setState(() => sending = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final linked = widget.services.discord.linked;
-    return _page(context, 'Report a problem', widget.isTV, [
-      const PageHeading('Tell us what broke', '報'),
-      const SizedBox(height: 12),
-      if (!linked) ...[
-        Text(
-          'Link this profile to Discord to send it from here, or post in the support forum yourself.',
-          style: uiStyle(context, color: muted),
+  Widget build(
+    BuildContext context,
+  ) => _page(context, 'Report a problem', widget.isTV, [
+    const PageHeading('Tell us what broke', '報'),
+    const SizedBox(height: 12),
+    RemoteTextInput(
+      isTV: widget.isTV,
+      builder: (focus) => TextField(
+        focusNode: focus,
+        controller: title,
+        maxLength: 100,
+        decoration: const InputDecoration(
+          labelText: 'What went wrong',
+          hintText: 'Episode 3 of Frieren won’t play',
         ),
-        const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: AppButton(
-            label: 'Open the Discord',
-            isTV: widget.isTV,
-            autofocus: true,
-            onPressed: () =>
-                widget.services.auth.launch(Uri.parse(discordInviteUrl)),
-          ),
-        ),
-      ],
-      RemoteTextInput(
+      ),
+    ),
+    RemoteTextInput(
+      isTV: widget.isTV,
+      multiline: true,
+      builder: (focus) => TextField(
+        focusNode: focus,
+        controller: body,
+        maxLength: 4000,
+        minLines: 3,
+        maxLines: 8,
+        decoration: const InputDecoration(labelText: 'More details (optional)'),
+      ),
+    ),
+    SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Send the app log too'),
+      subtitle: const Text(
+        'What the app did lately, with the titles you opened and the '
+        'sources it tried. Logins, names and addresses are taken out. '
+        'Only the Otakase team can read it.',
+      ),
+      value: details,
+      onChanged: sending || sent ? null : (v) => setState(() => details = v),
+    ),
+    const SizedBox(height: 12),
+    Align(
+      alignment: Alignment.centerLeft,
+      child: AppButton(
+        label: sending
+            ? 'Sending…'
+            : sent
+            ? 'Sent'
+            : 'Send report',
+        filled: true,
         isTV: widget.isTV,
-        builder: (focus) => TextField(
-          focusNode: focus,
-          controller: title,
-          maxLength: 100,
-          decoration: const InputDecoration(
-            labelText: 'What went wrong',
-            hintText: 'Episode 3 of Frieren won’t play',
-          ),
-        ),
+        onPressed: sending || sent ? null : send,
       ),
-      RemoteTextInput(
-        isTV: widget.isTV,
-        multiline: true,
-        builder: (focus) => TextField(
-          focusNode: focus,
-          controller: body,
-          maxLength: 4000,
-          minLines: 3,
-          maxLines: 8,
-          decoration: const InputDecoration(
-            labelText: 'More details (optional)',
-          ),
-        ),
+    ),
+    if (message.isNotEmpty)
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Text(message, style: uiStyle(context, color: accentText)),
       ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Attach app details'),
-        subtitle: const Text(
-          'Version, system, source order and how the sources did this run.',
-        ),
-        value: details,
-        onChanged: (v) => setState(() => details = v),
-      ),
-      if (details)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Text(diagnostics, style: mono.copyWith(fontSize: 13)),
-        ),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: AppButton(
-          label: sending ? 'Sending…' : 'Send report',
-          filled: true,
-          isTV: widget.isTV,
-          onPressed: !linked || sending || url.isNotEmpty ? null : send,
-        ),
-      ),
-      const SizedBox(height: 12),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: AppButton(
+    const SizedBox(height: 24),
+    Text(
+      'Want an answer? Copy the report and ask in the support forum on '
+      'Discord.',
+      style: uiStyle(context, color: muted),
+    ),
+    const SizedBox(height: 12),
+    Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      children: [
+        AppButton(
           label: 'Copy report',
           isTV: widget.isTV,
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: reportText));
             if (mounted) {
               setState(
-                () => message = 'Report copied. You can paste it into support.',
+                () => message = 'Report copied without the log. You can paste it into support.',
               );
             }
           },
         ),
+        AppButton(
+          label: 'Open the Discord',
+          isTV: widget.isTV,
+          onPressed: () =>
+              widget.services.auth.launch(Uri.parse(discordInviteUrl)),
+        ),
+      ],
+    ),
+  ]);
+}
+
+/// Asks once, at the next start, about a crash the viewer saw.
+Future<void> offerCrashReport(
+  BuildContext context,
+  AppServices services,
+  bool isTV,
+) async {
+  final crash = await newCrash(services.core, services.store.preferences);
+  if (crash == null || !context.mounted) return;
+  const send = 'Report it';
+  final chosen = await chooseValue(
+    context,
+    'Otakase closed on an error',
+    const [send, 'Not now'],
+    note: 'A report helps get it fixed. You can add what you were doing.',
+  );
+  if (chosen != send || !context.mounted) return;
+  await Navigator.push(
+    context,
+    OtakaseRoute<void>(
+      builder: (_) => ReportPage(
+        services: services,
+        isTV: isTV,
+        initialTitle: 'The app closed: ${crash.reason}',
+        crash: true,
       ),
-      if (message.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(top: 16),
-          child: Text(message, style: uiStyle(context, color: accentText)),
-        ),
-      if (url.startsWith('https://discord.com/'))
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: AppButton(
-              label: 'Open the post',
-              isTV: widget.isTV,
-              onPressed: () => widget.services.auth.launch(Uri.parse(url)),
-            ),
-          ),
-        ),
-    ]);
-  }
+    ),
+  );
 }
 
 /// The server club row: plays the club's show.

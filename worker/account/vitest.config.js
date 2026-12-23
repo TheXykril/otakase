@@ -20,6 +20,8 @@ export default defineConfig(async () => {
             BOT_URL: 'https://bot.test',
             BOT_SECRET: 'bot-secret',
             BACKUP_TOKEN: 'backup-token',
+            REPORT_TOKEN: 'report-token',
+            REPORT_REPO: 'owner/private-repo',
             ADMIN_DISCORD_ID: '111111111111111111',
             VAULT_SECRET: 'vault-secret-vault-secret-vault-secret',
           },

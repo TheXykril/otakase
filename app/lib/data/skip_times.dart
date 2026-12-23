@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'app_log.dart';
 import '../core.dart';
 import 'models.dart';
 import 'store.dart';
@@ -50,7 +51,8 @@ class SkipTimes {
             id: s['id'] as String? ?? '',
           ),
       ].where((s) => s.end > s.start && s.start >= 0).toList();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('skip_times', caught);
       return [];
     }
   }
@@ -106,7 +108,8 @@ class SkipTimes {
             source: s['source'] as String? ?? '',
           ),
       ].where((s) => s.end > s.start && s.start >= 0).toList();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('skip_times', caught);
       return [];
     }
   }

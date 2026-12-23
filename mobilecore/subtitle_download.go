@@ -96,6 +96,9 @@ func (c *Core) downloadSubtitle(ctx context.Context, req *subtitleDownloadReques
 	if err == nil {
 		return encode(response{Version: 1, Data: map[string][]byte{"body": body}})
 	}
+	if !errors.Is(err, context.Canceled) {
+		logLine("subtitles", "%s failed: %v", req.URL, err)
+	}
 	var status subtitleHTTPError
 	var dns *net.DNSError
 	var certificate *tls.CertificateVerificationError

@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import 'app_log.dart';
 import 'discord.dart';
 import 'models.dart';
 import 'store.dart';
@@ -386,7 +387,8 @@ class WatchParties extends ChangeNotifier {
         'Authorization': 'Bearer $token',
         'User-Agent': 'Otakase/$appVersion',
       });
-    } catch (_) {
+    } catch (caught) {
+      logCaught('watch_party', caught);
       throw await _whyRefused(partyId);
     }
     final first = Completer<Json>();
@@ -400,7 +402,8 @@ class WatchParties extends ChangeNotifier {
           } else {
             first.completeError(const PartyGone('The bot answered oddly.'));
           }
-        } catch (_) {
+        } catch (caught) {
+          logCaught('watch_party', caught);
           first.completeError(const PartyGone('The bot answered oddly.'));
         }
       },
@@ -454,7 +457,9 @@ class WatchParties extends ChangeNotifier {
         403 => const PartyGone('This watch party is full.'),
         _ => PartyGone('The bot answered ${e.status}.'),
       };
-    } catch (_) {}
+    } catch (caught) {
+      logCaught('watch_party', caught);
+    }
     return const PartyGone('Couldn’t reach the Discord bot.');
   }
 
@@ -483,7 +488,8 @@ class WatchParties extends ChangeNotifier {
   void _send(Json v) {
     try {
       _socket?.send(jsonEncode(v));
-    } catch (_) {
+    } catch (caught) {
+      logCaught('watch_party', caught);
       /* Dropped while disconnected, as in the CLI. */
     }
   }
@@ -492,7 +498,8 @@ class WatchParties extends ChangeNotifier {
     Json m;
     try {
       m = (jsonDecode(raw as String) as Map).cast<String, dynamic>();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('watch_party', caught);
       return;
     }
     switch (m['type']) {
@@ -588,7 +595,8 @@ class WatchParties extends ChangeNotifier {
         } else {
           _lost(socket);
         }
-      } catch (_) {
+      } catch (caught) {
+        logCaught('watch_party', caught);
         if (epoch == _epoch) _lost(socket);
       }
     });

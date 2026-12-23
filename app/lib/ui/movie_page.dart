@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/app_log.dart';
 import '../data/heritage.dart';
 import '../data/models.dart';
 import '../services.dart';
@@ -79,7 +80,8 @@ class _OtakaseMovieState extends State<OtakaseMovie> {
                 .toList(),
           );
         }
-      } catch (_) {
+      } catch (caught) {
+        logCaught('movie_page', caught);
         /* The film continues when favourites are unavailable. */
       }
     }

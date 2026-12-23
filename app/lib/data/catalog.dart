@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 
 import 'package:http/http.dart' as http;
 
+import 'app_log.dart';
 import 'memory.dart';
 import 'models.dart';
 import 'oauth_config.dart';
@@ -359,7 +360,8 @@ class Catalog {
             headers: {'X-MAL-CLIENT-ID': malId, 'Accept': 'application/json'},
           )
           .timeout(const Duration(seconds: 20));
-    } catch (_) {
+    } catch (caught) {
+      logCaught('catalog', caught);
       throw const CatalogFailure(
         'Unable to reach MyAnimeList. Retry when connected.',
       );
@@ -395,7 +397,8 @@ class Catalog {
           .timeout(const Duration(seconds: 5));
       return r.statusCode == 200 &&
           (jsonDecode(r.body)['data'] as Map?)?['filler'] == true;
-    } catch (_) {
+    } catch (caught) {
+      logCaught('catalog', caught);
       return false;
     }
   }

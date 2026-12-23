@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../data/app_log.dart';
 import '../cast/cast.dart';
 import '../data/models.dart';
 import '../data/tv_remote.dart';
@@ -145,7 +146,8 @@ class _PlayOnSheetState extends State<_PlayOnSheet> {
     try {
       final found = await widget.caster.devices();
       if (mounted) setState(() => casts = found);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('play_on', caught);
       /* Otakase TVs and this screen still work. */
     } finally {
       if (mounted) setState(() => searching = false);

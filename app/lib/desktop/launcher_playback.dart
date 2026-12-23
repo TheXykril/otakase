@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../data/app_log.dart';
 import '../data/models.dart';
 import '../data/trakt.dart';
 import '../services.dart';
@@ -69,7 +70,8 @@ class LauncherPlayback {
         mode: ProcessStartMode.detached,
       );
       return file;
-    } catch (_) {
+    } catch (caught) {
+      logCaught('launcher_playback', caught);
       await dir.delete(recursive: true);
       rethrow;
     }

@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'app_log.dart';
 import '../core.dart';
 import '../host.dart';
 import 'auth.dart';
@@ -207,7 +208,8 @@ TVDevice? parseTVAdvertisement(
       port: number(j['port']),
       version: number(j['v']) < 1 ? 1 : number(j['v']),
     );
-  } catch (_) {
+  } catch (caught) {
+    logCaught('tv_remote', caught);
     return null;
   }
 }
@@ -255,7 +257,8 @@ Future<TVDevice?> helloTV(
       host,
       allowLoopback: transport.allowLoopback,
     );
-  } catch (_) {
+  } catch (caught) {
+    logCaught('tv_remote', caught);
     return null;
   }
 }
@@ -280,7 +283,8 @@ Future<List<TVDevice>> discoverTVs({
           packet.address.address,
         );
         if (tv != null) found[tv.id] = tv;
-      } catch (_) {
+      } catch (caught) {
+        logCaught('tv_remote', caught);
         /* Ignore unrelated packets. */
       }
     }
@@ -291,7 +295,8 @@ Future<List<TVDevice>> discoverTVs({
     for (final target in ['255.255.255.255', ...directedBroadcasts(own)]) {
       try {
         socket.send(ask, InternetAddress(target), port);
-      } catch (_) {
+      } catch (caught) {
+        logCaught('tv_remote', caught);
         /* Some links refuse broadcasts; the others still go out. */
       }
     }
@@ -519,20 +524,23 @@ class TVRemote extends ChangeNotifier {
     try {
       _paired = (jsonDecode(await storage.read('lan.remote') ?? '{}') as Map)
           .cast<String, dynamic>();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('tv_remote', caught);
       _paired = {};
     }
     try {
       _phones = (jsonDecode(await storage.read('lan.tv') ?? '{}') as Map)
           .cast<String, dynamic>();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('tv_remote', caught);
       _phones = {};
     }
     id = _phones['id'] as String? ?? randomSecret();
     try {
       final found = remoteName(await lookupName?.call() ?? '');
       if (found.isNotEmpty) name = found;
-    } catch (_) {
+    } catch (caught) {
+      logCaught('tv_remote', caught);
       /* The default name still works. */
     }
   }
@@ -608,7 +616,8 @@ class TVRemote extends ChangeNotifier {
                   packet.port,
                 );
               }
-            } catch (_) {
+            } catch (caught) {
+              logCaught('tv_remote', caught);
               /* Ignore unrelated packets. */
             }
           }
@@ -616,10 +625,12 @@ class TVRemote extends ChangeNotifier {
         try {
           await const MethodChannel('otakase/device')
               .invokeMethod<void>('localDiscovery', true);
-        } catch (_) {
+        } catch (caught) {
+          logCaught('tv_remote', caught);
           /* Ethernet needs no Wi-Fi lock. */
         }
-      } catch (_) {
+      } catch (caught) {
+        logCaught('tv_remote', caught);
         error = 'Use the TV QR code if the phone does not find this TV.';
       }
     } catch (e) {
@@ -753,10 +764,12 @@ class TVRemote extends ChangeNotifier {
         return;
       }
       await _reply(r, 200, {'id': id, 'name': name, ..._state()});
-    } catch (_) {
+    } catch (caught) {
+      logCaught('tv_remote', caught);
       try {
         await _reply(r, 400, {'error': 'TV control failed. Try again.'});
-      } catch (_) {
+      } catch (caught) {
+        logCaught('tv_remote', caught);
         /* The phone disconnected. */
       }
     }
@@ -950,7 +963,8 @@ class TVRemote extends ChangeNotifier {
           if (closed) return;
           try {
             await command?.call(action, args);
-          } catch (_) {
+          } catch (caught) {
+            logCaught('tv_remote', caught);
             if (!closed) _events.add('TV control failed. Try again.');
           }
         })
@@ -1147,7 +1161,8 @@ class TVRemote extends ChangeNotifier {
     final WebSocket socket;
     try {
       socket = await WebSocketTransformer.upgrade(r);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('tv_remote', caught);
       return;
     }
     if (closed) {
@@ -1198,7 +1213,8 @@ class TVRemote extends ChangeNotifier {
               if (code >= 300) 'error': reply['error'],
             }),
           );
-        } catch (_) {
+        } catch (caught) {
+          logCaught('tv_remote', caught);
           /* Ignore what is not a control. */
         }
       },
@@ -1408,7 +1424,8 @@ class TVRemote extends ChangeNotifier {
     try {
       await const MethodChannel('otakase/device')
           .invokeMethod<void>('localDiscovery', false);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('tv_remote', caught);
       /* No native lock is required in tests. */
     }
     if (_writes != null) await _writes;
@@ -1533,10 +1550,12 @@ class RemoteLink extends ChangeNotifier {
       return (await away.open(tv, phoneName), null);
     } on StateError catch (e) {
       return (null, e.message);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('tv_remote', caught);
       try {
         return (null, await away.why(tv));
-      } catch (_) {
+      } catch (caught) {
+        logCaught('tv_remote', caught);
         return (null, null);
       }
     }
@@ -1607,7 +1626,8 @@ class RemoteLink extends ChangeNotifier {
         return;
       }
       _attach(SocketChannel(socket), LinkState.live);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('tv_remote', caught);
       /* Still away. */
     }
   }
@@ -1658,7 +1678,8 @@ class RemoteLink extends ChangeNotifier {
           done?.complete();
         }
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('tv_remote', caught);
       /* Ignore what is not from Otakase. */
     }
   }
@@ -1694,7 +1715,8 @@ class RemoteLink extends ChangeNotifier {
           unawaited(_connect());
         }
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('tv_remote', caught);
       /* Try again on the next miss. */
     } finally {
       _finding = false;

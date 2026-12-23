@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../data/app_log.dart';
 import '../cast/cast.dart';
 import '../core.dart';
 import '../data/external_subtitles.dart';
@@ -106,7 +107,8 @@ class PlayerCast {
     if (!remote) {
       try {
         await client.control('stop');
-      } catch (_) {
+      } catch (caught) {
+        logCaught('cast', caught);
         /* The device may already be gone. */
       }
     }

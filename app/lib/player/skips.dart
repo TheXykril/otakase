@@ -1,3 +1,4 @@
+import '../data/app_log.dart';
 import '../core.dart';
 import '../data/models.dart';
 import '../data/play_request.dart';
@@ -149,7 +150,8 @@ class PlayerSkips {
       return null;
     } on CoreFailure catch (e) {
       return e.message;
-    } catch (_) {
+    } catch (caught) {
+      logCaught('skips', caught);
       return 'AniSkip could not be reached. Try again later.';
     }
   }
@@ -165,7 +167,8 @@ class PlayerSkips {
     try {
       await services.skipTimes.vote(span, up: up);
       return 'Thanks, your vote is in';
-    } catch (_) {
+    } catch (caught) {
+      logCaught('skips', caught);
       return 'AniSkip could not be reached';
     }
   }

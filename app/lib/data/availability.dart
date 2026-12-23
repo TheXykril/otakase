@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../core.dart';
+import 'app_log.dart';
 import 'models.dart';
 import 'movies.dart';
 import 'store.dart';
@@ -274,7 +275,8 @@ class Availability extends ChangeNotifier {
       if (ok != null && !check.scope.cancelled && !_disposed) {
         remember(check.key, ok);
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('availability', caught);
       // Unknown stays unknown.
     } finally {
       _running.remove(check);
@@ -317,12 +319,14 @@ class Availability extends ChangeNotifier {
             await resolver.catalog(catalogSource, sort: sort, page: page),
           );
           read++;
-        } catch (_) {
+        } catch (caught) {
+          logCaught('availability', caught);
           // Another page, or tomorrow.
         }
       }
       if (read > 0) await store.setCache(_catalogKey, _seconds);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('availability', caught);
       // The source order could not be read; try again later.
     } finally {
       _catalogRunning = false;
@@ -337,7 +341,8 @@ class Availability extends ChangeNotifier {
     try {
       if (!(await resolver.providerOrder()).contains(catalogSource)) return;
       _learnNames(await resolver.catalog(catalogSource, query: q));
-    } catch (_) {
+    } catch (caught) {
+      logCaught('availability', caught);
       // The search itself is unaffected.
     }
   }

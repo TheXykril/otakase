@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/app_log.dart';
 import '../cast/car_screen.dart';
 import '../core.dart';
 import '../data/models.dart';
@@ -13,6 +14,7 @@ import '../data/trakt.dart';
 import '../player.dart';
 import '../services.dart';
 import 'catalog_pages.dart';
+import 'community_extras_page.dart';
 import 'components.dart';
 import 'device_status.dart';
 import 'home_page.dart';
@@ -145,6 +147,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       await widget.services.discord.initialize();
       unawaited(widget.services.extras.refreshClub());
       if (mounted) await askContent();
+      if (mounted && askContentOnFirstRun && !desktopLauncher.value) {
+        await offerCrashReport(context, widget.services, widget.isTV);
+      }
       if (mounted && isDesktop && !desktopLauncher.value) {
         await offerSystemInstall(context, widget.services.store.preferences);
       }
@@ -215,7 +220,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         anime,
         adult: widget.services.store.adultAllowed,
       );
-    } catch (_) {
+    } catch (caught) {
+      logCaught('app_shell', caught);
       // The player looks the show up by its AniList id anyway.
     }
     if (!mounted) return;
@@ -432,7 +438,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     var title = MediaTitle.fromJson(sent);
     try {
       title = await services.trakt.details(title);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('app_shell', caught);
       /* What the phone sent is enough to play from. */
     }
     var episodes = <TitleEpisode>[];
@@ -440,7 +447,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (title.isShow) {
       try {
         episodes = await services.trakt.episodes(title);
-      } catch (_) {
+      } catch (caught) {
+        logCaught('app_shell', caught);
         /* Plays this one episode without a next one. */
       }
       episode = episodes.firstWhere(

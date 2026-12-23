@@ -25,6 +25,13 @@
 - **Smarter skipping.** Skip quickly the same way and the steps grow: the
   first three skips are 10 seconds, then 30, then a minute. Holding the
   arrow does the same at a steady pace.
+- **Reports that get problems fixed.** Report a problem now sends your words
+  and the app's own log straight to the team. No account or Discord needed.
+  Logins, names and addresses are taken out first, and only the team can
+  read it. After a crash the app offers to report it once.
+- **The app keeps a log.** What it played, which sources it tried and why
+  something failed is kept on your device, small and without private data,
+  and leaves it only in a report you send.
 
 - **A TV player made for the TV.** The title, timebar, play buttons and
   tools now sit together along the bottom, so the middle of the picture

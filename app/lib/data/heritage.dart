@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'app_log.dart';
 import 'auth.dart';
 import 'models.dart';
 import 'store.dart';
@@ -81,7 +82,8 @@ class StatsRepository {
           {},
         );
         return number(r['Viewer']?['statistics']?['anime']?['episodesWatched']);
-      } catch (_) {
+      } catch (caught) {
+        logCaught('heritage', caught);
         if (!auth.signedIn('MAL')) rethrow;
       }
     }
@@ -95,7 +97,8 @@ class StatsRepository {
     if (!auth.hasAccounts) return null;
     try {
       return await _snapshot().timeout(const Duration(seconds: 8));
-    } catch (_) {
+    } catch (caught) {
+      logCaught('heritage', caught);
       return null;
     }
   }
@@ -110,7 +113,8 @@ class StatsRepository {
         return WatchStats.anilist(
           (r['Viewer']['statistics']['anime'] as Map).cast<String, dynamic>(),
         );
-      } catch (_) {
+      } catch (caught) {
+        logCaught('heritage', caught);
         if (!auth.signedIn('MAL')) rethrow;
       }
     }
@@ -143,7 +147,8 @@ class Heritage {
         await store.set('Milestone', decision.record);
       }
       return decision.play;
-    } catch (_) {
+    } catch (caught) {
+      logCaught('heritage', caught);
       return 0;
     }
   }

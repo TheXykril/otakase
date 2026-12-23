@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_log.dart';
 import 'account.dart';
 import 'models.dart';
 import 'profiles.dart';
@@ -150,7 +151,8 @@ class AccountSync extends ChangeNotifier {
       return (jsonDecode(
         preferences.getString('profile.$profile.settings.v1') ?? '{}',
       ) as Map).cast<String, dynamic>();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('account_sync', caught);
       return {};
     }
   }
@@ -165,7 +167,8 @@ class AccountSync extends ChangeNotifier {
         ) as List)
           WatchEntry.fromJson((e as Map).cast<String, dynamic>()),
       ];
-    } catch (_) {
+    } catch (caught) {
+      logCaught('account_sync', caught);
       return [];
     }
   }
@@ -208,7 +211,8 @@ class AccountSync extends ChangeNotifier {
       return (jsonDecode(
         preferences.getString('$_p.sent.$profile.$kind') ?? '{}',
       ) as Map).cast<String, dynamic>();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('account_sync', caught);
       return {};
     }
   }
@@ -218,7 +222,8 @@ class AccountSync extends ChangeNotifier {
       return (jsonDecode(
         preferences.getString('$_p.times.$profile.$kind') ?? '{}',
       ) as Map).cast<String, dynamic>();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('account_sync', caught);
       return {};
     }
   }

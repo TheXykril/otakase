@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../data/app_log.dart';
 import '../data/models.dart';
 import '../data/movies.dart';
 import '../data/trakt.dart';
@@ -450,7 +451,8 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
   Future<void> loadTitles() async {
     try {
       await services.movies.sync();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('launcher', caught);
       /* The saved lists still show. */
     }
     if (!mounted || menus.isEmpty) return;
@@ -695,7 +697,8 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
   Future<List<TitleEpisode>> episodesOf(MediaTitle t) async {
     try {
       return await services.trakt.episodes(t);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('launcher', caught);
       if (mounted) setState(() => message = 'Episodes could not be loaded.');
       return [];
     }

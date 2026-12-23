@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../data/app_log.dart';
 import 'remote_now_playing.dart';
 import 'play_on.dart';
 
@@ -276,7 +277,8 @@ class _ShowPageState extends State<ShowPage> {
         adult: widget.services.store.flag('AdultContent'),
       );
       if (mounted) setState(() => anime = a);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('show_page', caught);
       if (mounted) {
         setState(
           () =>

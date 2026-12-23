@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_log.dart';
 import 'models.dart';
 
 const sourceNames = [
@@ -108,7 +109,8 @@ class AppStore extends ChangeNotifier {
           preferences.getString('${namespace}settings.v1') ?? '{}',
         ) as Map).cast<String, dynamic>(),
       );
-    } catch (_) {
+    } catch (caught) {
+      logCaught('store', caught);
       /* A damaged preference falls back to defaults. */
     }
     _values.remove('AdultContent');
@@ -137,7 +139,8 @@ class AppStore extends ChangeNotifier {
         final entry = WatchEntry.fromJson((e as Map).cast<String, dynamic>());
         _history[entry.anime.key] = entry;
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('store', caught);
       /* Keep settings usable when old history is invalid. */
     }
   }
@@ -161,7 +164,8 @@ class AppStore extends ChangeNotifier {
     if (raw == null) return null;
     try {
       return jsonDecode(raw);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('store', caught);
       return null;
     }
   }
@@ -287,7 +291,8 @@ class AppStore extends ChangeNotifier {
       if (v is! Map || v['status'] != status || v['anime'] is! Map) continue;
       try {
         shows.add(Anime.fromJson((v['anime'] as Map).cast<String, dynamic>()));
-      } catch (_) {
+      } catch (caught) {
+        logCaught('store', caught);
         /* A damaged entry is skipped. */
       }
     }

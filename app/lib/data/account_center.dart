@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_log.dart';
 import '../services.dart';
 import 'account.dart';
 import 'account_live.dart';
@@ -190,7 +191,8 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
       if (hasProfiles) {
         upload = unbound && (await askUpload?.call(session) ?? false);
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('account_center', caught);
       upload = false;
     }
     await run.sync.start(upload: upload);
@@ -290,7 +292,8 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
       if (n > 0) {
         notify?.call('Your old settings backup moved to your Otakase account');
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('account_center', caught);
       /* Tried again the next time the profile opens. */
     } finally {
       _moving = false;

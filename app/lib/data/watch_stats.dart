@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'app_log.dart';
 import 'store.dart';
 
 /// What one show or film has been through on this profile: how much was
@@ -132,7 +133,8 @@ class WatchStats {
               (e.value as Map).cast<String, dynamic>(),
             ),
       };
-    } catch (_) {
+    } catch (caught) {
+      logCaught('watch_stats', caught);
       return <String, ShowStats>{};
     }
   }();

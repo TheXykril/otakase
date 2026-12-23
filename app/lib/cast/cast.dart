@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../data/app_log.dart';
 import '../core.dart';
 import '../data/models.dart';
 import '../desktop/desktop_core.dart';
@@ -92,7 +93,8 @@ Future<Json?> _multicast(bool on) async {
     if (found is Map && found['name'] is String && found['index'] is int) {
       return {'name': found['name'], 'index': found['index']};
     }
-  } catch (_) {
+  } catch (caught) {
+    logCaught('cast', caught);
     /* Ethernet and hosts without the lock need none. */
   }
   return null;
@@ -188,7 +190,8 @@ class CastClient {
         'operation': 'cast_allow',
       }, timeout: const Duration(minutes: 3));
       return true;
-    } catch (_) {
+    } catch (caught) {
+      logCaught('cast', caught);
       return false;
     }
   }
@@ -200,7 +203,8 @@ class CastClient {
         'operation': 'cast_firewall',
       }, timeout: const Duration(seconds: 12));
       return data['can_allow'] == true;
-    } catch (_) {
+    } catch (caught) {
+      logCaught('cast', caught);
       return false;
     }
   }
@@ -263,7 +267,8 @@ class _CastPickerState extends State<_CastPicker> {
     try {
       final devices = await widget.client.devices();
       if (mounted) setState(() => found = devices);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('cast', caught);
       if (mounted) setState(() => error = 'Searching the network failed.');
     } finally {
       if (mounted) setState(() => searching = false);

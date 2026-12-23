@@ -9,6 +9,7 @@ import { authorize, requireRole, token, pairStart, pairApprove, pairPoll, remove
 import { pull } from './sync.js';
 import { getVault, putKeys, putCheck, restoreKey, putServerKey, putBlob, deleteBlob } from './vault.js';
 import { relay, relayRoute, news, botRoutes, backup } from './bot.js';
+import { takeReport } from './report.js';
 import { sign } from './jwt.js';
 import { HttpError, json, errorResponse, readJSON, clip } from './util.js';
 import { page } from './pages.js';
@@ -110,6 +111,7 @@ async function route(request, env, ctx, url, path, base) {
   if (path === '/pair/start' && method === 'POST') return pairStart(request, env, base);
   if (path === '/pair/approve' && method === 'POST') return pairApprove(request, env);
   if (path === '/pair/poll' && method === 'POST') return pairPoll(request, env);
+  if (path === '/report' && method === 'POST') return takeReport(request, env);
   if (path === '/backup' && method === 'GET') return backup(request, env);
   if (path.startsWith('/bot/')) return botRoutes(request, env, path);
   if (path === '/v1/news' && method === 'GET') return news(request, env, ctx);

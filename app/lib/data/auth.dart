@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+import 'app_log.dart';
 import '../desktop/desktop_core.dart';
 import '../desktop/open_link.dart';
 import 'login_page.dart';
@@ -69,7 +70,8 @@ class LinuxTokenStore implements TokenStore {
       await channel.invokeMethod<void>('clearLegacy');
     } on MissingPluginException {
       /* Tests have no Linux host. */
-    } catch (_) {
+    } catch (caught) {
+      logCaught('auth', caught);
       // A damaged or locked old item stays where it is; new sign-ins still
       // save normally.
     }
@@ -179,7 +181,8 @@ class AuthService extends ChangeNotifier {
         accounts[service] = Account.fromJson(
           (jsonDecode(raw) as Map).cast<String, dynamic>(),
         );
-      } catch (_) {
+      } catch (caught) {
+        logCaught('auth', caught);
         /* Keep the login this device had. */
       }
     }
@@ -196,7 +199,8 @@ class AuthService extends ChangeNotifier {
           accounts[service] = Account.fromJson(
             (jsonDecode(raw) as Map).cast<String, dynamic>(),
           );
-        } catch (_) {
+        } catch (caught) {
+          logCaught('auth', caught);
           await _storeAccount(service, null);
         }
       }
@@ -208,7 +212,8 @@ class AuthService extends ChangeNotifier {
         if (number(p['expires']) > DateTime.now().millisecondsSinceEpoch) {
           _pending = p;
         }
-      } catch (_) {
+      } catch (caught) {
+        logCaught('auth', caught);
         /* Ignore expired or damaged login requests. */
       }
     }
@@ -404,7 +409,8 @@ class AuthService extends ChangeNotifier {
           ),
         );
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('auth', caught);
       request.response.statusCode = HttpStatus.badRequest;
       request.response.write(
         loginResultPage(
@@ -674,7 +680,8 @@ class AuthService extends ChangeNotifier {
       if (accounts['AniList'] != old) return;
       accounts['AniList'] = updated;
       notifyListeners();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('auth', caught);
       // Keep this account's cached preference when its viewer lookup fails.
     }
   }

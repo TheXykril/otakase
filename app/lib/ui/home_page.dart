@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/app_log.dart';
 import '../cast/car_screen.dart';
 import '../core.dart';
 import '../data/models.dart';
@@ -367,7 +368,8 @@ class _HomePageState extends State<HomePage> {
     try {
       await widget.services.trakt.load();
       await widget.services.movies.sync(force: force);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('home_page', caught);
       // Home keeps what is saved on this device.
     }
   }
@@ -446,7 +448,8 @@ class _HomePageState extends State<HomePage> {
       // Home never shows 18+ titles, whatever the account allows.
       final data = await widget.services.catalog.home(adult: false);
       if (mounted) setState(() => featured = data);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('home_page', caught);
       // The hero falls back to what you are watching.
     }
   }
@@ -1101,7 +1104,8 @@ class _AccountBlockState extends State<AccountBlock> {
               notLoaded = [widget.service];
             });
             widget.onLoaded?.call(rows);
-          } catch (_) {
+          } catch (caught) {
+            logCaught('home_page', caught);
             setState(() => error = errorMessage(e));
           }
         } else {

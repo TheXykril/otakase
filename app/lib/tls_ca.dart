@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 
+import 'data/app_log.dart';
+
 // The full mpv libraries check HTTPS certificates, but their TLS library cannot
 // read Android's certificate store, so every https stream failed. Collect the
 // system and user-added CAs into one PEM file that mpv can load.
@@ -79,11 +81,13 @@ Future<Map<String, String>> _build(
           certs.addAll(
             _pem.allMatches(await f.readAsString()).map((m) => m[0]!),
           );
-        } catch (_) {
+        } catch (caught) {
+          logCaught('tls_ca', caught);
           /* An unreadable entry is skipped. */
         }
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('tls_ca', caught);
       /* A missing or private folder is skipped. */
     }
   }
@@ -99,11 +103,13 @@ Future<Map<String, String>> _build(
           SecurityContext.defaultContext.setTrustedCertificatesBytes(
             utf8.encode(roots.join('\n')),
           );
-        } catch (_) {
+        } catch (caught) {
+          logCaught('tls_ca', caught);
           /* Dart keeps the device's roots. */
         }
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('tls_ca', caught);
       /* Without the core's roots the device's stay. */
     }
   }
@@ -112,7 +118,8 @@ Future<Map<String, String>> _build(
     final file = File('${cache.path}/otakase-cacert.pem');
     await file.writeAsString('${certs.join('\n')}\n', flush: true);
     return {'tls-ca-file': file.path};
-  } catch (_) {
+  } catch (caught) {
+    logCaught('tls_ca', caught);
     return const {};
   }
 }

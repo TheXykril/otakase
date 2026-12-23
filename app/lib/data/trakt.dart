@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'app_log.dart';
 import 'auth.dart';
 import 'login_page.dart';
 import 'models.dart';
@@ -322,7 +323,8 @@ class Trakt extends ChangeNotifier {
         _token = (jsonDecode(raw) as Map).cast<String, dynamic>();
         username = _token?['username'] as String? ?? '';
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('trakt', caught);
       _token = null;
     }
     _notify();
@@ -479,7 +481,8 @@ class Trakt extends ChangeNotifier {
             }),
           )
           .timeout(const Duration(seconds: 20));
-    } catch (_) {
+    } catch (caught) {
+      logCaught('trakt', caught);
       throw const TraktFailure('Trakt could not be reached. Try again.');
     }
     if (response.statusCode == 400 || response.statusCode == 401) {
@@ -627,7 +630,8 @@ class Trakt extends ChangeNotifier {
           message: 'You can close this tab and go back to Otakase.',
         ),
       );
-    } catch (_) {
+    } catch (caught) {
+      logCaught('trakt', caught);
       request.response.statusCode = HttpStatus.badRequest;
       request.response.write(
         loginResultPage(
@@ -652,7 +656,8 @@ class Trakt extends ChangeNotifier {
     try {
       final settings = await _get('/users/settings', auth: true) as Map;
       username = ((settings['user'] as Map?)?['username'] as String?) ?? '';
-    } catch (_) {
+    } catch (caught) {
+      logCaught('trakt', caught);
       username = '';
     }
     await _save(token);
@@ -695,7 +700,8 @@ class Trakt extends ChangeNotifier {
               }),
             )
             .timeout(const Duration(seconds: 20));
-      } catch (_) {
+      } catch (caught) {
+        logCaught('trakt', caught);
         continue;
       }
       switch (response.statusCode) {
@@ -823,7 +829,8 @@ class Trakt extends ChangeNotifier {
         final t = (row['title'] as String? ?? '').trim();
         if (t.isNotEmpty) return t;
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('trakt', caught);
       /* A missing translation only means fewer titles to search by. */
     }
     return '';

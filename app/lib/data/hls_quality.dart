@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'app_log.dart';
+
 /// One picture size an HLS master playlist offers.
 typedef HlsVariant = ({int height, int bandwidth});
 
@@ -58,7 +60,8 @@ Future<List<HlsVariant>> fetchHlsVariants(
       data.addAll(chunk);
     }
     return hlsVariants(utf8.decode(data, allowMalformed: true));
-  } catch (_) {
+  } catch (caught) {
+    logCaught('hls_quality', caught);
     return [];
   }
 }

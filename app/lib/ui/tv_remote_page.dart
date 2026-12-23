@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../data/app_log.dart';
 import '../core.dart';
 import '../cast/cast.dart';
 import '../data/tv_remote.dart';
@@ -113,7 +114,8 @@ class _TVRemotePageState extends State<TVRemotePage> {
       try {
         await const MethodChannel('otakase/device')
             .invokeMethod<void>('localDiscovery', true);
-      } catch (_) {
+      } catch (caught) {
+        logCaught('tv_remote_page', caught);
         /* Ethernet needs no Wi-Fi lock. */
       }
       final lookups = await Future.wait([widget.findTVs(), accountTVs()]);
@@ -134,7 +136,8 @@ class _TVRemotePageState extends State<TVRemotePage> {
       try {
         await const MethodChannel('otakase/device')
             .invokeMethod<void>('localDiscovery', false);
-      } catch (_) {
+      } catch (caught) {
+        logCaught('tv_remote_page', caught);
         /* The lock is optional. */
       }
       if (mounted) setState(() => busy = false);
@@ -161,7 +164,8 @@ class _TVRemotePageState extends State<TVRemotePage> {
     if (!widget.services.store.flag('RemoteAnywhere')) return const [];
     try {
       return await widget.services.relay.tvs();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('tv_remote_page', caught);
       return const [];
     }
   }

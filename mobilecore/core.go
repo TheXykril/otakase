@@ -141,8 +141,9 @@ type stream struct {
 	signed bool
 }
 
-// NewCore sets non-interactive, quiet providerhost hooks once. No provider
-// text or upstream errors (which sometimes contain signed URLs) reach logs.
+// NewCore sets non-interactive providerhost hooks once. What sources log goes
+// to the core log with its addresses cut down (upstream errors sometimes hold
+// signed URLs); nothing is printed.
 func NewCore() *Core {
 	hooksOnce.Do(func() {
 		limitMemory()
@@ -152,7 +153,8 @@ func NewCore() *Core {
 		dnsfallback.Install(http.DefaultTransport)
 		cast.Panicked = notePanic
 		providerhost.HTTPClient = func() *http.Client { return &http.Client{Timeout: requestTimeout} }
-		providerhost.Log = func(string) {}
+		providerhost.Log = func(line string) { logLine("source", "%s", line) }
+		cast.Log = castLogLine
 		providerhost.Out = func(string) {}
 		providerhost.PromptSelect = func([]providerhost.PromptOption) (providerhost.PromptOption, error) {
 			return providerhost.PromptOption{}, errSelectionRequired
@@ -357,6 +359,9 @@ func (c *Core) execute(ctx context.Context, input string) string {
 	if req.Operation == "crash_report" {
 		return encode(response{Version: 1, Data: readCrashReport(req.Clear)})
 	}
+	if req.Operation == "core_log" {
+		return encode(response{Version: 1, Data: map[string]string{"log": readCoreLog()}})
+	}
 	if req.Operation == "root_certificates" {
 		return encode(response{Version: 1, Data: map[string]string{"pem": bundledRootsPEM()}})
 	}
@@ -394,6 +399,7 @@ func (c *Core) execute(ctx context.Context, input string) string {
 			return contextFailure(ctx.Err())
 		}
 		if err != nil {
+			logLine("source", "%s catalog failed: %v", req.Provider, err)
 			return failure("provider_error", "Source request failed ("+describeSourceFailure(ctx, err)+").", true)
 		}
 		if entries == nil {
@@ -519,6 +525,7 @@ func (c *Core) execute(ctx context.Context, input string) string {
 		if err != nil {
 			// Skip times are a convenience; a source without them for this
 			// episode is not an error the viewer needs to see.
+			logLine("source", "%s skip times failed: %v", req.Provider, err)
 			err = nil
 			intro, outro = nil, nil
 		}
@@ -530,6 +537,7 @@ func (c *Core) execute(ctx context.Context, input string) string {
 		return contextFailure(ctx.Err())
 	}
 	if err != nil {
+		logLine("source", "%s %s failed (show %q, episode %d, %s): %v", req.Provider, req.Operation, req.ShowID, req.Episode, req.Mode, err)
 		if errors.Is(err, errSelectionRequired) {
 			return failure("selection_required", "Interactive selection is unavailable in the spike.", false)
 		}
@@ -707,7 +715,16 @@ func (t *requestTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 	if err := t.ctx.Err(); err != nil {
 		return nil, err
 	}
+	started := time.Now()
 	resp, err := t.base.RoundTrip(req.Clone(t.ctx))
+	switch {
+	case t.ctx.Err() != nil:
+		// The request was dropped, which says nothing about the site.
+	case err != nil:
+		logLine("http", "%s %s failed after %d ms: %v", req.Method, req.URL, time.Since(started).Milliseconds(), err)
+	case resp != nil && resp.StatusCode >= 400:
+		logLine("http", "%s %s answered %d after %d ms", req.Method, req.URL, resp.StatusCode, time.Since(started).Milliseconds())
+	}
 	if resp != nil && resp.StatusCode == http.StatusTooManyRequests {
 		t.rateLimited.Store(true)
 	}

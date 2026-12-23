@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'app_log.dart';
 import 'tv_remote.dart';
 
 // The phone remote away from home goes through the Otakase account
@@ -102,7 +103,8 @@ class AwayRoutes implements AwayRoute {
         for (final tv in await r.tvs()) {
           all.putIfAbsent(tv.id, () => tv);
         }
-      } catch (_) {
+      } catch (caught) {
+        logCaught('remote_relay', caught);
         /* The other ways may still list it. */
       }
     }
@@ -115,7 +117,8 @@ class AwayRoutes implements AwayRoute {
       try {
         if (!(await r.tvs()).any((t) => t.id == tv.id)) continue;
         return await r.open(tv, phone);
-      } catch (_) {
+      } catch (caught) {
+        logCaught('remote_relay', caught);
         /* Try the next way. */
       }
     }
@@ -135,7 +138,8 @@ class AwayRoutes implements AwayRoute {
     }
     try {
       return await usable.first.why(tv);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('remote_relay', caught);
       return '${tv.name} is not online.';
     }
   }

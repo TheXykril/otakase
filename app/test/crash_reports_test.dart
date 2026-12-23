@@ -47,6 +47,12 @@ void main() {
                 'trace': null,
               },
             ],
+            'closes': [
+              {
+                'at': DateTime.utc(2026, 11, 29, 22).millisecondsSinceEpoch,
+                'text': 'closed by the user',
+              },
+            ],
             'java': null,
             'javaAt': null,
           };
@@ -66,6 +72,10 @@ void main() {
     ]);
     expect(reports.text, contains('concurrent map writes'));
     expect(reports.text, contains('caught without closing'));
+    expect(
+      reports.text,
+      contains('2026-11-29 22:00:00.000Z  closed by the user'),
+    );
     expect(reports.text, contains('index out of range'));
   });
 

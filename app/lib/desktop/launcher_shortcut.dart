@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/app_log.dart';
 import '../services.dart';
 import '../ui/components.dart';
 import '../ui/device_status.dart';
@@ -146,7 +147,8 @@ class _LauncherShortcutPageState extends State<LauncherShortcutPage> {
     if (c == null) return false;
     try {
       return managedRange(File(c.path).readAsStringSync(), c) != null;
-    } catch (_) {
+    } catch (caught) {
+      logCaught('launcher_shortcut', caught);
       return false;
     }
   }
@@ -166,7 +168,9 @@ class _LauncherShortcutPageState extends State<LauncherShortcutPage> {
       final backup = await writeWithBackup(c.path, next);
       try {
         await Process.run('hyprctl', ['reload']);
-      } catch (_) {}
+      } catch (caught) {
+        logCaught('launcher_shortcut', caught);
+      }
       setState(
         () => message = add
             ? 'Super+Shift+A now opens the launcher. Backup: $backup'

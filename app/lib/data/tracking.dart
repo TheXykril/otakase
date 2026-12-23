@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import 'app_log.dart';
 import 'auth.dart';
 import 'catalog.dart';
 import 'models.dart';
@@ -137,7 +138,8 @@ class TrackingService extends ChangeNotifier {
             adult: adult,
             filterAdult: false,
           );
-        } catch (_) {
+        } catch (caught) {
+          logCaught('tracking', caught);
           // Each tracker can still supply the list when the other is down.
         }
       }),
@@ -163,7 +165,8 @@ class TrackingService extends ChangeNotifier {
   }) async {
     try {
       return await _list(service, adult: adult, filterAdult: filterAdult);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('tracking', caught);
       final cached = cachedList(
         service,
         adult: adult,
@@ -200,7 +203,8 @@ class TrackingService extends ChangeNotifier {
         avatar: auth.account(service)?.avatar ?? '',
         fromCache: true,
       );
-    } catch (_) {
+    } catch (caught) {
+      logCaught('tracking', caught);
       return null;
     }
   }
@@ -363,7 +367,8 @@ class TrackingService extends ChangeNotifier {
       services(anime).map((service) async {
         try {
           await action(service);
-        } catch (_) {
+        } catch (caught) {
+          logCaught('tracking', caught);
           _failed.putIfAbsent(statusKeys[service]!, () => {}).add(anime.key);
           failures.add(service);
         }
@@ -414,7 +419,8 @@ class TrackingService extends ChangeNotifier {
       );
       _lastSent[key] = now();
       _failed[key]?.remove(anime.key);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('tracking', caught);
       _failed.putIfAbsent(key, () => {}).add(anime.key);
       rethrow;
     } finally {
@@ -564,7 +570,8 @@ class TrackingService extends ChangeNotifier {
           final e = await entry(s, anime).timeout(const Duration(seconds: 4));
           final p = parseSyncedResumeTag(e?.notes ?? '');
           if (p != null) best = laterSyncedResume(best, p);
-        } catch (_) {
+        } catch (caught) {
+          logCaught('tracking', caught);
           /* A tracker lookup never blocks playback. */
         }
       }),
@@ -595,7 +602,8 @@ class TrackingService extends ChangeNotifier {
       final key = '${_entryKey(s, anime)}:${_identity(s)}';
       try {
         await _writeResume(s, anime, p);
-      } catch (_) {
+      } catch (caught) {
+        logCaught('tracking', caught);
         await _queueResume(key, s, anime, p);
         rethrow;
       }
@@ -748,7 +756,8 @@ class TrackingService extends ChangeNotifier {
       final anime = Anime.fromJson(job['anime'] as Json);
       try {
         await _serial(anime, () => _sendCompletion(item.key, anime));
-      } catch (_) {
+      } catch (caught) {
+        logCaught('tracking', caught);
         // Keep the queued write until the tracker is reachable.
       }
     }
@@ -760,7 +769,8 @@ class TrackingService extends ChangeNotifier {
       );
       try {
         await _serial(anime, () => _sendQueuedResume(item.key, anime));
-      } catch (_) {
+      } catch (caught) {
+        logCaught('tracking', caught);
         // Kept until the tracker answers.
       }
     }

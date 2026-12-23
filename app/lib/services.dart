@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'data/app_log.dart';
 import 'data/remote_relay.dart';
 
 import 'package:flutter/foundation.dart';
@@ -251,7 +252,8 @@ class AppServices {
       for (final tv in await relay.tvs()) {
         tvs.putIfAbsent(tv.id, () => tv);
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('services', caught);
       /* Paired TVs on this Wi-Fi still count. */
     }
     for (final tv in tvs.values.take(most)) {
@@ -275,7 +277,8 @@ class AppServices {
           remoteLink.value = autoLink = link;
           return true;
         }
-      } catch (_) {
+      } catch (caught) {
+        logCaught('services', caught);
         /* Off, or not reachable from here. */
       }
       await link.close();

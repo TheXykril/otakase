@@ -359,7 +359,7 @@ List<(String, List<MoreDestination>)> moreDestinations(
         MoreDestination(
           'Report a problem',
           LucideIcons.lifeBuoy,
-          subtitle: 'Post to the support forum',
+          subtitle: 'Tell the team what broke',
           open: () => detail(ReportPage(services: services, isTV: isTV)),
         ),
         MoreDestination(

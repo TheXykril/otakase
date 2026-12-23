@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'app_log.dart';
 import 'auth.dart';
 import 'models.dart';
 import 'store.dart';
@@ -139,7 +140,8 @@ class ListSync extends ChangeNotifier {
       if (retry is Map) {
         try {
           writes.add(TrackerSyncWrite.fromJson(retry.cast<String, dynamic>()));
-        } catch (_) {
+        } catch (caught) {
+          logCaught('list_sync', caught);
           await store.set('ListSyncRetry', null);
         }
       }
@@ -170,7 +172,8 @@ class ListSync extends ChangeNotifier {
           }
           if (e.statusCode == 429) rethrow;
           failures.add(write.service);
-        } catch (_) {
+        } catch (caught) {
+          logCaught('list_sync', caught);
           if (write.part == SyncWritePart.repeat) {
             await store.set('ListSyncRetry', write.toJson());
           }

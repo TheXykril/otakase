@@ -189,6 +189,7 @@ func (c *Core) executeExtra(ctx context.Context, input string) string {
 		var found movieStream
 		found, err = resolveMovie(client, req)
 		if errors.Is(err, errNoMovieStream) {
+			logLine("source", "%s: no server played %s (season %d, episode %d)", req.Provider, req.Movie.Path, req.Season, req.Episode)
 			return failure("no_stream", "No server played this title.", true)
 		}
 		if err == nil && req.Probe {
@@ -206,6 +207,7 @@ func (c *Core) executeExtra(ctx context.Context, input string) string {
 		return contextFailure(ctx.Err())
 	}
 	if err != nil {
+		logLine("source", "%s %s failed: %v", req.Provider, req.Operation, err)
 		if transport.rateLimited.Load() {
 			return failure("rate_limited", "Source rate limit reached. Try again later.", true)
 		}

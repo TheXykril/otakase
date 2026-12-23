@@ -6,6 +6,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_log.dart';
 import 'account.dart';
 import 'auth.dart';
 import 'models.dart';
@@ -75,7 +76,8 @@ class TokenStoreKeys implements MovableKeys {
     if (version == null || key.isEmpty) return null;
     try {
       return (version, unb64url(key).toList());
-    } catch (_) {
+    } catch (caught) {
+      logCaught('account_vault', caught);
       return null;
     }
   }
@@ -241,7 +243,8 @@ class AccountVault extends ChangeNotifier {
       return (jsonDecode(
         preferences.getString('$_prefix.$profile.times') ?? '{}',
       ) as Map).cast<String, dynamic>();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('account_vault', caught);
       return {};
     }
   }
@@ -392,7 +395,8 @@ class AccountVault extends ChangeNotifier {
         '/vault/server',
         body: {'key_version': keyVersion, 'key': b64url(key)},
       );
-    } on AccountFailure catch (_) {
+    } on AccountFailure catch (caught) {
+      logCaught('account_vault', caught);
       /* Another device will hand it over, or approval brings the key. */
     }
   }

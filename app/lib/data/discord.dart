@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'app_log.dart';
 import '../host.dart';
 import 'auth.dart';
 import 'models.dart';
@@ -196,7 +197,8 @@ class DiscordService extends ChangeNotifier {
     try {
       _link = (jsonDecode(await storage.read('discord.link') ?? '{}') as Map)
           .cast<String, dynamic>();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('discord', caught);
       _link = {};
     }
     if (closed) return;
@@ -273,7 +275,8 @@ class DiscordService extends ChangeNotifier {
       if (response.body.trim().isNotEmpty) {
         value = (jsonDecode(response.body) as Map).cast<String, dynamic>();
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('discord', caught);
       if (response.statusCode ~/ 100 == 2) {
         throw const FormatException('Discord bot: unreadable answer');
       }
@@ -312,7 +315,8 @@ class DiscordService extends ChangeNotifier {
       if (response.body.trim().isNotEmpty) {
         value = (jsonDecode(response.body) as Map).cast<String, dynamic>();
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('discord', caught);
       if (response.statusCode ~/ 100 == 2) {
         throw const FormatException('Discord bot: unreadable answer');
       }
@@ -381,7 +385,8 @@ class DiscordService extends ChangeNotifier {
     var online = true;
     try {
       if (linked) await request('POST', '/v1/unlink', body: {});
-    } catch (_) {
+    } catch (caught) {
+      logCaught('discord', caught);
       online = false;
     }
     await _saveLink({});

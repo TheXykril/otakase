@@ -55,7 +55,7 @@ object NativeCrash {
                 it.frames.take(maxFrames).forEachIndexed { i, f ->
                     append("#${i.toString().padStart(2, '0')} pc ${hex(f.pc)}  ${f.file.substringAfterLast('/')}")
                     if (f.function.isNotEmpty()) append(" (${f.function}+${f.offset})")
-                    if (f.buildId.isNotEmpty()) append(" [${f.buildId}]")
+                    if (f.buildId.isNotEmpty()) append(" (BuildId: ${f.buildId})")
                     append('\n')
                 }
                 if (it.frames.size > maxFrames) append("${it.frames.size - maxFrames} more\n")

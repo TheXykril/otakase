@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import 'app_log.dart';
 import '../core.dart';
 import 'models.dart';
 import 'store.dart';
@@ -371,7 +372,8 @@ class MovieService extends ChangeNotifier {
       if (data['activity2'] case final Map activity) {
         _activity.addAll(activity.cast<String, String>());
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('movies', caught);
       /* A damaged history starts empty rather than blocking the app. */
     }
   }
@@ -468,7 +470,8 @@ class MovieService extends ChangeNotifier {
       var activity = '';
       try {
         activity = await trakt.lastActivity();
-      } catch (_) {
+      } catch (caught) {
+        logCaught('movies', caught);
         /* Unknown: pull everything. */
       }
       if (!force && activity.isNotEmpty && _activity[account] == activity) {
@@ -563,7 +566,8 @@ class MovieService extends ChangeNotifier {
           title: now.title.withArt(poster: full.poster, fanart: full.fanart),
         );
         changed = true;
-      } catch (_) {
+      } catch (caught) {
+        logCaught('movies', caught);
         /* Offline or unknown: the card keeps its title placeholder. */
       }
     }
@@ -602,7 +606,8 @@ class MovieService extends ChangeNotifier {
       ({int season, int episode})? next;
       try {
         next = await trakt.nextEpisode(e.title);
-      } catch (_) {
+      } catch (caught) {
+        logCaught('movies', caught);
         // Without Trakt's answer the watched episode is kept as the spot,
         // and the one after it is offered.
         next = (season: m.last.season, episode: m.last.episode);
@@ -661,7 +666,8 @@ class MovieService extends ChangeNotifier {
         if (_watchlistEdits[w.title.key]?.at == w.at) {
           _watchlistEdits.remove(w.title.key);
         }
-      } catch (_) {
+      } catch (caught) {
+        logCaught('movies', caught);
         break;
       }
     }
@@ -725,7 +731,8 @@ class MovieService extends ChangeNotifier {
     try {
       await trakt.setWatchlist(show, true);
       _watchlistSent(edit);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('movies', caught);
       /* Sent on the next sync. */
     }
     await _persist();
@@ -772,7 +779,8 @@ class MovieService extends ChangeNotifier {
         );
       } on TraktFailure catch (e) {
         if (_retry(e)) break;
-      } catch (_) {
+      } catch (caught) {
+        logCaught('movies', caught);
         break;
       }
       _unsent.remove(u);
@@ -807,7 +815,8 @@ class MovieService extends ChangeNotifier {
       if (!trakt.signedIn) return;
       try {
         await trakt.removePlayback(id);
-      } catch (_) {
+      } catch (caught) {
+        logCaught('movies', caught);
         /* Tried again on the next pull. */
       }
     }
@@ -877,7 +886,8 @@ class MovieService extends ChangeNotifier {
         );
         _markPushed(e.title.key, e.updated);
         _progressSent(account);
-      } catch (_) {
+      } catch (caught) {
+        logCaught('movies', caught);
         /* Tried again on the next sync. */
       }
     }
@@ -901,7 +911,8 @@ class MovieService extends ChangeNotifier {
       await _persist();
       _notify();
       unawaited(_push(merged.pending).then((_) => _removeStale(merged.stale)));
-    } catch (_) {
+    } catch (caught) {
+      logCaught('movies', caught);
       /* The local spot is used. */
     }
   }
@@ -1054,7 +1065,8 @@ class MovieService extends ChangeNotifier {
     _unsent.removeWhere((u) => marks.any((m) => m.sameItem(u)));
     try {
       await trakt.setSeasonWatched(title, season, missing, watchedAt: at);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('movies', caught);
       marks.forEach(_queueWatch);
       lastError = 'Trakt was not updated. It is sent again on the next sync.';
       _notify();
@@ -1139,7 +1151,8 @@ class MovieService extends ChangeNotifier {
       } else if (action == 'stop') {
         await _sendWatchlistEdits();
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('movies', caught);
       // Playback goes on; the progress is saved locally, and a finish is
       // sent again on the next sync.
       _queueFinish(action, title, percent, season, episode);
@@ -1176,7 +1189,8 @@ class MovieService extends ChangeNotifier {
         for (final s in (d['providers'] as List? ?? []).whereType<Map>())
           MovieSource.fromJson(s.cast<String, dynamic>()),
       ];
-    } catch (_) {
+    } catch (caught) {
+      logCaught('movies', caught);
       _sources = null;
       rethrow;
     }
@@ -1294,7 +1308,8 @@ class MovieService extends ChangeNotifier {
       } on CoreFailure catch (e) {
         if (e.code == 'cancelled') rethrow;
         if (e.code != 'unsupported_provider') unknown = true;
-      } catch (_) {
+      } catch (caught) {
+        logCaught('movies', caught);
         scope.check();
         unknown = true;
       }
@@ -1353,7 +1368,8 @@ class MovieService extends ChangeNotifier {
         if (e.code == 'not_found') continue;
         result = 'Unavailable (${failureReason(e)})';
         break;
-      } catch (_) {
+      } catch (caught) {
+        logCaught('movies', caught);
         scope.check();
         result = 'Unavailable';
         break;
@@ -1400,7 +1416,8 @@ class MovieService extends ChangeNotifier {
           return true;
         } on CoreFailure catch (e) {
           if (e.code == 'cancelled') rethrow;
-        } catch (_) {
+        } catch (caught) {
+          logCaught('movies', caught);
           scope.check();
         }
       }
@@ -1509,7 +1526,8 @@ class MovieService extends ChangeNotifier {
             'Unavailable (${failureReason(e)})',
           );
         }
-      } catch (_) {
+      } catch (caught) {
+        logCaught('movies', caught);
         scope.check();
         unreachable++;
         failed(source, 'failed');

@@ -221,7 +221,7 @@ void main() {
       expect(find.byType(ReportPage), findsOneWidget);
       expect(find.text('Playback problem: Story'), findsOneWidget);
       expect(find.text('Story · Episode 3'), findsOneWidget);
-      expect(find.textContaining('Subtitle host unavailable'), findsOneWidget);
+      expect(find.textContaining('Subtitle host unavailable'), findsNothing);
       final reportScroll = find
           .descendant(
             of: find.byType(ReportPage),
@@ -238,8 +238,8 @@ void main() {
       );
       expect(
         send.onPressed,
-        isNull,
-        reason: 'Unlinked reports can be copied, not sent',
+        isNotNull,
+        reason: 'Sending needs no account or Discord',
       );
       await tester.scrollUntilVisible(
         find.text('Copy report'),

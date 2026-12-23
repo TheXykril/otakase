@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_log.dart';
 import '../host.dart';
 import 'auth.dart';
 import 'login_page.dart';
@@ -40,7 +41,8 @@ Json tokenClaims(String token) {
     final padded = part.padRight((part.length + 3) ~/ 4 * 4, '=');
     return (jsonDecode(utf8.decode(base64Url.decode(padded))) as Map)
         .cast<String, dynamic>();
-  } catch (_) {
+  } catch (caught) {
+    logCaught('account', caught);
     return {};
   }
 }
@@ -269,7 +271,7 @@ class AccountManager extends ChangeNotifier {
     this.keys,
     DateTime Function()? now,
     this.hosts = accountHosts,
-  }) : client = client ?? http.Client(),
+  }) : client = client ?? LoggedClient('account'),
        now = now ?? DateTime.now;
   final TokenStore tokens;
   final SharedPreferences preferences;
@@ -312,7 +314,8 @@ class AccountManager extends ChangeNotifier {
           _accounts.add(AccountSession(this, row.cast<String, dynamic>()));
         }
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('account', caught);
       /* A damaged list signs this device out of its accounts. */
     }
     notifyListeners();
@@ -361,7 +364,8 @@ class AccountManager extends ChangeNotifier {
         if (response.body.trim().isNotEmpty) {
           value = (jsonDecode(response.body) as Map).cast<String, dynamic>();
         }
-      } catch (_) {
+      } catch (caught) {
+        logCaught('account', caught);
         if (response.statusCode ~/ 100 == 2) {
           throw const AccountFailure('The account server answered oddly.');
         }
@@ -490,7 +494,8 @@ class AccountManager extends ChangeNotifier {
         p = (jsonDecode(
           await tokens.read('otakase.account.pending') ?? '',
         ) as Map).cast<String, dynamic>();
-      } catch (_) {
+      } catch (caught) {
+        logCaught('account', caught);
         p = null;
       }
     }
@@ -619,7 +624,8 @@ class AccountManager extends ChangeNotifier {
     if (tellServer) {
       try {
         await session.request('POST', '/logout', body: {});
-      } catch (_) {
+      } catch (caught) {
+        logCaught('account', caught);
         /* Offline: the device entry stays until removed elsewhere. */
       }
     }

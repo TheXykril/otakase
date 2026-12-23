@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import 'app_log.dart';
 import 'account.dart';
 import 'models.dart';
 import 'remote_relay.dart';
@@ -141,7 +142,8 @@ class AccountLive extends ChangeNotifier {
       // The server answers "ping" without waking up, so this costs nothing.
       _ping = Timer.periodic(pingEvery, (_) => _socket?.add('ping'));
       notifyListeners();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('account_live', caught);
       _again();
     }
   }
@@ -170,7 +172,8 @@ class AccountLive extends ChangeNotifier {
     final Json j;
     try {
       j = (jsonDecode(raw) as Map).cast<String, dynamic>();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('account_live', caught);
       return;
     }
     switch (j['t']) {
@@ -216,7 +219,8 @@ class AccountLive extends ChangeNotifier {
         't': 'ack',
         'ids': [for (final i in items) i['id']],
       });
-    } catch (_) {
+    } catch (caught) {
+      logCaught('account_live', caught);
       /* Kept on the server; delivered again on the next connect. */
     }
   }
@@ -372,7 +376,8 @@ class HubChannel implements RemoteChannel {
     if (_ended) return;
     try {
       live.sendTo(device, (jsonDecode(data) as Map).cast<String, dynamic>());
-    } catch (_) {
+    } catch (caught) {
+      logCaught('account_live', caught);
       /* Only JSON objects travel. */
     }
   }

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import 'data/app_log.dart';
 import 'data/models.dart';
 import 'data/store.dart';
 import 'desktop/desktop_core.dart';
@@ -115,6 +116,7 @@ class CoreClient {
       } on PlatformException catch (e) {
         if (e.code != 'busy') rethrow;
         if (waited.elapsed >= busyWait) {
+          appLog('core', 'too many requests at once, gave up waiting');
           throw const CoreFailure('busy', 'The app is busy. Try again.');
         }
       }
@@ -133,7 +135,8 @@ class CoreClient {
   Future<bool> metered() async {
     try {
       return await channel.invokeMethod<bool>('metered') ?? false;
-    } catch (_) {
+    } catch (caught) {
+      logCaught('core', caught);
       return false;
     }
   }
@@ -145,7 +148,8 @@ class CoreClient {
         'operation': 'torrent',
       }, timeout: const Duration(seconds: 5));
       return d['active'] == true ? TorrentProgress.fromJson(d) : null;
-    } catch (_) {
+    } catch (caught) {
+      logCaught('core', caught);
       return null;
     }
   }
@@ -216,7 +220,8 @@ class SourceResolver {
   Future<Json> _loadOrder() async {
     try {
       return await core.request({'operation': 'providers'});
-    } catch (_) {
+    } catch (caught) {
+      logCaught('core', caught);
       _coreOrder = null;
       rethrow;
     }
@@ -432,7 +437,8 @@ class SourceResolver {
       } on CoreFailure catch (e) {
         if (e.code == 'cancelled') rethrow;
         unknown = true;
-      } catch (_) {
+      } catch (caught) {
+        logCaught('core', caught);
         scope.check();
         unknown = true;
       }
@@ -494,7 +500,8 @@ class SourceResolver {
         }
       }
       return spans;
-    } catch (_) {
+    } catch (caught) {
+      logCaught('core', caught);
       return [];
     }
   }
@@ -516,7 +523,8 @@ class SourceResolver {
           .where((v) => v > 0)
           .toList()
         ..sort();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('core', caught);
       return [];
     }
   }

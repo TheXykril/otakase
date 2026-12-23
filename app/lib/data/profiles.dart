@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_log.dart';
 import '../core.dart';
 import '../services.dart';
 import 'account_center.dart';
@@ -196,7 +197,7 @@ class ProfileManager extends ChangeNotifier {
     DateTime Function()? now,
     Future<String> Function(String, String)? hashLock,
     this.platformCallbacks = true,
-  }) : clientFactory = clientFactory ?? http.Client.new,
+  }) : clientFactory = clientFactory ?? (() => LoggedClient('http')),
        now = now ?? DateTime.now,
        hashLock = hashLock ?? deriveProfileLock;
   final SharedPreferences preferences;
@@ -658,7 +659,8 @@ class ProfileManager extends ChangeNotifier {
       saved = (jsonDecode(
         preferences.getString('profile.$id.settings.v1') ?? '{}',
       ) as Map).cast<String, dynamic>();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('profiles', caught);
       saved = {};
     }
     for (final MapEntry(:key, :value) in values.entries) {
@@ -683,7 +685,8 @@ class ProfileManager extends ChangeNotifier {
         final w = WatchEntry.fromJson((e as Map).cast<String, dynamic>());
         byKey[w.anime.key] = w;
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('profiles', caught);
       /* Damaged history starts over from the account's spots. */
     }
     for (final e in entries) {

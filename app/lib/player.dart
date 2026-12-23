@@ -16,6 +16,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'cast/cast.dart';
 import 'core.dart';
+import 'data/app_log.dart';
 import 'data/episode_completion.dart';
 import 'data/external_subtitles.dart';
 import 'data/hls_quality.dart';
@@ -51,6 +52,7 @@ import 'ui/show_page.dart';
 import 'player/next_up.dart';
 import 'player/other_audio.dart';
 import 'player/resume_guard.dart';
+import 'player/playback_log.dart';
 import 'player/progress.dart';
 import 'player/skips.dart';
 import 'player/system_volume.dart';
@@ -107,6 +109,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   static _PlayerPageState? latest;
 
   late final Player player;
+  late final PlaybackLog playbackLog;
   late final VideoController video;
   late int episode;
   late Anime anime;
@@ -250,7 +253,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       finished = false,
       subSelected = false,
       audioSelected = false;
-  String status = 'Finding an episode', error = '';
+  String status = 'Finding an episode', _error = '';
+
+  /// What the viewer is told went wrong, '' while nothing did.
+  String get error => _error;
+  set error(String text) {
+    if (text.isNotEmpty) appLog('player', 'shown to the viewer: $text');
+    _error = text;
+  }
+
   final failedSources = <String>{};
   bool retrying = false, reopenedCopy = false, streamDropped = false;
 
@@ -342,8 +353,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         libass: true,
         libassAndroidFont: 'assets/fonts/NotoSansJP-Regular.otf',
         libassAndroidFontName: 'Noto Sans JP',
+        logLevel: MPVLogLevel.warn,
       ),
     );
+    playbackLog = PlaybackLog(player);
     video = VideoController(
       player,
       configuration: VideoControllerConfiguration(
@@ -629,6 +642,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// Shows [text] under the loading seal. While a dropped stream is being
   /// brought back the screen keeps saying so instead of listing each step.
   void showStatus(String text) {
+    if (text != status) appLog('player', text);
     if (!mounted) return;
     setState(() => status = streamDropped ? reconnecting : text);
   }
@@ -688,6 +702,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   Future<void> startTimedOut(int g, bool searching) async {
     if (!mounted || g != generation || !busy || casting) return;
+    appLog(
+      'player',
+      'start timed out while ${searching ? 'looking for a copy' : 'opening copy $copy'}, time-outs so far $startTimeouts',
+    );
     // Leave the stuck attempt behind. Nothing below waits on the player,
     // which may be the part that stopped answering.
     generation++;
@@ -742,6 +760,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }) async {
     marking = null;
     if (profileStopped) return;
+    appLog(
+      'player',
+      'open ${isTitle ? '"${request!.title}" ${request!.subtitle}' : '"${anime.title}" episode $episode, AniList ${anime.id}'}'
+          '${mirror == null ? '' : ', copy $mirror'}'
+          '${resumeFrom == null ? '' : ', from ${resumeFrom.inSeconds} s'}'
+          '${reopening ? ', again' : ''}',
+    );
     final g = ++generation;
     final keep = keepTracks;
     keepTracks = null;
@@ -789,7 +814,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             .detail(anime, adult: widget.services.store.adultAllowed)
             .timeout(const Duration(seconds: 4));
         widget.services.tracking.remember(anime);
-      } catch (_) {
+      } catch (caught) {
+        logCaught('player', caught);
         widget.services.tracking.lastError = 'Unable to link this title to both trackers. Retry from Show details.';
       }
     }
@@ -986,6 +1012,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       if (!quiet) showControls();
     } on CopyRefused {
       if (!mounted || g != generation) return;
+      appLog('player', 'copy $copy of ${source?.provider} was refused');
       startTimer?.cancel();
       // A brief network drop refuses a good copy too: once more, then on.
       if (!reopening) {
@@ -996,13 +1023,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       }
     } on CoreFailure catch (e) {
       if (e.code == 'cancelled') return;
+      logCaught('player', e);
       if (mounted && g == generation) {
         setState(() {
           busy = false;
           error = isTitle ? e.message : 'This episode could not be opened.';
         });
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('player', caught);
       if (mounted && g == generation) {
         setState(() {
           busy = false;
@@ -1567,6 +1596,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         source == null) {
       return;
     }
+    appLog('player', 'recovering from: $reason');
     retrying = true;
     final playing = player.state.track.audio;
     reconnectAudio = realTrackId(playing.id)
@@ -1821,7 +1851,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     try {
       await cast.control(action, value);
       await pollCast();
-    } catch (_) {
+    } catch (caught) {
+      logCaught('player', caught);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           placeNote(
@@ -1995,7 +2026,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         if (at > Duration.zero) playbackPosition = at;
         playbackEnded();
       }
-    } catch (_) {
+    } catch (caught) {
+      logCaught('player', caught);
       // A missed poll is retried in a second.
     }
   }
@@ -2328,7 +2360,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       }
       if (!mounted || otherAudioKey != key) return;
       setState(() => otherAudio = found);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('player', caught);
       // Nothing else carries it, or the lookup was dropped: no choice shows.
     }
   }
@@ -2579,6 +2612,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// Records in Diagnostics what this device's player did with the source
   /// of the current copy: a copy being found does not mean it plays here.
   void noteSourceHealth(String status) {
+    appLog('player', 'source ${source?.provider ?? media?.copy}: $status');
     final String key;
     if (isTitle) {
       final name = (media?.copy ?? '').split(':').first;
@@ -3181,6 +3215,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// into it and only ends that output five seconds later, which can take
   /// the whole app down.
   Future<void> closePlayer() async {
+    playbackLog.close();
     if (Host.android) {
       // Without a window to keep, a picture size that arrives while a video
       // is still starting cannot bring the output back after this.
@@ -3547,7 +3582,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Future<EndingInfo> endingOrPlain() async {
     try {
       return await ending().timeout(const Duration(seconds: 8));
-    } catch (_) {
+    } catch (caught) {
+      logCaught('player', caught);
       return EndingInfo(title: isTitle ? request!.title : anime.title);
     }
   }
@@ -3697,7 +3733,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         await widget.services.movies.rate(item, score);
       }
       if (mounted) flash.show('Scored $score / 10');
-    } catch (_) {
+    } catch (caught) {
+      logCaught('player', caught);
       if (mounted) flash.show('The score was not saved');
     }
   }

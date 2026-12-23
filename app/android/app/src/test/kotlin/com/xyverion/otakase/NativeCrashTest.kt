@@ -69,7 +69,7 @@ class NativeCrashTest {
             Cause: null pointer dereference
             App was open for 95 s
             Thread mpv/vo
-            #00 pc 1a2b  libmpv.so (mpv_render+40) [abc123]
+            #00 pc 1a2b  libmpv.so (mpv_render+40) (BuildId: abc123)
             #01 pc 20  libc.so
             """.trimIndent(),
             NativeCrash.describe(record().done()),

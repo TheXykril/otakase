@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'app_log.dart';
 import '../core.dart';
 import '../desktop/desktop_core.dart';
 import 'models.dart';
@@ -114,7 +115,8 @@ class DiscordPresence {
         },
       }, timeout: const Duration(seconds: 10));
       _visible = true;
-    } catch (_) {
+    } catch (caught) {
+      logCaught('presence', caught);
       // Discord is not running: tried again at the next refresh.
     } finally {
       _shown = key;
@@ -134,7 +136,8 @@ class DiscordPresence {
       await core.request({
         'operation': 'presence_clear',
       }, timeout: const Duration(seconds: 5));
-    } catch (_) {
+    } catch (caught) {
+      logCaught('presence', caught);
       /* Nothing is shown once the app closes anyway. */
     }
   }

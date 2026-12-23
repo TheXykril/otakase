@@ -144,6 +144,9 @@ func (c *Core) executeDownload(req movieRequest) string {
 				}
 			}()
 			path, err := job.run(ctx)
+			if err != nil && ctx.Err() == nil {
+				logLine("download", "failed: %v", err)
+			}
 			d.update(func(d *download) {
 				switch {
 				case ctx.Err() != nil:

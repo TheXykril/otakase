@@ -45,20 +45,30 @@ object CrashReports {
     /** The last few times the app closed on an error. Runs off the main thread. */
     fun read(context: Context): Map<String, Any?> {
         val exits = mutableListOf<Map<String, Any?>>()
+        val closes = mutableListOf<Map<String, Any?>>()
         if (Build.VERSION.SDK_INT >= 30) {
             try {
                 val activity = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
                 val cleared = try { File(dir(context), "cleared.txt").readText().trim().toLong() } catch (_: Exception) { 0L }
-                for (info in activity.getHistoricalProcessExitReasons(context.packageName, 0, 10)) {
+                for (info in activity.getHistoricalProcessExitReasons(context.packageName, 0, 0)) {
                     if (info.timestamp <= cleared) continue
-                    val reason = reasonName(info.reason) ?: continue
+                    closes += mapOf(
+                        "at" to info.timestamp,
+                        "text" to listOfNotNull(
+                            closeNames.getOrNull(info.reason) ?: "reason ${info.reason}",
+                            state(info),
+                            "status ${info.status}",
+                            info.description,
+                        ).joinToString(", "),
+                    )
+                    if (exits.size >= 5) continue
+                    val reason = reasonName(info) ?: continue
                     exits += mapOf(
                         "reason" to reason,
                         "at" to info.timestamp,
                         "description" to listOfNotNull(info.description, state(info)).joinToString("\n"),
                         "trace" to trace(info),
                     )
-                    if (exits.size >= 5) break
                 }
             } catch (_: Exception) {
             }
@@ -66,6 +76,8 @@ object CrashReports {
         val java = File(dir(context), "java.txt")
         return mapOf(
             "exits" to exits,
+            "closes" to closes,
+            "device" to "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (${Build.SUPPORTED_ABIS.firstOrNull()})",
             "java" to (if (java.exists()) java.readText() else null),
             "javaAt" to (if (java.exists()) java.lastModified() else null),
         )
@@ -79,15 +91,28 @@ object CrashReports {
     }
 
     @TargetApi(30)
-    private fun reasonName(reason: Int): String? = when (reason) {
+    private fun reasonName(info: ApplicationExitInfo): String? = when (info.reason) {
         ApplicationExitInfo.REASON_CRASH -> "crash"
         ApplicationExitInfo.REASON_CRASH_NATIVE -> "native crash"
         ApplicationExitInfo.REASON_ANR -> "froze"
         ApplicationExitInfo.REASON_LOW_MEMORY -> "out of memory"
         ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "used too much"
         ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "failed to start"
+        // Everyday in the background; on screen the viewer saw the app vanish.
+        ApplicationExitInfo.REASON_SIGNALED,
+        ApplicationExitInfo.REASON_DEPENDENCY_DIED,
+        ApplicationExitInfo.REASON_OTHER,
+        ->
+            if (info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) "stopped by Android" else null
         else -> null
     }
+
+    /** Every reason Android gives, by its number, for the list of all closes in a report. */
+    private val closeNames = listOf(
+        "unknown", "closed itself", "killed by a signal", "low memory", "crash", "native crash", "froze",
+        "failed to start", "permission changed", "used too much", "closed by the user", "user stopped",
+        "something it needs died", "other", "frozen in the background", "app was changed", "app was updated",
+    )
 
     /**
      * Whether the app was on screen, and its memory when Android last looked.

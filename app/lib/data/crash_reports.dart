@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import 'app_log.dart';
 import '../core.dart';
 import '../desktop/desktop_core.dart' show isDesktop;
 
@@ -18,11 +19,18 @@ class CrashEntry {
 /// What Diagnostics knows about crashes: times the app closed and errors the
 /// core caught without closing it.
 class CrashReports {
-  const CrashReports({this.entries = const [], this.recovered = ''});
+  const CrashReports({
+    this.entries = const [],
+    this.recovered = '',
+    this.closes = '',
+  });
 
   /// Newest first.
   final List<CrashEntry> entries;
   final String recovered;
+
+  /// Every time Android remembers the app closing, errors or not, one a line.
+  final String closes;
 
   bool get isEmpty => entries.isEmpty && recovered.isEmpty;
 
@@ -30,7 +38,7 @@ class CrashReports {
 
   static Future<CrashReports> load(CoreClient core) async {
     final entries = <CrashEntry>[];
-    var recovered = '';
+    var recovered = '', closes = '';
     try {
       final d = await core.request({'operation': 'crash_report'});
       final fatal = d['fatal'] as String? ?? '';
@@ -44,7 +52,9 @@ class CrashReports {
         );
       }
       recovered = d['recovered'] as String? ?? '';
-    } catch (_) {}
+    } catch (caught) {
+      logCaught('crash_reports', caught);
+    }
     if (!isDesktop) {
       try {
         final d = await _device.invokeMapMethod<String, dynamic>('crashReport');
@@ -58,6 +68,10 @@ class CrashReports {
             ),
           );
         }
+        closes = [
+          for (final c in (d?['closes'] as List?) ?? const [])
+            if (c is Map) '${_time(c['at'])?.toUtc()}  ${c['text']}',
+        ].join('\n');
         for (final e in (d?['exits'] as List?) ?? const []) {
           if (e is! Map) continue;
           final description = e['description'] as String? ?? '';
@@ -70,23 +84,29 @@ class CrashReports {
             ),
           );
         }
-      } catch (_) {}
+      } catch (caught) {
+        logCaught('crash_reports', caught);
+      }
     }
     entries.sort(
       (a, b) => (b.at ?? DateTime(0)).compareTo(a.at ?? DateTime(0)),
     );
-    return CrashReports(entries: entries, recovered: recovered);
+    return CrashReports(entries: entries, recovered: recovered, closes: closes);
   }
 
   /// Forgets the saved reports.
   static Future<void> clear(CoreClient core) async {
     try {
       await core.request({'operation': 'crash_report', 'clear': true});
-    } catch (_) {}
+    } catch (caught) {
+      logCaught('crash_reports', caught);
+    }
     if (!isDesktop) {
       try {
         await _device.invokeMethod<void>('clearCrashReport');
-      } catch (_) {}
+      } catch (caught) {
+        logCaught('crash_reports', caught);
+      }
     }
   }
 
@@ -101,6 +121,10 @@ class CrashReports {
     if (recovered.isNotEmpty) {
       out.writeln('== caught without closing');
       out.writeln(recovered);
+    }
+    if (closes.isNotEmpty) {
+      out.writeln('== every close Android remembers');
+      out.writeln(closes);
     }
     return out.toString().trim();
   }

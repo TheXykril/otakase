@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 
+import '../data/app_log.dart';
 import '../host.dart';
 
 // Tiling compositors (Hyprland, sway, i3) put every new window in the
@@ -142,7 +143,8 @@ Future<bool> placeOnTiler({
   for (var i = 0; i < attempts; i++) {
     try {
       if (await _place(tiler, id, size, raise, workspace, runner)) return true;
-    } catch (_) {
+    } catch (caught) {
+      logCaught('tiling', caught);
       return false; // hyprctl or swaymsg missing: nothing to do.
     }
     if (i + 1 < attempts) await Future<void>.delayed(wait);

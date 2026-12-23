@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../data/app_log.dart';
 import '../data/models.dart';
 import '../data/play_request.dart';
 import '../data/trakt.dart' show MediaTitle;
@@ -141,7 +142,8 @@ Future<EndingInfo> animeEnding(
       anime,
       adult: services.store.flag('AdultContent'),
     );
-  } catch (_) {
+  } catch (caught) {
+    logCaught('ending', caught);
     // Offline or AniList down: the end still shows, with less on it.
   }
   final finished = animeFinished(show, episode);
@@ -216,7 +218,8 @@ Future<EndingInfo> titleEnding(
   var related = <MediaTitle>[];
   try {
     related = await services.trakt.related(item);
-  } catch (_) {
+  } catch (caught) {
+    logCaught('ending', caught);
     // Offline or Trakt down: the end still shows, with less on it.
   }
   final cards = titleCardsOf(services);

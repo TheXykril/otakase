@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/app_log.dart';
 import '../core.dart';
 import '../diagnostics.dart';
 import '../services.dart';
@@ -842,7 +843,8 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
           provider,
           'Unavailable (${failureReason(e)})',
         );
-      } catch (_) {
+      } catch (caught) {
+        logCaught('settings', caught);
         widget.services.store.health(provider, 'Unavailable');
       }
     }
@@ -850,7 +852,8 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
       if (scope.cancelled) break;
       try {
         await widget.services.movies.check(source, scope);
-      } catch (_) {
+      } catch (caught) {
+        logCaught('settings', caught);
         break;
       }
     }
@@ -860,7 +863,9 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
         'operation': 'dns_fallback',
       }, scope: scope);
       hidden = (d['blocked_hosts'] as num?)?.toInt() ?? 0;
-    } catch (_) {}
+    } catch (caught) {
+      logCaught('settings', caught);
+    }
     if (mounted) {
       setState(() {
         checking = false;

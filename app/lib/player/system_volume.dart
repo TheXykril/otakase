@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+import '../data/app_log.dart';
 import '../host.dart';
 
 /// The device's own media volume on Android, so a phone remote shows and
@@ -45,7 +46,8 @@ class SystemVolume {
     } on MissingPluginException {
       enabled = false;
       level = null;
-    } catch (_) {
+    } catch (caught) {
+      logCaught('system_volume', caught);
       /* Read again on the next status. */
     } finally {
       _reading = false;
@@ -65,7 +67,8 @@ class SystemVolume {
     } on MissingPluginException {
       enabled = false;
       level = null;
-    } catch (_) {
+    } catch (caught) {
+      logCaught('system_volume', caught);
       return false;
     }
     return enabled;

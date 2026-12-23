@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../data/app_log.dart';
 import '../core.dart';
 import '../data/downloads.dart';
 import '../data/models.dart';
@@ -76,7 +77,8 @@ Future<void> downloadTitle(
     }
   } on CoreFailure catch (e) {
     if (context.mounted) _notice(context, e.message);
-  } catch (_) {
+  } catch (caught) {
+    logCaught('downloads_page', caught);
     if (context.mounted) _notice(context, 'The download could not start.');
   }
 }
@@ -142,7 +144,8 @@ Future<void> _downloadAnime(
     }
   } on CoreFailure catch (e) {
     if (context.mounted) _notice(context, e.message);
-  } catch (_) {
+  } catch (caught) {
+    logCaught('downloads_page', caught);
     if (context.mounted) _notice(context, 'The download could not start.');
   }
 }

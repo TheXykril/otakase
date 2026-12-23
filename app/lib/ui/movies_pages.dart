@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../data/app_log.dart';
 import '../core.dart';
 import '../data/movies.dart';
 import '../data/models.dart';
@@ -115,7 +116,8 @@ Future<void> resumeTitle(
   if (title.isShow) {
     try {
       episodes = await services.trakt.episodes(title);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('movies_pages', caught);
       // The title page explains and retries.
     }
     episode = titleUpNext(services.movies, title, episodes);
@@ -190,7 +192,8 @@ class MovieShelves {
   Future<(List<MediaTitle>, bool)> _row(String kind, String order) async {
     try {
       return (await trakt.list(kind, order), false);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('movies_pages', caught);
       return (<MediaTitle>[], true);
     }
   }
@@ -553,7 +556,8 @@ class _MovieSearchPageState extends State<MovieSearchPage> {
       );
       if (browse) trending = found;
       if (mounted && g == generation) setState(() => results = found);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('movies_pages', caught);
       if (mounted && g == generation) {
         setState(
           () => error = !browse
@@ -913,7 +917,8 @@ class _TitlePageState extends State<TitlePage> {
     try {
       final found = await widget.services.trakt.related(widget.title);
       if (mounted) setState(() => related = found);
-    } catch (_) {
+    } catch (caught) {
+      logCaught('movies_pages', caught);
       /* The page works without it. */
     }
   }
@@ -929,7 +934,8 @@ class _TitlePageState extends State<TitlePage> {
       try {
         final full = await widget.services.trakt.details(title);
         if (mounted) setState(() => title = full);
-      } catch (_) {
+      } catch (caught) {
+        logCaught('movies_pages', caught);
         /* The list entry has enough to play from. */
       }
     }
@@ -949,7 +955,8 @@ class _TitlePageState extends State<TitlePage> {
         }
         episodesLoaded = true;
       });
-    } catch (_) {
+    } catch (caught) {
+      logCaught('movies_pages', caught);
       if (mounted) {
         setState(() => episodeError = 'Episodes could not be loaded.');
       }
@@ -1794,7 +1801,8 @@ Future<void> traktSignIn(
   TraktDeviceCode code;
   try {
     code = await trakt.startSignIn();
-  } catch (_) {
+  } catch (caught) {
+    logCaught('movies_pages', caught);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         placeNote(

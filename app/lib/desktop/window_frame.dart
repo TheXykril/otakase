@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../data/app_log.dart';
 import '../ui/components.dart';
 import 'desktop_core.dart';
 import '../host.dart';
@@ -361,7 +362,8 @@ Future<void> closeDesktopWindow() async {
 Future<void> hideDesktopWindow() async {
   try {
     await windowManager.hide().timeout(const Duration(seconds: 1));
-  } catch (_) {
+  } catch (caught) {
+    logCaught('window_frame', caught);
     // Quitting matters more than hiding first.
   }
 }
@@ -380,7 +382,8 @@ Future<void> _quit() async {
     await (desktopCloseHook ?? closeDesktopWindow)().timeout(
       const Duration(seconds: 10),
     );
-  } catch (_) {
+  } catch (caught) {
+    logCaught('window_frame', caught);
     await closeDesktopWindow();
   }
   // The hook returned without closing (another quit was already under way):
