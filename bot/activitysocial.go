@@ -1165,6 +1165,9 @@ func (b *bot) togetherInk(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, s := range in.Strokes {
 		pts := s.P[:len(s.P)/2*2]
+		if len(pts) == 0 {
+			continue
+		}
 		if g.inkPts+len(pts)/2 > drawMaxPoints {
 			break
 		}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -157,15 +158,26 @@ func dataDir() string {
 	return "."
 }
 
-func openStore(path string) *store {
+// openStore reads the data file, or starts an empty one when there is none.
+// The next save writes over it, so a file that cannot be opened is an error,
+// and one that cannot be made sense of is kept under another name first.
+func openStore(path string) (*store, error) {
 	st := &store{path: path}
-	if b, err := os.ReadFile(path); err == nil {
+	b, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	if err == nil {
 		if err := json.Unmarshal(b, &st.data); err != nil {
-			log.Printf("%s: %v", path, err)
+			kept := path + ".broken-" + time.Now().UTC().Format("20060102-150405")
+			if err := os.WriteFile(kept, b, 0o600); err != nil {
+				return nil, fmt.Errorf("keeping a copy of the broken %s: %w", path, err)
+			}
+			log.Printf("%s could not be read in full (%v). Going on with what could; the file as it was is %s", path, err, kept)
 		}
 	}
 	fillMaps(&st.data)
-	return st
+	return st, nil
 }
 
 // fillMaps makes the maps the code writes to without checking.

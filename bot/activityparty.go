@@ -152,10 +152,24 @@ func (p *togetherRooms) room(id string) *togetherRoom {
 	}
 	r := p.m[id]
 	if r == nil {
+		p.sweep(togetherNow())
 		r = &togetherRoom{id: id, members: map[string]*togetherMember{}, wake: make(chan struct{}), phase: "lobby"}
 		p.m[id] = r
 	}
 	return r
+}
+
+// sweep forgets the rooms everyone left without saying so. A room with a
+// game running looks after itself. Hold the lock.
+func (p *togetherRooms) sweep(now time.Time) {
+	for id, r := range p.m {
+		if r.running {
+			continue
+		}
+		if r.prune(now); len(r.members) == 0 {
+			delete(p.m, id)
+		}
+	}
 }
 
 // touch marks user as present, adding them when new. Hold the lock.

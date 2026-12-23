@@ -120,6 +120,26 @@ func TestTogetherHigherLower(t *testing.T) {
 	}
 }
 
+// Pages that close without saying so used to leave their room behind for good.
+func TestTogetherForgetsEmptyRooms(t *testing.T) {
+	b, now := togetherBot(t)
+	join := func(room string) {
+		if code := togetherPost(b, (*bot).togetherJoin, "u1", map[string]any{"room": room}, nil); code != http.StatusOK {
+			t.Fatalf("join %s: %d", room, code)
+		}
+	}
+	join("left")
+	join("playing")
+	togetherHold(b, "playing")
+	*now = now.Add(togetherIdle + time.Second)
+	join("here")
+	b.together.mu.Lock()
+	defer b.together.mu.Unlock()
+	if len(b.together.m) != 2 || b.together.m["left"] != nil {
+		t.Errorf("rooms kept: %d, the empty one among them: %v", len(b.together.m), b.together.m["left"] != nil)
+	}
+}
+
 func TestTogetherRace(t *testing.T) {
 	b, now := togetherBot(t)
 	togetherPost(b, (*bot).togetherJoin, "a", togetherIn{Room: "r"}, nil)

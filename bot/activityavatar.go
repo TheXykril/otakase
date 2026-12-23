@@ -13,7 +13,15 @@ import (
 // so the bot fetches the picture from Discord and passes it on, keeping
 // it for an hour. Only server members' pictures are served.
 
-const avatarTTL = time.Hour
+const (
+	avatarTTL  = time.Hour
+	maxAvatars = 500
+	maxAvatar  = 256 << 10 // bytes; a 128 px picture is far smaller
+)
+
+// avatarLimit bounds the pictures fetched from Discord, for everyone
+// together: an id costs the bot a request, and anyone can ask for any id.
+var avatarLimit = newRateLimit(120, time.Minute)
 
 type avatarHit struct {
 	data []byte
@@ -54,6 +62,22 @@ func (b *bot) avatarURL(id string) string {
 	return m.AvatarURL("128")
 }
 
+// keepAvatar puts a picture in the cache and drops the oldest when it is
+// full. Hold the lock.
+func keepAvatar(id string, hit avatarHit) {
+	avatarCache.m[id] = hit
+	if len(avatarCache.m) <= maxAvatars {
+		return
+	}
+	oldest := id
+	for k, v := range avatarCache.m {
+		if v.at.Before(avatarCache.m[oldest].at) {
+			oldest = k
+		}
+	}
+	delete(avatarCache.m, oldest)
+}
+
 func (b *bot) activityAvatar(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if len(id) < 5 || len(id) > 22 || strings.Trim(id, "0123456789") != "" {
@@ -64,25 +88,22 @@ func (b *bot) activityAvatar(w http.ResponseWriter, r *http.Request) {
 	hit, ok := avatarCache.m[id]
 	avatarCache.Unlock()
 	if !ok || time.Since(hit.at) > avatarTTL {
+		if !avatarLimit.allow("", time.Now()) {
+			http.Error(w, "too many pictures at once", http.StatusTooManyRequests)
+			return
+		}
 		hit = avatarHit{at: time.Now()}
 		if u := b.avatarURL(id); strings.HasPrefix(u, "https://cdn.discordapp.com/") {
 			if resp, err := activityClient.Get(u); err == nil {
 				if resp.StatusCode == http.StatusOK {
-					hit.data, _ = io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+					hit.data, _ = io.ReadAll(io.LimitReader(resp.Body, maxAvatar))
 					hit.typ = resp.Header.Get("Content-Type")
 				}
 				resp.Body.Close()
 			}
 		}
 		avatarCache.Lock()
-		if len(avatarCache.m) > 500 {
-			for k, v := range avatarCache.m {
-				if time.Since(v.at) > avatarTTL {
-					delete(avatarCache.m, k)
-				}
-			}
-		}
-		avatarCache.m[id] = hit
+		keepAvatar(id, hit)
 		avatarCache.Unlock()
 	}
 	if len(hit.data) == 0 {

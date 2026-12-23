@@ -404,14 +404,14 @@ func jsonText(v any) string {
 
 func TestCommunityStoreRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.json")
-	st := openStore(path)
+	st := testStore(t, path)
 	st.update(func(d *storeData) {
 		d.SpoilerGuard = spoilerHide
 		d.Guess = map[string]guessScore{"u": {Total: 2, Week: 1, WeekOf: "2026-W42"}}
 		d.XP = map[string]int{"u": 340}
 		d.RolesCard = &rolesCard{Channel: "c", Message: "m"}
 	})
-	got := openStore(path)
+	got := testStore(t, path)
 	if got.data.SpoilerGuard != spoilerHide || got.data.Guess["u"].Total != 2 || got.data.XP["u"] != 340 || got.data.RolesCard.Message != "m" {
 		t.Errorf("round trip lost data: %+v", got.data)
 	}

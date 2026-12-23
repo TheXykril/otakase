@@ -55,7 +55,7 @@ func TestSettingsTable(t *testing.T) {
 
 func TestSettingOverrides(t *testing.T) {
 	b := &bot{cfg: config{AiringHour: 6, WelcomeDM: true, DailyAiring: true, AIThreshold: 0.6},
-		store: openStore(filepath.Join(t.TempDir(), "s.json"))}
+		store: testStore(t, filepath.Join(t.TempDir(), "s.json"))}
 	if b.settingInt("airing_hour_utc") != 6 || !b.settingBool("welcome_dm") || b.settingFloat("match_threshold") != 0.6 {
 		t.Fatal("defaults should come from the add-on options")
 	}

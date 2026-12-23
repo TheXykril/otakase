@@ -141,8 +141,8 @@ func TestProfileEmbed(t *testing.T) {
 
 func TestAniListLinkStored(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.json")
-	openStore(path).update(func(d *storeData) { d.AniList["u"] = anilistLink{ID: 7, Name: "Xy", Verified: true} })
-	if l := openStore(path).data.AniList["u"]; l.ID != 7 || !l.Verified {
+	testStore(t, path).update(func(d *storeData) { d.AniList["u"] = anilistLink{ID: 7, Name: "Xy", Verified: true} })
+	if l := testStore(t, path).data.AniList["u"]; l.ID != 7 || !l.Verified {
 		t.Errorf("reloaded: %+v", l)
 	}
 }

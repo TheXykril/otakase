@@ -126,11 +126,11 @@ func TestFetchFollowAiring(t *testing.T) {
 func TestFollowStoreRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.json")
 	now := time.Date(2026, 10, 11, 12, 0, 0, 0, time.UTC)
-	openStore(path).update(func(d *storeData) {
+	testStore(t, path).update(func(d *storeData) {
 		addFollow(d, "u", followedShow{ID: 1, Title: "A"})
 		d.FollowsChecked = now
 	})
-	again := openStore(path)
+	again := testStore(t, path)
 	if len(again.data.Follows["u"]) != 1 || !again.data.FollowsChecked.Equal(now) {
 		t.Errorf("reloaded: %+v", again.data)
 	}

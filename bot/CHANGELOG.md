@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 1.32.8
+
+- A damaged data file is no longer written over. The bot keeps it as `otakase-bot.json.broken-<date>` next to the data file, says so in the log and goes on with what it could read. A data file it can't open at all stops the bot instead of starting it empty.
+- `/unlink-app` and `/linked-apps` say when a device signed in to an Otakase account will link itself again. Unlinking also clears what was still waiting for that app.
+- The daily puzzle's result is only shared in a channel the player can write in.
+- Watch parties: answering an invite could show the wrong people as going when two answered at once.
+- The bot passes only its network settings, not its tokens, to the source check, and takes a watch party token from the request header only.
+- The games fetch at most 120 profile pictures a minute, and forget rooms everyone left.
+
 ## 1.32.7
 
 - Clean-up: removed code no command used any more. Nothing changes in how the bot works.

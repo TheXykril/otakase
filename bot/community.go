@@ -32,6 +32,33 @@ func (b *bot) channel(id string) *discordgo.Channel {
 	return c
 }
 
+// canSend reports whether a member may write in a channel of the server. A
+// thread goes by its parent; a private one counts as no, since being let in
+// is not something its parent knows.
+func (b *bot) canSend(user string, c *discordgo.Channel) bool {
+	if c.GuildID != b.cfg.GuildID || c.Type == discordgo.ChannelTypeGuildPrivateThread {
+		return false
+	}
+	send := int64(discordgo.PermissionSendMessages)
+	if c.IsThread() {
+		send = discordgo.PermissionSendMessagesInThreads
+		if c = b.channel(c.ParentID); c == nil {
+			return false
+		}
+	}
+	if _, err := b.s.State.Member(b.cfg.GuildID, user); err != nil {
+		m, err := b.s.GuildMember(b.cfg.GuildID, user)
+		if err != nil {
+			return false
+		}
+		m.GuildID = b.cfg.GuildID
+		_ = b.s.State.MemberAdd(m)
+	}
+	has, err := b.s.State.UserChannelPermissions(user, c.ID)
+	want := send | discordgo.PermissionViewChannel
+	return err == nil && has&want == want
+}
+
 // place says what kind of channel id is. Threads count as their parent.
 func (b *bot) place(id string) chatPlace {
 	c := b.channel(id)

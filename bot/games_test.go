@@ -12,7 +12,7 @@ import (
 
 func testGamesBot(t *testing.T) *bot {
 	t.Helper()
-	return &bot{store: openStore(filepath.Join(t.TempDir(), "s.json"))}
+	return &bot{store: testStore(t, filepath.Join(t.TempDir(), "s.json"))}
 }
 
 func TestGamePointsWeeks(t *testing.T) {

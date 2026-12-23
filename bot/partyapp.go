@@ -97,7 +97,7 @@ func setRSVP(p *watchParty, user string, going bool) {
 		toggleRSVP(p, user, true)
 		return
 	}
-	p.Going = slices.DeleteFunc(p.Going, func(id string) bool { return id == user })
+	p.Going = without(p.Going, user)
 }
 
 func (b *bot) apiPartyRSVP(w http.ResponseWriter, r *http.Request) {

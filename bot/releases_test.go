@@ -224,7 +224,7 @@ func TestUpdateEmbed(t *testing.T) {
 }
 
 func TestNoteUpdate(t *testing.T) {
-	b := &bot{store: openStore(t.TempDir() + "/s.json")}
+	b := &bot{store: testStore(t, t.TempDir()+"/s.json")}
 	b.noteUpdate() // first run: only remembers, no session needed
 	var got string
 	b.store.view(func(d *storeData) { got = d.BotVersion })

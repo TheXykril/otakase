@@ -60,13 +60,19 @@ func toggleRSVP(p *watchParty, user string, going bool) bool {
 	if !going {
 		on, other = &p.Out, &p.Going
 	}
-	*other = slices.DeleteFunc(*other, func(id string) bool { return id == user })
+	*other = without(*other, user)
 	if slices.Contains(*on, user) {
-		*on = slices.DeleteFunc(*on, func(id string) bool { return id == user })
+		*on = without(*on, user)
 		return false
 	}
-	*on = append(*on, user)
+	*on = append(slices.Clone(*on), user)
 	return true
+}
+
+// without is ids less id, in a list of its own: a party read from the store
+// earlier still shares the old one.
+func without(ids []string, id string) []string {
+	return slices.DeleteFunc(slices.Clone(ids), func(x string) bool { return x == id })
 }
 
 // goingList mentions up to max going members, then says how many more.

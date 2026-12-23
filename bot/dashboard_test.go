@@ -19,7 +19,7 @@ import (
 
 func dashTestBot(t *testing.T) *bot {
 	t.Helper()
-	b := &bot{store: openStore(filepath.Join(t.TempDir(), "s.json")), health: newHealth()}
+	b := &bot{store: testStore(t, filepath.Join(t.TempDir(), "s.json")), health: newHealth()}
 	now := time.Now()
 	b.store.update(func(d *storeData) {
 		d.Follows = map[string][]followedShow{

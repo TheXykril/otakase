@@ -243,8 +243,12 @@ func main() {
 		discordgo.IntentsGuildMessageReactions | // watch party reactions (partyfx.go)
 		discordgo.IntentsMessageContent
 
+	data, err := openStore(storePath())
+	if err != nil {
+		log.Fatalf("opening the bot's data: %v", err)
+	}
 	b := &bot{cfg: cfg, s: s, auto: newAutoReplier(), logs: newLogReader(), spam: newSpamGuard(), pres: &presence{},
-		sem: &semantic{url: cfg.OllamaURL, model: cfg.EmbedModel, threshold: cfg.AIThreshold}, store: openStore(storePath()), health: newHealth()}
+		sem: &semantic{url: cfg.OllamaURL, model: cfg.EmbedModel, threshold: cfg.AIThreshold}, store: data, health: newHealth()}
 	b.msgs = newMsgCache()
 	b.pres.custom = func() (list []string) {
 		b.store.view(func(d *storeData) { list = append(list, d.Statuses...) })

@@ -122,7 +122,7 @@ func providerTallies(now time.Time, adult bool) []providerTally {
 	defer appProviderReports.Unlock()
 	var list []providerTally
 	for name, byUser := range appProviderReports.m {
-		if _, ok := adultProviders[name]; ok && !adult {
+		if adultProviders[name] && !adult {
 			continue
 		}
 		t := providerTally{Name: name}

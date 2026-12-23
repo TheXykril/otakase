@@ -132,6 +132,9 @@ func (b *bot) setClub(by, anime string, episode, days int) *discordgo.MessageEmb
 	if info, ok := appShowInfo(show.AniListID); ok {
 		c.Cover = info.CoverImage.ExtraLarge
 	}
+	// Once the club is stored members can join it, so the board is drawn from
+	// a copy.
+	board := c.copy()
 	var old *watchClub
 	b.store.update(func(d *storeData) {
 		old, d.Club = d.Club, c
@@ -142,7 +145,7 @@ func (b *bot) setClub(by, anime string, episode, days int) *discordgo.MessageEmb
 	}
 	if b.s != nil {
 		if ch := b.clubChannel(); ch != "" {
-			e, comps := clubEmbed(c, now)
+			e, comps := clubEmbed(board, now)
 			m, err := b.s.ChannelMessageSendComplex(ch, &discordgo.MessageSend{Embeds: []*discordgo.MessageEmbed{e}, Components: comps,
 				AllowedMentions: &discordgo.MessageAllowedMentions{}})
 			if err != nil {
@@ -157,7 +160,7 @@ func (b *bot) setClub(by, anime string, episode, days int) *discordgo.MessageEmb
 		}
 	}
 	return &discordgo.MessageEmbed{Color: shu, Description: fmt.Sprintf("The club is on: **%s** up to episode %d by <t:%d:f>.",
-		showText(c.Title), c.Episode, c.Deadline.Unix())}
+		showText(board.Title), board.Episode, board.Deadline.Unix())}
 }
 
 // clubChannel is a text channel named club, anime-club or watch-club,

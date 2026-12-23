@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -139,52 +140,67 @@ func TestIssueStatus(t *testing.T) {
 	}
 }
 
-const sampleStatus = `Provider status (search query: "one piece")
+const sampleStatus = `Provider status
 
-  ✗ anidb       [disabled]
-      FAILED after 483ms: anidb.app is under maintenance
-      reason: anidb.app is serving a maintenance page; add "anidb" to Provider to try it anyway
+  ✗ kickass      [general]
+      FAILED after 483ms: the site is under maintenance
 
-  ✓ anikoto     [enabled, in stack]
+  ✓ anikoto      [general]
       20 result(s) in 1.595s
 
-  ✗ sukebei     [disabled]
-      FAILED after 905ms: no results for "one piece"
-      reason: sukebei only serves adult titles; set AdultContent=true to use it
+  ✗ sukebei      [18+]
+      no results in 905ms
 
-2 of 3 providers returned results.
+1 of 3 providers returned results.
 `
 
 func TestParseProviderStatus(t *testing.T) {
+	want := []providerResult{{Name: "kickass"}, {Name: "anikoto", OK: true}, {Name: "sukebei", adult: true}}
 	all := parseProviderStatus(sampleStatus)
-	if len(all) != 3 || !all[2].adult {
-		t.Fatalf("got %+v, want 3 providers with the last one 18+", all)
+	if !slices.Equal(all, want) {
+		t.Fatalf("got %+v, want %+v", all, want)
 	}
-	list := visibleProviders(all, false)
-	if len(list) != 2 {
-		t.Fatalf("got %d providers, want 2 (adult one hidden): %+v", len(list), list)
+	if list := visibleProviders(all, false); !slices.Equal(list, want[:2]) {
+		t.Errorf("shown to everyone: %+v", list)
 	}
-	if list[0].Name != "anidb" || list[0].OK || list[0].Enabled || !strings.Contains(list[0].Detail, "under maintenance") {
-		t.Errorf("anidb parsed wrong: %+v", list[0])
+}
+
+// The helper talks to sites the bot has no say over; its tokens stay out of
+// that process.
+func TestProviderCheckKeepsTheBotsSecrets(t *testing.T) {
+	helper := filepath.Join(t.TempDir(), "helper")
+	script := "#!/bin/sh\nenv > \"$0.env\"\nprintf '  ✓ anikoto [general]\\n'\n"
+	if err := os.WriteFile(helper, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
 	}
-	if list[1].Name != "anikoto" || !list[1].OK || !strings.Contains(list[1].Detail, "1.595s") {
-		t.Errorf("anikoto parsed wrong: %+v", list[1])
+	t.Setenv("DISCORD_TOKEN", "hush")
+	b := &bot{cfg: config{OtakaseHelper: helper}}
+	list, fail := b.checkProviders()
+	if fail != nil || len(list) != 1 || !list[0].OK {
+		t.Fatalf("got %+v, %+v", list, fail)
+	}
+	env, err := os.ReadFile(helper + ".env")
+	if err != nil || !strings.Contains(string(env), "PATH=") {
+		t.Fatalf("environment %q, %v", env, err)
+	}
+	if strings.Contains(string(env), "hush") {
+		t.Errorf("the helper was given the bot's token:\n%s", env)
 	}
 }
 
 func TestProviderEmbedAdult(t *testing.T) {
 	all := parseProviderStatus(sampleStatus)
-	hidden := providerEmbed(all, "otakase 1", false)
+	hidden := providerEmbed(all, false)
 	if strings.Contains(hidden.Description, "18+") || hidden.Title != "Sources: 1 of 2 working" {
 		t.Errorf("18+ source shown to everyone: %s / %s", hidden.Title, hidden.Description)
 	}
-	shown := providerEmbed(all, "otakase 1", true)
+	shown := providerEmbed(all, true)
 	if shown.Title != "Sources: 1 of 2 working" || !strings.Contains(shown.Description, "18+ sources: 0 of 1 working") {
 		t.Errorf("18+ count missing: %s / %s", shown.Title, shown.Description)
 	}
 	// Members see counts only, never which site.
 	for _, e := range []*discordgo.MessageEmbed{hidden, shown} {
-		text := strings.ToLower(e.Title + e.Description + e.Footer.Text)
+		text := strings.ToLower(e.Title + e.Description)
 		for _, p := range all {
 			if strings.Contains(text, p.Name) {
 				t.Errorf("source %s named: %s / %s", p.Name, e.Title, e.Description)
@@ -580,14 +596,46 @@ func TestPurgeIDs(t *testing.T) {
 	}
 }
 
+func testStore(t *testing.T, path string) *store {
+	t.Helper()
+	st, err := openStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
+// A data file the bot cannot make sense of used to be written over with an
+// empty one at the next save, and every link, point and warning was gone.
+func TestBrokenStoreIsKept(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "s.json")
+	const broken = `{"warnings":{"u":[{"reason":"spam"}]},"rooms":{"c":`
+	if err := os.WriteFile(path, []byte(broken), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	testStore(t, path).update(func(*storeData) {})
+	kept, _ := filepath.Glob(path + ".broken-*")
+	if len(kept) != 1 {
+		t.Fatalf("kept %v", kept)
+	}
+	if b, err := os.ReadFile(kept[0]); err != nil || string(b) != broken {
+		t.Errorf("kept %q, %v", b, err)
+	}
+	// A path that is there but cannot be read must stop the bot.
+	if _, err := openStore(dir); err == nil {
+		t.Error("an unreadable data file was taken as a new one")
+	}
+}
+
 func TestStoreRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.json")
-	st := openStore(path)
+	st := testStore(t, path)
 	st.update(func(d *storeData) {
 		d.Warnings["u"] = append(d.Warnings["u"], warning{Reason: "spam"})
 		d.Rooms["c"] = room{Owner: "u"}
 	})
-	again := openStore(path)
+	again := testStore(t, path)
 	if len(again.data.Warnings["u"]) != 1 || again.data.Rooms["c"].Owner != "u" {
 		t.Errorf("reloaded: %+v", again.data)
 	}
@@ -746,7 +794,7 @@ func TestSuggestionClosed(t *testing.T) {
 }
 
 func TestSuggestionWait(t *testing.T) {
-	b := &bot{store: openStore(filepath.Join(t.TempDir(), "s.json"))}
+	b := &bot{store: testStore(t, filepath.Join(t.TempDir(), "s.json"))}
 	now := time.Now()
 	if b.suggestionWait("a", now) != 0 {
 		t.Error("wait with no suggestions")
@@ -1031,7 +1079,7 @@ func TestWikiEmbed(t *testing.T) {
 
 func TestBoardGoneReposts(t *testing.T) {
 	dir := t.TempDir()
-	b := &bot{store: openStore(dir + "/s.json")}
+	b := &bot{store: testStore(t, dir+"/s.json")}
 	b.store.update(func(d *storeData) { d.Airing = &airingBoard{Message: "m1", Day: time.Unix(0, 0)} })
 	b.boardGone("other")
 	b.boardGone("m1")
@@ -1073,5 +1121,65 @@ func TestBoardMarkPNG(t *testing.T) {
 	}
 	if names["otk_an6"] || names["otk_un5"] {
 		t.Errorf("too many pieces: %v", names)
+	}
+}
+
+func TestCanSend(t *testing.T) {
+	const guild = "1"
+	s, err := discordgo.New("Bot x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := &bot{s: s, cfg: config{GuildID: guild}}
+	everyone := discordgo.PermissionViewChannel | discordgo.PermissionSendMessages | discordgo.PermissionSendMessagesInThreads
+	deny := func(what int64) []*discordgo.PermissionOverwrite {
+		return []*discordgo.PermissionOverwrite{{ID: guild, Type: discordgo.PermissionOverwriteTypeRole, Deny: what}}
+	}
+	channels := []*discordgo.Channel{
+		{ID: "chat", GuildID: guild},
+		{ID: "news", GuildID: guild, PermissionOverwrites: deny(discordgo.PermissionSendMessages)},
+		{ID: "staff", GuildID: guild, PermissionOverwrites: deny(discordgo.PermissionViewChannel)},
+		{ID: "thread", GuildID: guild, ParentID: "news", Type: discordgo.ChannelTypeGuildPublicThread},
+		{ID: "staff-thread", GuildID: guild, ParentID: "staff", Type: discordgo.ChannelTypeGuildPublicThread},
+		{ID: "private", GuildID: guild, ParentID: "chat", Type: discordgo.ChannelTypeGuildPrivateThread},
+		{ID: "elsewhere", GuildID: "2"},
+	}
+	if err := s.State.GuildAdd(&discordgo.Guild{ID: guild, OwnerID: "boss", Channels: channels[:6],
+		Roles:   []*discordgo.Role{{ID: guild, Permissions: int64(everyone)}},
+		Members: []*discordgo.Member{{GuildID: guild, User: &discordgo.User{ID: "u"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{"chat": true, "thread": true}
+	for _, c := range channels {
+		if got := b.canSend("u", c); got != want[c.ID] {
+			t.Errorf("%s: %v, want %v", c.ID, got, want[c.ID])
+		}
+	}
+}
+
+func TestAvatarCacheStaysSmall(t *testing.T) {
+	avatarCache.Lock()
+	defer avatarCache.Unlock()
+	avatarCache.m = map[string]avatarHit{}
+	defer func() { avatarCache.m = map[string]avatarHit{} }()
+	start := time.Now()
+	for k := range maxAvatars + 3 {
+		keepAvatar(fmt.Sprint(k), avatarHit{at: start.Add(time.Duration(k) * time.Second)})
+	}
+	if _, ok := avatarCache.m["2"]; ok || len(avatarCache.m) != maxAvatars {
+		t.Errorf("%d kept, the oldest among them: %v", len(avatarCache.m), ok)
+	}
+}
+
+// A party read from the store shares its lists with the stored one, so an
+// answer may not move the people in them around.
+func TestRSVPLeavesEarlierReadsAlone(t *testing.T) {
+	stored := watchParty{Going: []string{"a", "b", "c"}}
+	read := stored
+	setRSVP(&stored, "a", false)
+	toggleRSVP(&stored, "b", true)
+	toggleRSVP(&stored, "d", true)
+	if !slices.Equal(read.Going, []string{"a", "b", "c"}) || !slices.Equal(stored.Going, []string{"c", "d"}) {
+		t.Errorf("read %v, stored %v", read.Going, stored.Going)
 	}
 }

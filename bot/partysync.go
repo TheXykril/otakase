@@ -123,12 +123,6 @@ var partyUpgrader = websocket.Upgrader{ReadBufferSize: 4096, WriteBufferSize: 40
 
 // partySyncWS is GET /v1/party/{id}/ws.
 func partySyncWS(b *bot, w http.ResponseWriter, r *http.Request) {
-	// Clients that can't set headers pass the token in the query.
-	if r.Header.Get("Authorization") == "" {
-		if tok := r.URL.Query().Get("token"); tok != "" {
-			r.Header.Set("Authorization", "Bearer "+tok)
-		}
-	}
 	user := b.requireApp(w, r)
 	if user == "" {
 		return

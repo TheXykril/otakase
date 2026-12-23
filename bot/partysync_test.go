@@ -23,7 +23,7 @@ const (
 // members, and a synced party ev1 hosted by h.
 func partySyncServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	b := &bot{store: openStore(filepath.Join(t.TempDir(), "s.json"))}
+	b := &bot{store: testStore(t, filepath.Join(t.TempDir(), "s.json"))}
 	b.store.update(func(d *storeData) {
 		d.AppLinks[hashToken(hostTok)] = appLink{User: "h"}
 		d.AppLinks[hashToken(memberTok)] = appLink{User: "m"}
@@ -99,13 +99,12 @@ func TestPartySyncRejects(t *testing.T) {
 	if _, code := dialParty(t, srv, "nope", memberTok); code != http.StatusNotFound {
 		t.Errorf("unknown party: %d", code)
 	}
-	// The token may come in the query instead.
+	// A token in the address would end up in logs, so it is not taken there.
 	u := "ws" + strings.TrimPrefix(srv.URL, "http") + "/v1/party/ev1/ws?token=" + memberTok
-	ws, _, err := websocket.DefaultDialer.Dial(u, nil)
-	if err != nil {
-		t.Fatalf("query token: %v", err)
+	if ws, _, err := websocket.DefaultDialer.Dial(u, nil); err == nil {
+		ws.Close()
+		t.Error("a token in the address was taken")
 	}
-	ws.Close()
 }
 
 func TestPartySyncRelay(t *testing.T) {

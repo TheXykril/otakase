@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -15,48 +14,26 @@ import (
 	"github.com/bwmarrin/discordgo"
 )
 
-// /provider-status runs `otakase-helper -provider-status` (the add-on image ships
-// the latest release) and shows which sources answer from here.
+// /provider-status runs `otakase-helper -provider-status` (cmd/otakase-helper,
+// in the add-on image) and shows how many sources answer from here.
 
 type providerResult struct {
-	Name    string
-	OK      bool
-	Enabled bool
-	Detail  string
-	adult   bool
+	Name  string
+	OK    bool
+	adult bool // only serves 18+ titles
 }
 
-var (
-	providerLineRe = regexp.MustCompile(`^\s+([✓✗])\s+(\S+)\s+\[([^\]]*)\]`)
-)
+// adultProviders are the 18+ sources by the name apps report them under.
+var adultProviders = map[string]bool{"sukebei": true}
 
-// adultProviders only serve 18+ titles. They are counted only for members
-// whose linked AniList shows adult content.
-var adultProviders = map[string]string{"sukebei": "nyaa 18+"}
+var providerLineRe = regexp.MustCompile(`^\s+([✓✗])\s+(\S+)\s+\[([^\]]*)\]`)
 
-// parseProviderStatus reads the CLI's report.
+// parseProviderStatus reads the helper's report.
 func parseProviderStatus(out string) []providerResult {
 	var list []providerResult
-	var cur *providerResult
 	for _, line := range strings.Split(out, "\n") {
 		if m := providerLineRe.FindStringSubmatch(line); m != nil {
-			_, adult := adultProviders[m[2]]
-			list = append(list, providerResult{Name: m[2], OK: m[1] == "✓", Enabled: !strings.Contains(m[3], "disabled"), adult: adult})
-			cur = &list[len(list)-1]
-			continue
-		}
-		t := strings.TrimSpace(line)
-		if cur == nil || t == "" {
-			continue
-		}
-		if strings.HasPrefix(t, "reason:") {
-			if strings.Contains(strings.ToLower(t), "adult") {
-				cur.adult = true
-			}
-			continue
-		}
-		if cur.Detail == "" {
-			cur.Detail = t
+			list = append(list, providerResult{Name: m[2], OK: m[1] == "✓", adult: m[3] == "18+"})
 		}
 	}
 	return list
@@ -76,7 +53,7 @@ func visibleProviders(list []providerResult, adult bool) []providerResult {
 // providerEmbed is the source check by count only: members see how many
 // sources work, never which. The 18+ ones are counted on a line of their
 // own, and only for members whose AniList allows adult content.
-func providerEmbed(list []providerResult, version string, adult bool) *discordgo.MessageEmbed {
+func providerEmbed(list []providerResult, adult bool) *discordgo.MessageEmbed {
 	count := func(adultOnes bool) (working, total int) {
 		for _, p := range list {
 			if p.adult != adultOnes {
@@ -110,7 +87,6 @@ func providerEmbed(list []providerResult, version string, adult bool) *discordgo
 		Title:       fmt.Sprintf("Sources: %d of %d working", working, total),
 		Description: desc,
 		Color:       shu,
-		Footer:      &discordgo.MessageEmbedFooter{Text: "Checked with " + version},
 		Timestamp:   time.Now().Format(time.RFC3339),
 	}
 	if working == 0 {
@@ -122,20 +98,19 @@ func providerEmbed(list []providerResult, version string, adult bool) *discordgo
 // providerCache keeps the last report for five minutes, so a busy support
 // channel doesn't run the check over and over.
 type providerCache struct {
-	mu      sync.Mutex
-	at      time.Time
-	list    []providerResult
-	version string
+	mu   sync.Mutex
+	at   time.Time
+	list []providerResult
 }
 
 // providerStatus is the source check as one viewer should see it: 18+
 // sources only when adult is set.
 func (b *bot) providerStatus(adult bool) (*discordgo.MessageEmbed, []discordgo.MessageComponent) {
-	list, version, fail := b.checkProviders()
+	list, fail := b.checkProviders()
 	if fail != nil {
 		return fail, nil
 	}
-	return withAppReports(providerEmbed(list, version, adult), appNow(), adult), nil
+	return withAppReports(providerEmbed(list, adult), appNow(), adult), nil
 }
 
 // providerStatusFor answers /provider-status. The reply is only seen by
@@ -184,45 +159,42 @@ func anilistDisplaysAdult(token string) (bool, error) {
 	return r.Data.Viewer.Options.DisplayAdultContent, nil
 }
 
-// checkProviders runs the CLI's check, or returns the cached result. fail
+// helperEnv is what the helper needs from the bot's environment: how to reach
+// the internet. The bot's own holds its tokens, which are none of its business.
+func helperEnv() []string {
+	var env []string
+	for _, name := range []string{"PATH", "HOME", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR",
+		"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"} {
+		if v, ok := os.LookupEnv(name); ok {
+			env = append(env, name+"="+v)
+		}
+	}
+	return env
+}
+
+// checkProviders runs the helper's check, or returns the cached result. fail
 // is set instead when there is nothing to show.
-func (b *bot) checkProviders() (list []providerResult, version string, fail *discordgo.MessageEmbed) {
+func (b *bot) checkProviders() (list []providerResult, fail *discordgo.MessageEmbed) {
 	c := &b.providers
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.list != nil && time.Since(c.at) < 5*time.Minute {
-		return c.list, c.version, nil
+		return c.list, nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	home, _ := os.MkdirTemp("", "otakase-status")
-	defer os.RemoveAll(home)
-	run := func(args ...string) (string, error) {
-		cmd := exec.CommandContext(ctx, b.cfg.OtakaseHelper, args...)
-		// The bot reads every source's line; members are shown counts only.
-		cmd.Env = append(os.Environ(), "HOME="+home, "XDG_CONFIG_HOME="+home, "OTAKASE_PROVIDER_STATUS_DETAILS=1")
-		out, err := cmd.CombinedOutput()
-		return string(out), err
-	}
-	out, err := run("-provider-status")
-	list = parseProviderStatus(out)
+	cmd := exec.CommandContext(ctx, b.cfg.OtakaseHelper, "-provider-status")
+	cmd.Env = helperEnv()
+	out, err := cmd.CombinedOutput()
+	list = parseProviderStatus(string(out))
 	if len(visibleProviders(list, false)) == 0 {
-		if errors.Is(err, exec.ErrNotFound) {
-			return nil, "", errorEmbed("The source check isn't available on this bot right now. Open **Diagnostics** in the app instead.")
-		}
 		if err != nil {
-			return nil, "", errorEmbed("Couldn't run the source check here (%v). Open **Diagnostics** in the app instead.", err)
+			log.Printf("source check: %v: %s", err, clip(strings.TrimSpace(string(out)), 500))
 		}
-		return nil, "", errorEmbed("The source check gave no results. Open **Diagnostics** in the app instead.")
+		return nil, errorEmbed("The source check isn't working here right now. Open **Diagnostics** in the app instead.")
 	}
-	version = "otakase"
-	if v, err := run("-v"); err == nil {
-		if i := strings.LastIndex(strings.TrimSpace(v), " "); i >= 0 {
-			version = "otakase " + strings.TrimSpace(v)[i+1:]
-		}
-	}
-	c.list, c.version, c.at = list, version, time.Now()
-	return list, version, nil
+	c.list, c.at = list, time.Now()
+	return list, nil
 }
 
 // downRe spots "is it down?" questions in chat, which get the source check

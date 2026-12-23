@@ -389,7 +389,7 @@ func (b *bot) activityGuess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if finished && in.Channel != "" {
-		if c := b.channel(in.Channel); c != nil && c.GuildID == b.cfg.GuildID && c.Type != discordgo.ChannelTypeGuildVoice {
+		if c := b.channel(in.Channel); c != nil && c.Type != discordgo.ChannelTypeGuildVoice && b.canSend(user, c) {
 			go b.postDailyShare(in.Channel, user, p, pl)
 		}
 	}

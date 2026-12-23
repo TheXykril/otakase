@@ -226,9 +226,16 @@ func addAppLink(d *storeData, hash string, l appLink) {
 		if n < maxAppsPerMember {
 			break
 		}
-		delete(d.AppLinks, oldest)
+		dropAppLink(d, oldest)
 	}
 	d.AppLinks[hash] = l
+}
+
+// dropAppLink forgets an app, with what waited for it.
+func dropAppLink(d *storeData, hash string) {
+	delete(d.AppLinks, hash)
+	delete(d.AppInbox, hash)
+	delete(d.AppNudges, hash)
 }
 
 func (b *bot) apiLinkStart(w http.ResponseWriter, r *http.Request) {
@@ -277,7 +284,7 @@ func (b *bot) apiUnlink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h := b.callerKey(r)
-	b.store.update(func(d *storeData) { delete(d.AppLinks, h) })
+	b.store.update(func(d *storeData) { dropAppLink(d, h) })
 	writeJSON(w, http.StatusOK, struct{}{})
 }
 
@@ -287,7 +294,7 @@ func (b *bot) unlinkAll(user string) int {
 	b.store.update(func(d *storeData) {
 		for h, l := range d.AppLinks {
 			if l.User == user {
-				delete(d.AppLinks, h)
+				dropAppLink(d, h)
 				n++
 			}
 		}
@@ -337,10 +344,15 @@ func (b *bot) appCommand(i *discordgo.InteractionCreate) {
 			b.respond(i, true, errorEmbed("That code is wrong or expired. Codes last 10 minutes; start again from **More → Discord** in the app for a new one."))
 		}
 	case "unlink-app":
+		account := b.hasAccount(user)
 		if n := b.unlinkAll(user); n == 0 {
 			b.respond(i, true, errorEmbed("You have no Otakase app linked."))
 		} else {
-			b.respond(i, true, &discordgo.MessageEmbed{Color: shu, Description: fmt.Sprintf("Unlinked %s. They stop sending anything right away.", dashPlural(n, "app"))})
+			text := fmt.Sprintf("Unlinked %s. They stop sending anything right away.", dashPlural(n, "app"))
+			if account {
+				text = fmt.Sprintf("Unlinked %s. A device signed in to your Otakase account links itself again the next time it is used. To stop that, sign out on it or take Discord off your account.", dashPlural(n, "app"))
+			}
+			b.respond(i, true, &discordgo.MessageEmbed{Color: shu, Description: text})
 		}
 	case "linked-apps":
 		e, comps := linkedAppsView(b.memberApps(user))
@@ -374,18 +386,21 @@ func (b *bot) respondQuiet(i *discordgo.InteractionCreate, ephemeral bool, e *di
 }
 
 // memberApp is one of a member's linked apps; ID is a short handle for its
-// unlink button, the start of the token hash.
+// unlink button.
 type memberApp struct {
 	ID string
 	appLink
 }
+
+// appID is the handle for the link stored under key.
+func appID(key string) string { return hashToken(key)[:12] }
 
 func (b *bot) memberApps(user string) []memberApp {
 	var apps []memberApp
 	b.store.view(func(d *storeData) {
 		for h, l := range d.AppLinks {
 			if l.User == user {
-				apps = append(apps, memberApp{ID: h[:12], appLink: l})
+				apps = append(apps, memberApp{ID: appID(h), appLink: l})
 			}
 		}
 	})
@@ -446,24 +461,26 @@ func linkedAppsView(apps []memberApp) (*discordgo.MessageEmbed, []discordgo.Mess
 // revokeApp is an unlink button under /linked-apps.
 func (b *bot) revokeApp(i *discordgo.InteractionCreate, id string) {
 	user := i.Member.User.ID
-	removed := false
-	if len(id) == 12 {
-		b.store.update(func(d *storeData) {
-			for h, l := range d.AppLinks {
-				if l.User == user && strings.HasPrefix(h, id) {
-					delete(d.AppLinks, h)
-					removed = true
-				}
+	removed, account := false, false
+	b.store.update(func(d *storeData) {
+		for h, l := range d.AppLinks {
+			if l.User == user && appID(h) == id {
+				dropAppLink(d, h)
+				removed, account = true, strings.HasPrefix(h, accountKeyPrefix)
 			}
-		})
-	}
+		}
+	})
 	apps := b.memberApps(user)
 	if len(apps) == 0 {
 		setWatching(user, false, nil, appNow())
 	}
 	e, comps := linkedAppsView(apps)
 	if removed {
-		e.Footer = &discordgo.MessageEmbedFooter{Text: "Unlinked. That app stops sending anything right away."}
+		text := "Unlinked. That app stops sending anything right away."
+		if account {
+			text = "Unlinked, until that device is used again. To keep it off, sign out of your Otakase account on it."
+		}
+		e.Footer = &discordgo.MessageEmbedFooter{Text: text}
 	}
 	if err := b.s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 		Type: discordgo.InteractionResponseUpdateMessage,

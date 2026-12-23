@@ -31,7 +31,7 @@ func appTestBot(t *testing.T) *bot {
 	newsCache.reply, newsCache.at, newsCache.failed = nil, time.Time{}, time.Time{}
 	appNow = time.Now
 	t.Cleanup(func() { appNow = time.Now; fetchNews = (*bot).fetchNews })
-	return &bot{store: openStore(filepath.Join(t.TempDir(), "s.json"))}
+	return &bot{store: testStore(t, filepath.Join(t.TempDir(), "s.json"))}
 }
 
 // apiDo sends one request through the public API's routes.
@@ -515,6 +515,11 @@ func TestUnlinkAll(t *testing.T) {
 	b := appTestBot(t)
 	tok1, tok2, other := testToken(b, "u1"), testToken(b, "u1"), testToken(b, "u2")
 	setWatching("u1", true, &appShow{AniListID: 1}, appNow())
+	b.sendToApps("u1", inboxItem{Kind: "note"})
+	b.sendToApps("u2", inboxItem{Kind: "note"})
+	b.store.update(func(d *storeData) {
+		d.AppNudges = map[string]string{hashToken(tok1): "1", hashToken(other): "1"}
+	})
 	if n := b.unlinkAll("u1"); n != 2 {
 		t.Fatalf("unlinked %d", n)
 	}
@@ -529,6 +534,11 @@ func TestUnlinkAll(t *testing.T) {
 	if len(watchingList(appNow())) != 0 {
 		t.Error("unlinking should clear what they watch")
 	}
+	b.store.view(func(d *storeData) {
+		if len(d.AppInbox) != 1 || len(d.AppNudges) != 1 {
+			t.Errorf("left behind: inbox %v, notices %v", d.AppInbox, d.AppNudges)
+		}
+	})
 }
 
 func TestQuietAndCleanText(t *testing.T) {
