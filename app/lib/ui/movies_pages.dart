@@ -1255,6 +1255,7 @@ class _TitlePageState extends State<TitlePage> {
               disabledReason: unavailable,
               label: 'Play on…',
               icon: LucideIcons.cast,
+              iconOnly: tightActions(context),
               size: ButtonSize.sm,
               onPressed: noEpisode ? null : () => playOn(next),
             ),

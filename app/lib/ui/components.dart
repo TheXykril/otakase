@@ -378,6 +378,17 @@ class PageInsets extends InheritedWidget {
 
 double contentBottom(BuildContext context) => PageInsets.bottomOf(context) + 24;
 
+/// Whether a phone's row of buttons under Play has no room for words on all
+/// of them: a narrow screen, or large text on a wider one.
+bool tightActions(BuildContext context) =>
+    MediaQuery.sizeOf(context).width <
+    MediaQuery.textScalerOf(context).scale(400);
+
+/// How much taller a banner of fixed height gets for large text: [step] for
+/// each whole size over the normal one.
+double roomForText(BuildContext context, double step) =>
+    math.max(0, MediaQuery.textScalerOf(context).scale(1) - 1) * step;
+
 class FocusBox extends StatefulWidget {
   const FocusBox({
     super.key,
@@ -464,9 +475,9 @@ class _FocusBoxState extends State<FocusBox>
 
   Future<void> reveal() async {
     if (!mounted || !focused || !_canReveal(context)) return;
-    // With a mouse the page stays where the viewer scrolled it; only arrow
-    // keys and Tab scroll the focused control into view.
-    if (isDesktop && !DesktopInput.keyboard) return;
+    // With a mouse or a finger the page stays where the viewer scrolled it;
+    // only a remote, arrow keys and Tab scroll the focused control into view.
+    if ((isDesktop || !widget.isTV) && !FocusRings.show) return;
     final row = context.findAncestorStateOfType<_RemoteFocusRowState>();
     final item = context.getInheritedWidgetOfExactType<RemoteFocusItem>();
     if (row != null && item != null) {
@@ -1604,20 +1615,26 @@ class AppSegment extends StatelessWidget {
       onPressed: onPressed,
       child: AnimatedContainer(
         duration: KageMotion.fast,
-        height: (isTV ? 52 : 40) - 6,
-        alignment: Alignment.center,
+        constraints: BoxConstraints(minHeight: (isTV ? 52 : 40) - 6),
         padding: EdgeInsets.symmetric(horizontal: isTV ? 20 : 14),
         decoration: BoxDecoration(
           color: selected ? selectedPanel : Colors.transparent,
           borderRadius: BorderRadius.circular(KageRadius.segment),
         ),
-        child: Text(
-          label,
-          maxLines: 1,
-          style: uiStyle(
-            context,
-            color: selected ? fgBright : muted,
-            weight: selected ? FontWeight.w600 : FontWeight.w500,
+        child: Align(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: uiStyle(
+                context,
+                color: selected ? fgBright : muted,
+                weight: selected ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
           ),
         ),
       ),
@@ -1752,6 +1769,9 @@ class PageHeading extends StatelessWidget {
         ExcludeSemantics(
           child: Text(
             kanji,
+            // Decoration: large text goes to the words beside it.
+            textScaler: MediaQuery.textScalerOf(context)
+                .clamp(maxScaleFactor: 1.3),
             style: TextStyle(
               fontFamily: 'NotoSansJP',
               fontWeight: FontWeight.w500,
@@ -3022,6 +3042,10 @@ class AppRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final live = enabled && (onTap != null || toggle != null);
+    // At the largest text sizes a value beside the title leaves it a word
+    // wide, so it moves below.
+    final stacked = !isTV && MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    final hasValue = value != null && value!.isNotEmpty;
     // A TV sits across the room; the computer shares TV layouts but is read
     // up close, so it keeps rows compact.
     final tall = isTV && !isDesktop;
@@ -3093,10 +3117,17 @@ class AppRow extends StatelessWidget {
                         style: uiStyle(context, size: 15, color: muted),
                       ),
                     ],
+                    if (hasValue && stacked) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        value!,
+                        style: uiStyle(context, size: 15, color: fg),
+                      ),
+                    ],
                   ],
                 ),
               ),
-              if (value != null && value!.isNotEmpty) ...[
+              if (hasValue && !stacked) ...[
                 const SizedBox(width: 12),
                 ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: isTV ? 320 : 140),
@@ -3155,19 +3186,24 @@ class GroupHeading extends StatelessWidget {
     padding: padding ?? const EdgeInsets.fromLTRB(16, 24, 16, 8),
     child: Semantics(
       header: true,
-      child: Row(
-        children: [
-          Text(
-            title.toUpperCase(),
-            style: mono.copyWith(
-              fontSize: AppLayout.tvOf(context) ? 18 : 13,
-              letterSpacing: 1.2,
-              color: fgBright,
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth - 10),
+              child: Text(
+                title.toUpperCase(),
+                style: mono.copyWith(
+                  fontSize: AppLayout.tvOf(context) ? 18 : 13,
+                  letterSpacing: 1.2,
+                  color: fgBright,
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          const Expanded(child: Divider(height: 1, color: line)),
-        ],
+            const SizedBox(width: 10),
+            const Expanded(child: Divider(height: 1, color: line)),
+          ],
+        ),
       ),
     ),
   );

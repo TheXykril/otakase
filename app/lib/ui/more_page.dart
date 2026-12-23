@@ -179,10 +179,16 @@ class MorePage extends StatelessWidget {
                             ],
                           ),
                         ),
-                        Text(
-                          'Accounts',
-                          style: uiStyle(context, size: 15, color: accentText),
-                        ),
+                        // Large text needs the whole width for the names.
+                        if (MediaQuery.textScalerOf(context).scale(1) <= 1.5)
+                          Text(
+                            'Accounts',
+                            style: uiStyle(
+                              context,
+                              size: 15,
+                              color: accentText,
+                            ),
+                          ),
                       ],
                     ),
                   ),

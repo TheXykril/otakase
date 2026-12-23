@@ -57,6 +57,14 @@
 
 ### Fixed
 
+- **Home stays where you scrolled it on phones.** It could jump back up to
+  the Resume button when something on it changed. On short screens it also
+  opened a little scrolled down.
+- **Narrow phones and large text.** "Add to list" and "Episodes" are no
+  longer cut off or broken over two lines on narrow phones; Play on… shows
+  only its icon there. With large text, settings rows, headings, the
+  Schedule and the Sub and Dub switch fit, and so do the big pictures on
+  computers.
 - **Play in Otakase and Join in Otakase open the app.** The buttons in the
   Discord led to a link no app answered. They now open the show, ready to
   play that episode, or the watch party with a Join button. On Linux the

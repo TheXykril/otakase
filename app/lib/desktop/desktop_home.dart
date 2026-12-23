@@ -65,11 +65,13 @@ class _DesktopHeroState extends State<DesktopHero> {
     final pick = widget.picks[index];
     final a = pick.anime;
     // A TV screen is short in logical pixels, so its hero leaves room for a
-    // full row of Continue watching below it.
-    final height = (MediaQuery.sizeOf(context).height * .6).clamp(
-      widget.remote ? 380.0 : 520.0,
-      720.0,
-    );
+    // full row of Continue watching below it. Larger text needs a taller one.
+    final height =
+        (MediaQuery.sizeOf(context).height * .6).clamp(
+          widget.remote ? 380.0 : 520.0,
+          720.0,
+        ) +
+        roomForText(context, 260);
     final facts = [
       if (a.score > 0) '★ ${a.score.toStringAsFixed(1)}',
       ...a.genres.take(3),
@@ -133,7 +135,7 @@ class _DesktopHeroState extends State<DesktopHero> {
                               style: display.copyWith(fontSize: 60),
                             ),
                             const SizedBox(height: 14),
-                            MetaText(facts, size: 17, color: fg),
+                            MetaText(facts, size: 17, color: fg, maxLines: 1),
                             if (a.description.isNotEmpty) ...[
                               const SizedBox(height: 18),
                               ConstrainedBox(

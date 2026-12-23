@@ -557,6 +557,7 @@ class _ShowPageState extends State<ShowPage> {
               disabledReason: unavailable,
               label: 'Play on…',
               icon: LucideIcons.cast,
+              iconOnly: tightActions(context),
               size: ButtonSize.sm,
               onPressed: soon ? null : () => playOn(last),
             ),
@@ -831,8 +832,50 @@ class _ShowPageState extends State<ShowPage> {
       .map((w) => w[0] + w.substring(1).toLowerCase())
       .join(' ');
 
+  /// The Episodes heading above the list with its controls beside it, or under
+  /// it when large text leaves no room.
+  List<Widget> phoneEpisodesHeading() {
+    const heading = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: SectionLabel('Episodes'),
+    );
+    final controls = [
+      if (!widget.isTV && anime.airedEpisodes > 12) ...[
+        AppButton(
+          key: const Key('episode-jump'),
+          focusNode: jumpButtonFocus,
+          label: 'Go to episode',
+          icon: LucideIcons.hash,
+          iconOnly: true,
+          size: ButtonSize.sm,
+          onPressed: jumpToEpisode,
+        ),
+        const SizedBox(width: KageSpace.s2),
+      ],
+      if (!widget.isTV)
+        AppSegmented<String>(
+          isTV: widget.isTV,
+          options: const [('sub', 'Sub'), ('dub', 'Dub')],
+          selected: mode,
+          onChanged: (value) => setState(() => mode = value),
+        ),
+    ];
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.2) {
+      return [heading, Row(children: controls)];
+    }
+    return [
+      Row(
+        children: [
+          const Expanded(child: heading),
+          ...controls,
+        ],
+      ),
+    ];
+  }
+
   Widget desktopHeader(int last, int position) {
-    const height = 600.0;
+    final height = 600.0 + roomForText(context, 300);
     final cover = anime.coverLarge.isNotEmpty ? anime.coverLarge : anime.cover;
     final facts = [
       if (anime.format.isNotEmpty) anime.formatLabel,
@@ -1485,37 +1528,7 @@ class _ShowPageState extends State<ShowPage> {
                                   // episode title band below.
                                   if (!widget.isTV ||
                                       anime.airedEpisodes == 0) ...[
-                                    Row(
-                                      children: [
-                                        const Expanded(
-                                          child: SectionLabel('Episodes'),
-                                        ),
-                                        if (!widget.isTV &&
-                                            anime.airedEpisodes > 12) ...[
-                                          AppButton(
-                                            key: const Key('episode-jump'),
-                                            focusNode: jumpButtonFocus,
-                                            label: 'Go to episode',
-                                            icon: LucideIcons.hash,
-                                            iconOnly: true,
-                                            size: ButtonSize.sm,
-                                            onPressed: jumpToEpisode,
-                                          ),
-                                          const SizedBox(width: KageSpace.s2),
-                                        ],
-                                        if (!widget.isTV)
-                                          AppSegmented<String>(
-                                            isTV: widget.isTV,
-                                            options: const [
-                                              ('sub', 'Sub'),
-                                              ('dub', 'Dub'),
-                                            ],
-                                            selected: mode,
-                                            onChanged: (value) =>
-                                                setState(() => mode = value),
-                                          ),
-                                      ],
-                                    ),
+                                    ...phoneEpisodesHeading(),
                                     Text(
                                       anime.airedEpisodes > 0
                                           ? '$watched of ${anime.airedEpisodes} watched'

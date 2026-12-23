@@ -1240,9 +1240,13 @@ class _SchedulePageState extends State<SchedulePage> {
                 children: [
                   SizedBox(
                     width: widget.isTV ? 88 : 64,
-                    child: Text(
-                      clockTime(row.at),
-                      style: uiStyle(context, size: 15, color: muted),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        clockTime(row.at),
+                        style: uiStyle(context, size: 15, color: muted),
+                      ),
                     ),
                   ),
                   ClipRRect(
@@ -1348,25 +1352,31 @@ class WeekStrip extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          names[i].toUpperCase(),
-                          style: mono.copyWith(
-                            fontSize: isTV ? 14 : 12,
-                            letterSpacing: 1,
-                            color: date == today ? accentText : muted,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            names[i].toUpperCase(),
+                            style: mono.copyWith(
+                              fontSize: isTV ? 14 : 12,
+                              letterSpacing: 1,
+                              color: date == today ? accentText : muted,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Text(
-                          '${date.day}',
-                          style: uiStyle(
-                            context,
-                            weight: FontWeight.w700,
-                            color: date == selected
-                                ? fgBright
-                                : date == today
-                                ? accentText
-                                : fg,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '${date.day}',
+                            style: uiStyle(
+                              context,
+                              weight: FontWeight.w700,
+                              color: date == selected
+                                  ? fgBright
+                                  : date == today
+                                  ? accentText
+                                  : fg,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 4),
