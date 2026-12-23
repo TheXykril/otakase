@@ -37,11 +37,11 @@ jobs:
   submit:
     runs-on: ubuntu-latest
     if: github.repository == 'TheXykril/otakase'
-    env:
-      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
     steps:
       - name: Check for token
         id: token
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
         run: |
           if [ -z "$WINGET_TOKEN" ]; then
             echo "::notice::WINGET_TOKEN is not set, so this release was not submitted to winget."
@@ -53,6 +53,8 @@ jobs:
       - name: Checkout code
         if: steps.token.outputs.ok == 'true'
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Pick version
         if: steps.token.outputs.ok == 'true'

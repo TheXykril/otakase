@@ -132,7 +132,7 @@ jobs:
       contents: write
       actions: read
     env:
-      DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+      POST_TO_DISCORD: ${{ secrets.DISCORD_BOT_TOKEN != '' }}
       DEV_VERSION: ${{ needs.check.outputs.version }}
     steps:
       - name: Checkout code
@@ -177,7 +177,7 @@ jobs:
       # the Otakase bot. Needs a DISCORD_BOT_TOKEN secret; without it this does
       # nothing. A header that fails to render leaves the post without one.
       - name: Render the Discord header
-        if: env.DISCORD_BOT_TOKEN != ''
+        if: env.POST_TO_DISCORD == 'true'
         continue-on-error: true
         run: |
           python3 .github/discord/post_release.py render-dev "$DEV_VERSION" "$RUNNER_TEMP/header.html"
@@ -185,8 +185,9 @@ jobs:
             --wait-for-timeout 3000 "file://$RUNNER_TEMP/header.html" "$RUNNER_TEMP/header.png"
 
       - name: Post to Discord
-        if: env.DISCORD_BOT_TOKEN != ''
+        if: env.POST_TO_DISCORD == 'true'
         env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           # The test-builds channel (found by name in the server), and the
           # "Tester" role each post pings (empty for no ping).
           DISCORD_GUILD: "1556588123561922560"
@@ -209,6 +210,7 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
+          persist-credentials: false
 
       - name: Version
         id: version

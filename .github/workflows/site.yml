@@ -58,8 +58,10 @@ jobs:
       CLOUDFLARE_READY: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
 
       # The app screens and the Try demo from the last full build. The
       # screens in the repository are cleared first so only that build's set
@@ -71,7 +73,7 @@ jobs:
       - name: Reuse app screens and demo
         id: parts
         if: ${{ !inputs.full }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             site/demo
@@ -100,7 +102,7 @@ jobs:
       # (app/test/site_screens_test.dart), so they always match the app at
       # this commit. Show art comes from app/test/fixtures/site; nothing is
       # downloaded.
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         if: steps.kind.outputs.full == 'true'
         with:
           flutter-version: "3.47.8"
@@ -153,7 +155,7 @@ jobs:
       # Kept for the next quick builds.
       - name: Save app screens and demo
         if: steps.kind.outputs.full == 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: |
             site/demo
@@ -179,16 +181,17 @@ jobs:
       # their own, more specific routes.
       - name: Publish to Cloudflare
         if: env.CLOUDFLARE_READY == 'true'
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          wranglerVersion: "4"
+          # Same version as worker/account/package-lock.json.
+          wranglerVersion: "4.160.1"
           command: deploy --name otakase --assets site --compatibility-date 2026-11-01
 
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

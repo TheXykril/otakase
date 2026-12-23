@@ -40,11 +40,12 @@ jobs:
     runs-on: ubuntu-latest
     if: github.repository == 'TheXykril/otakase'
     env:
-      DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
       VERSION: ${{ inputs.version }}
     steps:
       - name: Check for the bot token
         id: hook
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
         run: |
           if [ -z "$DISCORD_BOT_TOKEN" ]; then
             echo "DISCORD_BOT_TOKEN is not set; skipping."
@@ -57,6 +58,7 @@ jobs:
         if: steps.hook.outputs.set == 'true'
         with:
           ref: v${{ inputs.version }}
+          persist-credentials: false
           sparse-checkout: |
             CHANGELOG.md
             .github/discord
@@ -83,4 +85,6 @@ jobs:
 
       - name: Post to Discord
         if: steps.hook.outputs.set == 'true'
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
         run: python3 .github/discord/post_release.py post "$VERSION" "$RUNNER_TEMP/header.png"

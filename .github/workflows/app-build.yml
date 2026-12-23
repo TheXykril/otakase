@@ -29,10 +29,9 @@ env:
   OTAKASE_VERSION: ${{ inputs.version }}
 
 jobs:
-  # Go vet and tests for the core and the bot helper, vet for the bot (its
-  # tests run locally before a bot PR; one of them is flaky). -short skips
-  # the live provider tests; those hit real hosts, so run them by hand on
-  # your own machine (see the wiki's Providers page).
+  # Go vet and tests for the core and the bot helper, vet for the bot, whose
+  # tests run in CI on every push. -short skips the tests that reach real
+  # sites; run those by hand on your own machine.
   go:
     runs-on: ubuntu-latest
     steps:
@@ -63,7 +62,7 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: "3.47.8"
           channel: stable
@@ -96,7 +95,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: "3.47.8"
           channel: stable
@@ -181,7 +180,7 @@ jobs:
         shell: pwsh
         run: choco install unzip -y --no-progress
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: "3.47.8"
           channel: stable
