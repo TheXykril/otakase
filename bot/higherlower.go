@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 )
@@ -46,7 +47,7 @@ func hlValueText(s guessShow, stat string) string {
 func hlNext(pool []guessShow, a guessShow, stat string, seen []int, intn func(int) int) (guessShow, bool) {
 	var choices []guessShow
 	for _, s := range pool {
-		if v := hlValue(s, stat); v > 0 && v != hlValue(a, stat) && s.ID != a.ID && !containsInt(seen, s.ID) {
+		if v := hlValue(s, stat); v > 0 && v != hlValue(a, stat) && s.ID != a.ID && !slices.Contains(seen, s.ID) {
 			choices = append(choices, s)
 		}
 	}

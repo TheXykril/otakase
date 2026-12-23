@@ -125,6 +125,6 @@ func (b *bot) dashApps() template.HTML {
 		dashTable([]string{"System", "Apps"}, rows(c.Systems), "No app linked yet."),
 		dashHeading("Most watched this week"),
 		dashTable([]string{"Member", "Time"}, top, "No watch time this week yet."),
-		dashNote("Only members who turned on Share what I watch show under Watching now."),
+		dashNote("Only members who turned on Share what I'm watching show under Watching now."),
 	)
 }

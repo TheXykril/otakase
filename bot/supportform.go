@@ -35,9 +35,9 @@ func (b *bot) supportForm(i *discordgo.InteractionCreate) {
 	if err := b.s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 		Type: discordgo.InteractionResponseModal,
 		Data: &discordgo.InteractionResponseData{CustomID: "support-form", Title: "Ask for help", Components: []discordgo.MessageComponent{
-			input("system", "System (OS)", discordgo.TextInputShort, true, 2, 80, "e.g. Arch Linux, Ubuntu 24.04, Windows 11, macOS 15"),
+			input("system", "Device and system", discordgo.TextInputShort, true, 2, 80, "e.g. Pixel 8, Sony Android TV, Windows 11, Arch Linux"),
 			input("version", "Otakase version", discordgo.TextInputShort, true, 1, 40, "From About & updates, e.g. 26.7.0"),
-			input("install", "How you installed it", discordgo.TextInputShort, true, 2, 100, "e.g. AUR, winget, install script, Homebrew"),
+			input("install", "How you installed it", discordgo.TextInputShort, true, 2, 100, "e.g. downloaded from otakase.com, updated in the app"),
 			input("what", "What happened", discordgo.TextInputParagraph, true, 10, 900, "The first line becomes the title of your post"),
 			input("steps", "Steps or error (optional)", discordgo.TextInputParagraph, false, 0, 900, "What you did, and any error or log lines"),
 		}},

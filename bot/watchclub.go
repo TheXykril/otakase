@@ -17,7 +17,7 @@ import (
 // whose linked app shares what they watch and played that episode (or a
 // later one) of the show. A board in the club channel ("club", "anime-club"
 // or "watch-club", else the anime channel) is edited as people catch up.
-// The app shows the club in its Community menu from GET /v1/club:
+// The app shows the club in More from GET /v1/club:
 //
 //	{"club":{"anilist_id":154587,"title":"Frieren","episode":12,
 //	         "deadline":"2026-10-21T18:00:00Z","caught_up":3,"joined":5,"url":"https://discord.com/channels/…"}}
@@ -304,7 +304,7 @@ func (b *bot) clubJoin(i *discordgo.InteractionCreate, arg string) {
 	if b.hasApp(u.ID) {
 		b.sendToApps(u.ID, inboxItem{Kind: "queue", AniListID: c.AniListID, Title: c.Title, URL: playURL(c.AniListID, 0),
 			Text: fmt.Sprintf("Server club: up to episode %d", c.Episode)})
-		text += "\nIt's in your Otakase under Community → From Discord."
+		text += "\nIt's in your Otakase under **More → Discord**."
 	} else {
 		text += "\nLink Otakase (`/link-app`) and your watching counts as caught up on its own."
 	}

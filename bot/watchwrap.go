@@ -113,7 +113,7 @@ func wrapView(user string, self bool, year int, w yearWrap, now time.Time, looku
 			{Name: "Days watched", Value: strconv.Itoa(w.Days), Inline: true},
 			{Name: "Longest streak", Value: dashPlural(w.Streak, "day"), Inline: true},
 		},
-		Footer: &discordgo.MessageEmbedFooter{Text: "Episodes and shows count with Share what I watch on"}}
+		Footer: &discordgo.MessageEmbedFooter{Text: "Episodes and shows count with Share what I'm watching on"}}
 	var lines []string
 	for _, id := range topWrapShows(w) {
 		if len(lines) == 5 {

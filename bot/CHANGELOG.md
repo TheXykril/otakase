@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 1.32.9
+
+- `/watch` removed. The watch room it opened went in 1.32.0, so it only opened the games. Use `/games`.
+- `/games` answers when Discord can't open the Activity, instead of showing "The application did not respond".
+- Texts name the app's menus as they are now: **More → Discord** for "Share what I'm watching" and things sent from Discord, **More → Watch parties** for "Watch with me".
+- A pasted log from the old command-line app gets one answer: it isn't supported any more, get the app.
+- `/diagnose` and the support form ask for what the app shows, not for command-line output.
+- Clean-up: code, styles and settings left from the watch room. The games work as before.
+
 ## 1.32.8
 
 - A damaged data file is no longer written over. The bot keeps it as `otakase-bot.json.broken-<date>` next to the data file, says so in the log and goes on with what it could read. A data file it can't open at all stops the bot instead of starting it empty.

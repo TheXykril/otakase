@@ -152,7 +152,7 @@ func TestPruneAnswers(t *testing.T) {
 func TestAnswerLabels(t *testing.T) {
 	cases := map[string]string{
 		"faq:mpv":                      "FAQ: An episode doesn't play",
-		"log:mpv":                      "Log fix: mpv is missing",
+		"log:ffmpeg":                   "Log fix: ffmpeg is missing",
 		"wiki:Troubleshooting#mpv-fix": "Wiki: Troubleshooting › mpv fix",
 		"version":                      "Update reminder",
 	}
@@ -257,7 +257,7 @@ func TestDiagnosticsBlockIsRead(t *testing.T) {
 	for _, h := range diagnoseLog(diagBlock) {
 		keys = append(keys, h.Key)
 	}
-	if strings.Join(keys, ",") != "mpv,no-stream" {
+	if strings.Join(keys, ",") != "old-app,no-stream" {
 		t.Errorf("hints %v", keys)
 	}
 	if len(diagnoseLog("mpv: not found here, can someone help")) != 0 {

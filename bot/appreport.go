@@ -128,7 +128,7 @@ func readReport(f *multipart.Form) (rep appReportData, problem string) {
 }
 
 // codeSafe keeps text from closing a code block early.
-func codeSafe(s string) string { return strings.ReplaceAll(s, "```", "`​``") }
+func codeSafe(s string) string { return strings.ReplaceAll(s, "```", "`\u200b``") }
 
 // reportMessage is the post's first message: who sent it, their words, the
 // diagnostics in a code block (as a file when too long for one) and the log.

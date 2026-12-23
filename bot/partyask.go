@@ -90,7 +90,7 @@ func (b *bot) partyAsk(i *discordgo.InteractionCreate, watcher string) {
 		return
 	}
 	if asker.ID == watcher {
-		b.respond(i, true, errorEmbed("That's you. Turn on **Watch with me** in Otakase (Community menu) and your Discord status gets a join button."))
+		b.respond(i, true, errorEmbed("That's you. Turn on **Watch with me** in Otakase (**More → Watch parties**) and your Discord status gets a join button."))
 		return
 	}
 	who := b.dashName(watcher)
@@ -106,7 +106,7 @@ func (b *bot) partyAsk(i *discordgo.InteractionCreate, watcher string) {
 	name := clip(b.dashName(asker.ID), 40)
 	e := &discordgo.MessageEmbed{Title: "Watch together?", Color: shu, Description: fmt.Sprintf(
 		"**%s** saw you in `/whos-watching` and wants to watch along with you.\n\n"+
-			"Turn on **Watch with me** in Otakase (Community menu) while an episode plays, then press **Send my link**: "+
+			"Turn on **Watch with me** in Otakase (**More → Watch parties**) while an episode plays, then press **Send my link**: "+
 			"they get your join link and their Otakase follows your player.", mdEscape(name))}
 	comps := []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{
 		discordgo.Button{Label: "Send my link", Style: discordgo.PrimaryButton, CustomID: "party-share:" + asker.ID},
@@ -118,7 +118,7 @@ func (b *bot) partyAsk(i *discordgo.InteractionCreate, watcher string) {
 		dmed = err == nil
 	}
 	apps := b.sendToApps(watcher, inboxItem{Kind: "notice", Title: "Watch together?", From: name, Expires: appNow().Add(time.Hour),
-		Text: name + " wants to watch along. Turn on Watch with me in Community, then press Send my link in the bot's DM."})
+		Text: name + " wants to watch along. Turn on Watch with me under More → Watch parties, then press Send my link in the bot's DM."})
 	if !dmed && apps == 0 {
 		b.respond(i, true, errorEmbed("Couldn't reach **%s**: their DMs are closed.", mdEscape(who)))
 		return
@@ -136,7 +136,7 @@ func (b *bot) partyShare(i *discordgo.InteractionCreate, asker string) {
 	}
 	p, ok := livePartyOf(u.ID)
 	if !ok {
-		b.respond(i, true, errorEmbed("Watch with me isn't running. Turn it on in Otakase (Community → Watch with me) while an episode plays, then press this again."))
+		b.respond(i, true, errorEmbed("Watch with me isn't running. Turn it on in Otakase (**More → Watch parties**) while an episode plays, then press this again."))
 		return
 	}
 	if !partyLinkLimit.allow(u.ID, appNow()) {

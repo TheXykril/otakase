@@ -379,7 +379,7 @@ func TestCleanAppValues(t *testing.T) {
 			t.Errorf("cleanOS(%q) = %q", in, got)
 		}
 	}
-	s := cleanShow(&appShow{AniListID: -3, Title: "Fri‮eren\x00\n  S2 " + strings.Repeat("x", 200), Episode: 1e6, Episodes: 28})
+	s := cleanShow(&appShow{AniListID: -3, Title: "Fri\u202eeren\x00\n  S2 " + strings.Repeat("x", 200), Episode: 1e6, Episodes: 28})
 	if s == nil || s.AniListID != 0 || s.Episode != 0 || s.Episodes != 28 || !strings.HasPrefix(s.Title, "Frieren S2 x") || len([]rune(s.Title)) != 100 {
 		t.Errorf("cleanShow: %+v", s)
 	}
@@ -545,7 +545,7 @@ func TestQuietAndCleanText(t *testing.T) {
 	if got := quiet("hi @everyone and @here <@123> <@&5>"); strings.Contains(got, "@everyone") || strings.Contains(got, "@here") || strings.Contains(got, "<@") {
 		t.Errorf("quiet: %q", got)
 	}
-	if got := cleanText("a\r\nb\x07‮\tc  ", true); got != "a\nb\tc" {
+	if got := cleanText("a\r\nb\x07\u202e\tc  ", true); got != "a\nb\tc" {
 		t.Errorf("multiline: %q", got)
 	}
 	if got := cleanText(" a\n\n b\tc ", false); got != "a b c" {

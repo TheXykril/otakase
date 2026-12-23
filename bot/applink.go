@@ -517,7 +517,7 @@ func cleanText(s string, multiline bool) string {
 // quiet breaks @everyone, @here and <@…> mentions in member text, as a
 // second guard next to empty AllowedMentions.
 func quiet(s string) string {
-	return strings.NewReplacer("@everyone", "@​everyone", "@here", "@​here", "<@", "<​@").Replace(s)
+	return strings.NewReplacer("@everyone", "@\u200beveryone", "@here", "@\u200bhere", "<@", "<\u200b@").Replace(s)
 }
 
 // showText is a title from the app for markdown: quiet and escaped.

@@ -244,7 +244,7 @@ func TestSwapFaces(t *testing.T) {
 }
 
 func TestRiggedImposterAndBomb(t *testing.T) {
-	b, r, now := socialRoom(t, "imposter", "a", "b", "c")
+	_, r, now := socialRoom(t, "imposter", "a", "b", "c")
 	r.imp.rig = "b"
 	for range 3 {
 		r.imp.next(r.pool, *now)
@@ -253,7 +253,7 @@ func TestRiggedImposterAndBomb(t *testing.T) {
 		}
 	}
 
-	b, r, now = socialRoom(t, "bomb", "a", "b", "c")
+	b, r, now := socialRoom(t, "bomb", "a", "b", "c")
 	g := r.bomb
 	rig := g.alive[(g.holder+1)%len(g.alive)]
 	r.bombRig = rig

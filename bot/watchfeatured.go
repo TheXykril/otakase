@@ -214,7 +214,7 @@ func featuredView(p featuredPick, w featuredWatch, now time.Time) *discordgo.Mes
 	}
 	next := now.UTC().Truncate(24 * time.Hour).Add(24 * time.Hour)
 	e := &discordgo.MessageEmbed{Title: "Featured anime today", Color: shu,
-		Description: fmt.Sprintf("%s\n\nWatch %d minutes of it in Otakase today, with **Share what I watch** on, for **%d game points**.\n%s\n\nA new one <t:%d:R>.",
+		Description: fmt.Sprintf("%s\n\nWatch %d minutes of it in Otakase today, with **Share what I'm watching** on, for **%d game points**.\n%s\n\nA new one <t:%d:R>.",
 			title, featuredSecs/60, featuredBonus, status, next.Unix())}
 	if p.Cover != "" {
 		e.Thumbnail = &discordgo.MessageEmbedThumbnail{URL: p.Cover}

@@ -313,7 +313,7 @@ func helpEmbed() *discordgo.MessageEmbed {
 		"`/helpers` the top helpers; thank someone in your post with `/thank`",
 		"Type `#123` to show a bug report or planned change",
 		"`/link-anilist` link your AniList, then `/profile` shows what you watch",
-		"`/activity` opens Watch Together and games; `/leaderboard` shows points, `/riddle-add` creates emoji riddles",
+		"`/activity` opens the games; `/leaderboard` shows points, `/riddle-add` adds an emoji riddle",
 		"`/rank` your level from chatting, `/levels` the most active members",
 		"`/compare` your AniList next to another member's",
 		"`/recommend` five shows for you; `/server-top` what members here watch",

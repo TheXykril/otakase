@@ -557,10 +557,10 @@ func whosWatchingView(list []nowWatching, lookup func(int) (airingShowInfo, bool
 	}
 	if len(lines) == 0 {
 		return &discordgo.MessageEmbed{Color: shu, Description: "Nobody is sharing what they watch right now.\n" +
-			"Turn on **Share what I watch** in Otakase's Discord settings to show up here."}
+			"Turn on **Share what I'm watching** in Otakase (**More → Discord**) to show up here."}
 	}
 	e := &discordgo.MessageEmbed{Title: "Watching in Otakase now", Color: shu, Description: strings.Join(lines, "\n"),
-		Footer: &discordgo.MessageEmbedFooter{Text: "Only members who turned on Share what I watch"}}
+		Footer: &discordgo.MessageEmbedFooter{Text: "Only members who turned on Share what I'm watching"}}
 	best, bestN := 0, 0
 	for id, n := range counts {
 		if n > bestN || (n == bestN && id < best) {

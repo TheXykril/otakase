@@ -87,7 +87,7 @@ func (b *bot) buildPreview(what string, now time.Time) preview {
 		return preview{note: "A new episode DM for a sample show:", components: disableActions([]discordgo.MessageComponent{episodeCard(a)}), v2: true}
 	case "support":
 		embeds := []*discordgo.MessageEmbed{{Description: b.text("support_checklist"), Color: shu}}
-		note := "The greeting on a new support post. For a sample post about mpv not starting it adds these wiki links:"
+		note := "The greeting on a new support post. For a sample post about an episode that doesn't play it adds these wiki links:"
 		if e := b.wikiEmbed(sampleSupportTitle, sampleSupportQuestion); e != nil {
 			embeds = append(embeds, e)
 		} else {
@@ -102,8 +102,8 @@ func (b *bot) buildPreview(what string, now time.Time) preview {
 }
 
 const (
-	sampleSupportTitle    = "mpv doesn't start"
-	sampleSupportQuestion = "When I pick an episode nothing happens and it says mpv not found."
+	sampleSupportTitle    = "Episode doesn't play"
+	sampleSupportQuestion = "When I pick an episode it keeps loading and never starts to play."
 )
 
 // onOff is " (now on)" or " (now off)" for a bool setting.

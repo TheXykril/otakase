@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,7 +28,7 @@ func issueRefs(text string) []int {
 	var out []int
 	for _, m := range issueRefRe.FindAllStringSubmatch(text, -1) {
 		n, _ := strconv.Atoi(m[1])
-		if n == 0 || containsInt(out, n) {
+		if n == 0 || slices.Contains(out, n) {
 			continue
 		}
 		out = append(out, n)
@@ -36,15 +37,6 @@ func issueRefs(text string) []int {
 		}
 	}
 	return out
-}
-
-func containsInt(xs []int, x int) bool {
-	for _, v := range xs {
-		if v == x {
-			return true
-		}
-	}
-	return false
 }
 
 // issueCooldown stops the same number being shown again and again in one

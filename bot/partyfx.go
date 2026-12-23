@@ -95,9 +95,7 @@ func (h *partyHub) forgetVotes(r *partyRoom, user string) {
 		}
 	}
 	for what, v := range r.votes {
-		if _, ok := v[user]; ok {
-			delete(v, user)
-		}
+		delete(v, user)
 		if len(v) > 0 {
 			h.tally(r, what)
 		}

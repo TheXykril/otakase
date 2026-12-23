@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -69,7 +70,7 @@ func TestWatchEpisodesBingeAndSeasons(t *testing.T) {
 	if st.DayEps != 3 || st.Seasons != 1 || st.Binged {
 		t.Fatalf("three episodes: %+v", st)
 	}
-	if !containsInt(st.Finished, 1) {
+	if !slices.Contains(st.Finished, 1) {
 		t.Error("show 1 should be finished")
 	}
 	got := play(1, 12, 12) // the last episode again: no second season, but a fourth episode

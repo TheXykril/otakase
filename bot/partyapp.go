@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Watch parties in the app: the Community menu lists the planned parties,
+// Watch parties in the app: More → Watch parties lists the planned parties,
 // lets the member say they're in, and joins a synced one. Going members'
 // apps also get a reminder shortly before the start, beside the DM.
 //

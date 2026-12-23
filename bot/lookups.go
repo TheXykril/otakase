@@ -125,7 +125,7 @@ func searchAnime(q string) (*discordgo.MessageEmbed, []discordgo.MessageComponen
 	e := &discordgo.MessageEmbed{
 		Title: title, URL: m.SiteURL, Description: desc, Color: shu, Fields: fields,
 		Thumbnail: &discordgo.MessageEmbedThumbnail{URL: m.CoverImage.Large},
-		Footer:    &discordgo.MessageEmbedFooter{Text: "Watch it: otakase, then search \"" + title + "\""},
+		Footer:    &discordgo.MessageEmbedFooter{Text: "Watch it in Otakase: search \"" + title + "\""},
 	}
 	anilist := discordgo.Button{Label: "Open on AniList", Style: discordgo.LinkButton, URL: m.SiteURL}
 	return e, []discordgo.MessageComponent{discordgo.ActionsRow{Components: withPlayButton([]discordgo.MessageComponent{anilist}, m.ID, 0)}}

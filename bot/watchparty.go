@@ -271,7 +271,7 @@ func (b *bot) planParty(member *discordgo.Member, title string, minutes int64, l
 		return errorEmbed("Couldn't make a voice channel. The bot needs **Manage Channels**."), nil
 	}
 	channel := c.ID
-	desc := fmt.Sprintf("Watch party hosted by <@%s>. Join the voice channel and watch along with otakase.", host.ID)
+	desc := fmt.Sprintf("Watch party hosted by <@%s>. Join the voice channel and watch along in Otakase.", host.ID)
 	if show.URL != "" {
 		desc += "\n" + show.URL
 	}

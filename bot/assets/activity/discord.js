@@ -1,10 +1,9 @@
 // Discord's side of the Activity, through the Embedded App SDK: who is in
 // this Activity and who is talking in the call, the member's Discord status
-// line (what they play or watch here), the device it runs on and how it is
-// held, and the small window Discord shrinks it to (picture in picture, or a
-// tile in the call grid). Uses app.js's sdk, me and helpers; every call here
-// can fail (an older Discord, a scope the member didn't allow) and the page
-// works the same without it.
+// line (what they play here), and the small window Discord shrinks it to
+// (picture in picture, or a tile in the call grid). Uses app.js's sdk and
+// helpers; every call here can fail (an older Discord, a scope the member
+// didn't allow) and the page works the same without it.
 "use strict";
 
 // The scopes the Activity asks for: identify signs in, rpc.voice.read shows
@@ -28,13 +27,10 @@ let dsToastTimer = 0;
 // dsStart wires the SDK events once the member is signed in.
 function dsStart(id) {
   dsMe = id || "";
-  const body = document.body;
-  body.dataset.platform = sdk.platform === "mobile" ? "mobile" : "desktop";
-  body.dataset.layout = "focused";
+  document.body.dataset.layout = "focused";
   const sub = (evt, fn, args) => {
     sdk.subscribe(evt, fn, args).catch(() => {});
   };
-  sub("ORIENTATION_UPDATE", (d) => dsOrient(d.orientation || (d.screen_orientation === 1 ? "landscape" : "portrait")));
   sub("ACTIVITY_LAYOUT_MODE_UPDATE", (d) => dsLayout(DS_LAYOUT[d.layout_mode] || "focused"));
   sub("ACTIVITY_INSTANCE_PARTICIPANTS_UPDATE", (d) => dsPeopleSet(d.participants));
   sdk.commands
@@ -81,7 +77,6 @@ function dsTalk(id, on) {
   if (on) dsTalking.add(id);
   else dsTalking.delete(id);
   document.querySelectorAll(`[data-talk="${CSS.escape(id)}"]`).forEach((el) => el.classList.toggle("talking", on));
-  dsTalkDraw();
 }
 
 // dsFace is a round profile picture that lights up while its owner talks.
@@ -101,16 +96,6 @@ function dsHereDraw() {
   if (!el) return;
   el.innerHTML = dsHere(el.dataset.label || "Here");
   el.hidden = !el.innerHTML;
-}
-
-// dsTalkDraw shows who talks over the video in theater mode, where the
-// people list is out of sight.
-function dsTalkDraw() {
-  const el = document.getElementById("wtalk");
-  if (!el) return;
-  const talking = dsPeople.filter((p) => dsTalking.has(p.id));
-  el.innerHTML = talking.map((p) => `<span>${dsFace(p.id, p.name)}${esc(p.name)}</span>`).join("");
-  el.hidden = !talking.length;
 }
 
 function dsToast(text) {
@@ -143,12 +128,8 @@ function dsSetActivity(a) {
   dsActivityTimer = setTimeout(() => {
     dsActivityKey = key;
     dsActivitySent = Date.now();
-    const act = { type: a.type || 0, details: a.details, state: a.state || undefined };
-    act.assets = { large_image: a.image || DS_ICON, large_text: a.imageText || "Otakase", small_image: a.image ? DS_ICON : undefined, small_text: a.image ? "Otakase" : undefined };
-    if (a.start) act.timestamps = { start: a.start };
-    if (a.size) act.party = { id: room || undefined, size: a.size };
-    // Should a client not take Watching, Playing still shows the line.
-    sdk.commands.setActivity({ activity: act }).catch(() => act.type && sdk.commands.setActivity({ activity: { ...act, type: 0 } }).catch(() => {}));
+    const activity = { type: 0, ...a, assets: { large_image: DS_ICON, large_text: "Otakase" } };
+    sdk.commands.setActivity({ activity }).catch(() => {});
   }, wait);
 }
 
@@ -165,17 +146,12 @@ function dsGameActivity(key) {
   const g = GAMES.find((x) => x.key === key);
   const n = dsPeople.length;
   dsSetActivity({
-    type: 0,
     details: !g ? "Picking a game" : DS_DOING[key] || `Playing ${g.name}`,
     state: n > 1 ? `${n} in this Activity` : "Otakase Activity",
   });
 }
 
-// ── Device and layout ──
-
-function dsOrient(o) {
-  document.body.dataset.orient = o;
-}
+// ── Layout ──
 
 // dsLayout follows Discord shrinking the Activity: in picture in picture
 // or a call grid tile the page shows a card saying what is going on.
@@ -194,5 +170,5 @@ function dsPipDraw() {
     document.body.appendChild(el);
   }
   const a = dsActivity || { details: "Otakase Activity" };
-  el.innerHTML = `${a.pic ? `<img src="${esc(a.pic)}" alt="">` : ""}<div><b>${esc(a.details || "")}</b><small>${esc(a.state || "")}</small></div>`;
+  el.innerHTML = `<div><b>${esc(a.details || "")}</b><small>${esc(a.state || "")}</small></div>`;
 }

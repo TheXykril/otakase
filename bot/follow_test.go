@@ -13,7 +13,8 @@ import (
 func TestFollowList(t *testing.T) {
 	var d storeData
 	a := followedShow{ID: 1, Title: "Frieren"}
-	if !addFollow(&d, "u", a) || !addFollow(&d, "u", a) || len(d.Follows["u"]) != 1 {
+	first, again := addFollow(&d, "u", a), addFollow(&d, "u", a)
+	if !first || !again || len(d.Follows["u"]) != 1 {
 		t.Fatalf("add twice: %+v", d.Follows)
 	}
 	addFollow(&d, "u", followedShow{ID: 2, Title: "Dandadan"})

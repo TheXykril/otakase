@@ -184,7 +184,7 @@ func episodeCard(a followAiring) discordgo.MessageComponent {
 	if a.NextAt > 0 {
 		meta += fmt.Sprintf(" · episode %d <t:%d:R>", a.NextEp, a.NextAt)
 	}
-	content := fmt.Sprintf("-# **%s**\n### %s\n%s\n%s\n-# Watch it with `otakase`", label, mdEscape(clip(a.Show.Title, 120)), line, meta)
+	content := fmt.Sprintf("-# **%s**\n### %s\n%s\n%s\n-# Watch it in Otakase", label, mdEscape(clip(a.Show.Title, 120)), line, meta)
 	var top discordgo.MessageComponent = discordgo.TextDisplay{Content: content}
 	if a.Cover != "" {
 		top = discordgo.Section{Components: []discordgo.MessageComponent{discordgo.TextDisplay{Content: content}},

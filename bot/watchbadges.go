@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -136,7 +137,7 @@ func addHeartbeat(st *watchStats, show *appShow, secs int, now time.Time) []stri
 		if show.Episode > 0 && before < episodeSecs && st.EpSecs >= episodeSecs {
 			st.DayEps++
 			w.Episodes++
-			if show.AniListID > 0 && show.Episodes >= 2 && show.Episode == show.Episodes && !containsInt(st.Finished, show.AniListID) {
+			if show.AniListID > 0 && show.Episodes >= 2 && show.Episode == show.Episodes && !slices.Contains(st.Finished, show.AniListID) {
 				st.Seasons++
 				st.Finished = append(st.Finished, show.AniListID)
 				if len(st.Finished) > keepFinished {
@@ -287,7 +288,7 @@ func badgesView(user string, self bool, st watchStats, now time.Time) *discordgo
 			{Name: "Binge nights", Value: strconv.Itoa(st.Binges), Inline: true},
 			{Name: "Seasons finished", Value: strconv.Itoa(st.Seasons), Inline: true},
 		},
-		Footer: &discordgo.MessageEmbedFooter{Text: "From the linked Otakase app · episodes and seasons count with Share what I watch on"}}
+		Footer: &discordgo.MessageEmbedFooter{Text: "From the linked Otakase app · episodes and seasons count with Share what I'm watching on"}}
 	if len(todo) > 0 {
 		e.Fields = append(e.Fields, &discordgo.MessageEmbedField{Name: "Still to earn", Value: strings.Join(todo, "\n")})
 	}

@@ -11,7 +11,7 @@ import (
 
 // /share-title: /share-anime for films and series. The suggestions come
 // from IMDb's search. The DM links the IMDb
-// page; a linked app gets the title under Community → From Discord and
+// page; a linked app gets the title under More → Discord and
 // opens it from Trakt.
 
 func init() {

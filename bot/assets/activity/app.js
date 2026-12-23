@@ -19,7 +19,6 @@ let daily = null;
 let busy = false;
 let freshDaily = false;
 let where = ""; // "menu", "party" or "" for any other page
-let launchMode = ""; // empty for the full Activity, "games" for the games shortcut
 let gamesOff = []; // games staff turned off
 let pranks = new Set(); // prank switches an admin put on this screen
 
@@ -318,7 +317,7 @@ function showError(e) {
 async function start() {
   const cfg = await api("config");
   gamesOff = cfg.off || [];
-  if (!cfg.ready) return message("The Otakase Activity isn't set up yet. Play in chat: /leaderboard lists every game.");
+  if (!cfg.ready) return message("The Otakase Activity isn't set up yet.");
   if (!new URLSearchParams(location.search).get("frame_id")) return message("Open this inside Discord: /activity on the Otakase server.");
   sdk = new Discord.DiscordSDK(cfg.client_id);
   await sdk.ready();
@@ -327,7 +326,6 @@ async function start() {
   const { code } = await authorize(DS_SCOPES).catch(() => authorize(["identify"]));
   const tok = await api("token", { code });
   session = tok.session;
-  launchMode = tok.mode === "games" ? "games" : "";
   me = tok.name || "";
   try {
     const auth = await sdk.commands.authenticate({ access_token: tok.access_token });

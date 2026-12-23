@@ -186,7 +186,7 @@ func TestShareDM(t *testing.T) {
 	if e.Title != "Frieren" || e.Thumbnail == nil || !strings.Contains(e.Description, `**Xy\*** recommends`) {
 		t.Errorf("embed: %+v", e)
 	}
-	if !strings.Contains(e.Description, "> So good\n> @​everyone") {
+	if !strings.Contains(e.Description, "> So good\n> @\u200beveryone") {
 		t.Errorf("note quoted and quiet: %q", e.Description)
 	}
 	if msg.AllowedMentions == nil || len(msg.Components) != 1 {

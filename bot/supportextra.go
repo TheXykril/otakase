@@ -11,7 +11,7 @@ import (
 func supportExtraCommands() []*discordgo.ApplicationCommand {
 	return []*discordgo.ApplicationCommand{
 		{Name: "support", Description: "Ask for help: fill in a short form and get a support post"},
-		{Name: "diagnose", Description: "How to share otakase's diagnostics in your support post"},
+		{Name: "diagnose", Description: "How to share Otakase's diagnostics in your support post"},
 		{Name: "thank", Description: "Give someone a helper point for helping in this support post", Options: []*discordgo.ApplicationCommandOption{
 			{Type: discordgo.ApplicationCommandOptionUser, Name: "member", Description: "Who helped", Required: true},
 		}},

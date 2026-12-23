@@ -256,16 +256,9 @@ func dashHeading(text string) template.HTML { return dashExec("h", text) }
 // dashText marks ready HTML built from escaped pieces.
 func dashText(s string) template.HTML { return template.HTML(s) }
 
-func init() {
-	template.Must(dashPartsTmpl.New("htable").Parse(
-		`{{if .Rows}}<div class="tw"><table><thead><tr>{{range .Head}}<th>{{.}}</th>{{end}}</tr></thead><tbody>` +
-			`{{range .Rows}}<tr>{{range .}}<td>{{.}}</td>{{end}}</tr>{{end}}</tbody></table></div>` +
-			`{{else}}<p class="note">{{.Empty}}</p>{{end}}`))
-}
-
 // dashHTMLTable is dashTable with cells that are ready HTML.
 func dashHTMLTable(head []string, rows [][]template.HTML, empty string) template.HTML {
-	return dashExec("htable", struct {
+	return dashExec("table", struct {
 		Head  []string
 		Rows  [][]template.HTML
 		Empty string

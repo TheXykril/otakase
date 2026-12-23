@@ -16,9 +16,8 @@ import (
 // Each try is a show from the guess the anime pool, and the answer says
 // how close each of its details is: year, format, episodes, score, studio,
 // source, genres and popularity. Green is right, yellow is close, and an
-// arrow says whether the answer is higher or lower. Played in chat with
-// /daily (only you see your board) or in the Activity (activity.go); both
-// share the same tries. Finishing posts a spoiler-free grid in the
+// arrow says whether the answer is higher or lower. Played in the Activity
+// (activity.go), which /games opens. Finishing posts a spoiler-free grid in the
 // channel and gives game points: 5 for one or two tries, down to 2.
 
 const dailyTries = 8
@@ -349,7 +348,7 @@ func dailyRow(k int, g dailyGuess) string {
 }
 
 // dailyBoardMessage is a member's board in chat.
-func (b *bot) dailyBoardMessage(p dailyPuzzle, pl dailyPlay, note string) *discordgo.InteractionResponseData {
+func (b *bot) dailyBoardMessage(p dailyPuzzle, pl dailyPlay) *discordgo.InteractionResponseData {
 	var rows []string
 	for k, g := range pl.Guesses {
 		rows = append(rows, dailyRow(k, g))
@@ -358,9 +357,6 @@ func (b *bot) dailyBoardMessage(p dailyPuzzle, pl dailyPlay, note string) *disco
 		"-# 🟩 right · 🟨 close · ⬆⬇ the answer's is higher or lower · Year · Format · Episodes · Score · Studio · Source · Genres · Popularity"
 	if len(rows) > 0 {
 		desc = strings.Join(rows, "\n\n")
-	}
-	if note != "" {
-		desc = note + "\n\n" + desc
 	}
 	e := &discordgo.MessageEmbed{Title: fmt.Sprintf("Daily puzzle #%d", p.Num), Color: shu, Description: desc,
 		Footer: &discordgo.MessageEmbedFooter{Text: fmt.Sprintf("%d of %d tries · new puzzle at midnight UTC", len(pl.Guesses), dailyTries)}}
@@ -398,7 +394,7 @@ func (b *bot) dailyBoard(i *discordgo.InteractionCreate, launch bool) {
 		b.respond(i, true, errorEmbed("Couldn't reach AniList for today's show. Try again in a bit."))
 		return
 	}
-	data := b.dailyBoardMessage(p, b.dailyPlayOf(i.Member.User.ID, p.Day), "")
+	data := b.dailyBoardMessage(p, b.dailyPlayOf(i.Member.User.ID, p.Day))
 	if err := b.s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 		Type: discordgo.InteractionResponseChannelMessageWithSource, Data: data}); err != nil {
 		log.Printf("daily board: %v", err)

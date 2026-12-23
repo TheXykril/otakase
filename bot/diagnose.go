@@ -14,10 +14,9 @@ func diagnoseEmbed() *discordgo.MessageEmbed {
 		Title: "Share your diagnostics",
 		Color: shu,
 		Description: strings.Join([]string{
-			"The easiest way is **More → Report a problem** in the app. It posts to the support forum for you, " +
-				"with your version, device and the app's details attached. It needs the app linked to Discord (**More → Discord**).",
+			"The easiest way is **More → Report a problem** in the app. It sends the team your words with your version, your device and the app's log.",
 			"",
-			"Otherwise, add to your post:",
+			"For a post here, add:",
 			"- Your version, from **About & updates** (in More or Settings)",
 			"- Your device: Android phone, Android TV, Windows, macOS or Linux",
 			"- A screenshot of **Diagnostics** (in More or Settings), which shows which sources answer",

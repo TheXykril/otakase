@@ -12,11 +12,11 @@ import (
 func TestDiagnoseLog(t *testing.T) {
 	cases := map[string][]string{
 		// Debug log lines are JSON strings, so quotes arrive escaped.
-		`[LOG] 2026/10/11 12:00:01 /src/internal/player.go:551: "Player resolution failed for 'mpv': configured player \"mpv\" was not found and fallback to mpv failed: exec: \"mpv\": executable file not found in $PATH"`: {"mpv"},
-		"Error: Failed to resolve media player":                                                            {"mpv"},
-		`exec: "mpv.exe": executable file not found in %PATH%`:                                             {"mpv"},
-		`[LOG] 2026/10/11 12:00:01 player.go:599: "Failed to connect to MPV socket after 10 attempts"`:     {"mpv-socket"},
-		"\nNo providers are currently enabled.\n":                                                          {"no-providers"},
+		`[LOG] 2026/10/11 12:00:01 /src/internal/player.go:551: "Player resolution failed for 'mpv': configured player \"mpv\" was not found and fallback to mpv failed: exec: \"mpv\": executable file not found in $PATH"`: {"old-app"},
+		"Error: Failed to resolve media player":                                                            {"old-app"},
+		`exec: "mpv.exe": executable file not found in %PATH%`:                                             {"old-app"},
+		`[LOG] 2026/10/11 12:00:01 player.go:599: "Failed to connect to MPV socket after 10 attempts"`:     {"old-app"},
+		"\nNo providers are currently enabled.\n":                                                          {"old-app"},
 		`"anidb.app returned a Cloudflare challenge"`:                                                      {"blocked"},
 		`anizone request failed with status 429: slow down`:                                                {"blocked"},
 		"Playback failed to start with anipub. Trying another provider...\nNo more providers left to try.": {"no-stream"},
@@ -24,9 +24,9 @@ func TestDiagnoseLog(t *testing.T) {
 		`Get "https://x": dial tcp 1.2.3.4:443: i/o timeout`:                                               {"network"},
 		"Failed to get user data\nYou can reset the token by running `otakase -change-token`":              {"anilist-token"},
 		`"AniList token invalid (invalid token), starting browser authentication"`:                         {"anilist-token"},
-		"MyAnimeList sync needs MAL application credentials.":                                              {"mal-credentials"},
-		"Wrong match is common — search again and pick the right title.":                                   {"wrong-match"},
-		`failed to run Rofi: exec: \"rofi\": executable file not found in $PATH`:                           {"rofi"},
+		"MyAnimeList sync needs MAL application credentials.":                                              {"old-app"},
+		"Wrong match is common — search again and pick the right title.":                                   {"old-app"},
+		`failed to run Rofi: exec: \"rofi\": executable file not found in $PATH`:                           {"old-app"},
 		"Downloading needs ffmpeg, which was not found.":                                                   {"ffmpeg"},
 
 		// Short lines, kept apart so every gofmt release aligns them the same.
@@ -47,7 +47,7 @@ func TestDiagnoseLog(t *testing.T) {
 }
 
 func TestDiagnoseLogLimit(t *testing.T) {
-	text := "No providers are currently enabled\nNo cast devices found\nDownloading needs ffmpeg\nfailed to run Rofi\nFailed to get user data"
+	text := "No providers are currently enabled\nNo cast devices found\nDownloading needs ffmpeg\nFailed to get user data"
 	if got := diagnoseLog(text); len(got) != maxLogHints {
 		t.Fatalf("got %d hints, want %d", len(got), maxLogHints)
 	}

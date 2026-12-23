@@ -1,10 +1,11 @@
 // Command otakase-bot is the Discord bot for the Otakase community server.
 //
-// It answers slash commands (/install, /faq, /latest, /anime,
-// /link-anilist, /profile, /help), greets new support posts with a checklist and a "Mark solved"
-// button, answers common questions it sees in chat, removes cross-channel
-// spam and scams, helps moderators, makes voice rooms and welcomes new
-// members by DM. Members post suggestions with /suggest and vote on them.
+// It answers slash commands (/install, /faq, /latest, /anime, /link-anilist,
+// /profile, /help), greets new support posts with a checklist and a "Mark
+// solved" button, answers common questions it sees in chat, removes
+// cross-channel spam and scams, helps moderators, makes voice rooms and
+// welcomes new members by DM. It also serves the games Activity, the
+// dashboard and the app's Discord features.
 //
 // Configuration is read from the environment; see deploy/otakase-bot.env.
 // On hosts without a way to set environment variables, the same lines can go

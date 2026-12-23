@@ -284,9 +284,7 @@ func (l *logRing) Write(p []byte) (int, error) {
 	text := l.part + string(p)
 	parts := strings.Split(text, "\n")
 	l.part = parts[len(parts)-1]
-	for _, line := range parts[:len(parts)-1] {
-		l.lines = append(l.lines, line)
-	}
+	l.lines = append(l.lines, parts[:len(parts)-1]...)
 	if over := len(l.lines) - logLinesKept; over > 0 {
 		l.lines = append(l.lines[:0:0], l.lines[over:]...)
 	}

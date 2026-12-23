@@ -194,14 +194,13 @@ var quizAbout = []func(pool []guessShow, intn func(int) int) (quizQ, bool){
 			return quizQ{}, false
 		}
 		first := shows[0]
-		var names, wrong, years []string
+		var wrong, years []string
 		for _, x := range shows {
 			if x.Year < first.Year {
 				first = x
 			}
 		}
 		for _, x := range shows {
-			names = append(names, x.Name)
 			years = append(years, fmt.Sprint(x.Name, " ", x.Year))
 			if x.ID != first.ID {
 				wrong = append(wrong, x.Name)

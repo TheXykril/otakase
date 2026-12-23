@@ -7,7 +7,7 @@ import (
 
 // New episodes of /follow'ed shows in the app: next to the DM, the
 // member's linked apps get an "airing" item, which the app shows as a
-// desktop notification and keeps under Community → From Discord, ready to
+// desktop notification and keeps under More → Discord, ready to
 // play from that episode. It expires after a few days: an app that was off
 // for a week has no use for last week's episode alerts.
 

@@ -12,9 +12,8 @@ import (
 )
 
 // A log or error pasted or attached in a support post is scanned for errors
-// otakase is known to print, and the post gets the matching fixes. Several
-// patterns are the retired command-line otakase's own wording; those answers
-// point people at the app. Plain questions are left to the FAQ replies.
+// Otakase is known to print, and the post gets the matching fixes. Plain
+// questions are left to the FAQ replies.
 
 type logHint struct {
 	Key   string
@@ -24,15 +23,11 @@ type logHint struct {
 }
 
 var logHints = []logHint{
-	{"mpv", "mpv is missing",
-		"This log is from the old command-line otakase, which is no longer updated. Switch to the app (`/install`): it has its own player and needs nothing else.",
-		regexp.MustCompile(`(?i)exec: \\?"mpv(\.exe)?\\?": executable file not found|fallback to mpv failed|Failed to resolve media player|(?m:^mpv: not found\s*$)`)},
-	{"mpv-socket", "mpv started but otakase couldn't talk to it",
-		"This log is from the old command-line otakase, which is no longer updated. Switch to the app (`/install`): it has its own player and needs nothing else.",
-		regexp.MustCompile(`(?i)Failed to connect to MPV socket|Failed to start mpv|timed out waiting for mpv response`)},
-	{"no-providers", "No sources are enabled",
-		"This log is from the old command-line otakase, which is no longer updated. Switch to the app (`/install`): it has its own player and needs nothing else. The app always uses every source.",
-		regexp.MustCompile(`(?i)No providers are currently enabled`)},
+	{"old-app", "This log is from the old command-line Otakase",
+		"It is no longer updated. Switch to the app (`/install`): it has its own player and uses every source by itself.",
+		regexp.MustCompile(`(?i)exec: \\?"(mpv|rofi)(\.exe)?\\?": executable file not found|fallback to mpv failed|Failed to resolve media player|(?m:^mpv: not found\s*$)` +
+			`|Failed to connect to MPV socket|Failed to start mpv|timed out waiting for mpv response|failed to run Rofi|No providers are currently enabled` +
+			`|MyAnimeList sync needs MAL application credentials|Could not find the selected anime|Wrong match is common|Failed to update (provider mapping|the match)`)},
 	{"blocked", "A source blocked or rate-limited you",
 		"The site answered with a block (Cloudflare, DDoS-Guard or too many requests). Wait a few minutes and try again; Otakase falls back to other sources. A VPN can also trip this.",
 		regexp.MustCompile(`(?i)Cloudflare challenge|Too many requests|failed with status (429|403)\b|DDoS-Guard`)},
@@ -45,15 +40,6 @@ var logHints = []logHint{
 	{"anilist-token", "AniList sign-in expired",
 		"Sign in to AniList again under **Accounts** in the app.",
 		regexp.MustCompile(`(?i)invalid[ _]token|AniList token invalid|Failed to get user data`)},
-	{"mal-credentials", "MyAnimeList isn't set up",
-		"MyAnimeList sync needs your own MAL app credentials. The steps are on the wiki's Tracking page: " + wikiURL + "/Tracking",
-		regexp.MustCompile(`(?i)MyAnimeList sync needs MAL application credentials`)},
-	{"wrong-match", "The show wasn't found or matched wrong",
-		"Titles differ between your tracker and the sources. Use **Wrong show?** on the show's page in the app to pick the right match.",
-		regexp.MustCompile(`(?i)Could not find the selected anime|Wrong match is common|Failed to update (provider mapping|the match)`)},
-	{"rofi", "rofi is missing",
-		"This log is from the old command-line otakase, which is no longer updated. Switch to the app (`/install`): it has its own player and needs nothing else.",
-		regexp.MustCompile(`(?i)exec: \\?"rofi\\?": executable file not found|failed to run Rofi`)},
 	{"ffmpeg", "ffmpeg is missing",
 		"Downloading and casting with subtitles on a computer need `ffmpeg`. Install it from your package manager (Windows: `winget install ffmpeg`).",
 		regexp.MustCompile(`(?i)Downloading needs ffmpeg|exec: \\?"ffmpeg(\.exe)?\\?": executable file not found|cast: ffmpeg failed`)},
