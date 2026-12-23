@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.32.5
+
+- AniList and MyAnimeList sync no longer lowers your episode count when the tracker that is behind was changed last (a new score, a note). The higher count is kept on both; a rewatch still starts over.
+
 ## 1.32.4
 
 - Phone remote relay removed (`/v1/remote/tvs`, `/v1/remote/host`, `/v1/remote/control`). Phones reach TVs on other networks through the Otakase account now.

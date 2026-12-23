@@ -31,6 +31,32 @@ func TestPlanTrackerSync(t *testing.T) {
 	}
 }
 
+func TestPlanTrackerSyncKeepsWatched(t *testing.T) {
+	for name, c := range map[string]struct {
+		a, m, want trackerEntry
+	}{
+		"behind but newer":  {trackerEntry{status: "CURRENT", progress: 8, updated: 100}, trackerEntry{status: "CURRENT", progress: 5, updated: 200}, trackerEntry{status: "CURRENT", progress: 8}},
+		"finished stays":    {trackerEntry{status: "COMPLETED", progress: 12, updated: 100}, trackerEntry{status: "CURRENT", progress: 11, updated: 200}, trackerEntry{status: "COMPLETED", progress: 12}},
+		"dropped stays":     {trackerEntry{status: "CURRENT", progress: 8, updated: 100}, trackerEntry{status: "DROPPED", progress: 5, updated: 200}, trackerEntry{status: "DROPPED", progress: 8}},
+		"rewatch starts":    {trackerEntry{status: "COMPLETED", progress: 12, updated: 100}, trackerEntry{status: "REPEATING", progress: 3, updated: 200}, trackerEntry{status: "REPEATING", progress: 3}},
+		"put back to start": {trackerEntry{status: "COMPLETED", progress: 12, updated: 100}, trackerEntry{status: "CURRENT", progress: 0, updated: 200}, trackerEntry{status: "CURRENT"}},
+	} {
+		c.a.aniID = 1
+		toAniList, toMAL := planTrackerSync(map[int]trackerEntry{10: c.a}, map[int]trackerEntry{10: c.m})
+		for _, w := range toAniList {
+			c.a.status, c.a.progress = w.status, w.progress
+		}
+		for _, w := range toMAL {
+			c.m.status, c.m.progress = w.status, w.progress
+		}
+		for side, got := range map[string]trackerEntry{"AniList": c.a, "MAL": c.m} {
+			if got.status != c.want.status || got.progress != c.want.progress {
+				t.Errorf("%s: %s ends at %s %d", name, side, got.status, got.progress)
+			}
+		}
+	}
+}
+
 func TestSyncTrackers(t *testing.T) {
 	b := testGamesBot(t)
 	b.cfg.GuildID = "g"

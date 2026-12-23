@@ -116,7 +116,7 @@ class PlayerProgress {
       spot.at.inSeconds,
       spot.length.inSeconds,
       completed: watched,
-      quiet: quiet && !watched,
+      quiet: quiet && !newlyWatched,
     );
     if (newlyWatched) {
       unawaited(

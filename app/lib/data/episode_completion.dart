@@ -4,9 +4,17 @@ import 'dart:math' as math;
 import 'models.dart';
 
 /// An EOF alone also occurs when a source stops delivering the episode.
-bool reachedEpisodeEnd(Duration position, Duration duration) {
+/// Some copies are up to [slack] shorter than the length they give.
+bool reachedEpisodeEnd(
+  Duration position,
+  Duration duration, {
+  Duration slack = const Duration(seconds: 15),
+}) {
   if (position <= Duration.zero || duration <= Duration.zero) return false;
-  final tolerance = math.min(5000, duration.inMilliseconds ~/ 50);
+  final tolerance = math.min(
+    slack.inMilliseconds,
+    duration.inMilliseconds ~/ 50,
+  );
   return position.inMilliseconds >= duration.inMilliseconds - tolerance;
 }
 
@@ -43,6 +51,7 @@ bool finalCredits(Duration position, Duration duration, List<SkipSpan> spans) {
       reachedEpisodeEnd(
         Duration(milliseconds: (span.end * 1000).round()),
         duration,
+        slack: const Duration(seconds: 5),
       );
 }
 

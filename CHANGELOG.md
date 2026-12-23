@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Mark a whole season watched.** The double check above a series' episode
+  list marks every episode of the season, on Trakt too.
 - **Score on your phone.** When a phone remote controls the TV and a show
   or film finishes, the score buttons show on the phone instead of the TV.
   The TV only says "Rate it on your phone". Pick a score or Not now; with
@@ -30,6 +32,12 @@
 
 ### Fixed
 
+- **Watched episodes stay watched.** Finishing an anime episode now counts
+  the ones before it, so one missed episode no longer holds AniList and
+  MyAnimeList back for the rest of the season. Episodes are marked as they
+  pass the watched point, not when the player closes, so a crash or a lost
+  connection near the end loses nothing. Trackers that fell behind catch up
+  when your list loads, and syncing the two never lowers your count.
 - **Skipping counts as watched.** Jump ahead to the end, or go to the next
   episode from anywhere, and the episode or film counts as watched, here and
   on AniList, MyAnimeList and Trakt. Before, a skipped episode was left

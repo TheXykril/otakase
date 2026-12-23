@@ -1016,6 +1016,53 @@ class MovieService extends ChangeNotifier {
     }
   }
 
+  /// Marks the [episodes] of a series' [season] not marked yet as watched,
+  /// here and on Trakt.
+  Future<void> markSeasonWatched(
+    MediaTitle title,
+    int season,
+    Iterable<int> episodes,
+  ) async {
+    final missing = [
+      for (final n in episodes)
+        if (!watched(title, season: season, episode: n)) n,
+    ];
+    if (missing.isEmpty) return;
+    final e = _entries[title.key] ?? MovieEntry(title: title);
+    final here = e.season == season && missing.contains(e.episode);
+    _entries[title.key] = e.copyWith(
+      watched: {...e.watched, for (final n in missing) 'S${season}E$n'},
+      position: here ? 0 : null,
+      percent: here ? 0 : null,
+      updated: _stamp(),
+    );
+    final at = _entries[title.key]!.updated;
+    final relist = trakt.signedIn ? _afterWatch(title) : null;
+    _notify();
+    await _persist();
+    if (!trakt.signedIn) return;
+    final marks = [
+      for (final n in missing)
+        UnsentWatch(
+          title: title,
+          watched: true,
+          at: at,
+          season: season,
+          episode: n,
+        ),
+    ];
+    _unsent.removeWhere((u) => marks.any((m) => m.sameItem(u)));
+    try {
+      await trakt.setSeasonWatched(title, season, missing, watchedAt: at);
+    } catch (_) {
+      marks.forEach(_queueWatch);
+      lastError = 'Trakt was not updated. It is sent again on the next sync.';
+      _notify();
+    }
+    if (relist != null) await _relist(relist);
+    await _persist();
+  }
+
   /// Saves where playback is. A finished episode or film is marked watched;
   /// Trakt hears of it through the scrobble the player sends.
   Future<void> progress(

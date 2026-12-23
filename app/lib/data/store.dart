@@ -382,7 +382,11 @@ class AppStore extends ChangeNotifier {
     final old = entry(anime);
     _history.remove(old?.anime.key);
     final watched = {...old?.watched ?? <int>[]};
-    if (completed) watched.add(episode);
+    // Finishing an episode counts the ones before it too, as the trackers
+    // do: they keep one number per show.
+    if (completed) {
+      watched.addAll([for (var i = 1; i <= episode; i++) i]);
+    }
     final resumes = {...?old?.resumes};
     if (old != null && old.position > 0 && !old.watched.contains(old.episode)) {
       resumes.putIfAbsent('${old.episode}', () => old.position);

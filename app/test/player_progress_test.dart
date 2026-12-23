@@ -43,7 +43,7 @@ void main() {
     final services = await fixture.services();
     final progress = PlayerProgress(services);
     await progress.saveEpisode(spot(2, 1400, counts: true));
-    expect(services.store.entry(show)!.watched, [2]);
+    expect(services.store.entry(show)!.watched, [1, 2]);
     await progress.saveEpisode(spot(3, 0), completed: true);
     expect(services.store.entry(show)!.watched, containsAll([2, 3]));
     expect(progress.completed, {2, 3});

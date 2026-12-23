@@ -47,20 +47,46 @@ type trackerWrite struct {
 
 // planTrackerSync compares the two lists, keyed by MyAnimeList id, and says
 // what to write where: the newer entry wins, a tie or a match writes nothing.
+// Episodes watched on the older side are kept (see keepWatched).
 func planTrackerSync(anilist, mal map[int]trackerEntry) (toAniList, toMAL []trackerWrite) {
 	for malID, a := range anilist {
 		m, ok := mal[malID]
 		if !ok || a.aniID == 0 || a.status == m.status && a.progress == m.progress {
 			continue
 		}
-		switch {
-		case a.updated > m.updated:
-			toMAL = append(toMAL, trackerWrite{aniID: a.aniID, malID: malID, status: a.status, progress: a.progress})
-		case m.updated > a.updated:
-			toAniList = append(toAniList, trackerWrite{aniID: a.aniID, malID: malID, status: m.status, progress: m.progress})
+		if a.updated == m.updated {
+			continue
+		}
+		newer, older := a, m
+		if m.updated > a.updated {
+			newer, older = m, a
+		}
+		want := keepWatched(newer, older)
+		w := trackerWrite{aniID: a.aniID, malID: malID, status: want.status, progress: want.progress}
+		if a.status != want.status || a.progress != want.progress {
+			toAniList = append(toAniList, w)
+		}
+		if m.status != want.status || m.progress != want.progress {
+			toMAL = append(toMAL, w)
 		}
 	}
 	return toAniList, toMAL
+}
+
+// keepWatched is the newer entry without taking back episodes watched on the
+// older one: a tracker that missed an update looks newer as soon as anything
+// else on the show changes, such as its score or notes. A rewatch or a show
+// put back to its start does count from the newer one. The app does the same.
+func keepWatched(newer, older trackerEntry) trackerEntry {
+	if older.progress <= newer.progress || newer.progress <= 1 ||
+		newer.status == "REPEATING" || newer.status == "PLANNING" || older.status == "REPEATING" {
+		return newer
+	}
+	newer.progress = older.progress
+	if older.status == "COMPLETED" && newer.status != "DROPPED" {
+		newer.status = "COMPLETED"
+	}
+	return newer
 }
 
 // anilistFullList reads a member's whole AniList anime list, keyed by

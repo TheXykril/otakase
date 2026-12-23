@@ -75,6 +75,38 @@ Future<MovieService> _service(MockClient client) async {
 }
 
 void main() {
+  test('a season is marked in one go, and kept for later offline', () async {
+    var offline = false;
+    final sent = <Map<String, dynamic>>[];
+    final movies = await _service(
+      MockClient((r) async {
+        if (r.url.path == '/sync/history') {
+          if (offline) return http.Response('', 503);
+          sent.add(jsonDecode(r.body) as Map<String, dynamic>);
+          return http.Response('{}', 201);
+        }
+        return http.Response('[]', 200);
+      }),
+    );
+    await movies.trakt.load();
+    await movies.markWatched(mentalist, true, season: 1, episode: 2);
+    sent.clear();
+    await movies.markSeasonWatched(mentalist, 1, [1, 2, 3]);
+    final season =
+        (((sent.single['shows'] as List).single as Map)['seasons'] as List)
+                .single
+            as Map;
+    expect(season['number'], 1);
+    // Episode 2 was marked before and gets no second watch.
+    expect([for (final e in season['episodes'] as List) e['number']], [1, 3]);
+    expect(movies.watched(mentalist, season: 1, episode: 3), isTrue);
+
+    offline = true;
+    await movies.markSeasonWatched(mentalist, 2, [1, 2]);
+    expect(movies.unsentWatches, hasLength(2));
+    expect(movies.watched(mentalist, season: 2, episode: 2), isTrue);
+  });
+
   test('every page of watched shows is read, episodes included', () async {
     final asked = <Uri>[];
     final client = MockClient((r) async {

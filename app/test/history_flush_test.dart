@@ -96,9 +96,9 @@ void main() {
     final store = await tester.runAsync(freshStore);
     await store!.progress(show, 2, 40, 1440, quiet: true);
     await store.progress(show, 2, 1440, 1440, completed: true);
-    expect(store.entry(show)!.watched, [2]);
+    expect(store.entry(show)!.watched, [1, 2]);
     final reloaded = AppStore(store.preferences);
-    expect(reloaded.entry(show)!.watched, [2]);
+    expect(reloaded.entry(show)!.watched, [1, 2]);
   });
 
   testWidgets('closing a profile writes a spot still waiting', (tester) async {

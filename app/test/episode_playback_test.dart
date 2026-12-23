@@ -16,7 +16,8 @@ void main() {
   test('EOF must be within the final seconds of the known duration', () {
     expect(reachedEpisodeEnd(seconds(600), seconds(1440)), isFalse);
     expect(reachedEpisodeEnd(seconds(1410), seconds(1440)), isFalse);
-    expect(reachedEpisodeEnd(seconds(1437), seconds(1440)), isTrue);
+    expect(reachedEpisodeEnd(seconds(1420), seconds(1440)), isFalse);
+    expect(reachedEpisodeEnd(seconds(1427), seconds(1440)), isTrue);
     expect(reachedEpisodeEnd(seconds(20), Duration.zero), isFalse);
     expect(reachedEpisodeEnd(seconds(6), seconds(10)), isFalse);
   });

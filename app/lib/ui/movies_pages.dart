@@ -85,7 +85,14 @@ TitleEpisode? titleUpNext(
     if (i >= 0) {
       final done = movies.watched(title, season: e.season, episode: e.episode);
       if (!done) return episodes[i];
-      if (i + 1 < episodes.length) return episodes[i + 1];
+      final later = episodes.skip(i + 1);
+      final unseen = later
+          .where(
+            (x) => !movies.watched(title, season: x.season, episode: x.number),
+          )
+          .firstOrNull;
+      // A show watched before carries on with the episode after.
+      if (unseen ?? later.firstOrNull case final next?) return next;
     }
   }
   return episodes.firstWhere(
@@ -1367,6 +1374,38 @@ class _TitlePageState extends State<TitlePage> {
     }
   }
 
+  /// Marks every episode in [shown] watched, after asking.
+  Future<void> markSeason(List<TitleEpisode> shown) async {
+    final of = shown.first.season;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Mark season watched?'),
+        content: Text(
+          movies.trakt.signedIn
+              ? 'Every episode of season $of is marked watched here and on '
+                    'Trakt.'
+              : 'Every episode of season $of is marked watched.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Mark watched'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await movies.markSeasonWatched(title, of, [
+      for (final e in shown) e.number,
+    ]);
+  }
+
   Widget episodeList(BuildContext context) {
     final seasons = episodes.map((e) => e.season).toSet().toList()..sort();
     final shown = episodes.where((e) => e.season == season).toList();
@@ -1397,6 +1436,20 @@ class _TitlePageState extends State<TitlePage> {
                 icon: LucideIcons.listOrdered,
                 isTV: widget.isTV,
                 onPressed: () => unawaited(jumpToEpisode(shown)),
+              ),
+            if (shown.any(
+              (e) =>
+                  !movies.watched(title, season: e.season, episode: e.number),
+            ))
+              IconButton(
+                key: const Key('title-season-watched'),
+                tooltip: 'Mark season watched',
+                onPressed: () => unawaited(markSeason(shown)),
+                icon: const Icon(
+                  LucideIcons.checkCheck,
+                  size: 20,
+                  color: muted,
+                ),
               ),
           ],
         ),

@@ -13,8 +13,8 @@ Leaving early saves your place. An anime episode, a series episode or a film
 counts as watched when:
 
 - it reaches the end,
-- you leave it past the point set under **Settings → Playback → Count as
-  watched at** (85% by default) or during its ending,
+- it plays past the point set under **Settings → Playback → Count as
+  watched at** (85% by default) or into its ending, or you leave it there,
 - you go to the next episode, from anywhere in the one you leave.
 
 Skipping counts the same as watching, so jumping ahead never loses your
@@ -22,15 +22,19 @@ progress. A film or series episode also has to be within ten minutes of its
 end for the percentage to count. A scene after the credits still plays if the
 ending marker stops before it.
 
-If you watch episodes out of order, Otakase keeps the individual episodes
-and resume points on your device. AniList and MyAnimeList advance once you
-fill the gap; an episode either tracker already has counts as filled.
-Otakase retries a completion or resume update if a tracker is offline.
+Finishing an anime episode counts the ones before it too, so AniList and
+MyAnimeList never get stuck behind a missed one. Counted too far? Set the
+number yourself in the show's list editor. Series episodes are marked one by
+one; the double check above the episode list marks the whole season.
+
+Otakase sends an update again if a tracker was offline. When a list loads,
+episodes this device watched since the tracker last changed are sent too.
 
 ## Both at once
 
 With both signed in, Home combines your lists and every change goes to both
-trackers. When a show is on both, the most recently updated entry wins.
+trackers. When a show is on both, the most recently updated entry wins, but
+your watched count is never lowered by a tracker that is behind.
 Entries you made private on AniList are never copied to MyAnimeList.
 
 Lists sync in the background at most every 30 minutes, or straight away when

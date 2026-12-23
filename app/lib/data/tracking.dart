@@ -282,6 +282,7 @@ class TrackingService extends ChangeNotifier {
     for (final e in rows.values) {
       _entries[_entryKey(service, e.anime)] = e;
     }
+    unawaited(_catchUp(service, rows.values));
     await store?.setCache('ListCache.$service', {
       'identity': owner,
       'entries': rows.values.map((e) => e.toJson()).toList(),
@@ -772,11 +773,11 @@ class TrackingService extends ChangeNotifier {
     final e = await entry(service, anime);
     if (closed || !_current(job)) return;
     final previous = e?.progress ?? 0;
-    final progress =
-        store!
-            .entry(anime)
-            ?.contiguousAfter(_filledUpTo(service, anime, e, previous)) ??
-        previous;
+    final progress = max(
+      _filledUpTo(service, anime, e, previous),
+      // A completion queued by an older version does not say which episode.
+      number(job['episode'] ?? store!.entry(anime)?.contiguousAfter(previous)),
+    );
     if (progress > previous) {
       await _finishEntry(service, anime, e, progress, anime.episodes, progress);
     }
@@ -807,6 +808,56 @@ class TrackingService extends ChangeNotifier {
     return total > 0 ? min(filled, total) : filled;
   }
 
+  /// Queues what this device watched and [service] does not know of: an
+  /// episode finished before the tracker was signed in here, on a device
+  /// without it, or whose update was lost. Only for a first watch, and only
+  /// when it was watched after the tracker's entry last changed, so a count
+  /// lowered on the tracker stays lowered.
+  Future<void> _catchUp(String service, Iterable<ListEntry> list) async {
+    if (store == null) return;
+    final queued = _pending;
+    var found = false;
+    for (final e in list) {
+      final local = store!.entry(e.anime);
+      if (local == null || _watching(e) != true) continue;
+      final watched = local.watched.contains(local.episode)
+          ? local.episode
+          : local.episode - 1;
+      final total = e.anime.episodes;
+      final episode = total > 0 ? min(watched, total) : watched;
+      if (episode <= e.progress ||
+          !local.watched.contains(episode) ||
+          local.updated <= (e.updatedAt?.millisecondsSinceEpoch ?? 0)) {
+        continue;
+      }
+      _queueCompletion(queued, service, e.anime, episode);
+      found = true;
+    }
+    if (!found) return;
+    await store!.set(_completionKey, queued);
+    _scheduleCompletions();
+    await retryQueued();
+  }
+
+  /// Adds [episode] of [anime] to [queued] and returns its key. A later
+  /// episode still waiting stays the one to send.
+  String _queueCompletion(
+    Json queued,
+    String service,
+    Anime anime,
+    int episode,
+  ) {
+    final identity = _identity(service);
+    final key = '${_entryKey(service, anime)}:$identity';
+    queued[key] = {
+      'service': service,
+      'identity': identity,
+      'anime': anime.toJson(),
+      'episode': max(episode, number((queued[key] as Map?)?['episode'])),
+    };
+    return key;
+  }
+
   /// Whether [e] is a first watch in progress (null when it is not on the
   /// list at all): a rewatch or a finished show keeps its own count.
   bool? _watching(ListEntry e) {
@@ -821,14 +872,7 @@ class TrackingService extends ChangeNotifier {
       final queued = _pending;
       final keys = <String, String>{};
       for (final service in services(anime)) {
-        final identity = _identity(service);
-        final key = '${_entryKey(service, anime)}:$identity';
-        keys[service] = key;
-        queued[key] = {
-          'service': service,
-          'identity': identity,
-          'anime': anime.toJson(),
-        };
+        keys[service] = _queueCompletion(queued, service, anime, episode);
       }
       if (keys.isEmpty) return;
       await store!.set(_completionKey, queued);

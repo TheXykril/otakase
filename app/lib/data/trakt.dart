@@ -1119,6 +1119,39 @@ class Trakt extends ChangeNotifier {
     auth: true,
   );
 
+  /// Marks [episodes] of a series' [season] watched at [watchedAt] in one go.
+  Future<void> setSeasonWatched(
+    MediaTitle title,
+    int season,
+    Iterable<int> episodes, {
+    required int watchedAt,
+  }) {
+    final at = DateTime.fromMillisecondsSinceEpoch(
+      watchedAt,
+      isUtc: true,
+    ).toIso8601String();
+    return _send(
+      'POST',
+      '/sync/history',
+      body: {
+        'shows': [
+          {
+            'ids': title.ids,
+            'seasons': [
+              {
+                'number': season,
+                'episodes': [
+                  for (final n in episodes) {'number': n, 'watched_at': at},
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      auth: true,
+    );
+  }
+
   /// Tells Trakt what is playing: start, pause or stop. Stop at 80% or more
   /// marks it watched there.
   Future<void> scrobble(

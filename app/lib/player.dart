@@ -1385,7 +1385,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
     if (isTitle) {
       skipCue(p);
-      titleWatched(p);
+      markWatched(p);
       return;
     }
     if (p > Duration.zero && source != null) {
@@ -1401,6 +1401,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       unawaited(widget.services.store.rememberSource(anime, source!.provider));
     }
     skipCue(p);
+    markWatched(p);
   }
 
   /// Playback is at [p]: skips the span it entered when automatic skipping
@@ -1425,22 +1426,28 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
   }
 
-  /// Marks a film or series episode watched once it plays past the
-  /// percentage in the settings, within ten minutes of the end, whether the
-  /// viewer watched or skipped to there.
-  void titleWatched(Duration p) {
-    final total = duration.inSeconds;
-    if (watchProgress.markedWatched ||
+  /// Marks what is playing watched as soon as leaving it would, once it has
+  /// played a moment there, instead of waiting for the player to close: an
+  /// app that is killed or crashes near the end loses nothing.
+  void markWatched(Duration p) {
+    final marked = isTitle
+        ? watchProgress.markedWatched
+        : watchProgress.completed.contains(episode);
+    if (marked ||
         !copyLengthOk ||
-        total <= 0 ||
-        p.inSeconds * 100 < total * watchedPercent ||
-        total - p.inSeconds >= 600 ||
-        !settle.playedFor(const Duration(seconds: 10))) {
+        !settle.playedFor(const Duration(seconds: 10)) ||
+        !leavingCounts(
+          p,
+          duration,
+          spans,
+          percent: watchedPercent,
+          nearEnd: isTitle,
+        )) {
       return;
     }
-    watchProgress.markedWatched = true;
+    if (isTitle) watchProgress.markedWatched = true;
     unawaited(save(completed: true));
-    sendStop();
+    if (isTitle) sendStop();
   }
 
   int get watchedPercent =>
@@ -1572,7 +1579,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     // A copy that failed before it played keeps the spot it was opened at.
     final resume = resumePoint ?? Duration(seconds: savedResume);
     try {
-      await save();
+      // The viewer may give up while this reconnects, when there is no spot
+      // to go by any more: past the watched point it counts now.
+      await save(leaving: true);
       if (!mounted || g != generation) return;
       if (reopen && !reopenedCopy) {
         rememberTracks();
@@ -1641,8 +1650,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final at = playbackPosition;
     final counts =
         leaving &&
-        !retrying &&
-        error.isEmpty &&
         copyLengthOk &&
         leavingCounts(
           at,

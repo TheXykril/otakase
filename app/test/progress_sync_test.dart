@@ -259,13 +259,13 @@ void main() {
       final b = storeB.entry(show)!;
       expect(b.episode, 3);
       expect(b.position, 900);
-      expect(b.watched, [2]);
+      expect(b.watched, [1, 2]);
       expect(spot(server)['position'], 900);
 
       await syncA.sync();
       final a = storeA.entry(show)!;
       expect(a.position, 900);
-      expect(a.watched, [2]);
+      expect(a.watched, [1, 2]);
     });
   });
 }

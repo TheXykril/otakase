@@ -210,52 +210,118 @@ void main() {
       auth.dispose();
     },
   );
-  test(
-    'episode gaps keep their resume and block tracker advancement',
-    () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final writes = <int>[];
-      final auth = AuthService(
-        storage: MemoryTokens(),
-        client: MockClient((r) async {
-          final body = jsonDecode(r.body) as Map;
-          if ((body['query'] as String).startsWith('mutation')) {
-            writes.add((body['variables'] as Map)['progress'] as int);
-            return json({
-              'data': {
-                'SaveMediaListEntry': {'id': 1},
-              },
-            });
-          }
+  test('finishing an episode fills the gap before it', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final writes = <int>[];
+    final auth = AuthService(
+      storage: MemoryTokens(),
+      client: MockClient((r) async {
+        final body = jsonDecode(r.body) as Map;
+        if ((body['query'] as String).startsWith('mutation')) {
+          writes.add((body['variables'] as Map)['progress'] as int);
           return json({
             'data': {
-              'Media': {
-                'mediaListEntry': {'status': 'CURRENT', 'progress': 3},
-              },
+              'SaveMediaListEntry': {'id': 1},
             },
           });
-        }),
-      );
-      auth.accounts['AniList'] = account('AniList');
-      final store = AppStore(prefs);
-      final tracking = TrackingService(auth, store: store)..remember(anime);
-      addTearDown(auth.dispose);
-      addTearDown(tracking.dispose);
-      final pusher = tracking.pusher();
+        }
+        return json({
+          'data': {
+            'Media': {
+              'mediaListEntry': {'status': 'CURRENT', 'progress': 3},
+            },
+          },
+        });
+      }),
+    );
+    auth.accounts['AniList'] = account('AniList');
+    final store = AppStore(prefs);
+    final tracking = TrackingService(auth, store: store)..remember(anime);
+    addTearDown(auth.dispose);
+    addTearDown(tracking.dispose);
+    final pusher = tracking.pusher();
 
-      await store.progress(anime, 4, 600, 1440);
-      await store.progress(anime, 5, 1440, 1440, completed: true);
-      await pusher.episodeDone(anime.key, 5, 12);
-      expect(writes, isEmpty);
-      expect(AppStore(prefs).entry(anime)!.resumeFor(4), 600);
-      expect(store.entry(anime)!.watched, [5]);
+    await store.progress(anime, 4, 600, 1440);
+    await store.progress(anime, 5, 1440, 1440, completed: true);
+    await pusher.episodeDone(anime.key, 5, 12);
+    expect(writes, [5]);
+    expect(store.entry(anime)!.watched, [1, 2, 3, 4, 5]);
+  });
 
-      await store.progress(anime, 4, 1440, 1440, completed: true);
-      await pusher.episodeDone(anime.key, 4, 12);
-      expect(writes, [5]);
-    },
-  );
+  /// A tracker whose list says [progress], last changed at [updatedAt], for
+  /// a device that watched [anime] up to episode 6. Returns what is written.
+  Future<List<int>> catchUp({
+    required int progress,
+    required DateTime updatedAt,
+    String status = 'CURRENT',
+  }) async {
+    SharedPreferences.setMockInitialValues({});
+    final writes = <int>[];
+    final entry = {
+      'status': status,
+      'progress': progress,
+      'updatedAt': updatedAt.millisecondsSinceEpoch ~/ 1000,
+    };
+    final auth = AuthService(
+      storage: MemoryTokens(),
+      client: MockClient((r) async {
+        final body = jsonDecode(r.body) as Map;
+        final query = body['query'] as String;
+        if (query.startsWith('mutation')) {
+          writes.add((body['variables'] as Map)['progress'] as int);
+          return json({
+            'data': {
+              'SaveMediaListEntry': {'id': 1},
+            },
+          });
+        }
+        return json({
+          'data': query.contains('MediaListCollection')
+              ? {
+                  'MediaListCollection': {
+                    'lists': [
+                      {
+                        'entries': [
+                          {
+                            ...entry,
+                            'media': {'id': anime.id, 'episodes': 12},
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                }
+              : {
+                  'Media': {'mediaListEntry': entry},
+                },
+        });
+      }),
+    );
+    auth.accounts['AniList'] = account('AniList');
+    final store = AppStore(await SharedPreferences.getInstance());
+    final tracking = TrackingService(auth, store: store);
+    addTearDown(auth.dispose);
+    addTearDown(tracking.dispose);
+    await store.progress(anime, 6, 1440, 1440, completed: true);
+    await store.progress(anime, 7, 300, 1440);
+    await tracking.list('AniList', adult: false);
+    await pumpEventQueue();
+    return writes;
+  }
+
+  test('a tracker behind this device catches up when its list loads', () async {
+    final before = DateTime.now().subtract(const Duration(days: 1));
+    final after = DateTime.now().add(const Duration(minutes: 5));
+    expect(await catchUp(progress: 2, updatedAt: before), [6]);
+    expect(await catchUp(progress: 6, updatedAt: before), isEmpty);
+    // Lowered on the tracker since, or watched again: left as it is.
+    expect(await catchUp(progress: 2, updatedAt: after), isEmpty);
+    expect(
+      await catchUp(progress: 2, updatedAt: before, status: 'REPEATING'),
+      isEmpty,
+    );
+  });
 
   test(
     'a failed tracker completion stays queued after rebuilding the store',

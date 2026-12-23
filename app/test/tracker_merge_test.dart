@@ -47,6 +47,29 @@ void main() {
     }
   });
 
+  test('a newer entry never takes back watched episodes', () {
+    final at = DateTime.utc(2026, 12);
+    (String, int) merge(String was, int seen, String now, int behind) {
+      final e = mergeAnimeEntries(
+        ListEntry(ani, was, seen, updatedAt: at),
+        ListEntry(
+          mal,
+          now,
+          behind,
+          updatedAt: at.add(const Duration(hours: 1)),
+        ),
+      );
+      return (e.status, e.progress);
+    }
+
+    expect(merge('CURRENT', 8, 'watching', 5), ('CURRENT', 8));
+    expect(merge('COMPLETED', 12, 'watching', 11), ('COMPLETED', 12));
+    expect(merge('CURRENT', 8, 'dropped', 5), ('DROPPED', 8));
+    expect(merge('CURRENT', 5, 'watching', 8), ('CURRENT', 8));
+    // Put back to the start on purpose.
+    expect(merge('COMPLETED', 12, 'watching', 0), ('CURRENT', 0));
+  });
+
   test('unmatched entries survive without matching by title or AniList id', () {
     final rows = mergeTrackerLists(
       [

@@ -79,8 +79,28 @@ ListEntry mergeAnimeEntries(ListEntry existing, ListEntry incoming) {
   final a = normalizeTrackerEntry(existing),
       b = normalizeTrackerEntry(incoming);
   return incomingIsNewer(a, b)
-      ? mergeEntryMetadata(b, a)
-      : mergeEntryMetadata(a, b);
+      ? _keepWatched(mergeEntryMetadata(b, a), a)
+      : _keepWatched(mergeEntryMetadata(a, b), b);
+}
+
+/// The newer entry wins, but does not take back episodes watched on the
+/// other tracker: a tracker that missed an update looks newer as soon as
+/// anything else on the show changes, such as its score or notes. A rewatch
+/// or a show put back to its start does count from the newer one.
+ListEntry _keepWatched(ListEntry newer, ListEntry older) {
+  if (older.progress <= newer.progress ||
+      newer.progress <= 1 ||
+      newer.status == 'REPEATING' ||
+      newer.status == 'PLANNING' ||
+      older.status == 'REPEATING') {
+    return newer;
+  }
+  return newer.copyWith(
+    progress: older.progress,
+    status: older.status == 'COMPLETED' && newer.status != 'DROPPED'
+        ? 'COMPLETED'
+        : newer.status,
+  );
 }
 
 List<ListEntry> mergeTrackerLists(
