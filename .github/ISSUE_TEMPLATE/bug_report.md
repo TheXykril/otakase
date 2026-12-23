@@ -28,8 +28,8 @@ assignees: TheXykril
 ### Diagnostics
 
 If you can, send the report from the app instead (**More > Report a
-problem**): it adds the version, device, playback settings and how the
-sources are doing. Otherwise paste what **Diagnostics** in the app shows.
+problem**). It adds the version, device and app log, and only the team can read
+it. Otherwise paste what **Diagnostics** in the app shows.
 
 ```
 ```

@@ -11,12 +11,12 @@ your Linux launcher) and `otakase` opens it from a terminal; `otakase
 
 - **Windows:** the installer does both, and adds **Otakase Launcher** to the
   Start menu.
-- **macOS:** with Otakase in Applications, choose **Settings > Add to apps and
-  terminal** for the command. macOS asks for your password when
+- **macOS:** with Otakase in Applications, choose **Settings > Playback > Add
+  to apps and terminal** for the command. macOS asks for your password when
   `/usr/local/bin` needs it.
 - **Linux:** run the AppImage with `--install`, or accept the offer the app
-  makes on its first start (also under **Settings > Add to apps and
-  terminal**). It moves to `~/.local/share/otakase-app`, links
+  makes on its first start (also under **Settings > Playback > Add to apps
+  and terminal**). It moves to `~/.local/share/otakase-app`, links
   `~/.local/bin/otakase` and adds the app menu entry and icon. If your
   terminal cannot find `otakase`, add `~/.local/bin` to your `PATH`.
   `otakase --uninstall` takes it all out again and keeps your profiles and
@@ -24,23 +24,22 @@ your Linux launcher) and `otakase` opens it from a terminal; `otakase
 
 ## The window
 
-The pages sit in a bar at the top, with the window buttons in the style of
-your system. **Esc** goes back. Moving the mouse over the
-player shows its controls.
+The pages are in a bar at the top, with window buttons in the style of your
+system. **Esc** goes back. In the player, move the mouse to show the controls.
 
-## Episode browsing
+You can also move with the arrow keys and Tab. They show an outline around what
+is selected, which goes away when you use the mouse.
 
-**Go to episode** accepts number keys or its keypad and selects the episode in
-the appropriate range without playing it. The title line and **Episode details**
-show the focused or hovered episode; the Menu or Info key on a focused card
-also opens its details. A pointer long press opens details on phone or desktop.
+## Finding an episode
 
-Focus outlines appear when you navigate with arrow keys or Tab. Moving, clicking
-or scrolling the mouse hides the outline while keeping the logical focus.
+**Go to episode** on an anime's page jumps to a number without playing it.
+**Episode details** shows the title, air date and synopsis of the episode under
+the mouse or the outline. Holding the mouse button on an episode, or pressing
+the Menu key, opens the same details.
 
-**Settings > Playback > Hide episode spoilers** defaults off. When enabled,
-unwatched titles are hidden and artwork is blurred behind a crossed-out eye.
-Reveal an episode from its details for the current visit without marking it watched.
+Turn on **Settings > Playback > Hide episode spoilers** to hide the titles and
+blur the pictures of episodes you have not watched. **Reveal this episode** in
+the details shows that one until you leave the page.
 
 ## Player keys
 
@@ -72,48 +71,38 @@ The player takes mpv's keys. **?** shows this list in the player.
 
 ## The launcher
 
-Starting the app with `--launcher` opens a fixed-size popup. The menu fades
-in on open and fades out when dismissed or when the popup loses focus.
-Reduced motion skips both fades. Type to filter, use the arrows or
-PageUp/PageDown to move, and press **Enter** to pick. **Esc** clears your
-filter, goes back, then closes the menu. Ctrl+J and Ctrl+K move down and up.
-Going back restores the previous filter and highlighted row. Type parts
-of a title such as “solo lev” to filter, or choose **Search for…** to search
-the catalog. The shortcut closes the popup when pressed again.
+The launcher is a small popup you open with a keyboard shortcut from anywhere.
+**Settings > Playback > Launcher shortcut** sets it up. On Hyprland it adds
+Super+Shift+A for you. On other desktops it shows the command to bind in the
+system's keyboard settings, which is the app with `--launcher`. Pressing the
+shortcut again closes the popup.
 
-Playing from the popup fades out the menu and opens a normal player window.
-On Hyprland with Wayland layer shell, playback and the full app open in
-separate windows. Locked profiles ask for the profile code in the new
-window. Other desktops keep the unlocked session when reusing the popup
-window. Closing playback returns control to the desktop.
+| Key | Does |
+| --- | --- |
+| Any letters | Filter the list: parts of a title such as "solo lev" are enough |
+| Arrows, Page Up / Page Down, Ctrl+J / Ctrl+K | Move |
+| Enter | Pick |
+| Esc | Clear the filter, then go back, then close |
 
-When your profile shows movies & shows (**More > Display > This profile
+**Search for…** searches everything instead of filtering the list. Picking an
+episode closes the popup and opens the player in a normal window. If your
+profile is locked, that window may ask for the code again.
+
+When your profile shows movies & shows (**Settings > Display > This profile
 shows**), the launcher lists the films and series you are watching and your
 Trakt watchlist, searches them along with anime, and has a **Trending movies &
 shows** list.
 
-On Hyprland with Wayland layer shell version 4 or later, the launcher
-opens as a centered overlay. Hyprland’s window drag and resize shortcuts
-leave the overlay in place. On older Hyprland sessions, the popup falls
-back to a floating window and returns to center after a compositor drag.
-On sway and i3, the floating popup opens on the focused workspace. Windows,
-macOS and X11 open the popup above other windows on the display under the
-pointer.
-
-Bind it to a keyboard shortcut in your desktop's settings to open Otakase
-from anywhere. On Hyprland, for example:
-
-```
-bind = SUPER SHIFT, A, exec, ~/.local/bin/otakase --launcher
-```
+The popup opens in front of other windows, on the screen you are using. On older
+Hyprland versions, and on Sway and i3, it is a floating window.
 
 ## Discord status
 
 With the Discord app open on the same computer, your Discord status shows
 what is playing: the show, the episode, its cover and the time left, with
-links to AniList and MyAnimeList (or a *Watch with me* button while Watch with
-me is on). Films and series show too. Turn it off under **Settings →
-Playback → Show what I watch in Discord**.
+links to AniList and MyAnimeList (or a **Watch with me** button while Watch with
+me is on). Films and series show too. Turn it off under **Settings >
+Playback > Show what I watch in Discord**.
 
 ## Updates
 
@@ -123,9 +112,8 @@ The app checks for new releases and installs them:
 - **macOS:** swaps in the new app. It is not signed by Apple yet, so the
   first start needs right-click > Open.
 - **Linux:** replaces the AppImage it was started from (the installed one
-  after `--install`, so the menu entry and `otakase` stay the same). A copy it cannot
-  replace (installed by a package manager, for example) gets a link to the
-  download page instead.
+  after `--install`, so the menu entry and `otakase` stay the same). If it can't
+  replace the file, it links to the download page instead.
 
-**Dev builds** (Settings → About & updates) also offers test builds of the
+**Dev builds** (**Settings > About & updates**) also offers test builds of the
 next version. Turn it off and the next stable release replaces the test build.

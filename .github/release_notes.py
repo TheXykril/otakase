@@ -23,10 +23,10 @@ API = "https://api.github.com"
 
 SECTIONS = [
     # heading, subject pattern; the first match wins, the last catches the rest
-    ("### 🚀 Features", r"(feat|add)"),
-    ("### 🐛 Bug Fixes", r"(fix|bug|hotfix)"),
-    ("### 🔧 Maintenance & Improvements", r"(chore|clean|update|refactor|docs|style|test|ver)"),
-    ("### 📝 Other Changes", r""),
+    ("### Features", r"(feat|add)"),
+    ("### Fixes", r"(fix|bug|hotfix)"),
+    ("### Maintenance", r"(chore|clean|update|refactor|docs|style|test|ver)"),
+    ("### Other changes", r""),
 ]
 
 
@@ -140,11 +140,11 @@ def main():
 
     # A release made only of pull requests is covered by GitHub's notes.
     if contributors:
-        lines += ["", "## 📝 Changelog", ""]
+        lines += ["", "## Changes", ""]
         for heading, items in entries.items():
             if items:
                 lines += [heading, *items, ""]
-        lines += ["## 🤝 Contributors", "- " + ", ".join(sorted(contributors, key=str.casefold))]
+        lines += ["## Contributors", "- " + ", ".join(sorted(contributors, key=str.casefold))]
         if prev:
             lines += ["", "---",
                       f"_Diff range: [{prev}..{tag}](https://github.com/{repo}/compare/{prev}...{tag})_"]

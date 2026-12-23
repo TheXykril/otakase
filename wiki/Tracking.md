@@ -13,8 +13,8 @@ Leaving early saves your place. An anime episode, a series episode or a film
 counts as watched when:
 
 - it reaches the end,
-- it plays past the point set under **Settings → Playback → Count as
-  watched at** (85% by default) or into its ending, or you leave it there,
+- it plays past the point set under **More > Playback > Count as watched at**
+  (85% by default) or into its ending, or you leave it there,
 - you go to the next episode, from anywhere in the one you leave.
 
 Skipping counts the same as watching, so jumping ahead never loses your
@@ -22,10 +22,10 @@ progress. A film or series episode also has to be within ten minutes of its
 end for the percentage to count. A scene after the credits still plays if the
 ending marker stops before it.
 
-Finishing an anime episode counts the ones before it too, so AniList and
-MyAnimeList never get stuck behind a missed one. Counted too far? Set the
-number yourself in the show's list editor. Series episodes are marked one by
-one; the double check above the episode list marks the whole season.
+Finishing an anime episode counts the ones before it too, so a missed episode
+never holds AniList and MyAnimeList back. If it counted too far, set the number
+yourself in the show's list editor. Series episodes are marked one by one. The
+double check above the episode list marks the whole season.
 
 Otakase sends an update again if a tracker was offline. When a list loads,
 episodes this device watched since the tracker last changed are sent too.
@@ -44,7 +44,7 @@ you pull to refresh.
 
 After the last episode of a show that has finished airing, the app asks for a
 score from 1 to 10 when the player closes, and marks the show completed. Turn
-it off under **Settings → Playback → Rate when I finish a show**.
+it off under **More > Playback > Rate when I finish a show**.
 
 ## Resuming on another device
 

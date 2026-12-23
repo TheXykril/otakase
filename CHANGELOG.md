@@ -14,9 +14,8 @@
   no longer show Android's installer screen for every update. It asks once
   for the update that brings this, then Update now is all it takes.
   Otakase closes while it updates; a notification opens the new version.
-- **Notifications from Otakase.** News and new versions now pop up on phones
-  and computers, once each, and stay in the new inbox behind the bell at the
-  top. Phones check in the background about once an hour; computers while
+- **Notifications from Otakase.** News and new versions pop up once on phones
+  and computers, and stay in the new inbox behind the bell at the top. Phones check in the background about once an hour; computers while
   Otakase is open. TVs have the inbox only. Turn the pop-ups off in
   Settings, Notifications.
 - **New episode alerts pop up on computers.** They only showed as a line
@@ -49,10 +48,9 @@
   read it. After a crash the app offers to report it once, and the Crashes
   section in Diagnostics has Report it. Copy report is gone, since a sent
   report says far more, and so is the Discord button beside it.
-- **The app keeps a log.** What it played, which sources it tried and why
-  something failed is kept on your device, small and without private data,
-  and leaves it only in a report you send.
-
+- **The app keeps a log.** What it played, what it tried and why something
+  failed is kept on your device, small and without private data. It leaves
+  the device only in a report you send.
 - **A TV player made for the TV.** The title, timebar, play buttons and
   tools now sit together along the bottom, so the middle of the picture
   stays clear.

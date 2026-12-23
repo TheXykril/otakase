@@ -29,18 +29,17 @@ Android TV, Windows, macOS and Linux.
 > *Omakase* (「お任せ」) means "I'll leave it to you". Add a little *otaku*
 > and you get *otakase*: pick a show and leave the rest to it.
 
----
-
 ## Features
 
-- Pick a show and press play: no links to hunt for and nothing to set up
+- Pick a show and press play, with no links to hunt for
 - Syncs progress, status, scores and resume position with AniList, MyAnimeList, or both
 - Skips openings, endings and filler episodes
 - Resumes where you left off, on any of your devices
-- Continue Watching, Up next with countdowns for airing shows, and a weekly Schedule (with your Trakt shows when movies & shows are on)
+- Continue Watching, Up next with countdowns for airing shows, and a weekly Schedule
+- Films and series next to your anime, synced with Trakt, if you turn them on
 - Up to six profiles, each with its own accounts, history and settings
 - Android TV with full remote control, sign-in by QR code, and your phone as a remote
-- On the computer: a full window, or a small keyboard launcher you can open from a shortcut
+- On a computer, a full window or a small keyboard launcher you open with a shortcut
 - Works with the Otakase Discord: watch parties, queued shows, and problem reports from the app
 - Updates itself on every platform
 
@@ -66,7 +65,7 @@ Download [otakase-app-macos.zip](https://github.com/TheXykril/otakase/releases/l
 unzip it and move **Otakase** to Applications. It works on Apple Silicon and
 Intel. The app is not signed by Apple yet, so the first time, right-click it
 and choose **Open**. For the `otakase` terminal command, choose **Settings >
-Add to apps and terminal** in the app.
+Playback > Add to apps and terminal** in the app.
 
 ### Linux
 
@@ -107,21 +106,23 @@ your progress on the device. On a TV, scan the QR code with your phone to sign
 in, with both on the same home network.
 
 Pick a show, pick an episode, and it plays. **Sub/Dub** and the **Tracks**
-button in the player (the subtitles icon on phones and TVs; hold an icon to
-see its name) choose the audio and subtitles. Playback settings (skips
-and even out volume) are under **Settings**.
+button in the player (the subtitles icon on phones and TVs) choose the audio
+and subtitles. Skips, quality and volume are under **More > Playback**, or
+**Settings > Playback** on a computer.
 
-On the computer, starting the app with `--launcher` opens the keyboard launcher instead of the
-window: type to filter, Enter to pick, Esc to go back. Bind it to a desktop
-shortcut to open Otakase from anywhere.
+On a computer, the launcher is a small popup you open with a keyboard shortcut
+from anywhere: type to filter, Enter to pick, Esc to go back. Set the shortcut
+under **Settings > Playback > Launcher shortcut**.
 
 More on the [wiki](https://github.com/TheXykril/otakase/wiki).
 
 ## Help
 
 See [Troubleshooting](https://github.com/TheXykril/otakase/wiki/Troubleshooting)
-on the wiki. **Diagnostics** in the app shows what went wrong. Still stuck?
-Ask on [Discord](https://otakase.com/discord/) or [open an issue](https://github.com/TheXykril/otakase/issues).
+on the wiki. **Diagnostics** in the app shows what went wrong, and **Report a
+problem** sends it to the team without an account. Still stuck? Ask on
+[Discord](https://otakase.com/discord/) or
+[open an issue](https://github.com/TheXykril/otakase/issues).
 
 ## Licence
 

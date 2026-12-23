@@ -3,5 +3,5 @@ contact_links:
     url: https://otakase.com/discord/
     about: Questions and help with setup. Bugs with clear steps belong here as issues.
   - name: Troubleshooting
-    url: https://github.com/TheXykril/otakase/wiki/Troubleshooting
+    url: https://otakase.com/help/Troubleshooting
     about: Fixes for the most common problems.
