@@ -162,6 +162,10 @@ void main() {
       contains('o.bind("SUPER + SHIFT + A", "Otakase", "exec $cmd")'),
     );
     expect(
+      withLauncherBinding('', lua, '"/home/me/My Apps/Otakase" --launcher'),
+      contains(r'"exec \"/home/me/My Apps/Otakase\" --launcher")'),
+    );
+    expect(
       launcherCommand({'APPIMAGE': '/home/me/Otakase.AppImage'}),
       '/home/me/Otakase.AppImage --launcher',
     );

@@ -193,7 +193,6 @@ class AppStore extends ChangeNotifier {
   Timer? _historyWrite;
   bool _unannounced = false;
   bool _disposed = false;
-  String avatar = '';
   dynamic value(String key) => _values[key] ?? settingDefaults[key];
 
   /// Whether this profile picked a value itself instead of the default.
@@ -455,6 +454,7 @@ class AppStore extends ChangeNotifier {
     } else {
       list.remove(episode);
     }
+    _history.remove(old?.anime.key);
     _history[anime.key] = WatchEntry(
       anime: anime,
       episode: old?.episode ?? episode,

@@ -110,6 +110,16 @@ void main() {
     expect(opened, 1);
   });
 
+  testWidgets('a long episode list opens on the next episode', (tester) async {
+    await pumpLauncher(tester);
+    tester
+        .state<LauncherPageState>(find.byType(LauncherPage))
+        .chooseEpisode(fixture.anime, 25);
+    await tester.pumpAndSettle();
+    expect(find.text('Episode 26'), findsOneWidget);
+    expect(find.text('Episode 1'), findsNothing);
+  });
+
   testWidgets('search, show menu, episode menu and back', (tester) async {
     await pumpLauncher(tester);
     await tester.enterText(find.byKey(const Key('launcher-input')), 'frierenn');

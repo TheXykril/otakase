@@ -65,6 +65,7 @@ class _ProfilesChooserState extends State<ProfilesChooser> {
   String? error;
   Future<void> choose(Profile p) async {
     if (widget.manager.busy) return;
+    if (error != null) setState(() => error = null);
     try {
       ProfileUnlock? unlock;
       if (p.locked &&
@@ -205,6 +206,7 @@ class ProfilesPage extends StatefulWidget {
 class _ProfilesPageState extends State<ProfilesPage> {
   String? error;
   Future<void> action(Future<void> Function() run) async {
+    if (error != null) setState(() => error = null);
     try {
       await run();
     } catch (e) {

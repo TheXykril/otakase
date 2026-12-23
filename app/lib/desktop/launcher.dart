@@ -639,12 +639,15 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
             }),
     ]);
     menu.items.addAll(found.expand((rows) => rows));
-    if (failures.isNotEmpty) {
-      message = failures.join('\n');
-    } else if (menu.items.isEmpty) {
-      message = showsTitles ? 'Nothing matches.' : 'No matching anime.';
-    }
-    if (mounted) setState(() => menu.loading = false);
+    menu.loading = false;
+    if (!mounted || menus.last != menu) return;
+    setState(() {
+      if (failures.isNotEmpty) {
+        message = failures.join('\n');
+      } else if (menu.items.isEmpty) {
+        message = showsTitles ? 'Nothing matches.' : 'No matching anime.';
+      }
+    });
   }
 
   LauncherItem titleRow(MediaTitle t) => LauncherItem(
@@ -669,8 +672,9 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
           if (seen.add(t.key)) menu.items.add(titleRow(t));
         }
       }
-    } catch (e) {
-      message = 'Trakt could not be reached.';
+    } catch (caught) {
+      logCaught('launcher', caught);
+      if (menus.last == menu) message = 'Trakt could not be reached.';
     }
     if (mounted) setState(() => menu.loading = false);
   }
@@ -799,7 +803,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
       ], detail: 'Choose episode'),
     );
     final at = next == null ? -1 : list.indexOf(next);
-    if (at > 0) setState(() => selected = at);
+    if (at > 0) move(at, list.length);
   }
 
   Future<void> playTitle(
@@ -880,8 +884,8 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
         },
       ),
     );
-    // Start on the next episode, like the CLI's episode menu.
-    setState(() => selected = math.min(progress, total - 1));
+    // Start on the next episode.
+    move(progress, total);
   }
 
   Future<void> play(Anime anime, int episode) =>

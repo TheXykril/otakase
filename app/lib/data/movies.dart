@@ -198,19 +198,15 @@ class MovieEntry {
 class MoviePlayback {
   MoviePlayback({
     required this.source,
-    required this.movie,
     required this.stream,
     required this.server,
     this.audioLanguage = '',
   });
   final MovieSource source;
-  final Json movie;
   final ResolvedStream stream;
   final String server, audioLanguage;
 }
 
-/// Films and series for one profile: Trakt for the catalog and the viewer's
-/// lists, the core's sources for playing, and the local history.
 /// A watched mark Trakt has not heard of yet: a finish or a mark made while
 /// Trakt or the network was away. Sent on the next sync.
 class UnsentWatch {
@@ -278,6 +274,8 @@ class WatchlistEdit {
   };
 }
 
+/// Films and series for one profile: Trakt for the catalog and the viewer's
+/// lists, the core's sources for playing, and the local history.
 class MovieService extends ChangeNotifier {
   MovieService({
     required this.trakt,
@@ -980,13 +978,13 @@ class MovieService extends ChangeNotifier {
     final code = title.isShow ? 'S${season}E$episode' : 'movie';
     final watched = {...e.watched};
     on ? watched.add(code) : watched.remove(code);
+    // The resume spot goes with the episode it is in, and only then.
+    final here =
+        on && (!title.isShow || e.season == season && e.episode == episode);
     _entries[title.key] = e.copyWith(
       watched: watched,
-      position:
-          on && (!title.isShow || e.season == season && e.episode == episode)
-          ? 0
-          : null,
-      percent: on ? 0 : null,
+      position: here ? 0 : null,
+      percent: here ? 0 : null,
       updated: _stamp(),
     );
     final at = _entries[title.key]!.updated;
@@ -1111,12 +1109,6 @@ class MovieService extends ChangeNotifier {
         );
       }
     }
-    _notify();
-    await _persist();
-  }
-
-  Future<void> forget(MediaTitle title) async {
-    _entries.remove(title.key);
     _notify();
     await _persist();
   }
@@ -1504,14 +1496,12 @@ class MovieService extends ChangeNotifier {
           timeout: const Duration(seconds: 95),
         );
         final stream = (d['stream'] as Map).cast<String, dynamic>();
-        // Diagnostics shows Working once the player has played from it, not
-        // when a copy was only found: the player may still fail to load it.
-        // The source is remembered for the title once the player has
-        // played from it (PlayRequest.onPlaying), not when a copy is found.
+        // Diagnostics shows Working, and the title remembers the source,
+        // only once the player has played from it (PlayRequest.onPlaying):
+        // it may still fail to load this copy.
         learned?.call(title, true);
         return MoviePlayback(
           source: source,
-          movie: movie,
           stream: ResolvedStream.fromJson(stream),
           server: stream['server'] as String? ?? '',
           audioLanguage: stream['audio_language'] as String? ?? '',

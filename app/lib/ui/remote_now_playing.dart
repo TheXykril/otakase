@@ -56,6 +56,9 @@ class RemoteNowPlaying extends StatefulWidget {
 
 class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
   double? dragging, volume;
+
+  /// Keeps the dragged spot until the TV says so too.
+  Timer? seekHold;
   String? error;
 
   /// The title sent to the TV while its player has not opened yet.
@@ -82,6 +85,7 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
   @override
   void dispose() {
     startingTimer?.cancel();
+    seekHold?.cancel();
     volumeHold?.cancel();
     ScreenOrientation.release();
     super.dispose();
@@ -595,6 +599,7 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
                     'Position ${clock(v)} of ${clock(duration)}',
                 value: duration <= 0 ? 0 : position.clamp(0, duration),
                 max: duration <= 0 ? 1 : duration,
+                onChangeStart: (_) => seekHold?.cancel(),
                 onChanged: duration <= 0
                     ? null
                     : (v) => setState(() => dragging = v),
@@ -604,8 +609,8 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
                         unawaited(
                           send('seek_to', args: {'position': v.round()}),
                         );
-                        // Hold the dragged spot until the TV says so too.
-                        Timer(const Duration(seconds: 1), () {
+                        seekHold?.cancel();
+                        seekHold = Timer(const Duration(seconds: 1), () {
                           if (mounted) setState(() => dragging = null);
                         });
                       },

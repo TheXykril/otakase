@@ -328,8 +328,9 @@ class AppServices {
   final String profileId;
   Future<void> Function()? stopPlayback;
   bool closed = false;
-  Future<void> close() async {
-    if (closed) return;
+  Future<void>? _closing;
+  Future<void> close() => _closing ??= _close();
+  Future<void> _close() async {
     await stopPlayback?.call();
     episodeAlerts.dispose();
     notices.dispose();
@@ -345,6 +346,7 @@ class AppServices {
     updates.removeListener(_updateAwake);
     downloads.removeListener(_downloadsAwake);
     store.removeListener(_screenSetting);
+    store.removeListener(_dnsSetting);
     awake
       ..busy('update', null)
       ..busy('downloads', null)

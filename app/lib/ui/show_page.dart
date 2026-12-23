@@ -1668,7 +1668,9 @@ class _ShowPageState extends State<ShowPage> {
                             ),
                           for (final section in {
                             'Related': anime.related,
-                            'Recommended': anime.recommended,
+                            'Recommended': widget.services.availability.visible(
+                              anime.recommended,
+                            ),
                           }.entries)
                             if (section.value
                                 .where(widget.services.store.visible)

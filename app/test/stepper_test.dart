@@ -51,6 +51,28 @@ void main() {
     expect(value.value, held);
   });
 
+  testWidgets('letting go of a button held with the mouse adds no step', (
+    tester,
+  ) async {
+    final value = await mount(tester);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byTooltip('Increase progress')),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump(const Duration(milliseconds: 460));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 90));
+    }
+    final held = value.value;
+    expect(held, greaterThan(1));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(value.value, held);
+    await tester.tap(find.byTooltip('Increase progress'));
+    await tester.pump();
+    expect(value.value, held + 1);
+  });
+
   testWidgets('tapping the number types a value, clamped to the range', (
     tester,
   ) async {

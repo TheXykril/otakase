@@ -27,6 +27,9 @@ class ListSync extends ChangeNotifier {
   bool running = false, closed = false;
   int epoch = 0;
   String identity = '';
+
+  /// The run in progress, for tests to wait on.
+  @visibleForTesting
   Future<void>? pending;
   String get _identity => ['AniList', 'MAL']
       .map(
@@ -192,6 +195,7 @@ class ListSync extends ChangeNotifier {
         );
       }
     } catch (e) {
+      logCaught('list_sync', e);
       if (_active(generation)) {
         await store.set('ListSyncChanges', changed);
         await store.set(

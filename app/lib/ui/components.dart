@@ -1459,14 +1459,22 @@ class _AppStepperState extends State<AppStepper> {
     final live = can(delta);
     return Listener(
       onPointerDown: live ? (_) => hold(delta) : null,
-      onPointerUp: (_) => stop(),
+      onPointerUp: (_) {
+        stop();
+        // Letting go of a held button is a tap too, but not one more step.
+        scheduleMicrotask(() => held = 0);
+      },
       onPointerCancel: (_) => stop(),
       child: AppButton(
         label: name,
         icon: delta < 0 ? LucideIcons.minus : LucideIcons.plus,
         iconOnly: true,
         isTV: widget.isTV,
-        onPressed: live ? () => step(delta) : null,
+        onPressed: live
+            ? () {
+                if (held == 0) step(delta);
+              }
+            : null,
       ),
     );
   }

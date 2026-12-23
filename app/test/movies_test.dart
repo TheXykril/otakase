@@ -282,6 +282,12 @@ void main() {
     expect(again.watched(series, season: 1, episode: 2), isTrue);
     expect(again.continuing.map((e) => e.title.key), [series.key]);
     expect(again.entry(series)!.code, 'S1E2');
+    // Marking another episode leaves the spot in this one alone.
+    await again.progress(series, 900, 2700, season: 1, episode: 3);
+    final spot = again.entry(series)!;
+    await again.markWatched(series, true, season: 1, episode: 1);
+    expect(again.entry(series)!.position, spot.position);
+    expect(again.entry(series)!.percent, spot.percent);
   });
 
   test(

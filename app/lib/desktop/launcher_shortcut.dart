@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -48,7 +49,7 @@ class HyprlandConfig {
   String get end => lua ? _luaEnd : _confEnd;
   String block(String command) {
     final body = lua
-        ? 'hl.unbind("$launcherCombo")\no.bind("$launcherCombo", "Otakase", "exec $command")'
+        ? 'hl.unbind("$launcherCombo")\no.bind("$launcherCombo", "Otakase", ${jsonEncode('exec $command')})'
         : 'bind = SUPER SHIFT, A, exec, $command';
     return '$start\n$body\n$end';
   }
@@ -154,6 +155,10 @@ class _LauncherShortcutPageState extends State<LauncherShortcutPage> {
     }
   }
 
+  void say(String text) {
+    if (mounted) setState(() => message = text);
+  }
+
   Future<void> change(bool add) async {
     final c = config;
     if (c == null) return;
@@ -162,30 +167,22 @@ class _LauncherShortcutPageState extends State<LauncherShortcutPage> {
       final next = add
           ? withLauncherBinding(body, c, command)
           : withoutLauncherBinding(body, c);
-      if (next == body) {
-        setState(() => message = 'Nothing to change.');
-        return;
-      }
+      if (next == body) return say('Nothing to change.');
       final backup = await writeWithBackup(c.path, next);
       try {
         await Process.run('hyprctl', ['reload']);
       } catch (caught) {
         logCaught('launcher_shortcut', caught);
       }
-      setState(
-        () => message = add
+      say(
+        add
             ? 'Super+Shift+A now opens the launcher. Backup: $backup'
             : 'Removed the binding. Backup: $backup',
       );
     } on StateError catch (e) {
-      setState(
-        () => message =
-            '${e.message}\nChange that line yourself to use it for Otakase.',
-      );
+      say('${e.message}\nChange that line yourself to use it for Otakase.');
     } catch (e) {
-      setState(
-        () => message = 'Could not change ${c.path}: ${errorMessage(e)}',
-      );
+      say('Could not change ${c.path}: ${errorMessage(e)}');
     }
   }
 
@@ -262,7 +259,7 @@ class _LauncherShortcutPageState extends State<LauncherShortcutPage> {
             autofocus: !onHyprland,
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: command));
-              setState(() => message = 'Copied.');
+              say('Copied.');
             },
           ),
         ),

@@ -77,7 +77,6 @@ class MediaTitle {
       genres.contains('anime') ||
       (language == 'ja' && genres.contains('animation'));
   String get key => '$kind:$trakt';
-  String get label => year > 0 ? '$title ($year)' : title;
 
   static String _image(Json? images, String name) {
     final list = images?[name];
@@ -706,6 +705,7 @@ class Trakt extends ChangeNotifier {
       }
       switch (response.statusCode) {
         case 200:
+          if (cancelled()) return false;
           await _signedIn(
             (jsonDecode(response.body) as Map).cast<String, dynamic>(),
           );

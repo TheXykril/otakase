@@ -264,10 +264,9 @@ class AuthService extends ChangeNotifier {
         }
       } on MissingPluginException {
         /* Tests have no Android host. */
-      } on PlatformException {
-        lastError = 'Unable to open the login callback.';
-      } on LoginFailure catch (e) {
-        lastError = e.message;
+      } catch (e) {
+        logCaught('auth', e);
+        lastError = errorMessage(e);
       }
     }
     notifyListeners();

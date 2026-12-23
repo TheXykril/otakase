@@ -505,8 +505,10 @@ class _CommunityTextDialogState extends State<CommunityTextDialog> {
       if (!mounted) return;
       String? received;
       final subscription = phone.input.listen((v) {
+        // One press of Send too many must not close the dialog under this.
+        final first = received == null;
         received = v;
-        if (mounted) Navigator.pop(context);
+        if (first && mounted) Navigator.pop(context);
       });
       await showDialog<void>(
         context: context,

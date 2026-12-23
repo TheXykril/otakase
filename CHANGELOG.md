@@ -132,6 +132,14 @@
   not answer, closing the app while casting could hang for many seconds.
 - **New episode alerts for long lists.** With more than 50 shows, some
   never got an alert.
+- **Sign-in and account pages say how it ended.** A Trakt sign-in whose
+  code ran out says so instead of waiting forever. A failed account deletion
+  no longer looks done, and an export says where your data went.
+- **Smaller fixes.** Marking another episode of a series keeps your spot in
+  this one. The schedule is right in weeks the clocks change. The launcher's
+  episode list opens on the next episode, and its shortcut works from a
+  folder with a space in its name. Holding + or - on a score no longer adds
+  one more when you let go.
 - **Crash reports say more on Android 12 and later.** When the player or the
   screen drawing closes the app, the report now includes what failed and
   where, instead of only "native crash".

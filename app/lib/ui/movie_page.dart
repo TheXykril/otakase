@@ -52,6 +52,7 @@ class _OtakaseMovieState extends State<OtakaseMovie> {
     timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (!mounted || paused) return;
       if (elapsed >= 35000) {
+        timer?.cancel();
         Navigator.pop(context);
         return;
       }

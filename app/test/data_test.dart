@@ -214,6 +214,16 @@ void main() {
     await reloaded.progress(a, 2, 1440, 1440, completed: true);
     expect(reloaded.entry(a)!.watched, [1, 2]);
   });
+  test('a show found under another id keeps one history entry', () async {
+    final s = await store();
+    final fromMal = Anime.fromJson({...media(1), 'id': 0, 'idMal': 501});
+    final full = Anime.fromJson({...media(1), 'idMal': 501});
+    expect(fromMal.key, isNot(full.key));
+    await s.progress(fromMal, 2, 155, 1440);
+    await s.markWatched(full, 1, true);
+    expect(s.allHistory, hasLength(1));
+    expect(s.entry(full)!.position, 155);
+  });
   test('core order falls back silently, remembers a working show copy and keeps hints', () async {
     final s = await store();
     await s.set('Provider', 'reanime');

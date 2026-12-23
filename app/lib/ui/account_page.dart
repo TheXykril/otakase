@@ -120,7 +120,8 @@ class _OtakaseAccountSectionState extends State<OtakaseAccountSection> {
   @override
   void initState() {
     super.initState();
-    center?.askUpload = (session) => askUpload(context, session);
+    center?.askUpload = (session) async =>
+        mounted ? askUpload(context, session) : null;
   }
 
   Future<void> run(Future<void> Function() action) async {
@@ -649,6 +650,9 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
   /// email the server keeps for each. Null until the server answered.
   Map<String, String>? logins;
   String? error;
+
+  /// Where an export went.
+  String? exported;
   bool loading = true;
   String ownCheck = '';
 
@@ -709,12 +713,16 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> act(Future<void> Function() action) async {
+  /// Runs [action], then loads the page again. False when it failed, which
+  /// the page says.
+  Future<bool> act(Future<void> Function() action, {bool reload = true}) async {
     try {
       await action();
-      await load();
+      if (reload) await load();
+      return true;
     } catch (e) {
       if (mounted) setState(() => error = errorMessage(e));
+      return false;
     }
   }
 
@@ -798,8 +806,11 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
     );
     if (sure != true) return;
     if (mine) {
-      await act(() => widget.center.manager.signOut(session));
-      if (mounted) Navigator.pop(context);
+      final done = await act(
+        () => widget.center.manager.signOut(session),
+        reload: false,
+      );
+      if (done && mounted) Navigator.pop(context);
       return;
     }
     await act(() async {
@@ -853,12 +864,12 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
           '${folder.path}${Platform.pathSeparator}otakase-account.json',
         );
         await file.writeAsString(text);
-        if (mounted) setState(() => error = 'Saved to ${file.path}');
+        if (mounted) setState(() => exported = 'Saved to ${file.path}');
       } else {
         await Clipboard.setData(ClipboardData(text: text));
         if (mounted) {
           setState(
-            () => error =
+            () => exported =
                 'Your account data is copied. Paste it anywhere to keep it.',
           );
         }
@@ -895,8 +906,11 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
       'Delete account',
     );
     if (sure != true) return;
-    await act(() => widget.center.manager.deleteAccount(session));
-    if (mounted) Navigator.pop(context);
+    final done = await act(
+      () => widget.center.manager.deleteAccount(session),
+      reload: false,
+    );
+    if (done && mounted) Navigator.pop(context);
   }
 
   @override
@@ -987,6 +1001,14 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
               isTV: widget.isTV,
               onTap: export,
             ),
+            if (exported != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: Text(
+                  exported!,
+                  style: uiStyle(context, size: 15, color: ok),
+                ),
+              ),
             AccountRow(
               icon: LucideIcons.trash2,
               title: 'Delete account',

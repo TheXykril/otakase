@@ -175,10 +175,10 @@ class MovieShelves {
       _loading = null;
     }
     return _loading ??= () async {
+      _loaded = DateTime.now();
       final results = await Future.wait([
         for (final row in rows.values) _row(row.$1, row.$2),
       ]);
-      _loaded = DateTime.now();
       partialFailure = results.any((r) => r.$2);
       final out = Map.fromIterables(rows.keys, results.map((r) => r.$1));
       if (out.values.every((r) => r.isEmpty) && results.any((r) => r.$2)) {
@@ -1117,18 +1117,6 @@ class _TitlePageState extends State<TitlePage> {
                       ? null
                       : () => play(next),
                 ),
-                // A phone can start it on a TV or cast it from here.
-                if (!widget.isTV)
-                  AppButton(
-                    key: const Key('title-play-on'),
-                    disabledReason: unavailable,
-                    label: 'Play on…',
-                    icon: LucideIcons.cast,
-                    isTV: false,
-                    onPressed: title.isShow && next == null
-                        ? null
-                        : () => playOn(next),
-                  ),
                 AppButton(
                   key: const Key('title-watchlist'),
                   label: movies.onWatchlist(title)
@@ -1786,6 +1774,47 @@ class _TitlePageState extends State<TitlePage> {
   }
 }
 
+/// Shows a sign-in dialog until [done] tells how it went: true once signed
+/// in, false when it ran out or was turned down, null when the viewer left.
+Future<bool?> _whileSigningIn(
+  BuildContext context,
+  Future<bool> done,
+  WidgetBuilder builder,
+) async {
+  BuildContext? open;
+  unawaited(
+    done.then((ok) {
+      if (open case final dialog? when dialog.mounted) {
+        Navigator.pop(dialog, ok);
+      }
+    }),
+  );
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => builder(open = dialog),
+  );
+  open = null;
+  return result;
+}
+
+/// Says how a Trakt sign-in ended and pulls the lists after a good one.
+void _traktSignInEnded(BuildContext context, AppServices services, bool ok) {
+  final name = services.trakt.username;
+  ScaffoldMessenger.of(context).showSnackBar(
+    placeNote(
+      context,
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Signed in to Trakt${name.isEmpty ? '' : ' as $name'}.'
+              : 'Trakt did not sign you in. Try again.',
+        ),
+      ),
+    ),
+  );
+  if (ok) unawaited(services.movies.sync(force: true));
+}
+
 /// Trakt sign-in. A computer opens Trakt in its browser and gets the
 /// approval straight back, like AniList and MAL; phones and TVs use Trakt's
 /// device sign-in: a short code to enter at trakt.tv/activate.
@@ -1816,120 +1845,98 @@ Future<void> traktSignIn(
   if (!context.mounted) return;
   var cancelled = false;
   final done = trakt.finishSignIn(code, cancelled: () => cancelled);
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (dialog) {
-      unawaited(
-        done.then((v) {
-          if (v && dialog.mounted) Navigator.pop(dialog, true);
-        }),
-      );
-      return AlertDialog(
-        title: const Text('Sign in to Trakt'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              isTV
-                  ? 'Scan with your phone, the code is filled in. Or go to ${code.verificationUrl} and enter'
-                  : 'Open Trakt fills in the code for you. Or go to ${code.verificationUrl} and enter',
-              style: uiStyle(dialog, color: muted),
-            ),
-            const SizedBox(height: 12),
-            Tooltip(
-              message: 'Copy code',
-              child: InkWell(
-                borderRadius: BorderRadius.circular(KageRadius.sm),
-                onTap: () async {
-                  await Clipboard.setData(ClipboardData(text: code.userCode));
-                  if (dialog.mounted) {
-                    ScaffoldMessenger.of(dialog).showSnackBar(
-                      placeNote(
-                        dialog,
-                        const SnackBar(content: Text('Code copied.')),
-                      ),
-                    );
-                  }
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  child: Text(
-                    code.userCode,
-                    style: display.copyWith(letterSpacing: 4),
-                  ),
+  final ok = await _whileSigningIn(
+    context,
+    done,
+    (dialog) => AlertDialog(
+      title: const Text('Sign in to Trakt'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            isTV
+                ? 'Scan with your phone, the code is filled in. Or go to ${code.verificationUrl} and enter'
+                : 'Open Trakt fills in the code for you. Or go to ${code.verificationUrl} and enter',
+            style: uiStyle(dialog, color: muted),
+          ),
+          const SizedBox(height: 12),
+          Tooltip(
+            message: 'Copy code',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(KageRadius.sm),
+              onTap: () async {
+                await Clipboard.setData(ClipboardData(text: code.userCode));
+                if (dialog.mounted) {
+                  ScaffoldMessenger.of(dialog).showSnackBar(
+                    placeNote(
+                      dialog,
+                      const SnackBar(content: Text('Code copied.')),
+                    ),
+                  );
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Text(
+                  code.userCode,
+                  style: display.copyWith(letterSpacing: 4),
                 ),
               ),
             ),
-            // A TV shows the page as a QR code for a phone; a phone opens it.
-            // Both carry the code, so it never has to be typed.
-            if (isTV) ...[
-              const SizedBox(height: 16),
-              Container(
-                color: fgBright,
-                padding: const EdgeInsets.all(8),
-                child: QrImageView(data: code.activationUrl, size: 180),
-              ),
-            ],
-            const SizedBox(height: 12),
-            Text(
-              'Waiting for Trakt…',
-              style: uiStyle(dialog, size: 15, color: muted),
+          ),
+          // A TV shows the page as a QR code for a phone; a phone opens it.
+          // Both carry the code, so it never has to be typed.
+          if (isTV) ...[
+            const SizedBox(height: 16),
+            Container(
+              color: fgBright,
+              padding: const EdgeInsets.all(8),
+              child: QrImageView(data: code.activationUrl, size: 180),
             ),
           ],
-        ),
-        actions: [
-          if (!isTV)
-            TextButton(
-              onPressed: () => unawaited(
-                // The page opens with the code in it; the clipboard covers
-                // a browser that drops it on the way through sign-in.
-                Clipboard.setData(ClipboardData(text: code.userCode))
-                    .catchError((Object _) {})
-                    .then(
-                      (_) =>
-                          services.auth.launch(Uri.parse(code.activationUrl)),
-                    )
-                    .catchError((_) {
-                      if (dialog.mounted) {
-                        ScaffoldMessenger.of(dialog).showSnackBar(
-                          placeNote(
-                            dialog,
-                            const SnackBar(
-                              content: Text('No browser could open Trakt.'),
-                            ),
-                          ),
-                        );
-                      }
-                    }),
-              ),
-              child: const Text('Open Trakt'),
-            ),
-          TextButton(
-            autofocus: true,
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel'),
+          const SizedBox(height: 12),
+          Text(
+            'Waiting for Trakt…',
+            style: uiStyle(dialog, size: 15, color: muted),
           ),
         ],
-      );
-    },
+      ),
+      actions: [
+        if (!isTV)
+          TextButton(
+            onPressed: () => unawaited(
+              // The page opens with the code in it; the clipboard covers
+              // a browser that drops it on the way through sign-in.
+              Clipboard.setData(ClipboardData(text: code.userCode))
+                  .catchError((Object _) {})
+                  .then(
+                    (_) => services.auth.launch(Uri.parse(code.activationUrl)),
+                  )
+                  .catchError((_) {
+                    if (dialog.mounted) {
+                      ScaffoldMessenger.of(dialog).showSnackBar(
+                        placeNote(
+                          dialog,
+                          const SnackBar(
+                            content: Text('No browser could open Trakt.'),
+                          ),
+                        ),
+                      );
+                    }
+                  }),
+            ),
+            child: const Text('Open Trakt'),
+          ),
+        TextButton(
+          autofocus: true,
+          onPressed: () => Navigator.pop(dialog),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
   );
   cancelled = ok != true;
-  if (ok == true && context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      placeNote(
-        context,
-        SnackBar(
-          content: Text(
-            'Signed in to Trakt${trakt.username.isEmpty ? '' : ' as ${trakt.username}'}.',
-          ),
-        ),
-      ),
-    );
-    unawaited(services.movies.sync(force: true));
-  }
+  if (ok != null && context.mounted) _traktSignInEnded(context, services, ok);
 }
 
 Future<void> _traktBrowserSignIn(
@@ -1961,59 +1968,40 @@ Future<void> _traktBrowserSignIn(
     await trakt.cancelBrowserSignIn();
     return;
   }
-  final done = trakt.browserSignIn;
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (dialog) {
-      unawaited(
-        done.then((v) {
-          if (v && dialog.mounted) Navigator.pop(dialog, true);
-        }),
-      );
-      return AlertDialog(
-        title: const Text('Sign in to Trakt'),
-        content: SizedBox(
-          width: 360,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Finish sign in in your browser. Return here after approval.',
-                style: uiStyle(dialog),
-              ),
-              TextButton(
-                onPressed: () =>
-                    unawaited(services.auth.launch(url).catchError((_) {})),
-                child: const Text('Open browser'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            autofocus: true,
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel'),
-          ),
-        ],
-      );
-    },
-  );
-  await trakt.cancelBrowserSignIn();
-  if (ok == true && context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      placeNote(
-        context,
-        SnackBar(
-          content: Text(
-            'Signed in to Trakt${trakt.username.isEmpty ? '' : ' as ${trakt.username}'}.',
-          ),
+  final ok = await _whileSigningIn(
+    context,
+    trakt.browserSignIn,
+    (dialog) => AlertDialog(
+      title: const Text('Sign in to Trakt'),
+      content: SizedBox(
+        width: 360,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Finish sign in in your browser. Return here after approval.',
+              style: uiStyle(dialog),
+            ),
+            TextButton(
+              onPressed: () =>
+                  unawaited(services.auth.launch(url).catchError((_) {})),
+              child: const Text('Open browser'),
+            ),
+          ],
         ),
       ),
-    );
-    unawaited(services.movies.sync(force: true));
-  }
+      actions: [
+        TextButton(
+          autofocus: true,
+          onPressed: () => Navigator.pop(dialog),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
+  await trakt.cancelBrowserSignIn();
+  if (ok != null && context.mounted) _traktSignInEnded(context, services, ok);
 }
 
 /// Plays a downloaded file. With a [store], where it was left is kept per

@@ -7,7 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
-const androidPackage = 'com.xyverion.otakase';
+import 'app_log.dart';
+
 const androidApk = 'otakase-android.apk';
 
 enum UpdatePhase {
@@ -202,9 +203,6 @@ const updateSites = [updateSite, fallbackUpdateSite];
 /// The newest release, in GitHub's release shape, with links on the host
 /// that served it.
 Uri latestReleaseOn(String host) => Uri.https(host, '/download/latest.json');
-
-/// The newest release on [updateSite].
-final latestRelease = latestReleaseOn(updateSite);
 
 /// The current dev build (the "dev" pre-release), in the same shape, with
 /// its version in "version". Asked only with Dev builds turned on.
@@ -577,6 +575,7 @@ class AppUpdates extends ChangeNotifier {
       );
     } catch (e) {
       if (_active(generation)) {
+        logCaught('app_updates', e);
         error = switch (e) {
           MissingPluginException() =>
             'Updates are available in the Android app.',
@@ -656,6 +655,7 @@ class AppUpdates extends ChangeNotifier {
       _emit(UpdatePhase.ready);
     } catch (e) {
       if (_active(generation)) {
+        logCaught('app_updates', e);
         error = e is PlatformException
             ? e.message
             : 'Download failed verification or was interrupted. Please retry.';

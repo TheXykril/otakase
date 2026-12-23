@@ -220,6 +220,7 @@ class _SearchPageState extends State<SearchPage> {
         });
       }
     } catch (e) {
+      logCaught('search', e);
       if (mounted && g == generation) {
         setState(() {
           error = _catalogMessage(
@@ -844,7 +845,8 @@ class _SchedulePageState extends State<SchedulePage> {
     });
     try {
       final adult = widget.services.store.flag('AdultContent');
-      final series = showRows(start, 7);
+      // A failure of both would otherwise reach nobody for this one.
+      final series = showRows(start, 7)..ignore();
       final result = await Future.wait([
         for (var i = 0; i < 7; i++)
           anime
@@ -855,8 +857,10 @@ class _SchedulePageState extends State<SchedulePage> {
               : Future.value(const <Airing>[]),
       ]);
       final episodes = await series;
+      // Rounded, since a day the clocks change is 23 or 25 hours long.
       int dayOf(DateTime at) =>
-          DateTime(at.year, at.month, at.day).difference(start).inDays;
+          (DateTime(at.year, at.month, at.day).difference(start).inHours / 24)
+              .round();
       if (mounted && generation == g) {
         setState(
           () => days = {
@@ -869,6 +873,7 @@ class _SchedulePageState extends State<SchedulePage> {
         );
       }
     } catch (e) {
+      logCaught('schedule', e);
       if (mounted && generation == g) {
         setState(
           () => error = _catalogMessage(
@@ -968,7 +973,8 @@ class _SchedulePageState extends State<SchedulePage> {
       'Nov',
       'Dec',
     ];
-    final start = monday, end = start.add(const Duration(days: 6));
+    final start = monday;
+    final end = DateTime(start.year, start.month, start.day + 6);
     final today = DateTime(now.year, now.month, now.day);
     String day(DateTime d) => '${months[d.month - 1]} ${d.day}';
     Widget arrow(IconData icon, String tip, int step) => IconButton(
@@ -1085,7 +1091,8 @@ class _SchedulePageState extends State<SchedulePage> {
                                     ? 'TODAY'
                                     : busy
                                     ? ''
-                                    : '${rows.length} eps',
+                                    : '${rows.length} '
+                                          '${rows.length == 1 ? 'ep' : 'eps'}',
                                 style: mono.copyWith(
                                   fontSize: 14,
                                   color: isToday ? accentText : muted,
@@ -1128,6 +1135,7 @@ class _SchedulePageState extends State<SchedulePage> {
     });
     try {
       final series = append ? null : showRows(selected, 1);
+      series?.ignore();
       final result = anime
           ? await widget.services.catalog.schedule(
               selected,
@@ -1147,6 +1155,7 @@ class _SchedulePageState extends State<SchedulePage> {
         });
       }
     } catch (e) {
+      logCaught('schedule', e);
       if (mounted && generation == g) {
         setState(() {
           error = _catalogMessage(
@@ -1326,7 +1335,6 @@ class WeekStrip extends StatelessWidget {
                   key: ValueKey('schedule-day-$i'),
                   isTV: isTV,
                   radius: KageRadius.segment,
-                  scale: 1,
                   onPressed: () => onChanged(date),
                   child: AnimatedContainer(
                     duration: KageMotion.fast,

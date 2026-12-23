@@ -31,7 +31,6 @@ import 'ui/rate_prompt.dart';
 import 'ui/app_keys.dart';
 import 'ui/app_shell.dart';
 import 'ui/components.dart';
-import 'ui/seal.dart';
 import 'ui/theme.dart';
 import 'ui/profiles_page.dart';
 
@@ -293,20 +292,21 @@ class _ProfileHostState extends State<ProfileHost> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(widget.manager.error ?? 'Loading profiles'),
-                          TextButton(
-                            onPressed: () async {
-                              try {
-                                await widget.manager.initialize(
-                                  playbackProfile: widget.playback?.profileId,
-                                );
-                              } catch (e) {
-                                logCaught('profiles', e);
-                                widget.manager.error = errorMessage(e);
-                                if (mounted) setState(() {});
-                              }
-                            },
-                            child: const Text('Retry'),
-                          ),
+                          if (widget.manager.error != null)
+                            TextButton(
+                              onPressed: () async {
+                                try {
+                                  await widget.manager.initialize(
+                                    playbackProfile: widget.playback?.profileId,
+                                  );
+                                } catch (e) {
+                                  logCaught('profiles', e);
+                                  widget.manager.error = errorMessage(e);
+                                  if (mounted) setState(() {});
+                                }
+                              },
+                              child: const Text('Retry'),
+                            ),
                         ],
                       ),
                     ),
@@ -324,12 +324,11 @@ class OtakaseApp extends StatefulWidget {
     super.key,
     required this.services,
     required this.isTV,
-    this.splash = false,
     this.playback,
   });
   final AppServices services;
   final LauncherPlayback? playback;
-  final bool isTV, splash;
+  final bool isTV;
   @override
   State<OtakaseApp> createState() => _OtakaseAppState();
 }
@@ -371,71 +370,10 @@ class _OtakaseAppState extends State<OtakaseApp> {
               )
             : desktopLauncher.value
             ? LauncherPage(services: widget.services, onOpenApp: openFullApp)
-            : widget.splash
-            ? SplashGate(
-                child: AppShell(services: widget.services, isTV: widget.isTV),
-              )
             : AppShell(services: widget.services, isTV: widget.isTV),
       ),
     );
   }
-}
-
-class SplashGate extends StatefulWidget {
-  const SplashGate({super.key, required this.child});
-  final Widget child;
-  @override
-  State<SplashGate> createState() => _SplashGateState();
-}
-
-class _SplashGateState extends State<SplashGate> {
-  Timer? timer;
-  bool done = false, visible = false;
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => visible = true);
-    });
-    timer = Timer(Duration.zero, () {
-      if (mounted) setState(() => done = true);
-    });
-  }
-
-  @override
-  void dispose() {
-    timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: KageMotion.slow,
-    child: done
-        ? widget.child
-        : Scaffold(
-            key: const ValueKey('splash'),
-            body: Center(
-              child: AnimatedOpacity(
-                opacity: visible ? 1 : 0,
-                duration: KageMotion.slow,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    OtakaseSeal(size: AppLayout.tvOf(context) ? 96 : 64),
-                    const SizedBox(height: 32),
-                    Text('お任せ', style: uiStyle(context, size: 20, color: fg)),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Leave it to us.',
-                      style: uiStyle(context, color: muted),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-  );
 }
 
 /// A mouse click must not leave a focus tint behind on desktop, so the ink
