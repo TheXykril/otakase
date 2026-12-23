@@ -17,6 +17,7 @@ export function json(value, status = 200, headers = {}) {
     headers: {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
       ...headers,
     },
   });
@@ -107,6 +108,11 @@ export class RateLimit {
 
 export function clientIP(request) {
   return request.headers.get('cf-connecting-ip') || 'local';
+}
+
+/** A value as JavaScript inside a <script> on one of the pages. */
+export function inlineJS(value) {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
 export function escapeHTML(value) {

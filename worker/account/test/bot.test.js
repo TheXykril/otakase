@@ -48,6 +48,14 @@ describe('calls passed to the bot', () => {
     await call(`/bot/outbox?ids=${box.body.items[0].id}`, { method: 'DELETE', headers: bot });
     expect((await callJSON('/bot/outbox', { headers: bot })).body.items).toHaveLength(0);
   });
+
+  it('keeps ten posts of one member at most', async () => {
+    fakeOutside({ users, bot: async () => new Response('down', { status: 502 }) });
+    const a = await signedIn('discord', 'alice');
+    const post = () => call('/v1/report', { method: 'POST', token: a.access_token, body: { text: 'Help' } });
+    for (let i = 0; i < 10; i++) expect((await post()).status).toBe(202);
+    expect((await post()).status).toBe(503);
+  });
 });
 
 describe('news', () => {

@@ -89,9 +89,11 @@ export class AccountHub extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  online() {
+  /** The connected devices, not counting the socket gone or closing ones. */
+  online(gone) {
     const seen = new Map();
     for (const ws of this.ctx.getWebSockets()) {
+      if (ws === gone || ws.readyState !== WebSocket.OPEN) continue;
       const a = ws.deserializeAttachment();
       if (a && !seen.has(a.device)) seen.set(a.device, { device: a.device, name: a.name, tv: a.tv, os: a.os, remote: a.remote, host: a.host });
     }
@@ -145,8 +147,8 @@ export class AccountHub extends DurableObject {
 
   async webSocketClose(ws) {
     const me = ws.deserializeAttachment();
-    // Other sockets learn this device left. The closing one is skipped.
-    if (me) this.broadcast({ t: 'presence', online: this.online().filter((d) => d.device !== me.device) }, me.device);
+    // The device is still online when a newer connection replaced this one.
+    if (me) this.broadcast({ t: 'presence', online: this.online(ws) }, me.device);
   }
 
   async webSocketError(ws) {

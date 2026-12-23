@@ -25,9 +25,16 @@ button:focus-visible, .button:focus-visible, a:focus-visible { outline: 2px soli
 a { color: #f28b74; }
 `;
 
-/** An HTML page. Scripts in body get the page's nonce. */
+/**
+ * An HTML page. Only opts.script and the Turnstile loader (opts.turnstile)
+ * get the page's nonce; a script inside body does not run.
+ */
 export function page(env, title, body, status = 200, opts = {}) {
   const nonce = randomToken(16);
+  const scripts = [
+    opts.script ? `<script nonce="${nonce}">${opts.script}</script>` : '',
+    opts.turnstile ? `<script nonce="${nonce}" src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileReady&render=explicit" async defer></script>` : '',
+  ].join('\n');
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -41,8 +48,9 @@ export function page(env, title, body, status = 200, opts = {}) {
 <body>
 <main>
 <div class="brand"><span>任</span>OTAKASE</div>
-${body.replace(/<script/g, `<script nonce="${nonce}"`)}
+${body}
 </main>
+${scripts}
 </body>
 </html>`;
   const turnstile = opts.turnstile ? ' https://challenges.cloudflare.com' : '';
@@ -51,6 +59,7 @@ ${body.replace(/<script/g, `<script nonce="${nonce}"`)}
     headers: {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
       'x-frame-options': 'DENY',
       'referrer-policy': 'no-referrer',
       'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; script-src 'nonce-${nonce}'${turnstile}; frame-src${turnstile || " 'none'"}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,

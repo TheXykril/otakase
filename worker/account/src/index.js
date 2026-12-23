@@ -4,7 +4,7 @@
 // networks that still block the new domain.
 
 import { AccountHub } from './hub.js';
-import { loginPage, loginStart, callback, providers } from './login.js';
+import { loginPage, loginStart, callback, attachConfirm, providers } from './login.js';
 import { authorize, requireRole, token, pairStart, pairApprove, pairPoll, removeDevice, roles } from './sessions.js';
 import { pull } from './sync.js';
 import { getVault, putKeys, putCheck, restoreKey, putServerKey, putBlob, deleteBlob } from './vault.js';
@@ -103,6 +103,7 @@ async function route(request, env, ctx, url, path, base) {
   if (path === '/login/start' && method === 'POST') return loginStart(request, env, base);
   const cb = path.match(/^\/callback\/([a-z]+)$/);
   if (cb && method === 'GET') return callback(url, env, base, cb[1]);
+  if (path === '/attach/confirm' && method === 'POST') return attachConfirm(request, env);
   if (path === '/token' && method === 'POST') return token(request, env);
   if (path === '/pair' && method === 'GET') {
     const code = url.searchParams.get('code') || '';

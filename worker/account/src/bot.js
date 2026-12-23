@@ -36,6 +36,8 @@ export function relayRoute(method, path) {
 
 const maxRelayBody = 10 * 1024 * 1024;
 const maxQueuedBody = 768 * 1024;
+/** Posts of one member that wait for the bot. */
+const maxQueued = 10;
 
 function b64(bytes) {
   let s = '';
@@ -78,7 +80,8 @@ export async function relay(request, env, path, route) {
   } catch {
     if (!route[2]) throw new HttpError(503, 'The Discord bot is offline. Try again later.');
   }
-  if (body && body.byteLength > maxQueuedBody) throw new HttpError(503, 'The Discord bot is offline. Try again later.');
+  const queued = await env.DB.prepare('SELECT COUNT(*) AS n FROM outbox WHERE discord = ?').bind(auth.discord).first('n');
+  if (queued >= maxQueued || body && body.byteLength > maxQueuedBody) throw new HttpError(503, 'The Discord bot is offline. Try again later.');
   await env.DB.prepare('INSERT INTO outbox (method, path, discord, device, content_type, body, created) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .bind(request.method, path, auth.discord, auth.device, type || '', body ? b64(body) : '', now()).run();
   return json({ queued: true }, 202);

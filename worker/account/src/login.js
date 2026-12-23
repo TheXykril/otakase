@@ -5,7 +5,7 @@
 // approval page instead of returning to an app.
 
 import { sign, verify } from './jwt.js';
-import { HttpError, json, readJSON, clip, now, RateLimit, clientIP, escapeHTML } from './util.js';
+import { HttpError, json, readJSON, clip, now, RateLimit, clientIP, escapeHTML, inlineJS } from './util.js';
 import { page } from './pages.js';
 
 export const desktopLoginPort = 47613;
@@ -52,19 +52,26 @@ export const providers = {
 const returns = new Set(['app', 'desktop', 'pair', 'attach']);
 
 /** GET /login: the sign-in page with the Turnstile check. */
-export function loginPage(url, env, base) {
+export async function loginPage(url, env, base) {
   const q = url.searchParams;
   const ret = returns.has(q.get('return')) ? q.get('return') : 'app';
   const pairCode = /^\d{6}$/.test(q.get('code') || '') ? q.get('code') : '';
-  const challenge = q.get('challenge') || '';
-  if ((ret === 'app' || ret === 'desktop') && !/^[A-Za-z0-9_-]{43}$/.test(challenge)) {
+  const challenge = /^[A-Za-z0-9_-]{43}$/.test(q.get('challenge') || '') ? q.get('challenge') : '';
+  if ((ret === 'app' || ret === 'desktop') && !challenge) {
     return page(env, 'Sign in', '<h1>Start from Otakase</h1><p>Open Accounts in the Otakase app and pick Otakase account.</p>', 400);
   }
-  const attach = ret === 'attach' ? q.get('attach') || '' : '';
+  let attach = '';
+  let owner = '';
+  if (ret === 'attach') {
+    attach = q.get('attach') || '';
+    const ticket = await verify(env.JWT_SECRET, 'attach', attach);
+    owner = ticket && await env.DB.prepare('SELECT name FROM accounts WHERE id = ?').bind(ticket.sub).first('name');
+    if (!owner) return page(env, 'Sign in', '<h1>This link ran out</h1><p>Start again from Accounts in Otakase.</p>', 400);
+  }
   const heading = ret === 'pair'
     ? `<h1>Add a TV to your account</h1><p>Check the TV shows <b>${pairCode.slice(0, 3)} ${pairCode.slice(3)}</b>, then sign in.</p>`
     : ret === 'attach'
-      ? '<h1>Add a sign-in</h1><p>Pick the login to add to your Otakase account.</p>'
+      ? `<h1>Add a sign-in</h1><p>Pick the login to add to the Otakase account <b>${escapeHTML(owner)}</b>. Close this page if that is not your account.</p>`
       : '<h1>Sign in to Otakase</h1><p>Your settings, profiles and logins follow you to every screen.</p>';
   const only = ret === 'attach' && providers[q.get('provider')] ? [q.get('provider')] : Object.keys(providers);
   const buttons = only
@@ -76,9 +83,9 @@ export function loginPage(url, env, base) {
 <div class="turnstile" ${site ? `data-sitekey="${escapeHTML(site)}"` : 'hidden'}></div>
 <div class="buttons">${buttons}</div>
 <p id="status" class="small" role="status"></p>
-<p class="small">Otakase keeps your login's id, name and picture (and email for Google), never its password. <a href="https://otakase.com/privacy/">Privacy</a></p>
-<script>
-const start = ${JSON.stringify({ challenge, ret, pair: pairCode, attach })};
+<p class="small">Otakase keeps your login's id, name and picture (and email for Google), never its password. <a href="https://otakase.com/privacy/">Privacy</a></p>`;
+  const script = `
+const start = ${inlineJS({ challenge, ret, pair: pairCode, attach })};
 const status = document.getElementById('status');
 let widget = null;
 window.onTurnstileReady = () => {
@@ -91,7 +98,7 @@ for (const b of document.querySelectorAll('button[data-provider]')) {
     if (${site ? 'true' : 'false'} && !turnstileToken) { status.textContent = 'Finish the check above first.'; return; }
     status.textContent = 'Opening ' + b.textContent.replace('Continue with ', '') + '…';
     try {
-      const r = await fetch(${JSON.stringify(base + '/login/start')}, { method: 'POST', headers: { 'content-type': 'application/json' },
+      const r = await fetch(${inlineJS(base + '/login/start')}, { method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ ...start, provider: b.dataset.provider, turnstile: turnstileToken }) });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || 'Could not start');
@@ -102,9 +109,8 @@ for (const b of document.querySelectorAll('button[data-provider]')) {
     }
   });
 }
-</script>
-${site ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileReady&render=explicit" async defer></script>' : ''}`;
-  return page(env, 'Sign in', body, 200, { turnstile: Boolean(site) });
+`;
+  return page(env, 'Sign in', body, 200, { script, turnstile: Boolean(site) });
 }
 
 async function checkTurnstile(env, token, ip) {
@@ -227,6 +233,17 @@ export async function accountFor(env, provider, user, attach) {
   return id;
 }
 
+/** accountFor, with the account's name and picture kept fresh from Discord. */
+async function signInWith(env, provider, user, attach) {
+  const account = await accountFor(env, provider, user, attach);
+  if (provider === 'discord') {
+    // Discord's name and picture win over Google's.
+    await env.DB.prepare('UPDATE accounts SET name = ?, avatar = ? WHERE id = ? AND (name != ? OR avatar != ?)')
+      .bind(user.name, user.avatar, account, user.name, user.avatar).run();
+  }
+  return account;
+}
+
 /** GET /callback/{provider}: back from Discord or Google. */
 export async function callback(url, env, base, name) {
   const state = await verify(env.JWT_SECRET, 'state', url.searchParams.get('state'));
@@ -249,18 +266,11 @@ export async function callback(url, env, base, name) {
   let account;
   try {
     const user = await providerUser(env, name, url.searchParams.get('code'), base);
-    account = await accountFor(env, name, user, state.a);
-    if (name === 'discord') {
-      // Discord's name and picture win over Google's, and stay fresh.
-      await env.DB.prepare('UPDATE accounts SET name = ?, avatar = ? WHERE id = ? AND (name != ? OR avatar != ?)')
-        .bind(user.name, user.avatar, account, user.name, user.avatar).run();
-    }
+    if (state.r === 'attach') return await attachPage(env, base, name, user, state.a);
+    account = await signInWith(env, name, user);
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 500;
     return page(env, 'Sign in', `<h1>Sign-in failed</h1><p>${escapeHTML(e instanceof HttpError ? e.message : 'Something went wrong. Try again.')}</p>`, status);
-  }
-  if (state.r === 'attach') {
-    return page(env, 'Sign in', `<h1>${providers[name].label} added</h1><p>Go back to Otakase. You can sign in with it from now on.</p>`);
   }
   if (state.r === 'pair') {
     const web = await sign(env.JWT_SECRET, 'web', { sub: account, pc: state.pc }, 600);
@@ -270,32 +280,71 @@ export async function callback(url, env, base, name) {
   const target = state.r === 'desktop'
     ? `http://127.0.0.1:${desktopLoginPort}/account?code=${encodeURIComponent(code)}`
     : `otakase://account?code=${encodeURIComponent(code)}`;
-  return page(env, 'Signed in', `<h1>Signed in</h1><p>Going back to Otakase…</p><p><a class="button" href="${escapeHTML(target)}">Open Otakase</a></p>
-<script>location.href = ${JSON.stringify(target)};</script>`);
+  return page(env, 'Signed in', `<h1>Signed in</h1><p>Going back to Otakase…</p><p><a class="button" href="${escapeHTML(target)}">Open Otakase</a></p>`,
+  200, { script: `location.href = ${inlineJS(target)};` });
 }
 
-function pairApprovePage(env, base, code, web) {
-  const body = `<h1>Add this TV?</h1>
-<p>Only approve a TV in front of you that shows <b>${code.slice(0, 3)} ${code.slice(3)}</b>.</p>
-<div class="buttons"><button id="approve">Add TV</button></div>
-<p id="status" class="small" role="status"></p>
-<script>
-document.getElementById('approve').addEventListener('click', async (e) => {
+/** A page with one button that posts send to path, then shows done. */
+function confirmPage(env, base, title, { text, button, path, send, done }) {
+  const body = `<h1>${title}</h1>
+<div id="ask"><p>${text}</p>
+<div class="buttons"><button id="confirm">${button}</button></div></div>
+<p id="status" class="small" role="status"></p>`;
+  const script = `
+const done = ${inlineJS(done)};
+document.getElementById('confirm').addEventListener('click', async (e) => {
   e.target.disabled = true;
   const status = document.getElementById('status');
   try {
-    const r = await fetch(${JSON.stringify(base + '/pair/approve')}, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ code: ${JSON.stringify(code)}, web: ${JSON.stringify(web)} }) });
+    const r = await fetch(${inlineJS(base + path)}, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(${inlineJS(send)}) });
     const data = await r.json();
-    if (!r.ok) throw new Error(data.error || 'Could not add the TV');
-    document.querySelector('h1').textContent = 'TV added';
-    status.textContent = (data.name || 'The TV') + ' is signed in. You can close this page.';
-    e.target.hidden = true;
+    if (!r.ok) throw new Error(data.error || 'That did not work. Try again.');
+    document.querySelector('h1').textContent = done.title;
+    status.textContent = done.text.replace('{name}', () => data.name || 'The TV');
+    document.getElementById('ask').hidden = true;
   } catch (err) {
     status.textContent = err.message;
     e.target.disabled = false;
   }
 });
-</script>`;
-  return page(env, 'Add TV', body);
+`;
+  return page(env, title, body, 200, { script });
+}
+
+function pairApprovePage(env, base, code, web) {
+  return confirmPage(env, base, 'Add this TV?', {
+    text: `Only approve a TV in front of you that shows <b>${code.slice(0, 3)} ${code.slice(3)}</b>.`,
+    button: 'Add TV',
+    path: '/pair/approve',
+    send: { code, web },
+    done: { title: 'TV added', text: '{name} is signed in. You can close this page.' },
+  });
+}
+
+/**
+ * Asks before a login goes to an account. Discord can send a person here
+ * without showing anything, so whoever made the link may have picked the
+ * account.
+ */
+async function attachPage(env, base, provider, user, account) {
+  const owner = await env.DB.prepare('SELECT name FROM accounts WHERE id = ?').bind(account).first('name');
+  if (!owner) throw new HttpError(410, 'That Otakase account is gone.');
+  const { label } = providers[provider];
+  return confirmPage(env, base, `Add this ${label} login?`, {
+    text: `<b>${escapeHTML(user.email || user.name)}</b> will open the Otakase account <b>${escapeHTML(owner)}</b> from now on. Close this page if that is not your account.`,
+    button: `Add ${label}`,
+    path: '/attach/confirm',
+    send: { add: await sign(env.JWT_SECRET, 'add', { sub: account, p: provider, user }, 600) },
+    done: { title: `${label} added`, text: 'Go back to Otakase. You can sign in with it from now on.' },
+  });
+}
+
+/** POST /attach/confirm: the button on that page. */
+export async function attachConfirm(request, env) {
+  const { add } = await readJSON(request, 8192);
+  const claims = await verify(env.JWT_SECRET, 'add', add);
+  if (!claims) throw new HttpError(401, 'Start again from Accounts in Otakase.');
+  await signInWith(env, claims.p, claims.user, claims.sub);
+  return json({ ok: true });
 }

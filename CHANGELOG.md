@@ -155,6 +155,8 @@
   sooner.
 - **The main film and show source plays again.** Its videos started with a
   picture so large that the app no longer found the video behind it.
+- **The phone remote keeps showing your TV.** A TV that lost its connection and
+  came back could look offline on your phone.
 - **Fewer broken downloads.** Starting to watch something stopped a running download
   from some sources. Trying again after a failure could join two different
   copies into one broken file. On computers a download now has the quality

@@ -1,6 +1,8 @@
 import { env } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { call, callJSON, fakeOutside, pkcePair, browserSignIn, signedIn, device } from './helpers.js';
+import { page } from '../src/pages.js';
+import { inlineJS } from '../src/util.js';
 
 const users = {
   alice: { id: '222222222222222222', username: 'alice', global_name: 'Alice', avatar: 'abc' },
@@ -149,14 +151,56 @@ describe('tokens', () => {
   });
 });
 
+describe('values in the sign-in page', () => {
+  const markup = '</script><script>window.probe = 1</script>';
+
+  it('drops a challenge that is not one', async () => {
+    const r = await call(`/login?return=pair&code=123456&challenge=${encodeURIComponent(markup)}`);
+    expect(r.status).toBe(200);
+    expect(await r.text()).not.toContain('window.probe');
+  });
+
+  it('opens the attach page only with a ticket from the app', async () => {
+    const r = await call(`/login?return=attach&attach=${encodeURIComponent(markup)}`);
+    expect(r.status).toBe(400);
+    expect(await r.text()).not.toContain('window.probe');
+  });
+
+  it('gives the nonce to its own scripts only', async () => {
+    const r = page(env, 'Test', markup, 200, { script: `const v = ${inlineJS(markup)};` });
+    const html = await r.text();
+    const nonce = /'nonce-([\w-]+)'/.exec(r.headers.get('content-security-policy'))[1];
+    expect(html.split(`nonce="${nonce}"`).length - 1).toBe(1);
+    expect(html).toContain('const v = "\\u003c/script>');
+  });
+});
+
+/** Presses the button of the page that asks before a login is added. */
+function confirmAttach(html) {
+  const [, add] = /"add":"([\w.-]+)"/.exec(html);
+  return callJSON('/attach/confirm', { method: 'POST', body: { add } });
+}
+
 describe('attaching a second login', () => {
+  it('names the account the login goes to', async () => {
+    fakeOutside({ users });
+    const s = await signedIn();
+    const attach = await callJSON('/attach', { method: 'POST', token: s.access_token, body: { provider: 'google' } });
+    const r = await call(new URL(attach.body.url).pathname + new URL(attach.body.url).search);
+    expect(r.status).toBe(200);
+    expect(await r.text()).toContain(`<b>${s.account.name}</b>`);
+  });
+
   it('adds Google to a Discord account', async () => {
     fakeOutside({ users });
     const s = await signedIn('discord', 'alice');
     const attach = await callJSON('/attach', { method: 'POST', token: s.access_token, body: { provider: 'google' } });
     const ticket = new URL(attach.body.url).searchParams.get('attach');
     const r = await browserSignIn('google', 'galice', { ret: 'attach', attach: ticket });
-    expect(r.html).toContain('Google added');
+    expect(r.html).toContain(`<b>${s.account.name}</b>`);
+    const before = await callJSON('/me', { token: s.access_token });
+    expect(before.body.identities.map((i) => i.provider)).toEqual(['discord']);
+    expect((await confirmAttach(r.html)).status).toBe(200);
     const g = await signedIn('google', 'galice');
     expect(g.account.id).toBe(s.account.id);
   });
@@ -168,7 +212,15 @@ describe('attaching a second login', () => {
     const attach = await callJSON('/attach', { method: 'POST', token: s.access_token, body: { provider: 'google' } });
     const ticket = new URL(attach.body.url).searchParams.get('attach');
     const r = await browserSignIn('google', 'gcarol', { ret: 'attach', attach: ticket });
-    expect(r.status).toBe(409);
+    expect((await confirmAttach(r.html)).status).toBe(409);
+  });
+
+  it('adds nothing without the page it shows', async () => {
+    fakeOutside({ users });
+    const s = await signedIn();
+    const attach = await callJSON('/attach', { method: 'POST', token: s.access_token, body: { provider: 'google' } });
+    const add = new URL(attach.body.url).searchParams.get('attach');
+    expect((await callJSON('/attach/confirm', { method: 'POST', body: { add } })).status).toBe(401);
   });
 });
 

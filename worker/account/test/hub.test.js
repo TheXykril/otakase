@@ -61,6 +61,28 @@ describe('live hub', () => {
     p.ws.close();
   });
 
+  it('keeps a device online when it connects again', async () => {
+    fakeOutside({ users });
+    const phone = await signedIn('discord', 'alice');
+    const tv = await signedIn('discord', 'alice', { name: 'TV', is_tv: true });
+    const first = await live(tv.access_token);
+    await first.next((m) => m.t === 'hello');
+    const p = await live(phone.access_token);
+    await p.next((m) => m.t === 'hello');
+    const replaced = new Promise((resolve) => first.ws.addEventListener('close', (e) => resolve(e.code)));
+    const second = await live(tv.access_token);
+    await second.next((m) => m.t === 'hello');
+    expect(await replaced).toBe(4000);
+    first.ws.close();
+    await new Promise((done) => setTimeout(done, 200));
+    const last = p.messages.filter((m) => m.t === 'presence').at(-1);
+    expect(last.online.map((d) => d.device)).toContain(tv.device_id);
+    second.ws.close();
+    await new Promise((done) => setTimeout(done, 200));
+    expect(p.messages.filter((m) => m.t === 'presence').at(-1).online.map((d) => d.device)).toEqual([phone.device_id]);
+    p.ws.close();
+  });
+
   it('pings other devices when synced data changes', async () => {
     fakeOutside({ users });
     const a = await signedIn('discord', 'alice');
