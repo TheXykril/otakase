@@ -11,9 +11,8 @@ import 'components.dart';
 import 'mpv.dart';
 import '../host.dart';
 
-/// What a key does in the desktop player. The keys are mpv's own, as the
-/// old command-line app left them in its mpv skin, so muscle memory from
-/// mpv keeps working.
+/// What a key does in the desktop player. The keys are mpv's own, so muscle
+/// memory from mpv keeps working.
 enum PlayerAction {
   playPause,
   seekBack,
@@ -340,7 +339,6 @@ class PlayerFlash extends StatelessWidget {
   );
 }
 
-/// Shows short notes for a moment.
 /// Seconds a phone double tap at [x] across [width] seeks: back 10 on the
 /// left third, forward 10 on the right third, nothing in the middle.
 int doubleTapSeconds(double x, double width) => x < width / 3
@@ -423,6 +421,7 @@ String skipLabel(int seconds, {int sign = 0}) {
   return '${back ? '−' : '+'}$text';
 }
 
+/// Shows short notes for a moment.
 class FlashText extends ValueNotifier<String> {
   FlashText() : super('');
   Timer? _timer;

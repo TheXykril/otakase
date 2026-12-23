@@ -215,10 +215,9 @@ class HomeData {
     this.trending = const [],
     this.season = const [],
     this.recent = const [],
-    this.today = const [],
   });
   final List<Anime> trending, season;
-  final List<Airing> recent, today;
+  final List<Airing> recent;
 }
 
 class ListEntry {
@@ -336,12 +335,10 @@ class AccountPage {
   const AccountPage(
     this.entries, {
     this.hasMore = false,
-    this.avatar = '',
     this.fromCache = false,
   });
   final List<ListEntry> entries;
   final bool hasMore;
-  final String avatar;
   final bool fromCache;
 }
 

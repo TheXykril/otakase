@@ -18,8 +18,7 @@ const bg = Color(0xff0e0d0c),
     shu = Color(0xffd2492f),
     accentDeep = Color(0xffa83a22),
     ok = Color(0xff9bb67a),
-    warn = Color(0xffe3b45a),
-    info = Color(0xff7fa2c4);
+    warn = Color(0xffe3b45a);
 
 /// Destructive actions and errors. Cautions keep [warn].
 const danger = KageColors.danger;

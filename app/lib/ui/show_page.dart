@@ -1,20 +1,16 @@
 import 'dart:async';
-
-import '../core.dart';
-import '../data/app_log.dart';
-import 'remote_now_playing.dart';
-import 'play_on.dart';
-
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../data/models.dart';
-import '../player.dart';
+import '../core.dart';
+import '../data/app_log.dart';
 import '../data/episode_metadata.dart';
+import '../data/models.dart';
 import '../data/synced_resume.dart';
 import '../data/tracking.dart';
+import '../player.dart';
 import '../services.dart';
 import 'app_shell.dart' show Brand, TVTopBar, rootTabs;
 import 'components.dart';
@@ -24,7 +20,9 @@ import 'episode_controls.dart';
 import 'more_page.dart' show openDetail;
 import 'home_page.dart';
 import 'status_editor.dart';
+import 'play_on.dart';
 import 'progress_thread.dart';
+import 'remote_now_playing.dart';
 import '../desktop/desktop_core.dart';
 import '../desktop/top_bar.dart';
 import '../desktop/window_frame.dart';
@@ -586,24 +584,13 @@ class _ShowPageState extends State<ShowPage> {
     );
   }
 
-  Widget header(int last, int position) {
-    final tv = widget.isTV;
-    // On TV the poster stays left of the episode badge and native title.
-    final heroPoster = tv
-        ? const EdgeInsets.fromLTRB(0, 28, 240, 28)
-        : EdgeInsets.zero;
-    final scale = MediaQuery.textScalerOf(context).scale(1);
-    // On TV the top bar floats over the art, like on desktop.
-    final top = tv ? tvHeaderExtent(context) : 0.0;
-    final height = (tv ? 310.0 : 346.0) * max(1.0, scale) + top;
+  /// The top of the page on phones; TVs and computers use [desktopHeader].
+  Widget phoneHeader() {
+    final height = 346.0 * max(1.0, MediaQuery.textScalerOf(context).scale(1));
+    final top = max(25.0, MediaQuery.viewPaddingOf(context).top);
     final titleStyle = anime.title.length > 38
-        ? uiStyle(
-            context,
-            size: tv ? 36 : 28,
-            weight: FontWeight.w700,
-            height: 1.22,
-          )
-        : display.copyWith(fontSize: tv ? 45 : 36, height: tv ? 48 / 45 : 1);
+        ? uiStyle(context, size: 28, weight: FontWeight.w700, height: 1.22)
+        : display.copyWith(fontSize: 36, height: 1);
     return SizedBox(
       height: height,
       child: Stack(
@@ -612,64 +599,39 @@ class _ShowPageState extends State<ShowPage> {
           if (widget.heroTag != null)
             Hero(
               tag: widget.heroTag!,
-              child: HeroArt(anime, height: height, posterPadding: heroPoster),
+              child: HeroArt(anime, height: height),
             )
           else
-            HeroArt(anime, height: height, posterPadding: heroPoster),
-          if (!tv)
-            Positioned(
-              top: max(25, MediaQuery.viewPaddingOf(context).top),
-              left: 14,
-              child: IconButton(
-                tooltip: 'Back',
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(LucideIcons.arrowLeft),
-              ),
+            HeroArt(anime, height: height),
+          Positioned(
+            top: top,
+            left: 14,
+            child: IconButton(
+              tooltip: 'Back',
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(LucideIcons.arrowLeft),
             ),
-          if (!tv)
-            Positioned(
-              top: max(25, MediaQuery.viewPaddingOf(context).top),
-              right: 20,
-              child: Container(
-                color: bgDeep.withValues(alpha: .95),
-                padding: const EdgeInsets.all(8),
-                child: const TopBarEnd(),
-              ),
+          ),
+          Positioned(
+            top: top,
+            right: 20,
+            child: Container(
+              color: bgDeep.withValues(alpha: .95),
+              padding: const EdgeInsets.all(8),
+              child: const TopBarEnd(),
             ),
+          ),
           if (anime.nativeTitle.isNotEmpty)
             Positioned(
-              right: tv ? 48 : 12,
+              right: 12,
               // Under the clock pill, however tall the phone's status area.
-              top: tv
-                  ? top + 16
-                  : max(25, MediaQuery.viewPaddingOf(context).top) + 56,
-              child: NativeTitle(anime.nativeTitle, isTV: tv),
-            ),
-          if (tv)
-            Positioned(
-              right: 110,
-              bottom: 36,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 2,
-                ),
-                color: bgDeep.withValues(alpha: .9),
-                child: Text(
-                  last.toString().padLeft(2, '0'),
-                  style: display.copyWith(fontSize: 54),
-                ),
-              ),
+              top: top + 56,
+              child: NativeTitle(anime.nativeTitle),
             ),
           Align(
             alignment: Alignment.bottomLeft,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                tv ? 48 : 22,
-                48,
-                tv ? 350 : 48,
-                tv ? 16 : 24,
-              ),
+              padding: const EdgeInsets.fromLTRB(22, 48, 48, 24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -689,17 +651,6 @@ class _ShowPageState extends State<ShowPage> {
                     overflow: TextOverflow.ellipsis,
                     style: titleStyle,
                   ),
-                  if (tv) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      anime.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: uiStyle(context),
-                    ),
-                    const SizedBox(height: 8),
-                    actions(last, position),
-                  ],
                 ],
               ),
             ),
@@ -709,7 +660,7 @@ class _ShowPageState extends State<ShowPage> {
     );
   }
 
-  Widget episodeRow(int ep, {bool card = false}) {
+  Widget episodeRow(int ep) {
     final h = widget.services.store.entry(anime);
     final seen =
         (h?.watched.contains(ep) ?? false) ||
@@ -730,16 +681,16 @@ class _ShowPageState extends State<ShowPage> {
       episode: ep,
       current: nextEpisode,
       started: started,
-      x: 7 + (card ? 14 : 8) + 1.5,
+      x: 7 + 8 + 1.5,
       child: FocusBox(
         focusNode: focusForEpisode(ep),
         isTV: widget.isTV,
-        radius: card ? KageRadius.tile : KageRadius.thumb,
+        radius: KageRadius.thumb,
         onPressed: () => play(ep),
         onLongPress: () => episodeInfo(ep),
-        padding: EdgeInsets.all(card ? 14 : 8),
+        padding: const EdgeInsets.all(8),
         child: Container(
-          constraints: BoxConstraints(minHeight: card ? 110 : 78),
+          constraints: const BoxConstraints(minHeight: 78),
           child: Row(
             children: [
               SizedBox(
@@ -760,26 +711,22 @@ class _ShowPageState extends State<ShowPage> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(KageRadius.thumb),
                 child: SizedBox(
-                  width: card ? 92 : 73,
-                  height: card ? 86 : 47,
+                  width: 73,
+                  height: 47,
                   child: SpoilerArt(
                     hidden: hidden,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
                         if (thumbnail.isNotEmpty)
-                          CoverImage(
-                            thumbnail,
-                            width: card ? 92 : 73,
-                            height: card ? 86 : 47,
-                          )
+                          CoverImage(thumbnail, width: 73, height: 47)
                         else
                           EpisodeArtFallback(
                             key: ValueKey('episode-cover-fallback-$ep'),
                             anime.cover,
                             ep,
-                            width: card ? 92 : 73,
-                            height: card ? 86 : 47,
+                            width: 73,
+                            height: 47,
                           ),
                         if (seen) ...[
                           ColoredBox(color: bgDeep.withValues(alpha: .55)),
@@ -804,7 +751,7 @@ class _ShowPageState extends State<ShowPage> {
                       overflow: TextOverflow.ellipsis,
                       style: uiStyle(
                         context,
-                        size: card ? 22 : 16,
+                        size: 16,
                         weight: FontWeight.w600,
                       ),
                     ),
@@ -814,8 +761,6 @@ class _ShowPageState extends State<ShowPage> {
                           : seconds > 0
                           ? 'Resume at ${seconds ~/ 60}m ${seconds % 60}s'
                           : 'Not watched'}${airdate.isNotEmpty ? ' · $airdate' : ''}',
-                      maxLines: card ? 1 : null,
-                      overflow: card ? TextOverflow.ellipsis : null,
                       style: uiStyle(
                         context,
                         size: 15,
@@ -825,11 +770,10 @@ class _ShowPageState extends State<ShowPage> {
                   ],
                 ),
               ),
-              if (!card)
-                const Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Icon(LucideIcons.play, size: 20),
-                ),
+              const Padding(
+                padding: EdgeInsets.all(8),
+                child: Icon(LucideIcons.play, size: 20),
+              ),
             ],
           ),
         ),
@@ -1514,7 +1458,7 @@ class _ShowPageState extends State<ShowPage> {
                           SliverToBoxAdapter(
                             child: widget.isTV
                                 ? desktopHeader(last, position)
-                                : header(last, position),
+                                : phoneHeader(),
                           ),
                           SliverToBoxAdapter(
                             child: Padding(

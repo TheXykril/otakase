@@ -250,11 +250,7 @@ class PhonePlayerControls extends StatelessWidget {
   Widget build(BuildContext context) {
     if (isTV) return tvLayout(context);
     final max = math.max(1, duration.inMilliseconds).toDouble();
-    final timeStyle = mono.copyWith(
-      fontSize: isTV ? 20 : 13,
-      color: fg,
-      letterSpacing: 0,
-    );
+    final timeStyle = mono.copyWith(fontSize: 13, color: fg, letterSpacing: 0);
     // The shading runs edge to edge, under a camera cutout too, so it lines
     // up with the video. Only the buttons and text keep to the safe area.
     return Column(
@@ -270,10 +266,8 @@ class PhonePlayerControls extends StatelessWidget {
           child: SafeArea(
             bottom: false,
             child: Padding(
-              // Phones keep the bar slim so the picture stays in view.
-              padding: isTV
-                  ? const EdgeInsets.all(16)
-                  : const EdgeInsets.fromLTRB(4, 4, 12, 4),
+              // A slim bar keeps the picture in view.
+              padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
               child: Row(
                 children: [
                   IconButton(
@@ -281,7 +275,7 @@ class PhonePlayerControls extends StatelessWidget {
                     onPressed: onBack,
                     icon: const Icon(LucideIcons.arrowLeft, color: fgBright),
                   ),
-                  SizedBox(width: isTV ? 12 : 4),
+                  const SizedBox(width: 4),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -292,36 +286,34 @@ class PhonePlayerControls extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: uiStyle(
                             context,
-                            size: isTV ? 20 : 16,
+                            size: 16,
                             weight: FontWeight.w600,
                             color: fgBright,
                           ),
                         ),
                         if (subtitle.isNotEmpty) ...[
-                          SizedBox(height: isTV ? 4 : 2),
+                          const SizedBox(height: 2),
                           Text(
                             subtitle.toUpperCase(),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: isTV
-                                ? uiStyle(context, size: 15, color: muted)
-                                : mono.copyWith(
-                                    fontSize: 12,
-                                    letterSpacing: 1,
-                                    color: fg,
-                                  ),
+                            style: mono.copyWith(
+                              fontSize: 12,
+                              letterSpacing: 1,
+                              color: fg,
+                            ),
                           ),
                         ],
                       ],
                     ),
                   ),
                   ...topActions,
-                  TopBarEnd(isTV: isTV),
+                  const TopBarEnd(),
                   const SizedBox(width: 12),
-                  SizedBox(
-                    width: isTV ? 48 : 32,
-                    height: isTV ? 48 : 32,
-                    child: Center(child: OtakaseSeal(size: isTV ? 32 : 24)),
+                  const SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: Center(child: OtakaseSeal(size: 24)),
                   ),
                 ],
               ),
@@ -335,27 +327,9 @@ class PhonePlayerControls extends StatelessWidget {
             child: Center(
               child: Wrap(
                 alignment: WrapAlignment.center,
-                spacing: isTV ? 24 : 32,
+                spacing: 32,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  TransportButton(
-                    label: 'Rewind 10 seconds',
-                    icon: LucideIcons.rewind,
-                    onPressed: () => onSeekBy(-10),
-                  ),
-                  TransportButton(
-                    label: playing ? 'Pause' : 'Play',
-                    icon: playing ? LucideIcons.pause : LucideIcons.play,
-                    primary: true,
-                    focusNode: playFocus,
-                    onPressed: onPlayPause,
-                  ),
-                  TransportButton(
-                    label: 'Forward 10 seconds',
-                    icon: LucideIcons.fastForward,
-                    onPressed: () => onSeekBy(10),
-                  ),
-                ],
+                children: transport(),
               ),
             ),
           ),
@@ -373,42 +347,10 @@ class PhonePlayerControls extends StatelessWidget {
           child: SafeArea(
             top: false,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                isTV ? 24 : 16,
-                isTV ? 8 : 0,
-                isTV ? 24 : 16,
-                isTV ? 40 : 6,
-              ),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
               child: Column(
                 children: [
-                  SizedBox(
-                    height: isTV ? 44 : 32,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: CustomPaint(
-                            size: const Size(double.infinity, 6),
-                            painter: SkipPainter(spans, duration),
-                          ),
-                        ),
-                        KageSeekSlider(
-                          key: const Key('player-timeline'),
-                          value: position.inMilliseconds
-                              .clamp(0, max)
-                              .toDouble(),
-                          max: max,
-                          onChangeStart: onSeekStart,
-                          onChanged: onSeekChanged,
-                          onChangeEnd: onSeekEnd,
-                          onStep: onSeekKey == null
-                              ? null
-                              : (d, held) => onSeekKey!(d * 10, held),
-                        ),
-                      ],
-                    ),
-                  ),
+                  timeline(max),
                   Row(
                     children: [
                       Text(
@@ -424,7 +366,7 @@ class PhonePlayerControls extends StatelessWidget {
                       ],
                       const Spacer(),
                       for (final a in actions)
-                        PlayerIconButton(action: a, isTV: isTV),
+                        PlayerIconButton(action: a, isTV: false),
                       SizedBox(width: actions.isEmpty ? 0 : 12),
                       Text(
                         '−${DesktopPlayerBar.time(duration - position)}',

@@ -28,13 +28,6 @@ const mono = TextStyle(
   color: muted,
   height: 1.5,
 );
-const prose = TextStyle(
-  fontFamily: 'Inter',
-  fontFamilyFallback: ['NotoSansJP'],
-  fontSize: 16,
-  height: 1.4,
-  color: fg,
-);
 const display = TextStyle(
   fontFamily: 'ArchivoBlack',
   fontFamilyFallback: ['NotoSansJP'],
@@ -108,11 +101,6 @@ TextStyle roleStyle(
   };
 }
 
-// Android TVs report different densities for the same output resolution.
-// A 1600 x 900 canvas gives every 16:9 TV the same compact composition.
-// Scale the whole Navigator so routes, focus frames and hit testing agree.
-/// Whether the desktop viewer is moving around with the keyboard (arrow keys
-/// or Tab) rather than the mouse.
 /// Whether focus rings show: a remote or keyboard is driving rather than
 /// touch or the mouse. One listener for the whole app; a widget that draws
 /// a ring listens only while it holds focus.
@@ -160,6 +148,8 @@ class FocusRings extends ChangeNotifier {
   }
 }
 
+/// Whether the desktop viewer is moving around with the keyboard (arrow keys
+/// or Tab) rather than the mouse.
 abstract final class DesktopInput {
   static final keyboardMode = ValueNotifier(false);
   static bool get keyboard => keyboardMode.value;
@@ -207,6 +197,9 @@ abstract final class DesktopInput {
   }
 }
 
+/// Android TVs report different densities for the same output resolution. A
+/// 1600 x 900 canvas gives every 16:9 TV the same compact composition. It
+/// scales the whole Navigator so routes, focus frames and hit testing agree.
 class TVViewport extends StatefulWidget {
   const TVViewport({super.key, required this.child});
   final Widget child;
@@ -373,8 +366,6 @@ TextStyle uiStyle(
   color: color,
 );
 
-const phoneBarHeight = 72.0, phoneBarMargin = 7.0;
-
 class PageInsets extends InheritedWidget {
   const PageInsets({super.key, required this.bottom, required super.child});
   final double bottom;
@@ -398,7 +389,6 @@ class FocusBox extends StatefulWidget {
     this.padding = EdgeInsets.zero,
     this.radius = KageRadius.md,
     this.frameGap = 5,
-    this.scale = 1.00,
     this.onFocused,
     this.outsideFrame = false,
     this.showFocusBorder = true,
@@ -423,7 +413,7 @@ class FocusBox extends StatefulWidget {
   final bool isTV, autofocus;
   final FocusNode? focusNode;
   final EdgeInsets padding;
-  final double radius, scale, frameGap;
+  final double radius, frameGap;
   @override
   State<FocusBox> createState() => _FocusBoxState();
 }
@@ -1296,7 +1286,7 @@ class AppButton extends StatelessWidget {
       ),
     );
     if (iconOnly) {
-      final labelled = Tooltip(
+      return Tooltip(
         message: disabledReason ?? label,
         child: Semantics(
           label: label,
@@ -1306,7 +1296,6 @@ class AppButton extends StatelessWidget {
           child: button,
         ),
       );
-      return labelled;
     }
     if (onPressed != null || disabledReason == null) return button;
     return Tooltip(
@@ -1316,8 +1305,6 @@ class AppButton extends StatelessWidget {
   }
 }
 
-/// Pick one of a few (2 to about 7): one plate, the chosen segment on a
-/// darker tile. Replaces rows of separate pills.
 /// A number with − and + on either side. Holding a button repeats it,
 /// faster the longer it is held; tapping the number types a value.
 class AppStepper extends StatefulWidget {
@@ -1514,6 +1501,8 @@ class _AppStepperState extends State<AppStepper> {
   );
 }
 
+/// Pick one of a few (2 to about 7): one plate, the chosen segment on a
+/// darker tile.
 class AppSegmented<T> extends StatelessWidget {
   const AppSegmented({
     super.key,
@@ -1612,7 +1601,6 @@ class AppSegment extends StatelessWidget {
     child: FocusBox(
       isTV: isTV,
       radius: KageRadius.segment,
-      scale: 1,
       onPressed: onPressed,
       child: AnimatedContainer(
         duration: KageMotion.fast,
@@ -2988,15 +2976,6 @@ class FailureView extends StatelessWidget {
     message: message,
     action: AppButton(label: 'Retry', onPressed: onRetry, isTV: isTV),
   );
-}
-
-String countdown(int epoch) {
-  final left = DateTime.fromMillisecondsSinceEpoch(epoch * 1000)
-      .difference(DateTime.now());
-  if (left.isNegative) return 'Aired';
-  if (left.inDays > 0) return '${left.inDays}d ${left.inHours % 24}h';
-  if (left.inHours > 0) return '${left.inHours}h ${left.inMinutes % 60}m';
-  return '${left.inMinutes.clamp(0, 59)}m';
 }
 
 String clockTime(DateTime at) =>

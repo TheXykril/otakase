@@ -8,9 +8,10 @@ import 'store.dart';
 import '../host.dart';
 
 // The server club, from the Discord bot (bot/watchclub.go), and what a
-// problem report says about the app (problem_report.dart sends it). Settings backups used to live with the bot too
-// (appbackup.go); the Otakase account syncs settings now, so an old backup
-// is moved into the profile once and deleted from the bot.
+// problem report says about the app (problem_report.dart sends it). Settings
+// backups used to live with the bot too (appbackup.go); the Otakase account
+// syncs settings now, so an old backup is moved into the profile once and
+// deleted from the bot.
 
 /// The server club: a show and an episode to reach by a deadline.
 class ServerClub {
@@ -25,15 +26,6 @@ class ServerClub {
   final int anilistId, episode, caughtUp, joined;
   final String title, url;
   final DateTime? deadline;
-  Json toJson() => {
-    'anilist_id': anilistId,
-    'title': title,
-    'episode': episode,
-    'deadline': deadline?.toUtc().toIso8601String(),
-    'caught_up': caughtUp,
-    'joined': joined,
-    'url': url,
-  };
 }
 
 /// Options that never leave the device in a backup: anything private, and

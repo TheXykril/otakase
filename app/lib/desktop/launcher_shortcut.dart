@@ -6,15 +6,13 @@ import 'package:flutter/services.dart';
 
 import '../core.dart';
 import '../data/app_log.dart';
-import '../services.dart';
 import '../ui/components.dart';
 import '../ui/device_status.dart';
 import '../host.dart';
 
-// A key that opens the launcher from anywhere, replacing the CLI's
-// Super+Shift+A rofi binding. On Hyprland the app writes the binding into
-// the viewer's config (backed up first, safe to run twice, and it never
-// takes a key someone else bound). Elsewhere it shows the command to bind
+// A key that opens the launcher from anywhere. On Hyprland the app writes
+// the binding into the viewer's config (backed up first, safe to run twice,
+// and it never takes a key someone else bound). Elsewhere it shows the command to bind
 // in the system's own keyboard settings.
 
 const launcherCombo = 'SUPER + SHIFT + A';
@@ -24,13 +22,14 @@ const _luaEnd = '-- <<< otakase launcher keybinding <<<';
 const _confStart =
     '# >>> otakase launcher keybinding (managed by the Otakase app) >>>';
 const _confEnd = '# <<< otakase launcher keybinding <<<';
-// What the CLI wrote; replaced by the app's block when found.
-const _cliLuaStart =
+// What the old terminal version wrote; replaced by the app's block when
+// found.
+const _oldLuaStart =
     '-- >>> otakase keybinding (managed; remove with -remove-keybind) >>>';
-const _cliLuaEnd = '-- <<< otakase keybinding <<<';
-const _cliConfStart =
+const _oldLuaEnd = '-- <<< otakase keybinding <<<';
+const _oldConfStart =
     '# >>> otakase keybinding (managed; remove with -remove-keybind) >>>';
-const _cliConfEnd = '# <<< otakase keybinding <<<';
+const _oldConfEnd = '# <<< otakase keybinding <<<';
 
 /// The command that opens the launcher: this app with --launcher.
 String launcherCommand([Map<String, String>? env, String? executable]) {
@@ -76,12 +75,12 @@ bool get onHyprland =>
   return (s, e + end.length);
 }
 
-/// The managed block (the app's or the CLI's) in [body].
+/// The managed block (the app's or the old version's) in [body].
 (int, int)? managedRange(String body, HyprlandConfig c) =>
     _range(body, c.start, c.end) ??
     (c.lua
-        ? _range(body, _cliLuaStart, _cliLuaEnd)
-        : _range(body, _cliConfStart, _cliConfEnd));
+        ? _range(body, _oldLuaStart, _oldLuaEnd)
+        : _range(body, _oldConfStart, _oldConfEnd));
 
 /// A line outside the managed block that already binds the key.
 String conflictingBinding(String body, HyprlandConfig c) {
@@ -132,8 +131,7 @@ Future<String> writeWithBackup(String path, String contents) async {
 }
 
 class LauncherShortcutPage extends StatefulWidget {
-  const LauncherShortcutPage({super.key, required this.services});
-  final AppServices services;
+  const LauncherShortcutPage({super.key});
   @override
   State<LauncherShortcutPage> createState() => _LauncherShortcutPageState();
 }

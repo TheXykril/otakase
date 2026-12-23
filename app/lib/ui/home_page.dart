@@ -34,31 +34,27 @@ List<WatchEntry> mergeRecent(List<WatchEntry> a, List<WatchEntry> b) {
 }
 
 class NativeTitle extends StatelessWidget {
-  const NativeTitle(this.title, {super.key, required this.isTV});
+  const NativeTitle(this.title, {super.key});
   final String title;
-  final bool isTV;
   @override
   Widget build(BuildContext context) => title.trim().isEmpty
       ? const SizedBox.shrink()
       : ExcludeSemantics(
           child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: isTV ? 6 : 4,
-              vertical: 8,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
             decoration: BoxDecoration(
               color: bgDeep.withValues(alpha: .94),
               borderRadius: BorderRadius.circular(KageRadius.spine),
             ),
             child: Text(
               title.characters.join('\n'),
-              maxLines: isTV ? 8 : 9,
+              maxLines: 9,
               overflow: TextOverflow.clip,
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontFamily: 'NotoSansJP',
-                fontSize: isTV ? 20 : 15,
-                height: isTV ? 1.2 : 1.3,
+                fontSize: 15,
+                height: 1.3,
                 color: fgBright,
               ),
             ),
@@ -66,15 +62,13 @@ class NativeTitle extends StatelessWidget {
         );
 }
 
+/// The phone's banner: what to carry on with, or a trending pick.
 class ResumeCard extends StatelessWidget {
   const ResumeCard({
     super.key,
     required this.entry,
-    required this.isTV,
     required this.onResume,
     required this.onOpen,
-    this.autofocus = true,
-    this.showArtwork = true,
     this.label,
     this.kicker,
     this.action,
@@ -91,42 +85,31 @@ class ResumeCard extends StatelessWidget {
 
   /// Replaces the episode line, for a film or series.
   final String? label;
-  final bool isTV, autofocus, showArtwork;
   final VoidCallback onResume, onOpen;
   @override
   Widget build(BuildContext context) {
     final anime = entry.anime;
     final scaled = MediaQuery.textScalerOf(context).scale(1);
     final knownDuration = entry.duration > 0;
-    final height = isTV
-        ? math.max(292.0, 292 * scaled)
-        : math.max(
-            MediaQuery.sizeOf(context).height < 800 ? 244.0 : 292.0,
-            292 * scaled,
-          );
+    final height = math.max(
+      MediaQuery.sizeOf(context).height < 800 ? 244.0 : 292.0,
+      292 * scaled,
+    );
     final titleStyle = anime.title.length > 38
-        ? uiStyle(
-            context,
-            size: isTV ? 36 : 28,
-            weight: FontWeight.w700,
-            height: 1.2,
-          )
-        : display.copyWith(
-            fontSize: isTV ? 45 : 33,
-            height: isTV ? 49 / 45 : 1,
-          );
+        ? uiStyle(context, size: 28, weight: FontWeight.w700, height: 1.2)
+        : display.copyWith(fontSize: 33, height: 1);
     return CardMenu(
       onMenu: onMenu,
       child: Container(
         key: const Key('resume-card'),
         height: height,
-        margin: EdgeInsets.symmetric(horizontal: isTV ? 0 : 20),
+        margin: const EdgeInsets.symmetric(horizontal: 20),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(KageRadius.panel),
-          border: isTV ? null : Border.all(color: resumeEdge),
+          border: Border.all(color: resumeEdge),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(isTV ? 0 : KageRadius.panel),
+          borderRadius: BorderRadius.circular(KageRadius.panel),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: onOpen,
@@ -135,13 +118,13 @@ class ResumeCard extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                if (showArtwork) HeroArt(anime, height: height),
+                HeroArt(anime, height: height),
                 // The page heading already says this is where you left off,
                 // so a card you are partway through needs no corner note.
                 if (kicker != null || entry.position == 0)
                   Positioned(
                     top: 13,
-                    left: isTV ? 48 : 14,
+                    left: 14,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
@@ -159,38 +142,14 @@ class ResumeCard extends StatelessWidget {
                   ),
                 if (anime.nativeTitle.isNotEmpty)
                   Positioned(
-                    right: isTV ? 48 : 10,
+                    right: 10,
                     top: 16,
-                    child: NativeTitle(anime.nativeTitle, isTV: isTV),
-                  ),
-                if (isTV && label == null)
-                  Positioned(
-                    right: 100,
-                    bottom: 36,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: bgDeep.withValues(alpha: .9),
-                        borderRadius: BorderRadius.circular(KageRadius.tag),
-                      ),
-                      child: Text(
-                        entry.episode.toString().padLeft(2, '0'),
-                        style: display.copyWith(fontSize: 54),
-                      ),
-                    ),
+                    child: NativeTitle(anime.nativeTitle),
                   ),
                 Align(
                   alignment: Alignment.bottomLeft,
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      isTV ? 48 : 18,
-                      48,
-                      isTV ? 300 : 42,
-                      20,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(18, 48, 42, 20),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -198,10 +157,7 @@ class ResumeCard extends StatelessWidget {
                         Text(
                           label ??
                               'EP ${entry.episode.toString().padLeft(2, '0')}',
-                          style: mono.copyWith(
-                            fontSize: isTV ? 20 : 15,
-                            color: fg,
-                          ),
+                          style: mono.copyWith(fontSize: 15, color: fg),
                         ),
                         const SizedBox(height: 8),
                         Text(
@@ -223,17 +179,9 @@ class ResumeCard extends StatelessWidget {
                                   (entry.position > 0 ? 'Resume' : 'Play'),
                               icon: LucideIcons.play,
                               filled: true,
-                              isTV: isTV,
-                              autofocus: autofocus,
+                              autofocus: true,
                               onPressed: onResume,
                             ),
-                            if (isTV)
-                              AppButton(
-                                label: 'Details',
-                                icon: LucideIcons.info,
-                                isTV: true,
-                                onPressed: onOpen,
-                              ),
                             if (knownDuration && entry.position > 0)
                               Container(
                                 color: bgDeep.withValues(alpha: .95),
@@ -319,7 +267,7 @@ class _HomePageState extends State<HomePage> {
       contentModeOf(widget.services.store) == ContentMode.both;
   bool titlesSynced = false;
 
-  /// Which pick the phone and TV banner shows. It only moves when the
+  /// Which pick the phone banner shows. It only moves when the
   /// viewer swipes or picks a dot: a resume card that changes on its own is
   /// easy to mis-tap.
   int banner = 0;
@@ -412,7 +360,6 @@ class _HomePageState extends State<HomePage> {
   /// Trending films and series for the desktop hero, alternating.
   List<MediaTitle> featuredTitles = [];
 
-  /// Trending picks for the desktop hero.
   /// Whether trending picks were asked for. Phones and TVs only need them
   /// once the banner shows something to resume.
   bool featureRequested = false;
@@ -682,9 +629,9 @@ class _HomePageState extends State<HomePage> {
       final t? => t.title.isShow && t.episode > 0 ? t.code : 'MOVIE',
       _ => null,
     };
-    // The phone and TV banner takes turns like the desktop one: what you
-    // are watching, then trending picks. It only shows once there is
-    // something to resume; a TV list focus still takes it over.
+    // The phone banner takes turns like the hero on TVs and computers: what
+    // you are watching, then trending picks. It only shows once there is
+    // something to resume.
     if (resume != null && !featureRequested) {
       featureRequested = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -701,18 +648,15 @@ class _HomePageState extends State<HomePage> {
         : pick == null
         ? null
         : pick.entry ?? WatchEntry(anime: pick.anime);
-    Widget bannerCard(WatchEntry stage, {required bool tv}) {
-      final shown = tvFocus ? null : pick;
+    Widget bannerCard(WatchEntry stage) {
       final card = ResumeCard(
         entry: stage,
-        label: shown?.label ?? titleLabel(stage),
-        kicker: shown == null || shown.entry != null ? null : shown.kicker,
-        action: shown == null || shown.entry != null ? null : shown.action,
-        isTV: widget.isTV,
-        showArtwork: !tv,
-        onResume: shown?.onPlay ?? () => widget.onResume(stage),
-        onOpen: shown?.onDetails ?? () => widget.onOpen(stage.anime),
-        onMenu: shown == null || shown.entry != null
+        label: pick?.label ?? titleLabel(stage),
+        kicker: pick == null || pick.entry != null ? null : pick.kicker,
+        action: pick == null || pick.entry != null ? null : pick.action,
+        onResume: pick?.onPlay ?? () => widget.onResume(stage),
+        onOpen: pick?.onDetails ?? () => widget.onOpen(stage.anime),
+        onMenu: pick == null || pick.entry != null
             ? () => unawaited(removeContinue(stage.anime))
             : null,
       );
@@ -736,14 +680,9 @@ class _HomePageState extends State<HomePage> {
               child: card,
             ),
           ),
-          if (picks.length > 1 && !tvFocus)
+          if (picks.length > 1)
             Padding(
-              padding: EdgeInsets.fromLTRB(
-                widget.isTV ? 48 : 20,
-                12,
-                widget.isTV ? 48 : 20,
-                0,
-              ),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
               // Screen readers move between picks on the card itself.
               child: ExcludeSemantics(
                 child: Row(
@@ -812,7 +751,7 @@ class _HomePageState extends State<HomePage> {
                 );
               },
             ),
-          if (wide) ...[
+          if (wide)
             DesktopContinueRow(
               entries: shelf,
               onResume: widget.onResume,
@@ -824,18 +763,12 @@ class _HomePageState extends State<HomePage> {
                 _ => null,
               },
             ),
-          ],
           if (!widget.isTV && (stage != null || configured.isNotEmpty))
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                widget.isTV ? 48 : 20,
-                12,
-                widget.isTV ? 48 : 20,
-                16,
-              ),
-              child: const PageHeading('Back to your story', '続'),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 12, 20, 16),
+              child: PageHeading('Back to your story', '続'),
             ),
-          if (!widget.isTV && stage != null) bannerCard(stage, tv: false),
+          if (!widget.isTV && stage != null) bannerCard(stage),
           for (final service in lists)
             AccountBlock(
               key: blocks.putIfAbsent(

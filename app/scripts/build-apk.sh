@@ -7,7 +7,7 @@ flutter pub get
 flutter analyze
 flutter test
 python3 -m unittest discover -s scripts -p '*_test.py'
-# The app carries the CLI's version (VERSION.txt, or OTAKASE_VERSION when set).
+# The app's version is VERSION.txt, or OTAKASE_VERSION when set.
 # Android only installs an update with an equal or higher versionCode, so the
 # code is the version as one number: 26.7.0 -> 26007000.
 version=${OTAKASE_VERSION:-$(tr -d '[:space:]' < "$app_dir/../VERSION.txt")}

@@ -32,8 +32,8 @@ Future<void> openSettings(
   label: 'Settings',
 );
 
-// Friendly names for settings. The keys match the CLI config, so they stay
-// the storage keys; only the label shown to the viewer changes.
+// Friendly names for settings. The keys are what is stored and synced, so
+// they stay; only the label shown to the viewer changes.
 const settingLabels = <String, String>{
   'HideEpisodeSpoilers': 'Hide episode spoilers',
   'SubsLanguage': 'Subtitle language',
@@ -74,10 +74,6 @@ const settingLabels = <String, String>{
   'NoticePopups': 'News and new versions',
   'RemoteAnywhere': 'Phone remote from anywhere',
   'DiscordWatchWithMe': 'Watch with me',
-  'Notifications': 'Notifications',
-  'Updates': 'Updates',
-  'Diagnostics': 'Diagnostics',
-  'About': 'About',
   'Content': 'This profile shows',
   'MovieLanguages': 'Movie & show languages',
 };
@@ -283,12 +279,8 @@ class _SettingsPageState extends State<SettingsPage> {
 
   // [section] names the More page that shows this group. Long pages, like
   // Playback, are several groups under one section.
-  Widget group(
-    String title,
-    IconData icon,
-    List<Widget> children, {
-    String? section,
-  }) => widget.section != null && widget.section != (section ?? title)
+  Widget group(String title, List<Widget> children, {String? section}) =>
+      widget.section != null && widget.section != (section ?? title)
       ? const SizedBox.shrink()
       : widget.embedded
       ? Padding(
@@ -344,7 +336,6 @@ class _SettingsPageState extends State<SettingsPage> {
     String description, {
     VoidCallback? onTap,
     String? value,
-    IconData? icon,
     bool enabled = true,
   }) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
@@ -357,7 +348,7 @@ class _SettingsPageState extends State<SettingsPage> {
       onTap: onTap,
     ),
   );
-  Widget toggle(String key, String description, {IconData? icon}) => Padding(
+  Widget toggle(String key, String description) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
     child: AppRow(
       isTV: widget.isTV,
@@ -406,13 +397,12 @@ class _SettingsPageState extends State<SettingsPage> {
           padding: EdgeInsets.symmetric(horizontal: 24),
           child: PageHeading('Settings', '設'),
         ),
-      group('Display', LucideIcons.palette, [
+      group('Display', [
         row(
           'Content',
           'Anime, movies & shows, or both. Each profile keeps its own '
               'choice, so one can show only movies and another only anime.',
           value: contentLabels[store.text('Content')] ?? store.text('Content'),
-          icon: LucideIcons.clapperboard,
           onTap: chooseContent,
         ),
         if (Host.android)
@@ -420,10 +410,9 @@ class _SettingsPageState extends State<SettingsPage> {
             'KeepScreenOn',
             'Stop the screen turning off while Otakase is open. '
                 'Videos, downloads and updates keep it on either way.',
-            icon: LucideIcons.sun,
           ),
       ]),
-      group('Subtitles & languages', LucideIcons.captions, [
+      group('Subtitles & languages', [
         row(
           'SubsLanguage',
           'Language to show subtitles in. Custom takes several in order.',
@@ -461,7 +450,6 @@ class _SettingsPageState extends State<SettingsPage> {
             value: widget.services.movies.languages
                 .map(languageTitle)
                 .join(', then '),
-            icon: LucideIcons.languages,
             onTap: chooseMovieLanguages,
           ),
         row(
@@ -536,14 +524,12 @@ class _SettingsPageState extends State<SettingsPage> {
         toggle(
           'AutoAudioFallback',
           'Play the dubbed version when no subtitled one is found, or the other way round.',
-          icon: LucideIcons.globe,
         ),
       ]),
-      group('Watching', LucideIcons.circlePlay, section: 'Playback', [
+      group('Watching', section: 'Playback', [
         toggle(
           'HideEpisodeSpoilers',
           'Blur unwatched episode artwork and hide episode titles until you reveal them.',
-          icon: LucideIcons.eyeOff,
         ),
         toggle(
           'NextEpisodePrompt',
@@ -573,15 +559,13 @@ class _SettingsPageState extends State<SettingsPage> {
         toggle(
           'ScoreOnCompletion',
           'Ask for a score after a film, or after the last episode of a show that has ended.',
-          icon: LucideIcons.star,
         ),
         toggle(
           'NormalizeVolume',
           'Raise quiet dialogue and soften loud effects.',
-          icon: LucideIcons.audioLines,
         ),
       ]),
-      group('Skipping', LucideIcons.skipForward, section: 'Playback', [
+      group('Skipping', section: 'Playback', [
         toggle('SkipOp', 'Jump past the opening when its times are known.'),
         toggle('SkipEd', 'Jump past the ending when its times are known.'),
         toggle('SkipRecap', 'Jump past recaps when their times are known.'),
@@ -598,15 +582,10 @@ class _SettingsPageState extends State<SettingsPage> {
         toggle(
           'IntroDBSkipTimes',
           'Also get skip times from TheIntroDB. Series episodes use it for their intros and credits. AniSkip is always used for anime.',
-          icon: LucideIcons.flag,
         ),
-        toggle(
-          'AnimeSkipTimes',
-          'Also get skip times from Anime-Skip.',
-          icon: LucideIcons.flag,
-        ),
+        toggle('AnimeSkipTimes', 'Also get skip times from Anime-Skip.'),
       ]),
-      group('Sources & quality', LucideIcons.gauge, section: 'Playback', [
+      group('Sources & quality', section: 'Playback', [
         row(
           'Quality',
           'Picture quality to play when there is a choice.',
@@ -636,18 +615,15 @@ class _SettingsPageState extends State<SettingsPage> {
           'TorrentSources',
           'Play from other viewers when no site has the episode. '
               'They can see your IP address.',
-          icon: LucideIcons.share2,
         ),
         toggle(
           'TorrentOnMobileData',
           'Torrents download the whole episode. Off waits for Wi-Fi.',
-          icon: LucideIcons.signal,
         ),
         toggle(
           'HideUnplayable',
           'Titles no source can play are greyed out. On, search and '
               'browse leave them out. Your own lists always show them.',
-          icon: LucideIcons.eyeOff,
         ),
         toggle(
           'DNSWorkaround',
@@ -655,17 +631,15 @@ class _SettingsPageState extends State<SettingsPage> {
               'source, look it up through public DNS (Cloudflare, Google, '
               'Quad9) instead. Off follows your network, family filters '
               'included.',
-          icon: LucideIcons.globe,
         ),
       ]),
-      group('This device', LucideIcons.monitorSmartphone, section: 'Playback', [
+      group('This device', section: 'Playback', [
         toggle(
           'RemoteAnywhere',
           'With this profile signed in to your Otakase account, your '
               'phones control this device and your TVs when they are not on '
               'the same Wi-Fi, with no port to open, and pair without a '
               'code.',
-          icon: LucideIcons.tv,
         ),
         if (isDesktop)
           toggle(
@@ -673,7 +647,6 @@ class _SettingsPageState extends State<SettingsPage> {
             store.adultAllowed
                 ? 'Your Discord status shows the show and episode playing. 18+ titles never show.'
                 : 'Your Discord status shows the show and episode playing.',
-            icon: LucideIcons.messageCircle,
           ),
         if (isDesktop) ...[
           if (systemInstall.available)
@@ -683,7 +656,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 'Add to apps and terminal',
                 Host.macOS ? 'Adds the otakase command to your terminal.' : 'Adds Otakase to your app menu and the otakase command to your terminal.',
                 value: done.data == true ? 'Added' : '',
-                icon: LucideIcons.squareTerminal,
                 onTap: () async {
                   await runSystemInstall(context, systemInstall);
                   if (mounted) setState(() {});
@@ -696,15 +668,13 @@ class _SettingsPageState extends State<SettingsPage> {
             value: '',
             onTap: () => Navigator.push(
               context,
-              OtakaseRoute<void>(
-                builder: (_) => LauncherShortcutPage(services: widget.services),
-              ),
+              OtakaseRoute<void>(builder: (_) => const LauncherShortcutPage()),
             ),
           ),
         ],
       ]),
       if (notificationSettingsShown(widget.isTV))
-        group('Notifications', LucideIcons.bell, [
+        group('Notifications', [
           toggle(
             'EpisodeAlerts',
             Host.android
@@ -712,7 +682,6 @@ class _SettingsPageState extends State<SettingsPage> {
                       'comes out. Checked a few times a day.'
                 : 'Get a pop-up when a new episode of a show you watch comes '
                       'out, while Otakase is open.',
-            icon: LucideIcons.bellRing,
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
@@ -739,12 +708,8 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
         ]),
-      group('About & updates', LucideIcons.shield, [
-        toggle(
-          'CheckUpdates',
-          'Look for a new version when the app starts.',
-          icon: LucideIcons.download,
-        ),
+      group('About & updates', [
+        toggle('CheckUpdates', 'Look for a new version when the app starts.'),
         if (Host.android || isDesktop)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
@@ -864,8 +829,6 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
         );
         widget.services.store.health(provider, 'Working');
       } on CoreFailure catch (e) {
-        // A network that hides the source says so, so the viewer knows a
-        // setting or another network can fix it.
         // The reason shows under the source, so a network that hides it
         // says so and the viewer knows a setting or another network can fix
         // it.

@@ -169,15 +169,4 @@ class DesktopCore {
       _send(process, {'id': id, 'op': 'cancel'});
     }
   }
-
-  Future<void> stopPlayback() async {
-    if (_process case final process?) _send(process, {'op': 'stop_playback'});
-  }
-
-  /// Closes the helper's input; it cancels its work and exits.
-  Future<void> close() async {
-    final process = _process;
-    if (process == null) return;
-    await process.stdin.close();
-  }
 }

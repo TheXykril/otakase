@@ -32,8 +32,7 @@ class HeroPick {
 }
 
 /// The big banner at the top of the desktop home: the show you are watching
-/// first, then trending picks, changing every few seconds unless the pointer
-/// rests on it.
+/// first, then trending picks. It changes only when the viewer picks a dot.
 class DesktopHero extends StatefulWidget {
   const DesktopHero({
     super.key,
@@ -53,9 +52,6 @@ class DesktopHero extends StatefulWidget {
 
 class _DesktopHeroState extends State<DesktopHero> {
   int index = 0;
-
-  // The hero only changes when the viewer picks a dot; it never moves on
-  // its own.
 
   @override
   void didUpdateWidget(DesktopHero old) {

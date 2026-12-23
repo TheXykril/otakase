@@ -137,14 +137,12 @@ class Catalog {
       .toList();
   Future<HomeData> home({required bool adult}) async {
     final now = DateTime.now();
-    final start = DateTime(now.year, now.month, now.day);
     final season = ['WINTER', 'SPRING', 'SUMMER', 'FALL'][(now.month - 1) ~/ 3];
     final query =
-        '''query(\$adult:Boolean,\$season:MediaSeason,\$year:Int,\$now:Int,\$week:Int,\$start:Int,\$end:Int){
+        '''query(\$adult:Boolean,\$season:MediaSeason,\$year:Int,\$now:Int,\$week:Int){
       trending:Page(perPage:15){media(type:ANIME,isAdult:\$adult,sort:TRENDING_DESC){$mediaFields}}
       popular:Page(perPage:20){media(type:ANIME,isAdult:\$adult,season:\$season,seasonYear:\$year,sort:POPULARITY_DESC){$mediaFields}}
       recent:Page(perPage:40){airingSchedules(airingAt_lesser:\$now,airingAt_greater:\$week,sort:TIME_DESC){episode airingAt media{$mediaFields}}}
-      today:Page(perPage:40){airingSchedules(airingAt_greater:\$start,airingAt_lesser:\$end,sort:TIME){episode airingAt media{$mediaFields}}}
     }''';
     final data = await graph(query, {
       'adult': adult ? null : false,
@@ -153,14 +151,11 @@ class Catalog {
       'now': now.millisecondsSinceEpoch ~/ 1000,
       'week':
           now.subtract(const Duration(days: 7)).millisecondsSinceEpoch ~/ 1000,
-      'start': start.millisecondsSinceEpoch ~/ 1000,
-      'end': start.add(const Duration(days: 1)).millisecondsSinceEpoch ~/ 1000,
     });
     return HomeData(
       trending: _media((data['trending'] as Map?)?['media'], adult),
       season: _media((data['popular'] as Map?)?['media'], adult),
       recent: _airing((data['recent'] as Map?)?['airingSchedules'], adult),
-      today: _airing((data['today'] as Map?)?['airingSchedules'], adult),
     );
   }
 
@@ -331,8 +326,6 @@ class Catalog {
     return AccountPage(
       values.skip((page - 1) * 50).take(50).toList(),
       hasMore: values.length > page * 50,
-      avatar:
-          ((d['User'] as Map?)?['avatar'] as Map?)?['medium'] as String? ?? '',
     );
   }
 

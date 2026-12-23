@@ -8,9 +8,9 @@ import '../ui/progress_thread.dart';
 import '../ui/seal.dart';
 import 'window_frame.dart';
 
-/// The desktop player controls, styled like the CLI's mpv skin: a title line
-/// at the top and one compact floating bar at the bottom with times, a seek
-/// rail with opening and ending stripes, and small icon buttons.
+/// The desktop player controls: a title line at the top and one compact
+/// floating bar at the bottom with times, a seek rail with opening and ending
+/// stripes, and small icon buttons.
 class DesktopPlayerBar extends StatelessWidget {
   const DesktopPlayerBar({
     super.key,
@@ -210,7 +210,7 @@ class DesktopPlayerBar extends StatelessWidget {
                               : (d, held) => onSeekKey!(d * 10, held),
                         ),
                         // Opening and ending stripes stay visible over the
-                        // played part, like the CLI skin.
+                        // played part.
                         IgnorePointer(
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 24),

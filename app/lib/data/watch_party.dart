@@ -11,11 +11,11 @@ import 'discord.dart';
 import 'models.dart';
 import 'store.dart';
 
-// Synced watch parties, as the CLI had them: a party planned in the Discord
-// with /watchparty sync:True (or one started from here with Watch with me)
-// has one host whose player everyone else follows. Each app keeps a
-// WebSocket to the bot (GET /v1/party/{id}/ws, bot/partysync.go); the host
-// sends its player state and the bot relays it to the members.
+// Synced watch parties: a party planned in the Discord with
+// /watchparty sync:True (or one started from here with Watch with me) has
+// one host whose player everyone else follows. Each app keeps a WebSocket to
+// the bot (GET /v1/party/{id}/ws, bot/partysync.go); the host sends its
+// player state and the bot relays it to the members.
 
 /// How far a member may drift from the host before it seeks (seconds).
 const partyDriftLimit = 2.0;
@@ -491,7 +491,7 @@ class WatchParties extends ChangeNotifier {
       _socket?.send(jsonEncode(v));
     } catch (caught) {
       logCaught('watch_party', caught);
-      /* Dropped while disconnected, as in the CLI. */
+      /* Dropped while disconnected. */
     }
   }
 

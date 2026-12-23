@@ -58,11 +58,11 @@ const _tabIcons = {
   'More': LucideIcons.menu,
 };
 
-/// Most tabs any content setting gives.
 /// The real app asks a new profile once what it wants to watch; tests and
 /// the site demo leave it off.
 bool askContentOnFirstRun = false;
 
+/// Most tabs any content setting gives.
 const _maxTabs = 3;
 const _navPad = 4.0, _navHeight = 64.0, _navBottom = 16.0;
 
@@ -209,9 +209,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
   }
 
-  /// A new episode of a followed show, a shared show or a reply arrived
-  /// from Discord: say so; it waits under Community, From Discord. New
-  /// episode alerts on computers use it too.
   /// A note from the shell itself: on a phone it floats above the nav bar.
   SnackBar shellNote(
     Widget content, {
@@ -232,6 +229,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           ),
         );
 
+  /// A new episode of a followed show, a shared show or a reply arrived
+  /// from Discord: say so; it waits under Community, From Discord. New
+  /// episode alerts on computers use it too.
   void fromDiscord(String text) {
     if (!mounted || widget.services.playerStatus != null) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(

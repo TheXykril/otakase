@@ -589,8 +589,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   bool? subsLifted;
 
-  /// Moves subtitles above the desktop control bar while it shows, like the
-  /// CLI mpv skin does.
+  /// Moves subtitles above the desktop control bar while it shows.
   void liftSubtitles(bool up) {
     if (!isDesktop || subsLifted == up) return;
     subsLifted = up;
@@ -2128,7 +2127,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         await seekTo(target);
       case 'party_skip':
         // What a party voted to skip: the opening or ending when it is on,
-        // else 85 s, as in the CLI.
+        // else 85 s.
         final span = active;
         if (span != null) {
           if (quiet) {
@@ -3335,8 +3334,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     showControls();
   }
 
-  /// The desktop controls: the CLI mpv skin look, with the skip button and
-  /// next-episode card above the bar.
+  /// The desktop controls, with the skip button and next-episode card above
+  /// the bar.
   Widget desktopControls(BuildContext context) {
     liftSubtitles(true);
     return Stack(

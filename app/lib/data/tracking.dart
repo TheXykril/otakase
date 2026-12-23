@@ -199,11 +199,7 @@ class TrackingService extends ChangeNotifier {
       for (final e in rows) {
         _entries[_entryKey(service, e.anime)] = e;
       }
-      return AccountPage(
-        rows,
-        avatar: auth.account(service)?.avatar ?? '',
-        fromCache: true,
-      );
+      return AccountPage(rows, fromCache: true);
     } catch (caught) {
       logCaught('tracking', caught);
       return null;
@@ -292,10 +288,7 @@ class TrackingService extends ChangeNotifier {
       'identity': owner,
       'entries': rows.values.map((e) => e.toJson()).toList(),
     });
-    return AccountPage(
-      rows.values.toList(),
-      avatar: auth.account(service)!.avatar,
-    );
+    return AccountPage(rows.values.toList());
   }
 
   Future<ListEntry?> entry(String service, Anime anime) async {

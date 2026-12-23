@@ -202,13 +202,9 @@ class PlaybackSource {
     required this.showId,
     required this.mode,
     required this.streams,
-    this.intro = const [],
-    this.outro = const [],
-    this.episodes = const [],
   });
   final String provider, showId, mode;
   final List<ResolvedStream> streams;
-  final List<int> intro, outro, episodes;
 }
 
 class SourceResolver {
@@ -251,8 +247,8 @@ class SourceResolver {
   }
 
   /// The sources tried for a show. An 18+ show is only carried by the 18+
-  /// sources, so with 18+ allowed it goes to those alone, as in the CLI;
-  /// every other show never reaches them. Torrent sources follow the
+  /// sources, so with 18+ allowed it goes to those alone; every other show
+  /// never reaches them. Torrent sources follow the
   /// viewer's settings and connection.
   Future<List<String>> sourcesFor(Anime anime) async {
     final adult = anime.isAdult ? await adultOrder() : const <String>[];

@@ -14,8 +14,8 @@ import 'store.dart';
 
 const discordBotUrl = 'https://bot.xyverion.com';
 const discordInviteUrl = 'https://otakase.com/discord/';
-// The CLI version, passed in by scripts/build-apk.sh. Other builds report a
-// dev build.
+// Passed in by the build scripts (scripts/). Other builds report a dev
+// build.
 const appVersion = String.fromEnvironment(
   'OTAKASE_VERSION',
   defaultValue: '0.0.0-dev',

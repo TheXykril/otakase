@@ -312,8 +312,8 @@ class LauncherMenu {
   bool loading;
 }
 
-/// The keyboard-first menu that stands in for the CLI's rofi menus: type to
-/// filter, arrows to move, Enter to pick, Esc to go back.
+/// The keyboard-first menu: type to filter, arrows to move, Enter to pick,
+/// Esc to go back.
 class LauncherPage extends StatefulWidget {
   const LauncherPage({super.key, required this.services, this.onOpenApp});
   final AppServices services;

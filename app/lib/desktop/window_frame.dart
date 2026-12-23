@@ -34,7 +34,6 @@ Future<void> showDesktopWindow() async {
   await windowManager.focus();
 }
 
-/// Space the macOS traffic lights take at the left of the top bar.
 /// Set by tests to draw the macOS layout on another OS.
 @visibleForTesting
 bool? debugMacLayout;
@@ -43,6 +42,7 @@ bool? debugMacLayout;
 /// left, nothing drawn by the app for them.
 bool get macWindowLayout => debugMacLayout ?? Host.macOS;
 
+/// Space the macOS traffic lights take at the left of the top bar.
 double get windowButtonsLeading => isDesktop && macWindowLayout ? 78 : 0;
 
 /// Lets the user drag the window by the empty parts of [child] and maximise

@@ -3,11 +3,7 @@ import 'dart:async';
 /// The player could not open a copy at all: its host refused it, could not
 /// be reached or sent something that is no video.
 class CopyRefused implements Exception {
-  const CopyRefused(this.reason);
-
-  /// What the player said. It can hold the copy's address, so it is never
-  /// shown.
-  final String reason;
+  const CopyRefused();
 }
 
 /// Whether a player error means the copy will not load, rather than that
@@ -38,7 +34,7 @@ class CopyLoad {
       }),
       errors.listen((message) {
         if (!_done.isCompleted && refusesCopy(message)) {
-          _done.completeError(CopyRefused(message));
+          _done.completeError(const CopyRefused());
         }
       }),
     ];

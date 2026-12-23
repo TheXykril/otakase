@@ -29,14 +29,6 @@ class WatchStats {
   final int anime, episodes, minutes, completed;
   final double meanScore;
   final String topGenre;
-  Json toJson() => {
-    'anime': anime,
-    'episodes': episodes,
-    'minutes': minutes,
-    'completed': completed,
-    if (meanScore > 0) 'mean_score': meanScore,
-    if (topGenre.isNotEmpty) 'top_genre': topGenre,
-  };
   factory WatchStats.fromJson(Json j) => WatchStats(
     anime: number(j['anime']),
     episodes: number(j['episodes']),
