@@ -30,7 +30,7 @@
       document.documentElement.classList.add('snapping');
     }));
   });
-  const pin = $('top'), stage = $('stage'), hero = $('hero');
+  const pin = $('top'), stage = $('stage'), hero = $('hero'), hint = $('hint');
   const els = { tv: $('tv'), pc: $('pc'), ph: $('ph') };
   // height / width of each device frame
   const ASPECT = { pc: .7, tv: .7, ph: 2.2 }; // replaced by real measurements in measure()
@@ -76,7 +76,11 @@
     snaps.forEach((s, i) => { s.style.top = (i * span / (N - 1)) + 'px'; });
 
     // where screens may go in each scene, clear of the words
-    const heroBottom = hero.offsetTop + hero.offsetHeight + (narrow ? 28 : 44);
+    const heroEnd = hero.offsetTop + hero.offsetHeight;
+    const heroBottom = heroEnd + (narrow ? 28 : 44);
+    // no room under the buttons on a small phone or one on its side
+    hint.classList.remove('off');
+    hint.classList.toggle('off', hint.offsetTop < heroEnd + 8);
     const capBottom = (i) => { const c = caps[i - 1]; return c.offsetTop + c.offsetHeight + 28; };
     const side = narrow ? 16 : 0;
     const box = (i) => {
@@ -178,7 +182,7 @@
     hero.style.opacity = 1 - h;
     hero.style.transform = `translateY(${-h * 50}px)`;
     hero.style.visibility = h >= 1 ? 'hidden' : 'visible';
-    $('hint').style.opacity = 1 - clamp(p * 4, 0, 1);
+    hint.style.opacity = 1 - clamp(p * 4, 0, 1);
     caps.forEach((c) => {
       const d = p - +c.dataset.i;
       const o = clamp(1 - Math.abs(d) * 2.2, 0, 1);
@@ -200,9 +204,15 @@
   // Real app screens: one random show per visit, kept until the page reloads.
   const SHOTS = [212888, 195604, 21, 172192, 195516, 269, 189123, 176314];
   const pickShow = SHOTS[Math.floor(Math.random() * SHOTS.length)];
-  for (const [k, n] of [['pc', 'computer'], ['play', 'player'], ['ph', 'phone'], ['tv', 'tv']]) $('img-' + k).src = `img/shots/${pickShow}-${n}.webp`;
-  $('img-mpc').src = `img/shots/${pickShow}-computer.webp`;
-  $('img-mph').src = `img/shots/${pickShow}-phone.webp`;
+  const shot = (id, name) => { $(id).src = `img/shots/${pickShow}-${name}.webp`; };
+  // The computer and the phone are on screen at once. The TV and the player
+  // come after them, or as soon as the visitor scrolls.
+  let rest = () => { rest = () => {}; shot('img-tv', 'tv'); shot('img-play', 'player'); };
+  $('img-pc').fetchPriority = 'high';
+  for (const ev of ['load', 'error']) $('img-pc').addEventListener(ev, () => rest(), { once: true });
+  addEventListener('scroll', () => rest(), { once: true, passive: true });
+  shot('img-pc', 'computer'); shot('img-ph', 'phone');
+  shot('img-mpc', 'computer'); shot('img-mph', 'phone');
 
   // One part per wheel or key gesture, however strong the touchpad flick. A
   // part taller than the window gets more stops, the last one at its bottom.
@@ -289,7 +299,7 @@
     if (!v) return;
     const ver = v[1], log = '/changelog/#' + ver;
     const at = Date.parse(rel.published_at || '');
-    const day = at ? new Date(at).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+    const day = at ? new Date(at).toLocaleDateString('en-GB', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
     const dl = $('dl-ver');
     dl.href = log;
     dl.innerHTML = 'Version <u>' + ver + '</u>' + (day ? ' · ' + day : '') + ' · What\u2019s new';
@@ -298,6 +308,8 @@
     line.textContent = 'Version ' + ver + (at && Date.now() - at < 7 * 864e5 ? ' · New' : '');
     $('hero-dl').querySelector('span').append(line);
     $('hero-dl').classList.add('two'); $('hero-try').classList.add('two');
+    // the buttons just got taller
+    layout(); frame();
   }).catch(() => {});
   // Go to the downloads without writing #download into the address.
   $('hero-dl').addEventListener('click', (e) => {

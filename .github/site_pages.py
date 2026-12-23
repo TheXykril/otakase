@@ -12,6 +12,7 @@ Discord bot uses when it links a wiki section.
 Needs the markdown package (python3-markdown on Ubuntu).
 """
 
+import datetime
 import html
 import pathlib
 import re
@@ -39,9 +40,12 @@ def site_links(md):
     return md
 
 
-def render(md):
-    conv = markdown.Markdown(extensions=["extra", "sane_lists", "toc"],
-                             extension_configs={"toc": {"slugify": anchor}})
+def render(md, anchors=True):
+    """anchors: give the headings ids. The changelog has "Added" and "Fixed"
+    once per version, so its headings go without."""
+    conv = markdown.Markdown(extensions=["extra", "sane_lists", "smarty"] + (["toc"] if anchors else []),
+                             extension_configs={"toc": {"slugify": anchor} if anchors else {},
+                                                "smarty": {"smart_dashes": False}})
     return conv.convert(site_links(md))
 
 
@@ -68,10 +72,11 @@ PAGE = """<!doctype html>
 <link rel="stylesheet" href="/docs.css?v=dev">
 </head>
 <body>
+<a class="skip" href="#text">Skip to the text</a>
 <header class="top"><a class="brand" href="/"><img src="/img/favicon.svg" alt="" width="28" height="28">Otakase</a>
 <nav aria-label="Site"><a href="/help/"{help_on}>Help</a><a href="/changelog/"{log_on}>Changelog</a><a href="/#download">Download</a><a href="/discord/">Discord</a></nav></header>
 <div class="layout">
-{menu}<main class="doc">
+{menu}<main class="doc" id="text">
 {body}
 </main>
 </div>
@@ -128,20 +133,28 @@ def build_changelog(site):
     # One section per version. "Unreleased" stays out: it is not out yet.
     parts = re.split(r"^(?=## )", md, flags=re.M)
     head, sections = parts[0], parts[1:]
-    body = [render(head)]
+    body = [render(head, anchors=False)]
+    menu = []
     for sec in sections:
         heading, _, rest = sec.partition("\n")
         name = heading[3:].strip()
         if name.lower().startswith("unreleased"):
             continue
-        version = name.split(" ")[0]
-        body.append(f'<section id="{html.escape(version, quote=True)}">'
-                    f'<h2><a href="#{html.escape(version, quote=True)}">{html.escape(name)}</a></h2>\n'
-                    + render(rest) + "</section>")
+        ver = html.escape(name.split(" ")[0], quote=True)
+        text, when = html.escape(name), ""
+        dated = re.fullmatch(r"\S+ - (\d{4}-\d\d-\d\d)", name)
+        if dated:
+            day = datetime.date.fromisoformat(dated[1])
+            text, when = ver, f' <time datetime="{dated[1]}">{day.day} {day:%B %Y}</time>'
+        body.append(f'<section id="{ver}"><h2><a href="#{ver}">{text}</a>{when}</h2>\n'
+                    + render(rest, anchors=False) + "</section>")
+        menu.append(f'<li><a href="#{ver}">{ver}</a></li>')
+    side = ('<aside class="menu" aria-label="Versions">\n<p><strong>Versions</strong></p>\n<ul>'
+            + "\n".join(menu) + "</ul>\n</aside>\n")
     out = site / "changelog"
     out.mkdir(parents=True, exist_ok=True)
     (out / "index.html").write_text(
-        page("Changelog", "What changed in each Otakase release.", "\n".join(body), "/changelog/", section="changelog"),
+        page("Changelog", "What changed in each Otakase release.", "\n".join(body), "/changelog/", side, section="changelog"),
         encoding="utf-8")
     return len(body) - 1
 

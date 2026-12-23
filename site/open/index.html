@@ -29,9 +29,9 @@
   .go, .copy { width: 100%; min-height: 48px; padding: 12px 24px; border: 0; border-radius: 999px; font: 600 16px/1.4 Inter, system-ui, sans-serif; text-decoration: none; cursor: pointer; }
   .go { background: var(--accent); color: var(--deep); }
   .copy { background: #2a2421; color: var(--fg); }
-  .go:hover, .copy:hover { filter: brightness(1.1); }
+  @media (hover: hover) { .go:hover, .copy:hover { filter: brightness(1.1); } }
   .links { display: flex; gap: 6px 22px; flex-wrap: wrap; justify-content: center; font-size: 14px; }
-  .links a { color: var(--muted); text-underline-offset: 3px; }
+  .links a { color: var(--muted); text-underline-offset: 3px; padding-block: 6px; }
   .links a:hover { color: var(--fg); }
   :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
 </style>

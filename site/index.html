@@ -21,6 +21,13 @@
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="style.css?v=dev">
+<noscript><style>
+.pin,.stage{height:auto;position:static;overflow:visible}
+.stage{padding-bottom:56px}
+.hero,.cap{position:static;transform:none;opacity:1}
+.cap{margin:48px auto 0;padding:0 20px}
+.dev,.dots,.hint,.snap,.show,.tabs{display:none}
+</style></noscript>
 </head>
 <body>
 <main>
@@ -62,10 +69,11 @@
         <button role="tab" id="t-linux" aria-selected="false" aria-controls="panel">Linux</button>
       </div>
       <div class="panel" id="panel" role="tabpanel" aria-labelledby="t-android">
-        <div><h3 id="p-h"></h3><p id="p-t"></p></div>
+        <div><h3 id="p-h">One app for phones and Android TV</h3><p id="p-t">Android 7.0 or newer. Android asks once to allow installing apps from your browser or file manager. Updates arrive inside the app.</p></div>
         <div class="get">
-          <a class="pill p" id="p-a" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg><span id="p-b"></span></a>
+          <a class="pill p" id="p-a" href="/download/otakase-android.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg><span id="p-b">Get the APK</span></a>
           <a class="ver" id="dl-ver" href="/changelog/" hidden></a>
+          <noscript><p>Also for <a href="/download/otakase-app-windows-setup.exe">Windows</a>, <a href="/download/otakase-app-macos.zip">macOS</a> and <a href="/download/otakase-app-linux-x86_64.AppImage">Linux</a>.</p></noscript>
         </div>
       </div>
       <ul class="facts">
@@ -85,7 +93,7 @@
 <div class="endpage after">
 <section class="club wrap" aria-labelledby="club-h">
   <div class="card">
-    <div class="txt"><span class="mono">お任せ community</span><h2 id="club-h">Watch with friends.</h2><p>Join the Otakase Discord. Plan a watch party and follow the host's player from your own Otakase, play anime games in between, and get help from people who use Otakase every day.</p>
+    <div class="txt"><span class="mono">お任せ community</span><h2 id="club-h">Watch with friends.</h2><p>Join the Otakase Discord. Plan a watch party and follow the host’s player from your own Otakase, play anime games in between, and get help from people who use Otakase every day.</p>
       <div class="acts"><a class="pill p" href="https://otakase.com/discord/">Join the Discord</a><a class="pill" href="/help/">Read the help</a></div></div>
     <img class="cover" src="img/activity.webp" alt="Otakase Activity on Discord: anime games and more" width="1280" height="720" loading="lazy">
   </div>
