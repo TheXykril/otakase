@@ -10,6 +10,8 @@ const resumeAt = 3;
 Anime showFromJson(Map j, String Function(String) url) {
   final eps = (j['eps'] as List).cast<Map>();
   final total = j['episodes'] as int? ?? eps.length;
+  final status =
+      j['status'] as String? ?? (total > eps.length ? 'RELEASING' : 'FINISHED');
   return Anime(
     id: j['id'] as int,
     title: (j['title'] as String).replaceAll('`', '’').replaceAll("'", '’'),
@@ -19,10 +21,10 @@ Anime showFromJson(Map j, String Function(String) url) {
     banner: url(j['banner'] as String),
     description: j['desc'] as String? ?? '',
     format: j['format'] as String? ?? 'TV',
-    status: total > eps.length ? 'RELEASING' : 'FINISHED',
+    status: status,
     year: j['year'] as int? ?? 0,
     episodes: total,
-    nextEpisode: total > eps.length && total < 500 ? eps.length + 1 : 0,
+    nextEpisode: status == 'RELEASING' && total < 500 ? eps.length + 1 : 0,
     duration: 24,
     score: ((j['score'] as int?) ?? 0) / 10,
     genres: (j['genres'] as List).cast<String>(),

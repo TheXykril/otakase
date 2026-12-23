@@ -13,7 +13,7 @@
    "Adventure",
    "Comedy"
   ],
-  "score": 76,
+  "score": 80,
   "studio": "J.C.STAFF",
   "desc": "Sin Yeong-U (a.k.a. Grid), an unlucky man in life and a low-level player in the popular VR game “Satisfy,” finds a powerful item that earns him a rare legendary class title: “Pagma’s Successor.”",
   "eps": [
@@ -46,6 +46,36 @@
     "n": 6,
     "t": "Hatsu no Boss Raid",
     "img": "212888-e6.jpg"
+   },
+   {
+    "n": 7,
+    "t": "Pagma's Sword Dance",
+    "img": "212888-e7.jpg"
+   },
+   {
+    "n": 8,
+    "t": "Yatan's High Priest",
+    "img": "212888-e8.jpg"
+   },
+   {
+    "n": 9,
+    "t": "Comrades in the Guild",
+    "img": "212888-e9.jpg"
+   },
+   {
+    "n": 10,
+    "t": "Perfect Metal",
+    "img": "212888-e10.jpg"
+   },
+   {
+    "n": 11,
+    "t": "Cursed Pope",
+    "img": "212888-e11.jpg"
+   },
+   {
+    "n": 12,
+    "t": "Satisfy",
+    "img": "212888-e12.jpg"
    }
   ]
  },
@@ -57,13 +87,12 @@
   "cover": "195604-c.jpg",
   "year": 2026,
   "format": "TV",
-  "episodes": 6,
+  "episodes": 13,
   "genres": [
    "Action",
-   "Adventure",
-   "Comedy"
+   "Fantasy"
   ],
-  "score": 87,
+  "score": 88,
   "studio": "Studio Pierrot",
   "desc": "As tyranny engulfs the Clover Kingdom, Asta and the Magic Knights launch a desperate raid on the Spade Kingdom to rescue their squad captains from the Dark Triad.",
   "eps": [
@@ -91,6 +120,41 @@
     "n": 5,
     "t": "The Highest vs. the Lowest",
     "img": "195604-e5.jpg"
+   },
+   {
+    "n": 6,
+    "t": "The Sacred Valkyrie",
+    "img": "195604-e6.jpg"
+   },
+   {
+    "n": 7,
+    "t": "Beyond Tenacity",
+    "img": "195604-e7.jpg"
+   },
+   {
+    "n": 8,
+    "t": "A Devil's Heart",
+    "img": "195604-e8.jpg"
+   },
+   {
+    "n": 9,
+    "t": "Yuno Grinberryall",
+    "img": "195604-e9.jpg"
+   },
+   {
+    "n": 10,
+    "t": "Slash of the Unchosen",
+    "img": "195604-e10.jpg"
+   },
+   {
+    "n": 11,
+    "t": "Partner",
+    "img": "195604-e11.jpg"
+   },
+   {
+    "n": 12,
+    "t": "The King of Devils and the Boys with No Magic",
+    "img": "195604-e12.jpg"
    }
   ]
  },
@@ -155,62 +219,82 @@
   ]
  },
  {
-  "id": 195539,
-  "title": "Cyberpunk: Edgerunners 2",
-  "native": "サイバーパンク: エッジランナーズ2",
-  "banner": "195539-b.jpg",
-  "cover": "195539-c.jpg",
+  "id": 172192,
+  "title": "A Returner's Magic Should be Special Season 2",
+  "native": "帰還者の魔法は特別です 第2期",
+  "banner": "172192-b.jpg",
+  "cover": "172192-c.jpg",
   "year": 2026,
-  "format": "ONA",
-  "episodes": 10,
+  "format": "TV",
+  "episodes": 12,
   "genres": [
    "Action",
-   "Drama",
-   "Sci-Fi"
+   "Adventure",
+   "Fantasy"
   ],
-  "score": 83,
-  "studio": "TRIGGER",
-  "desc": "Cyberpunk: Edgerunners 2 pulls you back into Night City, where lives become entangled to the extreme.",
+  "score": 69,
+  "studio": "Arvo Animation",
+  "desc": "Desir lost the last battle against the Shadow World and woke up thirteen years earlier. This time he knows what is coming, and he trains his friends to win it.",
   "eps": [
    {
     "n": 1,
-    "t": "Last Chance for a Slow Dance",
-    "img": "195539-e1.jpg"
+    "t": "Into the Shadow",
+    "img": "172192-e1.jpg"
    },
    {
     "n": 2,
-    "t": "Give Me Another Day",
-    "img": "195539-e2.jpg"
+    "t": "Judgment",
+    "img": "172192-e2.jpg"
    },
    {
     "n": 3,
-    "t": "0+2=1",
-    "img": "195539-e3.jpg"
+    "t": "Yellow Ocean",
+    "img": "172192-e3.jpg"
    },
    {
     "n": 4,
-    "t": "Someone That I Used to Know",
-    "img": "195539-e4.jpg"
+    "t": "Beginning",
+    "img": "172192-e4.jpg"
    },
    {
     "n": 5,
-    "t": "Fades (Pass the Distance)",
-    "img": "195539-e5.jpg"
+    "t": "Error",
+    "img": "172192-e5.jpg"
    },
    {
     "n": 6,
-    "t": "Everything Hate",
-    "img": "195539-e6.jpg"
+    "t": "Arch Wizard",
+    "img": "172192-e6.jpg"
    },
    {
     "n": 7,
-    "t": "To the Depths with You",
-    "img": "195539-e7.jpg"
+    "t": "Awakening",
+    "img": "172192-e7.jpg"
    },
    {
     "n": 8,
-    "t": "Serce",
-    "img": "195539-e8.jpg"
+    "t": "Words of Destruction",
+    "img": "172192-e8.jpg"
+   },
+   {
+    "n": 9,
+    "t": "New Hope",
+    "img": "172192-e9.jpg"
+   },
+   {
+    "n": 10,
+    "t": "Dungeon Attack",
+    "img": "172192-e10.jpg"
+   },
+   {
+    "n": 11,
+    "t": "Mother Worm",
+    "img": "172192-e11.jpg"
+   },
+   {
+    "n": 12,
+    "t": "Imperial Sword \"Royal Guard\"",
+    "img": "172192-e12.jpg"
    }
   ]
  },
@@ -227,7 +311,7 @@
    "Drama",
    "Mystery"
   ],
-  "score": 85,
+  "score": 84,
   "studio": "OLM",
   "desc": "In the aftermath of the Shi Clan’s rebellion, things have finally settled down, and Maomao has returned to her old life as a pharmacist in the pleasure district.",
   "eps": [
@@ -255,6 +339,41 @@
     "n": 5,
     "t": "The White-Snake Immortal",
     "img": "195516-e5.jpg"
+   },
+   {
+    "n": 6,
+    "t": "The Paper Village",
+    "img": "195516-e6.jpg"
+   },
+   {
+    "n": 7,
+    "t": "The Bet",
+    "img": "195516-e7.jpg"
+   },
+   {
+    "n": 8,
+    "t": "Hemp and Folk Religion",
+    "img": "195516-e8.jpg"
+   },
+   {
+    "n": 9,
+    "t": "Problems Accumulate",
+    "img": "195516-e9.jpg"
+   },
+   {
+    "n": 10,
+    "t": "The Western Capital",
+    "img": "195516-e10.jpg"
+   },
+   {
+    "n": 11,
+    "t": "Banquet",
+    "img": "195516-e11.jpg"
+   },
+   {
+    "n": 12,
+    "t": "The Imperial Brother and the Princess of La",
+    "img": "195516-e12.jpg"
    }
   ]
  },
@@ -316,133 +435,161 @@
     "t": "June 17, a Memory of Rain",
     "img": "269-e8.jpg"
    }
-  ]
+  ],
+  "status": "FINISHED"
  },
  {
-  "id": 191788,
-  "title": "Aoashi Season 2",
-  "native": "アオアシ 第2期",
-  "banner": "191788-b.jpg",
-  "cover": "191788-c.jpg",
+  "id": 189123,
+  "title": "Blue Box Season 2",
+  "native": "アオのハコ Season２",
+  "banner": "189123-b.jpg",
+  "cover": "189123-c.jpg",
   "year": 2026,
   "format": "TV",
-  "episodes": 24,
+  "episodes": 12,
   "genres": [
+   "Romance",
+   "Slice of Life",
    "Sports"
   ],
-  "score": 80,
-  "studio": "TMS Entertainment",
-  "desc": "Aoi Ashito’s game has now earned him a spot on the A team, but he is quickly overwhelmed by his harsh new reality. Surrounded by elite players like Kuribayashi and Akutsu, practices are just as merciless as the matches.",
+  "score": 83,
+  "studio": "Electric Circus",
+  "desc": "Taiki plays badminton, Chinatsu plays basketball, and both want to reach nationals. As their feelings become clear, an old friendship and strong rivals get in the way.",
   "eps": [
    {
     "n": 1,
-    "t": "Starting Line",
-    "img": "191788-e1.jpg"
+    "t": "Deja Vu",
+    "img": "189123-e1.jpg"
    },
    {
     "n": 2,
-    "t": "Episode 2",
-    "img": "191788-e2.jpg"
+    "t": "Admiration",
+    "img": "189123-e2.jpg"
    },
    {
     "n": 3,
-    "t": "Episode 3",
-    "img": "191788-e3.jpg"
+    "t": "They're One and the Same",
+    "img": "189123-e3.jpg"
    },
    {
     "n": 4,
-    "t": "Episode 4",
-    "img": "191788-e4.jpg"
+    "t": "Love Is the Most Powerful Feeling",
+    "img": "189123-e4.jpg"
    },
    {
     "n": 5,
-    "t": "Episode 5",
-    "img": "191788-e5.jpg"
+    "t": "It's Back",
+    "img": "189123-e5.jpg"
    },
    {
     "n": 6,
-    "t": "Episode 6",
-    "img": "191788-e6.jpg"
+    "t": "Christmas Eve",
+    "img": "189123-e6.jpg"
+   },
+   {
+    "n": 7,
+    "t": "I Need to Tell You Something",
+    "img": "189123-e7.jpg"
+   },
+   {
+    "n": 8,
+    "t": "January 4",
+    "img": "189123-e8.jpg"
+   },
+   {
+    "n": 9,
+    "t": "Let's Keep It a Secret",
+    "img": "189123-e9.jpg"
+   },
+   {
+    "n": 10,
+    "t": "Just the Two of Us",
+    "img": "189123-e10.jpg"
+   },
+   {
+    "n": 11,
+    "t": "As Time Goes By",
+    "img": "189123-e11.jpg"
    }
   ]
  },
  {
-  "id": 140960,
-  "title": "SPY x FAMILY",
-  "native": "SPY×FAMILY",
-  "banner": "140960-b.jpg",
-  "cover": "140960-c.jpg",
-  "year": 2022,
+  "id": 176314,
+  "title": "Sasaki and Peeps Season 2",
+  "native": "佐々木とピーちゃん シーズン２",
+  "banner": "176314-b.jpg",
+  "cover": "176314-c.jpg",
+  "year": 2026,
   "format": "TV",
   "episodes": 12,
   "genres": [
-   "Action",
    "Comedy",
-   "Slice of Life"
+   "Fantasy",
+   "Mahou Shoujo"
   ],
-  "score": 83,
-  "studio": "WIT STUDIO",
-  "desc": "The spy Twilight has one week to put a family together for a mission. The daughter he adopts can read minds, his new wife is an assassin, and none of them tells the others.",
+  "score": 70,
+  "studio": "SILVER LINK.",
+  "desc": "An office worker buys a talking sparrow that turns out to be a sage from another world. Between trading goods over there and secret agents over here, his quiet life is over.",
   "eps": [
    {
     "n": 1,
-    "t": "Operation Strix",
-    "img": "140960-e1.jpg"
+    "t": "Mother and Child",
+    "img": "176314-e1.jpg"
    },
    {
     "n": 2,
-    "t": "Secure a Wife",
-    "img": "140960-e2.jpg"
+    "t": "Death Games and Demons",
+    "img": "176314-e2.jpg"
    },
    {
     "n": 3,
-    "t": "Prepare for the Interview",
-    "img": "140960-e3.jpg"
+    "t": "Concealment and Infiltration",
+    "img": "176314-e3.jpg"
    },
    {
     "n": 4,
-    "t": "The Prestigious School's Interview",
-    "img": "140960-e4.jpg"
+    "t": "Angel and Boy",
+    "img": "176314-e4.jpg"
    },
    {
     "n": 5,
-    "t": "Will They Pass or Fail?",
-    "img": "140960-e5.jpg"
+    "t": "Heroes and Feelings",
+    "img": "176314-e5.jpg"
    },
    {
     "n": 6,
-    "t": "The Friendship Scheme",
-    "img": "140960-e6.jpg"
+    "t": "Feast and Bonds",
+    "img": "176314-e6.jpg"
    },
    {
     "n": 7,
-    "t": "The Target's Second Son",
-    "img": "140960-e7.jpg"
+    "t": "Cultural Exchanges and Female Leads",
+    "img": "176314-e7.jpg"
    },
    {
     "n": 8,
-    "t": "The Counter-Secret Police Cover Operation",
-    "img": "140960-e8.jpg"
+    "t": "Maritime SDF and Kaiju",
+    "img": "176314-e8.jpg"
    },
    {
     "n": 9,
-    "t": "Show Off How in Love You Are",
-    "img": "140960-e9.jpg"
+    "t": "Magical Girls and Kraken",
+    "img": "176314-e9.jpg"
    },
    {
     "n": 10,
-    "t": "The Great Dodgeball Plan",
-    "img": "140960-e10.jpg"
+    "t": "Welcome and Rejection",
+    "img": "176314-e10.jpg"
    },
    {
     "n": 11,
-    "t": "Stella",
-    "img": "140960-e11.jpg"
+    "t": "Keys to Slaying the Dragon",
+    "img": "176314-e11.jpg"
    },
    {
     "n": 12,
-    "t": "Penguin Park",
-    "img": "140960-e12.jpg"
+    "t": "Sasaki and Peeps and the Neighbor",
+    "img": "176314-e12.jpg"
    }
   ]
  }
