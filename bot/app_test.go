@@ -750,11 +750,6 @@ func TestAppReports(t *testing.T) {
 	if len(m) != 3 || m["a"].User != "" || m["e"].User != "u" {
 		t.Errorf("keeps the newest: %v", m)
 	}
-	b := appTestBot(t)
-	b.store.update(func(d *storeData) { d.AppReports["th"] = appReport{User: "u1"} })
-	if !b.appReporter("th", "u1") || b.appReporter("th", "u2") || b.appReporter("other", "u1") || b.appReporter("other", "") {
-		t.Error("appReporter")
-	}
 }
 
 func TestDashApps(t *testing.T) {

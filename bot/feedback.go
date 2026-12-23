@@ -252,13 +252,3 @@ func (b *bot) answerStats(i *discordgo.InteractionCreate) {
 	b.store.view(func(d *storeData) { e = answerStatsEmbed(d.AnswerStats) })
 	b.respond(i, true, e)
 }
-
-// postQuestion is a support post's title and first message.
-func postQuestion(s *discordgo.Session, th *discordgo.Channel) string {
-	q := th.Name
-	// A forum post's first message has the same id as the post.
-	if m, err := s.ChannelMessage(th.ID, th.ID); err == nil && m.Content != "" {
-		q += "\n" + m.Content
-	}
-	return q
-}

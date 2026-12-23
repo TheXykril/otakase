@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.32.7
+
+- Clean-up: removed code no command used any more. Nothing changes in how the bot works.
+
 ## 1.32.6
 
 - New `/notify`: the owner sends a notification to the apps. A form takes the title, the text and an optional button (a link, a show or the update page), then a preview offers Test on my devices, Send and Edit. Options pick the platforms, the app versions and how many days it stays.

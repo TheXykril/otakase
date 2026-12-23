@@ -205,24 +205,3 @@ func parseStringArray(value string) []string {
 	}
 	return out
 }
-
-// persistSubStylePreference saves a "soft" or "hard" subtitle choice made in a
-// prompt, so the question is not asked again.
-func persistSubStylePreference(style string) error {
-	style = strings.ToLower(strings.TrimSpace(style))
-	if style != "soft" && style != "hard" {
-		return nil
-	}
-	if config := GetGlobalConfig(); config != nil {
-		config.SubStyle = style
-	}
-	if strings.TrimSpace(ConfigFilePath) == "" {
-		return nil
-	}
-	values, err := LoadConfigFromFile(ConfigFilePath)
-	if err != nil {
-		return err
-	}
-	values["SubStyle"] = style
-	return SaveConfigToFile(ConfigFilePath, values)
-}

@@ -42,7 +42,6 @@ const requestTimeout = 90 * time.Second
 const maxRequests = 16
 
 var hooksOnce sync.Once
-var errSelectionRequired = errors.New("selection required")
 
 // Core owns outstanding requests. Create one per Android engine and Close it
 // when the engine is detached. Start/Result/Cancel are safe across threads.
@@ -155,12 +154,6 @@ func NewCore() *Core {
 		providerhost.HTTPClient = func() *http.Client { return &http.Client{Timeout: requestTimeout} }
 		providerhost.Log = func(line string) { logLine("source", "%s", line) }
 		cast.Log = castLogLine
-		providerhost.Out = func(string) {}
-		providerhost.PromptSelect = func([]providerhost.PromptOption) (providerhost.PromptOption, error) {
-			return providerhost.PromptOption{}, errSelectionRequired
-		}
-		providerhost.CurrentSubStyle = func() string { return "soft" }
-		providerhost.PersistSubStylePreference = func(string) error { return errSelectionRequired }
 	})
 	return &Core{tasks: make(map[int64]*task), transport: &dnsfallback.Transport{Base: http.DefaultTransport}, timeout: requestTimeout}
 }
@@ -538,9 +531,6 @@ func (c *Core) execute(ctx context.Context, input string) string {
 	}
 	if err != nil {
 		logLine("source", "%s %s failed (show %q, episode %d, %s): %v", req.Provider, req.Operation, req.ShowID, req.Episode, req.Mode, err)
-		if errors.Is(err, errSelectionRequired) {
-			return failure("selection_required", "Interactive selection is unavailable in the spike.", false)
-		}
 		if errors.Is(err, providerhost.ErrRateLimited) || transport.rateLimited.Load() {
 			return failure("rate_limited", "Provider rate limit reached. Try again later.", true)
 		}

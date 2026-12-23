@@ -183,7 +183,7 @@ func TestGameBan(t *testing.T) {
 
 func TestAdjustPoints(t *testing.T) {
 	b := testGamesBot(t)
-	b.addPoints("a", "riddle", 3)
+	b.store.update(func(d *storeData) { addGamePoints(d, "a", "riddle", 3, weekKey(time.Now().UTC())) })
 	if got := b.adjustPoints("a", -5); got != 0 || b.weekPointsOf("a") != 0 {
 		t.Errorf("points go below zero: %d", got)
 	}

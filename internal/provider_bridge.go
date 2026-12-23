@@ -14,26 +14,6 @@ import (
 func init() {
 	providerhost.HTTPClient = func() *http.Client { return sharedHTTPClient }
 	providerhost.Log = func(msg string) { _ = Log(msg) }
-	providerhost.Out = func(msg string) { Out(msg) }
-	providerhost.PromptSelect = func(options []providerhost.PromptOption) (providerhost.PromptOption, error) {
-		menu := make([]SelectionOption, len(options))
-		for i, option := range options {
-			menu[i] = SelectionOption{Key: option.Key, Label: option.Label}
-		}
-		picked, err := promptSelect(menu)
-		if err != nil {
-			return providerhost.PromptOption{}, err
-		}
-		return providerhost.PromptOption{Key: picked.Key, Label: picked.Label}, nil
-	}
-	providerhost.PersistSubStylePreference = persistSubStylePreference
-	providerhost.CurrentSubStyle = func() string {
-		var style string
-		if config := GetGlobalConfig(); config != nil {
-			style = config.SubStyle
-		}
-		return style
-	}
 }
 
 // normalizeTranslationType is the canonical "sub" or "dub" for an audio value.

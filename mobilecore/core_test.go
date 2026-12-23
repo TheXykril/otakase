@@ -257,17 +257,10 @@ func TestTimeoutCloseLimitsAndHooks(t *testing.T) {
 	if !strings.Contains(c.Result(handles[0]), `"code":"invalid_handle"`) {
 		t.Fatal("handle collected twice")
 	}
-	if providerhost.HTTPClient() == nil || providerhost.CurrentSubStyle() != "soft" {
+	if providerhost.HTTPClient() == nil {
 		t.Fatal("hooks missing")
 	}
-	if _, err := providerhost.PromptSelect(nil); err != errSelectionRequired {
-		t.Fatal("prompt did not fail")
-	}
 	providerhost.Log("not logged")
-	providerhost.Out("not printed")
-	if providerhost.PersistSubStylePreference("hard") == nil {
-		t.Fatal("style persistence unexpectedly available")
-	}
 }
 
 func TestProvidersOperationListsEverySource(t *testing.T) {

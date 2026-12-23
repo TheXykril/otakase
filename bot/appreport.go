@@ -216,13 +216,6 @@ func pruneAppReports(m map[string]appReport, n int) {
 	}
 }
 
-// appReporter reports whether user sent support post thread from the app.
-func (b *bot) appReporter(thread, user string) bool {
-	var r appReport
-	b.store.view(func(d *storeData) { r = d.AppReports[thread] })
-	return r.User != "" && r.User == user
-}
-
 var plainVersionRe = regexp.MustCompile(`^\d{1,2}\.\d{1,3}\.\d{1,3}$`)
 
 // helpAppReport runs the new post help the bot gives members' own posts,

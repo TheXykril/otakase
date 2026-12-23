@@ -9,21 +9,10 @@ import (
 	"strings"
 )
 
-// PromptOption is one entry of a menu a provider asks the user to pick from.
-type PromptOption struct {
-	Key, Label string // what is returned, and what is shown
-}
-
 // Hooks into the app, set by its init before any provider runs.
 var (
-	HTTPClient   func() *http.Client
-	Log          func(string)
-	Out          func(string)
-	PromptSelect func(options []PromptOption) (PromptOption, error)
-	// CurrentSubStyle and PersistSubStylePreference read and save the
-	// SubStyle setting, for hosts that ask how subtitles should be delivered.
-	CurrentSubStyle           func() string
-	PersistSubStylePreference func(value string) error
+	HTTPClient func() *http.Client
+	Log        func(string)
 )
 
 // ErrRateLimited reports that a provider is throttling us. It is distinct from

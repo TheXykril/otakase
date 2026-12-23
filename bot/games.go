@@ -76,21 +76,6 @@ func (s *gameScore) rollWeek(week string) {
 	s.Week, s.WeekOf = 0, week
 }
 
-// addPoints gives a member points in a game and returns their total for
-// this week across all games.
-func (b *bot) addPoints(user, game string, n int) int {
-	if n <= 0 {
-		return 0
-	}
-	week := weekKey(time.Now().UTC())
-	var total int
-	b.store.update(func(d *storeData) {
-		addGamePoints(d, user, game, n, week)
-		total = weekPoints(d, week)[user]
-	})
-	return total
-}
-
 func addGamePoints(d *storeData, user, game string, n int, week string) {
 	if _, ok := benched(d, user, time.Now()); ok {
 		return // on a break from games: no points
@@ -325,15 +310,6 @@ func (b *bot) gamesBoard(i *discordgo.InteractionCreate) {
 	}
 	b.respond(i, onlyAsker(i), &discordgo.MessageEmbed{Title: "Leaderboard", Color: shu, Description: desc, Fields: fields,
 		Footer: &discordgo.MessageEmbedFooter{Text: "Points from every game · the week's winner gets " + championRole}}, comps...)
-}
-
-// playPlace refuses games in support and staff channels.
-func (b *bot) playPlace(i *discordgo.InteractionCreate) bool {
-	if p := b.place(i.ChannelID); p.Support || p.Staff {
-		b.respond(i, true, errorEmbed("Play in a chat channel, not here."))
-		return false
-	}
-	return true
 }
 
 // ── Game Champion ──

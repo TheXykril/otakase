@@ -373,25 +373,6 @@ func (b *bot) respondQuiet(i *discordgo.InteractionCreate, ephemeral bool, e *di
 	}
 }
 
-// deferQuiet is deferThen for answers that show text members wrote.
-func (b *bot) deferQuiet(i *discordgo.InteractionCreate, ephemeral bool, fn func() *discordgo.MessageEmbed) {
-	var flags discordgo.MessageFlags
-	if ephemeral {
-		flags = discordgo.MessageFlagsEphemeral
-	}
-	if err := b.s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-		Type: discordgo.InteractionResponseDeferredChannelMessageWithSource,
-		Data: &discordgo.InteractionResponseData{Flags: flags}}); err != nil {
-		log.Printf("defer: %v", err)
-		return
-	}
-	e := fn()
-	if _, err := b.s.InteractionResponseEdit(i.Interaction, &discordgo.WebhookEdit{
-		Embeds: &[]*discordgo.MessageEmbed{e}, AllowedMentions: &discordgo.MessageAllowedMentions{}}); err != nil {
-		log.Printf("edit: %v", err)
-	}
-}
-
 // memberApp is one of a member's linked apps; ID is a short handle for its
 // unlink button, the start of the token hash.
 type memberApp struct {

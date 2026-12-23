@@ -342,14 +342,6 @@ var dohClient = &http.Client{
 	},
 }
 
-// SetRoots makes the public resolvers' certificates check against pool, for
-// systems whose own store Go cannot read.
-func SetRoots(pool *x509.CertPool) {
-	if t, ok := dohClient.Transport.(*http.Transport); ok {
-		t.TLSClientConfig = &tls.Config{RootCAs: pool}
-	}
-}
-
 func (r *Resolver) askPublic(ctx context.Context, host string) ([]net.IP, error) {
 	var last error
 	for _, server := range PublicResolvers {
