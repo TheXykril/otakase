@@ -10,6 +10,7 @@ import '../cast/car_screen.dart';
 import '../core.dart';
 import '../data/models.dart';
 import '../data/movies.dart';
+import '../data/notices.dart';
 import '../data/trakt.dart';
 import '../player.dart';
 import '../services.dart';
@@ -24,6 +25,7 @@ import 'show_page.dart';
 import 'community_page.dart';
 import 'movie_page.dart';
 import 'movies_pages.dart';
+import 'notices_page.dart';
 import 'rate_prompt.dart';
 import 'remote_end_picks.dart';
 import 'remote_now_playing.dart';
@@ -33,6 +35,7 @@ import '../desktop/desktop_core.dart';
 import '../desktop/top_bar.dart';
 import '../desktop/window_frame.dart';
 import '../desktop/launcher.dart';
+import '../desktop/popups.dart';
 import '../desktop/system_install.dart';
 import '../host.dart';
 
@@ -142,11 +145,21 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
     widget.services.party.open = partyOpen;
     widget.services.discord.notify = fromDiscord;
-    widget.services.episodeAlerts.show = fromDiscord;
+    widget.services.episodeAlerts.show = episodeOut;
+    widget.services.notices.fallback = fromDiscord;
+    widget.services.auth.openPage = openPage;
+    SystemPopups.instance.onOpen = openPopup;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await widget.services.discord.initialize();
+      if (mounted && noticesEnabled && !desktopLauncher.value) {
+        widget.services.notices.start();
+        unawaited(openedFromNotice());
+      }
       unawaited(widget.services.extras.refreshClub());
       if (mounted) await askContent();
+      if (mounted && widget.services.store.flag('NoticePopups')) {
+        await widget.services.notices.askPermission();
+      }
       if (mounted && askContentOnFirstRun && !desktopLauncher.value) {
         await offerCrashReport(context, widget.services, widget.isTV);
       }
@@ -211,6 +224,54 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
   }
 
+  /// A followed show's episode came out: computers pop it up.
+  void episodeOut(String text) {
+    unawaited(
+      SystemPopups.instance.show(title: 'New episode', text: text).then((ok) {
+        if (!ok) fromDiscord(text);
+      }),
+    );
+  }
+
+  /// A pop-up was pressed on a computer.
+  void openPopup(String page) {
+    unawaited(showDesktopWindow());
+    openPage(page);
+  }
+
+  bool noticesOpen = false;
+
+  /// Opens the page a pressed notification names. Playback goes on: over
+  /// the player it only brings the app to the front.
+  void openPage(String page) {
+    if (page != 'notices' ||
+        !mounted ||
+        noticesOpen ||
+        widget.services.playerStatus != null) {
+      return;
+    }
+    noticesOpen = true;
+    unawaited(
+      openNotices(
+        context,
+        widget.services,
+        widget.isTV,
+      ).whenComplete(() => noticesOpen = false),
+    );
+  }
+
+  /// The app was started from an Android notification.
+  Future<void> openedFromNotice() async {
+    if (!Host.android) return;
+    try {
+      final page = await const MethodChannel('otakase/device')
+          .invokeMethod<String>('initialPage');
+      if (page != null) openPage(page);
+    } catch (caught) {
+      logCaught('app_shell', caught);
+    }
+  }
+
   /// A watch party member opens the host's show and episode.
   Future<void> partyOpen(int anilistId, int episode) async {
     if (!mounted) return;
@@ -251,9 +312,19 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (widget.services.discord.notify == fromDiscord) {
       widget.services.discord.notify = null;
     }
-    if (widget.services.episodeAlerts.show == fromDiscord) {
+    if (widget.services.episodeAlerts.show == episodeOut) {
       widget.services.episodeAlerts.show = null;
     }
+    if (widget.services.notices.fallback == fromDiscord) {
+      widget.services.notices.fallback = null;
+    }
+    if (widget.services.auth.openPage == openPage) {
+      widget.services.auth.openPage = null;
+    }
+    if (SystemPopups.instance.onOpen == openPopup) {
+      SystemPopups.instance.onOpen = null;
+    }
+    bellFocus.dispose();
     widget.services.auth.remoteLink = null;
     unawaited(remoteEvents?.cancel() ?? Future<void>.value());
     widget.services.selectRoot = null;
@@ -302,6 +373,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       tvLookup?.cancel();
       unawaited(widget.services.findPlayingTV());
+      widget.services.notices.resumed();
     } else if (state == AppLifecycleState.paused) {
       // A phone in a pocket is no remote: the TV asks for scores itself.
       unawaited(widget.services.leaveAutoTV());
@@ -336,6 +408,69 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               ),
             );
           },
+        ),
+      ),
+    ),
+  );
+
+  /// The inbox, from a phone's header.
+  Widget bellButton() => SizedBox(
+    width: 48,
+    height: 28,
+    child: OverflowBox(
+      maxHeight: 48,
+      child: IconButton(
+        key: const Key('top-control-notices'),
+        tooltip: 'Notifications',
+        icon: NoticeBell(notices: widget.services.notices, size: 20, color: fg),
+        onPressed: () => openPage('notices'),
+      ),
+    ),
+  );
+
+  final bellFocus = FocusNode(debugLabel: 'Notifications');
+  bool bellHot = false;
+
+  /// The inbox beside the tabs on a TV and a computer.
+  Widget bellTab() => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onKeyEvent: (_, event) {
+      if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+        return KeyEventResult.ignored;
+      }
+      switch (event.logicalKey) {
+        case LogicalKeyboardKey.arrowLeft:
+          navFocus[rootTabs.length - 1].requestFocus();
+        case LogicalKeyboardKey.arrowDown:
+          focusContent(selected);
+        case LogicalKeyboardKey.arrowRight || LogicalKeyboardKey.arrowUp:
+          break;
+        default:
+          return KeyEventResult.ignored;
+      }
+      return KeyEventResult.handled;
+    },
+    child: FocusBox(
+      key: const Key('nav-notices'),
+      focusNode: bellFocus,
+      isTV: true,
+      radius: KageRadius.tab,
+      frameGap: 5,
+      focusFill: Colors.transparent,
+      hoverColor: Colors.transparent,
+      onHover: (value) => setState(() => bellHot = value),
+      onFocusChanged: (value) => setState(() => bellHot = value),
+      onPressed: () => openPage('notices'),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48, minWidth: 40),
+        // In line with the tab names, which have their mark below.
+        padding: const EdgeInsets.only(bottom: 10),
+        alignment: Alignment.center,
+        child: NoticeBell(
+          notices: widget.services.notices,
+          size: 20,
+          color: bellHot ? shu : muted,
         ),
       ),
     ),
@@ -777,6 +912,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             (event is KeyDownEvent || event is KeyRepeatEvent) &&
             (event.logicalKey == LogicalKeyboardKey.arrowLeft ||
                 event.logicalKey == LogicalKeyboardKey.arrowRight)) {
+          if (event.logicalKey == LogicalKeyboardKey.arrowRight &&
+              index == rootTabs.length - 1) {
+            bellFocus.requestFocus();
+            return KeyEventResult.handled;
+          }
           final step = event.logicalKey == LogicalKeyboardKey.arrowLeft
               ? -1
               : 1;
@@ -897,6 +1037,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         nav(i),
         if (i < rootTabs.length - 1) const SizedBox(width: 14),
       ],
+      if (widget.isTV) ...[const SizedBox(width: 14), bellTab()],
     ],
   );
 
@@ -926,7 +1067,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   const Brand(),
                   Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: [tvButton(), const TopBarEnd()],
+                    children: [bellButton(), tvButton(), const TopBarEnd()],
                   ),
                 ],
               ),

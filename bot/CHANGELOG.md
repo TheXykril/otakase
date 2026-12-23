@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.32.6
+
+- New `/notify`: the owner sends a notification to the apps. A form takes the title, the text and an optional button (a link, a show or the update page), then a preview offers Test on my devices, Send and Edit. Options pick the platforms, the app versions and how many days it stays.
+- New `/notify-sent`: the notifications still in the apps' inbox, with a menu to delete one.
+
 ## 1.32.5
 
 - AniList and MyAnimeList sync no longer lowers your episode count when the tracker that is behind was changed last (a new score, a note). The higher count is kept on both; a rewatch still starts over.

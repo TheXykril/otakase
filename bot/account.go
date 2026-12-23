@@ -88,6 +88,12 @@ func (b *bot) hasAccount(user string) bool {
 
 var accountClient = &http.Client{Timeout: 15 * time.Second}
 
+// accountError is an answer other than yes from the account server. Reason
+// is what it says to show the person who asked, often empty.
+type accountError struct{ Status, Reason string }
+
+func (e *accountError) Error() string { return "account server: " + e.Status }
+
 // accountCall calls the account server as the bot.
 func (b *bot) accountCall(method, path string, body, out any) error {
 	if b.cfg.AccountSecret == "" {
@@ -115,7 +121,11 @@ func (b *bot) accountCall(method, path string, body, out any) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		return fmt.Errorf("account server: %s", resp.Status)
+		var why struct {
+			Error string `json:"error"`
+		}
+		_ = json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&why)
+		return &accountError{Status: resp.Status, Reason: why.Error}
 	}
 	if out == nil {
 		return nil

@@ -88,6 +88,8 @@ const settingDefaults = <String, dynamic>{
   'DevBuilds': false,
   'KeepScreenOn': false,
   'EpisodeAlerts': false,
+  // Notifications from Otakase and new versions also pop up on the device.
+  'NoticePopups': true,
   // Phones on the same Discord account control TVs through the bot when
   // the local network can't reach them.
   'RemoteAnywhere': true,

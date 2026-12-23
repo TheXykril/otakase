@@ -1,0 +1,265 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:otakase/data/discord.dart';
+import 'package:otakase/data/notices.dart';
+import 'package:otakase/data/store.dart';
+import 'package:otakase/desktop/desktop_core.dart';
+import 'package:otakase/desktop/popups.dart';
+import 'package:otakase/ui/app_shell.dart';
+import 'package:otakase/ui/notices_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'auth_test.dart' show MemoryTokens;
+import 'community_widget_test.dart' show communityApp;
+
+class FakePopups extends SystemPopups {
+  final shown = <String>[];
+  bool works = true;
+  @override
+  Future<bool> show({
+    required String title,
+    String text = '',
+    String page = '',
+  }) async {
+    if (works) shown.add(title);
+    return works;
+  }
+}
+
+const hour = 3600000;
+final clock = DateTime.utc(2026, 12, 23, 12);
+
+Map<String, dynamic> notice(String id, int hoursOld, {Map? action}) => {
+  'id': id,
+  'title': 'Title $id',
+  'text': 'Text $id',
+  'at': clock.millisecondsSinceEpoch - hoursOld * hour,
+  'expires': clock.millisecondsSinceEpoch + 14 * 24 * hour,
+  'action': ?action,
+};
+
+/// One device: what the server lists, and what stays between starts.
+class Device {
+  Device(this.preferences, this.folder);
+  static Future<Device> make() async {
+    SharedPreferences.setMockInitialValues({});
+    final folder = await Directory.systemTemp.createTemp('notices');
+    addTearDown(() => folder.delete(recursive: true));
+    return Device(await SharedPreferences.getInstance(), folder);
+  }
+
+  final SharedPreferences preferences;
+  final Directory folder;
+  final popups = FakePopups();
+  List<Map<String, dynamic>> listed = [];
+  final asked = <Uri>[];
+  int status = 200;
+
+  Notices start({String version = '26.7.0', String profile = ''}) {
+    final client = MockClient((r) async {
+      asked.add(r.url);
+      return http.Response(
+        jsonEncode({'now': clock.millisecondsSinceEpoch, 'notices': listed}),
+        status,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final store = AppStore(preferences, namespace: profile);
+    final n = Notices(
+      client: client,
+      preferences: preferences,
+      store: store,
+      discord: DiscordService(
+        client: client,
+        storage: MemoryTokens(),
+        store: store,
+      ),
+      claim: folderClaims(() async => folder),
+      popups: popups,
+      version: version,
+      now: () => clock,
+    );
+    addTearDown(n.dispose);
+    return n;
+  }
+}
+
+void main() {
+  setUp(() => debugDesktopOverride = true);
+  tearDown(() => debugDesktopOverride = null);
+
+  test('each one pops up once, across restarts and profiles', () async {
+    final d = await Device.make()
+      ..listed = [notice('n1', 1)];
+    final first = d.start();
+    await first.refresh();
+    expect(d.popups.shown, ['Title n1']);
+    await first.refresh();
+    await d.start().refresh();
+    await d.start(profile: 'two.').refresh();
+    expect(d.popups.shown, ['Title n1']);
+    d.listed = [notice('n2', 0), notice('n1', 1)];
+    await first.refresh();
+    expect(d.popups.shown, ['Title n1', 'Title n2']);
+  });
+
+  test('two windows checking together show it once', () async {
+    final d = await Device.make()
+      ..listed = [notice('n1', 1)];
+    await Future.wait([d.start().refresh(), d.start().refresh()]);
+    expect(d.popups.shown, ['Title n1']);
+  });
+
+  test('a fresh install only pops up the last day', () async {
+    final d = await Device.make()
+      ..listed = [notice('n3', 2), notice('n2', 30), notice('n1', 200)];
+    final n = d.start();
+    await n.refresh();
+    expect(d.popups.shown, ['Title n3']);
+    // The older ones are in the inbox, already read.
+    expect(n.items, hasLength(3));
+    expect(n.unread, 1);
+    await n.refresh();
+    expect(d.popups.shown, hasLength(1));
+  });
+
+  test('an update pops up nothing old', () async {
+    final d = await Device.make();
+    await d.start().refresh();
+    // Listed only for the new version.
+    d.listed = [notice('n2', 3), notice('n1', 40)];
+    final n = d.start(version: '26.8.0');
+    await n.refresh();
+    expect(d.popups.shown, ['Title n2']);
+    await n.refresh();
+    expect(d.popups.shown, ['Title n2']);
+    expect(n.unread, 2);
+  });
+
+  test('a computer that was off for two days still tells', () async {
+    final d = await Device.make();
+    await d.start().refresh();
+    d.listed = [notice('n2', 48), notice('n1', 100)];
+    await d.start().refresh();
+    expect(d.popups.shown, ['Title n2']);
+  });
+
+  test('switched off, nothing pops up then or later', () async {
+    final d = await Device.make()
+      ..listed = [notice('n1', 1)];
+    final n = d.start();
+    await n.store.set('NoticePopups', false);
+    await n.refresh();
+    await n.store.set('NoticePopups', true);
+    await n.refresh();
+    expect(d.popups.shown, isEmpty);
+    expect(n.unread, 1);
+  });
+
+  test('a pile pops up only its newest three', () async {
+    final d = await Device.make()
+      ..listed = [for (var i = 6; i > 0; i--) notice('n$i', 7 - i)];
+    await d.start().refresh();
+    expect(d.popups.shown, ['Title n4', 'Title n5', 'Title n6']);
+  });
+
+  test('says it in the app when the system has no pop-ups', () async {
+    final d = await Device.make()
+      ..listed = [notice('n1', 1)];
+    d.popups.works = false;
+    final said = <String>[];
+    final n = d.start()..fallback = said.add;
+    await n.refresh();
+    await n.refresh();
+    expect(said, ['Title n1']);
+  });
+
+  test('without its folder it stays quiet', () async {
+    final d = await Device.make()
+      ..listed = [notice('n1', 1)];
+    final file = File('${d.folder.path}/file')..writeAsStringSync('');
+    final claim = folderClaims(() async => Directory(file.path));
+    expect(await claim('n1'), isFalse);
+    expect(await folderClaims(() async => d.folder)('../n1'), isFalse);
+  });
+
+  test('keeps the inbox while offline, drops what was deleted', () async {
+    final d = await Device.make()
+      ..listed = [notice('n2', 1), notice('n1', 2)];
+    await d.start().refresh();
+    d.status = 500;
+    final offline = d.start();
+    await offline.refresh();
+    expect(offline.items, hasLength(2));
+    d.status = 200;
+    d.listed = [notice('n2', 1)];
+    await offline.refresh();
+    expect(offline.items.single.id, 'n2');
+  });
+
+  test('asks for new versions as the update settings say', () async {
+    final d = await Device.make();
+    final n = d.start();
+    await n.refresh();
+    expect(d.asked.last.path, '/v1/notices');
+    expect(d.asked.last.queryParameters, {
+      'os': Platform.operatingSystem,
+      'v': '26.7.0',
+      'updates': '1',
+    });
+    await n.store.set('DevBuilds', true);
+    await n.store.set('CheckUpdates', false);
+    await n.refresh();
+    expect(d.asked.last.queryParameters.containsKey('updates'), isFalse);
+    expect(d.asked.last.queryParameters['dev'], '1');
+    await d.start(version: '0.0.0').refresh();
+    expect(d.asked.last.queryParameters.containsKey('updates'), isFalse);
+  });
+
+  group('inbox', () {
+    setUp(() => debugDesktopOverride = null);
+    for (final tv in [false, true]) {
+      testWidgets('opens from the bell and reads them, tv: $tv', (
+        tester,
+      ) async {
+        final s = await communityApp(tester, tv: tv);
+        final now = DateTime.now().millisecondsSinceEpoch;
+        s.notices.load([
+          {
+            ...notice('n1', 1, action: {'kind': 'update', 'label': 'Update'}),
+            'at': now,
+            'expires': now + hour,
+          },
+          // Its last day has passed.
+          {...notice('n0', 1), 'expires': now - 1},
+        ]);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AppShell(services: s, isTV: tv),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byKey(const Key('notice-dot')), findsOneWidget);
+        await tester.tap(
+          find.byKey(Key(tv ? 'nav-notices' : 'top-control-notices')),
+        );
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.byType(NoticesPage), findsOneWidget);
+        expect(find.text('Title n1'), findsOneWidget);
+        expect(find.text('New'), findsOneWidget);
+        expect(find.text('Title n0'), findsNothing);
+        expect(s.notices.unread, 0);
+        expect(find.byKey(const Key('notice-dot')), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 30));
+      });
+    }
+  });
+}

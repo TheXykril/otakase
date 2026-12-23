@@ -198,9 +198,26 @@ class MainActivity : FlutterActivity() {
         }
         super.onCreate(savedInstanceState)
     }
+    private var pendingPage: String? = null
+
+    /// The page a pressed notification opens. Taken out of the intent, so
+    /// turning the phone does not open it again.
+    private fun noticePage(intent: Intent?): String? {
+        if (intent?.action != "com.xyverion.otakase.NOTICE") return null
+        // Reopened from the recent apps list: that press was long ago.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        val page = intent.getStringExtra("page")
+        intent.removeExtra("page")
+        return page
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        noticePage(intent)?.let { page ->
+            if (deviceChannel != null) deviceChannel!!.invokeMethod("open", page)
+            else pendingPage = page
+        }
         remoteUri(intent)?.let { uri ->
             pendingRemote = uri
             deviceChannel?.invokeMethod("remote", uri)
@@ -245,11 +262,13 @@ class MainActivity : FlutterActivity() {
         pendingLogin = pendingLogin ?: loginUri(intent)
         pendingRemote = pendingRemote ?: remoteUri(intent)
         intent.data = null
+        pendingPage = pendingPage ?: noticePage(intent)
         deviceChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "otakase/device")
         deviceChannel!!.setMethodCallHandler { call, result ->
             when (call.method) {
                 "initialLogin" -> { result.success(pendingLogin); pendingLogin = null }
                 "initialRemote" -> { result.success(pendingRemote); pendingRemote = null }
+                "initialPage" -> { result.success(pendingPage); pendingPage = null }
                 "localDiscovery" -> try {
                     if (call.arguments == true && multicastLock == null) {
                         val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
@@ -269,6 +288,25 @@ class MainActivity : FlutterActivity() {
                         requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 47614)
                     }
                     EpisodeAlerts.update(applicationContext, on, shows)
+                    result.success(null)
+                }
+                "notices" -> {
+                    val on = call.argument<Boolean>("on") == true
+                    val updates = call.argument<Boolean>("updates") == true
+                    val dev = call.argument<Boolean>("dev") == true
+                    val list = call.argument<String>("list") ?: "{}"
+                    workers.execute {
+                        try { Notices.update(applicationContext, on, updates, dev, list) } catch (_: Exception) {
+                            // The background job or the next check tries again.
+                        }
+                    }
+                    result.success(null)
+                }
+                "noticePermission" -> {
+                    if (Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 47615)
+                    }
                     result.success(null)
                 }
                 "crashReport" -> workers.execute {

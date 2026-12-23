@@ -70,6 +70,7 @@ const settingLabels = <String, String>{
   'DevBuilds': 'Dev builds',
   'KeepScreenOn': 'Keep screen on',
   'EpisodeAlerts': 'New episode alerts',
+  'NoticePopups': 'News and new versions',
   'RemoteAnywhere': 'Phone remote from anywhere',
   'DiscordWatchWithMe': 'Watch with me',
   'Notifications': 'Notifications',
@@ -698,16 +699,41 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ],
       ]),
-      if (!widget.isTV && (Host.android || isDesktop))
+      // Computers draw settings with isTV on.
+      if (isDesktop || !widget.isTV && Host.android)
         group('Notifications', LucideIcons.bell, [
           toggle(
             'EpisodeAlerts',
             Host.android
                 ? 'Get a notification when a new episode of a show you watch '
                       'comes out. Checked a few times a day.'
-                : 'Say so in the app when a new episode of a show you watch '
-                      'comes out.',
+                : 'Get a pop-up when a new episode of a show you watch comes '
+                      'out, while Otakase is open.',
             icon: LucideIcons.bellRing,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+            child: AppRow(
+              key: const Key('notice-popups'),
+              isTV: widget.isTV,
+              title: settingLabel('NoticePopups'),
+              subtitle: Host.android
+                  ? 'Get a notification for news about Otakase and new '
+                        'versions. They are always in the inbox behind the '
+                        'bell.'
+                  : 'Get a pop-up for news about Otakase and new versions, '
+                        'while Otakase is open. They are always in the inbox '
+                        'behind the bell.',
+              toggle: store.flag('NoticePopups'),
+              onTap: () async {
+                final on = !store.flag('NoticePopups');
+                await store.set('NoticePopups', on);
+                if (on) {
+                  await widget.services.notices.askPermission(again: true);
+                }
+                widget.services.notices.settingChanged();
+              },
+            ),
           ),
         ]),
       group('About & updates', LucideIcons.shield, [

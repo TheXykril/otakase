@@ -28,7 +28,14 @@ void main() {
     expect(find.byKey(const ValueKey('more-Accounts')), findsOneWidget);
     expect(services.root, 2);
     expect(navigation(tester, 'More').hasPrimaryFocus, isTrue);
+    // The bell sits past the last tab, and the page stays.
     await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'Notifications');
+    expect(services.root, 2);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'Notifications');
+    await key(tester, LogicalKeyboardKey.arrowLeft);
     expect(navigation(tester, 'More').hasPrimaryFocus, isTrue);
     await key(tester, LogicalKeyboardKey.arrowLeft);
     expect(find.byKey(const Key('catalog-search')), findsOneWidget);

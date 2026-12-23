@@ -141,6 +141,9 @@ class Account {
 
 class AuthService extends ChangeNotifier {
   Future<void> Function(Uri)? remoteLink;
+
+  /// Opens a page of the app a pressed notification names.
+  void Function(String page)? openPage;
   AuthService({http.Client? client, TokenStore? storage, this.findLanAddress})
     : client = client ?? http.Client(),
       storage = storage ?? platformTokenStore();
@@ -224,6 +227,10 @@ class AuthService extends ChangeNotifier {
         if (closed) return;
         if (call.method == 'remote' && call.arguments is String) {
           await remoteLink?.call(Uri.parse(call.arguments as String));
+          return;
+        }
+        if (call.method == 'open' && call.arguments is String) {
+          openPage?.call(call.arguments as String);
           return;
         }
         if (call.method == 'login' &&

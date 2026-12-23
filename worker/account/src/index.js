@@ -8,6 +8,7 @@ import { loginPage, loginStart, callback, providers } from './login.js';
 import { authorize, requireRole, token, pairStart, pairApprove, pairPoll, removeDevice, roles } from './sessions.js';
 import { pull } from './sync.js';
 import { getVault, putKeys, putCheck, restoreKey, putServerKey, putBlob, deleteBlob } from './vault.js';
+import { notices } from './notices.js';
 import { relay, relayRoute, news, botRoutes, backup } from './bot.js';
 import { takeReport } from './report.js';
 import { sign } from './jwt.js';
@@ -115,6 +116,7 @@ async function route(request, env, ctx, url, path, base) {
   if (path === '/backup' && method === 'GET') return backup(request, env);
   if (path.startsWith('/bot/')) return botRoutes(request, env, path);
   if (path === '/v1/news' && method === 'GET') return news(request, env, ctx);
+  if (path === '/v1/notices' && method === 'GET') return notices(request, env, ctx);
   const relayed = relayRoute(method, path);
   if (relayed) return relay(request, env, path, relayed);
 

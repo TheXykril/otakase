@@ -16,6 +16,17 @@ Long press a card in **Continue watching** (right click on a computer, the
 Info or Menu button on a TV remote) to remove it from the row. It comes back
 when you play another episode of it or watch further.
 
+## Notifications
+
+The bell at the top opens news about Otakase and new versions; a dot marks
+something you have not read. Phones and computers also pop each one up once:
+phones about every hour, even with Otakase closed, and computers while Otakase
+is open. A TV keeps them behind the bell.
+
+**Settings > Notifications** switches the pop-ups off, and **New episode
+alerts** on. On Android 13 and later, allow notifications for Otakase when it
+asks.
+
 ## Using Otakase
 
 - **[Tracking](Tracking)**: AniList, MyAnimeList, both at once, and resuming on another device

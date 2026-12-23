@@ -14,6 +14,7 @@ import 'data/auth.dart';
 import 'data/discord.dart' show appVersion;
 import 'data/tv_remote.dart' show localDeviceName;
 import 'data/memory.dart';
+import 'data/notices.dart' show noticesEnabled;
 import 'data/profiles.dart';
 import 'desktop/desktop_core.dart';
 import 'desktop/launcher.dart';
@@ -34,6 +35,7 @@ import 'ui/profiles_page.dart';
 Future<void> main([List<String> args = const []]) async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
   askContentOnFirstRun = true;
+  noticesEnabled = true;
   final reduceMotion =
       binding.platformDispatcher.accessibilityFeatures.disableAnimations;
   final wayland = launcherFadesContent;

@@ -4,6 +4,14 @@
 
 ### Added
 
+- **Notifications from Otakase.** News and new versions now pop up on phones
+  and computers, once each, and stay in the new inbox behind the bell at the
+  top. Phones check in the background about once an hour; computers while
+  Otakase is open. TVs have the inbox only. Turn the pop-ups off in
+  Settings, Notifications.
+- **New episode alerts pop up on computers.** They only showed as a line
+  inside the app, and the switch for them was missing there. It is in
+  Settings, Notifications.
 - **Mark a whole season watched.** The double check above a series' episode
   list marks every episode of the season, on Trakt too.
 - **Score on your phone.** When a phone remote controls the TV and a show

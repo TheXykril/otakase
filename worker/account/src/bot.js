@@ -10,6 +10,7 @@
 // The bot calls /bot/* with the same secret to find a member's account and
 // to drop items into their inbox.
 
+import { botNotices } from './notices.js';
 import { authorize } from './sessions.js';
 import { HttpError, json, readJSON, safeEqual, now } from './util.js';
 
@@ -143,6 +144,7 @@ export async function botRoutes(request, env, path) {
     const r = await hub.fetch('https://hub/inbox', { method: 'POST', headers: { 'x-account': account.id }, body: JSON.stringify({ item: body.item }) });
     return json({ ...(await r.json()), account: true }, r.status);
   }
+  if (path === '/bot/notices') return botNotices(request, env, accountByDiscord);
   if (path === '/bot/outbox' && request.method === 'GET') {
     const rows = await env.DB.prepare('SELECT id, method, path, discord, device, content_type, body, created FROM outbox ORDER BY id LIMIT 20').all();
     return json({ items: rows.results });

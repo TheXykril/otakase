@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:io' show Directory;
 
 import 'data/app_log.dart';
 import 'data/remote_relay.dart';
 
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'core.dart';
 import 'data/auth.dart';
@@ -16,6 +18,7 @@ import 'data/discord.dart';
 import 'data/episode_alerts.dart';
 import 'data/heritage.dart';
 import 'data/models.dart';
+import 'data/notices.dart';
 import 'data/watch_party.dart';
 import 'data/community_extras.dart';
 import 'data/tv_remote.dart';
@@ -201,6 +204,18 @@ class AppServices {
 
   bool _hostsRemote = false;
 
+  /// Notifications from Otakase and the inbox behind the bell.
+  late final notices = Notices(
+    client: catalog.client,
+    preferences: store.preferences,
+    store: store,
+    discord: discord,
+    claim: folderClaims(
+      () async =>
+          Directory('${(await getApplicationSupportDirectory()).path}/notices'),
+    ),
+  );
+
   /// New episode alerts for the shows this profile watches.
   late final episodeAlerts = EpisodeAlerts(store.preferences);
 
@@ -317,6 +332,7 @@ class AppServices {
     if (closed) return;
     await stopPlayback?.call();
     episodeAlerts.dispose();
+    notices.dispose();
     heritage.closed = true;
     await party.close();
     extras.dispose();

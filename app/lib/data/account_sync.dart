@@ -35,6 +35,7 @@ extension SyncPartText on SyncPart {
 const deviceOnlySettings = {
   'KeepScreenOn',
   'EpisodeAlerts',
+  'NoticePopups',
   'TorrentOnMobileData',
   'CheckUpdates',
   'DevBuilds',
