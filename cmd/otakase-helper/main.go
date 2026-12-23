@@ -116,10 +116,6 @@ func main() {
 // loadConfig reads (or creates) the config the lookups use. The bot runs the
 // helper with a fresh HOME each time, so this is normally the defaults.
 func loadConfig() (*internal.Config, bool) {
-	anime, user := new(internal.Anime), new(internal.User)
-	internal.SetGlobalAnime(anime)
-	internal.SetGlobalUser(user)
-
 	configPath := filepath.Join(userConfigDir(), internal.AppName, internal.ConfigFileName())
 	loaded, err := internal.LoadConfig(configPath)
 	if err != nil {

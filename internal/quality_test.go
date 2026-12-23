@@ -123,7 +123,7 @@ func TestApplyQualitySubstitutesTheVariant(t *testing.T) {
 	link := server.URL + "/show/master.m3u8"
 	result := qualityTestResult(link)
 
-	applyQualityPreference(&Config{StoragePath: t.TempDir(), Quality: "720"}, &Anime{}, &result)
+	applyQualityPreference(&Config{StoragePath: t.TempDir(), Quality: "720"}, &result)
 
 	want := server.URL + "/abs/720/index.m3u8?token=a,b"
 	if len(result.Links) != 1 || result.Links[0] != want {
@@ -143,7 +143,7 @@ func TestApplyQualityBestLeavesTheResultAlone(t *testing.T) {
 	link := server.URL + "/master.m3u8"
 	for _, quality := range []string{"", "best"} {
 		result := qualityTestResult(link)
-		applyQualityPreference(&Config{StoragePath: t.TempDir(), Quality: quality}, &Anime{}, &result)
+		applyQualityPreference(&Config{StoragePath: t.TempDir(), Quality: quality}, &result)
 		if result.Links[0] != link || result.LinkHints[link].HLSBitrate != 0 {
 			t.Fatalf("Quality %q changed the result: %+v", quality, result)
 		}
@@ -163,7 +163,7 @@ func TestApplyQualityFallsBackWhenTheMasterFails(t *testing.T) {
 		"http://127.0.0.1:1/unreachable.m3u8",
 	} {
 		result := qualityTestResult(link)
-		applyQualityPreference(&Config{StoragePath: t.TempDir(), Quality: "720"}, &Anime{}, &result)
+		applyQualityPreference(&Config{StoragePath: t.TempDir(), Quality: "720"}, &result)
 		if len(result.Links) != 1 || result.Links[0] != link || result.LinkHints[link].Subtitle != "en.vtt" {
 			t.Fatalf("a failed fetch changed the result: %+v", result)
 		}
@@ -173,7 +173,7 @@ func TestApplyQualityFallsBackWhenTheMasterFails(t *testing.T) {
 func TestApplyQualitySkipsLinksThatAreNotHLS(t *testing.T) {
 	server, hits := masterServer(t, testMaster)
 	result := qualityTestResult(server.URL + "/episode.mp4")
-	applyQualityPreference(&Config{StoragePath: t.TempDir(), Quality: "720"}, &Anime{}, &result)
+	applyQualityPreference(&Config{StoragePath: t.TempDir(), Quality: "720"}, &result)
 	if n := atomic.LoadInt32(hits); n != 0 {
 		t.Fatalf("fetched an mp4 as a playlist %d times", n)
 	}
@@ -191,7 +191,7 @@ func TestApplyQualityReadsAMarkedPlaylist(t *testing.T) {
 	hint.HLS = true
 	result = ProviderEpisodeResult{Links: []string{marked}, LinkHints: map[string]StreamPlaybackHint{marked: hint}}
 
-	applyQualityPreference(&Config{StoragePath: t.TempDir(), Quality: "720"}, &Anime{}, &result)
+	applyQualityPreference(&Config{StoragePath: t.TempDir(), Quality: "720"}, &result)
 
 	if atomic.LoadInt32(hits) == 0 || len(result.Links) != 1 || result.Links[0] == marked {
 		t.Fatalf("the marked playlist was not narrowed: %v", result.Links)
@@ -213,7 +213,7 @@ func TestApplyQualityKeepsTheMasterWhenAudioIsSeparate(t *testing.T) {
 	link := server.URL + "/master.m3u8"
 	result := qualityTestResult(link)
 
-	applyQualityPreference(&Config{StoragePath: t.TempDir(), Quality: "480"}, &Anime{}, &result)
+	applyQualityPreference(&Config{StoragePath: t.TempDir(), Quality: "480"}, &result)
 
 	if len(result.Links) != 1 || result.Links[0] != link {
 		t.Fatalf("a picture-only variant replaced the master: %v", result.Links)

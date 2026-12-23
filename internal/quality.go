@@ -15,12 +15,11 @@ import (
 )
 
 // Quality picks one rendition out of the HLS master playlist most providers
-// hand back. Left alone, mpv and ffmpeg start on whatever the master lists
+// hand back. Left alone, players start on whatever the master lists
 // and adapt upwards, which is the best picture but also the most data -- and
 // on a metered or slow link the viewer would rather fix it lower.
 //
-// It is applied where an episode's links are resolved, so mpv, casting and
-// downloads all see the same choice without each growing its own.
+// It is applied where an episode's links are resolved.
 
 // hlsMasterTimeout bounds the extra request made to read the master. Playback
 // is waiting on it, and the original link still works if it never answers.
@@ -58,28 +57,6 @@ func parseQuality(value string) int {
 		return 0
 	}
 	return lines
-}
-
-// showPrefsStorage is where show_prefs.json lives for this config.
-func showPrefsStorage(config *Config) string {
-	if config != nil && strings.TrimSpace(config.StoragePath) != "" {
-		return config.StoragePath
-	}
-	return GetStoragePath()
-}
-
-// qualityFor is the height this show should play at: the one set for it,
-// else Quality, else 0 for best.
-func qualityFor(config *Config, anime *Anime) int {
-	if anime != nil && anime.AnilistId > 0 {
-		if pref := loadShowPrefs(showPrefsStorage(config))[strconv.Itoa(anime.AnilistId)].Quality; pref != "" {
-			return parseQuality(pref)
-		}
-	}
-	if config == nil {
-		return 0
-	}
-	return parseQuality(config.Quality)
 }
 
 // parseHLSAttributes splits an attribute list such as
@@ -247,14 +224,12 @@ var hlsMasterClient = func() *http.Client { return sharedHTTPClient }
 // A variant whose sound lives in a separate EXT-X-MEDIA rendition (an AUDIO
 // group) cannot stand in for the master -- its playlist is picture only, and
 // playing it alone is silent. For those the master stays and the hint carries
-// the variant's bandwidth instead, which mpv takes as --hls-bitrate to choose
-// the same variant with its audio. ffmpeg (casting, downloads) plays that
-// master as it always has.
-func applyQualityPreference(config *Config, anime *Anime, result *ProviderEpisodeResult) {
+// the variant's bandwidth instead.
+func applyQualityPreference(config *Config, result *ProviderEpisodeResult) {
 	if result == nil || len(result.Links) == 0 {
 		return
 	}
-	height := qualityFor(config, anime)
+	height := parseQuality(config.Quality)
 	if height <= 0 {
 		return
 	}

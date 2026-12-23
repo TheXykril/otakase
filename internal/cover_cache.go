@@ -8,15 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/charmbracelet/lipgloss"
-)
-
-// Menu styles are derived from the active palette rather than fixed, so otakase
-// matches the desktop theme on Omarchy. ApplyTheme rebuilds them; the values here
-// are the builtin palette so the package is usable before it is called.
-var (
-	filterLabelStyle lipgloss.Style
 )
 
 // coverCachePath is where a cover lives once fetched. It is separated from the
@@ -79,11 +70,4 @@ func fetchCover(coverURL, path string) error {
 		_ = os.Remove(path)
 	}
 	return err
-}
-
-// castWindowNonInteractive reports whether this process is a cast window opened
-// for a viewer elsewhere, where a menu would have no one to answer it.
-func castWindowNonInteractive() bool {
-	config := GetGlobalConfig()
-	return config != nil && config.CastNonInteractive
 }

@@ -84,10 +84,6 @@ func (node movieMediaNode) favourite(config *Config) movieFavourite {
 
 // fetchMovieExtras reads the extras and downloads the wall's covers.
 func fetchMovieExtras(config *Config) (movieExtras, error) {
-	key := statsTrackerKey(config)
-	if key != TrackingRemoteAniList && key != TrackingRemoteBoth {
-		return movieExtras{}, fmt.Errorf("extras need AniList")
-	}
 	token, err := GetTokenFromFile(anilistTokenPath(config))
 	if err != nil {
 		return movieExtras{}, fmt.Errorf("no AniList sign-in: %w", err)

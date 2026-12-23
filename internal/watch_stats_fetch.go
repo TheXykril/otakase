@@ -3,21 +3,8 @@ package internal
 import (
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"strings"
-	"sync"
 	"time"
 )
-
-// statsCacheTTL is how long a fetched page is reused. Opening the page twice
-// in a row should not cost a dozen AniList requests against a rate limit the
-// rest of the program shares; five minutes is short enough that an episode
-// just watched shows up on the next visit after that.
-//
-// The cache is memory only. The page promises to be the tracker's numbers and
-// nothing else, and a file would outlive a tracker switch or a list edit on
-// the website.
-const statsCacheTTL = 5 * time.Minute
 
 // statsActivityPageCap bounds the paging. Fifty activities a page and ten
 // pages is five hundred updates in ninety days -- more than daily watching
@@ -26,84 +13,6 @@ const (
 	statsActivityPerPage = 50
 	statsActivityPageCap = 10
 )
-
-type statsCacheEntry struct {
-	key       string
-	stats     watchStats
-	fetchedAt time.Time
-}
-
-var (
-	statsCacheMu sync.Mutex
-	statsCache   statsCacheEntry
-)
-
-// statsTrackerKey names where the stats come from for a config, so a cached
-// page is never shown after the tracker has been switched.
-func statsTrackerKey(config *Config) string {
-	if config == nil {
-		return TrackingRemoteNone
-	}
-	return canonicalTrackerName(config.TrackingRemote)
-}
-
-// fetchWatchStats reads the stats from the configured tracker, reusing a
-// recent answer. With both trackers configured AniList is asked first, since
-// only it has the dated history the week and streak rows are built from;
-// MyAnimeList answers if AniList cannot.
-func fetchWatchStats(config *Config) (watchStats, error) {
-	key := statsTrackerKey(config)
-
-	statsCacheMu.Lock()
-	if statsCache.key == key && time.Since(statsCache.fetchedAt) < statsCacheTTL {
-		cached := statsCache.stats
-		statsCacheMu.Unlock()
-		Log(fmt.Sprintf("Stats: reusing %s stats from %s ago", cached.Source, time.Since(statsCache.fetchedAt).Round(time.Second)))
-		return cached, nil
-	}
-	statsCacheMu.Unlock()
-
-	var (
-		stats watchStats
-		err   error
-	)
-	switch key {
-	case TrackingRemoteAniList:
-		stats, err = fetchAniListWatchStats(config, time.Now())
-	case TrackingRemoteMyAnimeList:
-		stats, err = fetchMyAnimeListWatchStats(config)
-	case TrackingRemoteBoth:
-		stats, err = fetchAniListWatchStats(config, time.Now())
-		if err != nil {
-			Log(fmt.Sprintf("Stats: AniList failed, trying MyAnimeList: %v", err))
-			stats, err = fetchMyAnimeListWatchStats(config)
-		}
-	default:
-		return watchStats{}, errStatsNeedTracker
-	}
-	if err != nil {
-		return watchStats{}, err
-	}
-
-	statsCacheMu.Lock()
-	statsCache = statsCacheEntry{key: key, stats: stats, fetchedAt: time.Now()}
-	statsCacheMu.Unlock()
-	return stats, nil
-}
-
-var errStatsNeedTracker = fmt.Errorf("stats need a remote tracker")
-
-// isRateLimitError recognises AniList's 429 once makePostRequest has given up
-// retrying it. It is worth a sentence of its own: it is the one failure that
-// fixes itself if the viewer simply waits.
-func isRateLimitError(err error) bool {
-	if err == nil {
-		return false
-	}
-	message := err.Error()
-	return strings.Contains(message, fmt.Sprintf("status %d", http.StatusTooManyRequests)) ||
-		strings.Contains(strings.ToLower(message), "too many requests")
-}
 
 const aniListStatsQuery = `
 query {
@@ -216,8 +125,6 @@ func aniListStatsRequest(token, query string, variables map[string]interface{}, 
 }
 
 func fetchAniListWatchStats(config *Config, now time.Time) (watchStats, error) {
-	// The AniList token lives in its own file. user.Token is not it in every
-	// mode -- with MyAnimeList alongside, it can be the MyAnimeList token.
 	token, err := GetTokenFromFile(anilistTokenPath(config))
 	if err != nil {
 		return watchStats{}, fmt.Errorf("no AniList sign-in: %w", err)
@@ -246,16 +153,16 @@ func fetchAniListWatchStats(config *Config, now time.Time) (watchStats, error) {
 		summary.Statuses = append(summary.Statuses, statCount{Name: status.Status, Count: status.Count})
 	}
 
-	stats := watchStats{Source: "AniList", AniList: summary}
+	stats := watchStats{AniList: summary}
 	if viewer.ID == 0 {
-		stats.HistoryNote = "AniList did not say which user this is, so there is no recent history."
+		Log("Stats: AniList did not say which user this is, so there is no recent history")
 		return stats, nil
 	}
 
 	since := now.AddDate(0, 0, -statsHistoryDays).Unix()
 	for page := 1; ; page++ {
 		if page > statsActivityPageCap {
-			stats.HistoryNote = "Recent history was cut short: more activity than the page reads."
+			Log("Stats: recent history cut short at the page cap")
 			break
 		}
 		var activities aniListStatsActivityResponse
@@ -266,14 +173,9 @@ func fetchAniListWatchStats(config *Config, now time.Time) (watchStats, error) {
 			"perPage": statsActivityPerPage,
 		}, &activities)
 		if err != nil {
-			// The totals already arrived and are right; a history that stopped
-			// part way is still worth showing, as long as the page says so.
+			// The totals already arrived and are right, so the film goes on
+			// with the history that did come.
 			Log(fmt.Sprintf("Stats: activity page %d failed: %v", page, err))
-			if isRateLimitError(err) {
-				stats.HistoryNote = "AniList rate limited the history, so recent numbers may be low."
-			} else {
-				stats.HistoryNote = "AniList stopped answering part way, so recent numbers may be low."
-			}
 			break
 		}
 
@@ -296,7 +198,6 @@ func fetchAniListWatchStats(config *Config, now time.Time) (watchStats, error) {
 				MediaID:  item.Media.ID,
 				Title:    mediaDisplayTitle(media, config),
 				Episodes: statsActivityEpisodes(item.Status, progress),
-				Duration: item.Media.Duration,
 			})
 		}
 		if !activities.Data.Page.PageInfo.HasNextPage {
@@ -305,42 +206,4 @@ func fetchAniListWatchStats(config *Config, now time.Time) (watchStats, error) {
 	}
 	Log(fmt.Sprintf("Stats: AniList totals and %d activities in the last %d days", len(stats.Activities), statsHistoryDays))
 	return stats, nil
-}
-
-type myAnimeListStatsResponse struct {
-	AnimeStatistics struct {
-		NumItemsWatching    int     `json:"num_items_watching"`
-		NumItemsCompleted   int     `json:"num_items_completed"`
-		NumItemsOnHold      int     `json:"num_items_on_hold"`
-		NumItemsDropped     int     `json:"num_items_dropped"`
-		NumItemsPlanToWatch int     `json:"num_items_plan_to_watch"`
-		NumItems            int     `json:"num_items"`
-		NumDaysWatched      float64 `json:"num_days_watched"`
-		NumEpisodes         int     `json:"num_episodes"`
-		NumTimesRewatched   int     `json:"num_times_rewatched"`
-		MeanScore           float64 `json:"mean_score"`
-	} `json:"anime_statistics"`
-}
-
-func fetchMyAnimeListWatchStats(config *Config) (watchStats, error) {
-	var response myAnimeListStatsResponse
-	if err := myAnimeListRequest(config, http.MethodGet, "/users/@me?fields=anime_statistics", nil, &response); err != nil {
-		return watchStats{}, err
-	}
-	raw := response.AnimeStatistics
-	return watchStats{
-		Source: "MyAnimeList",
-		MyAnimeList: &myAnimeListStatsTotals{
-			Items:       raw.NumItems,
-			Watching:    raw.NumItemsWatching,
-			Completed:   raw.NumItemsCompleted,
-			OnHold:      raw.NumItemsOnHold,
-			Dropped:     raw.NumItemsDropped,
-			PlanToWatch: raw.NumItemsPlanToWatch,
-			Episodes:    raw.NumEpisodes,
-			DaysWatched: raw.NumDaysWatched,
-			Rewatched:   raw.NumTimesRewatched,
-			MeanScore:   raw.MeanScore,
-		},
-	}, nil
 }

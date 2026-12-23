@@ -1,8 +1,6 @@
 package internal
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -194,15 +192,6 @@ var ConfigFilePath string
 func SetGlobalConfig(config *Config) { globalConfig = config }
 
 func GetGlobalConfig() *Config { return globalConfig }
-
-// GetStoragePath is the storage directory of the running config, or the
-// default one before a config is loaded.
-func GetStoragePath() string {
-	if globalConfig != nil && globalConfig.StoragePath != "" {
-		return os.ExpandEnv(globalConfig.StoragePath)
-	}
-	return filepath.Join(os.Getenv("HOME"), ".local", "share", AppName)
-}
 
 func useEnglishAnimeNames(config *Config) bool {
 	return config == nil || strings.EqualFold(strings.TrimSpace(config.AnimeNameLanguage), "english")

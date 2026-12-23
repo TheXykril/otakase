@@ -63,13 +63,6 @@ func gatherMovieFacts(stats watchStats, extras movieExtras, viewer string, miles
 		_, facts.Streak = statsStreaks(stats.Activities, now)
 		facts.NightShare = nightShare(stats.Activities, now.Location())
 	}
-	if totals := stats.MyAnimeList; totals != nil {
-		facts.Episodes = totals.Episodes
-		facts.Minutes = int(math.Round(totals.DaysWatched * 24 * 60))
-		facts.Count = totals.Items
-		facts.Completed = totals.Completed
-		facts.MeanScore = totals.MeanScore
-	}
 	if facts.Milestone > facts.Episodes {
 		facts.Episodes = facts.Milestone
 	}

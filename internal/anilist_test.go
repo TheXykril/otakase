@@ -93,7 +93,7 @@ func TestAniListRequestGivesUpAfterFiveRateLimits(t *testing.T) {
 		t.Fatalf("sent %d times, want 5", len(*calls))
 	}
 	// The stats page tells a rate limit apart by this wording.
-	if !isRateLimitError(err) || !strings.HasPrefix(err.Error(), "failed with status 429") {
+	if err == nil || !strings.HasPrefix(err.Error(), "failed with status 429") {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -118,15 +118,13 @@ func TestMakePostRequestDecodesIntoAMap(t *testing.T) {
 }
 
 func TestGetAnimeDataByID(t *testing.T) {
-	fakeAniList(t, answerAlways(`{"data":{"Media":{"id":5,"idMal":50,"isAdult":false,"episodes":null,
-		"duration":24,"status":"NOT_YET_RELEASED","title":{"romaji":"Go","english":"Five","native":"五"},
-		"coverImage":{"large":"5.jpg"},"nextAiringEpisode":{"episode":1}}}}`))
+	fakeAniList(t, answerAlways(`{"data":{"Media":{"isAdult":true,"episodes":null,
+		"title":{"romaji":"Go","english":"Five","native":"五"}}}}`))
 	anime, err := GetAnimeDataByID(5, "tok")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if anime.AnilistId != 5 || anime.MalId != 50 || anime.TotalEpisodes != 0 || anime.Ep.Duration != 24*60 ||
-		anime.Title.English != "Five" || anime.CoverImage != "5.jpg" || !anime.IsAiring {
+	if anime.AnilistId != 5 || !anime.IsAdult || anime.TotalEpisodes != 0 || anime.Title.English != "Five" {
 		t.Fatalf("anime = %#v", anime)
 	}
 

@@ -1,58 +1,12 @@
 package internal
 
 import (
-	"errors"
 	"fmt"
-	"io"
-	"net"
 	"slices"
 	"strings"
 
 	"github.com/thexykril/otakase/internal/providers"
 )
-
-// isRetryableProviderError reports whether a provider failure looks transient
-// (timeout, reset connection, truncated response) rather than a definitive
-// "this host has no such show" answer, which must not be retried.
-func isRetryableProviderError(err error) bool {
-	if err == nil {
-		return false
-	}
-
-	var netErr net.Error
-	if errors.As(err, &netErr) && netErr.Timeout() {
-		return true
-	}
-	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-		return true
-	}
-
-	message := strings.ToLower(err.Error())
-	for _, transient := range []string{
-		"timeout",
-		"deadline exceeded",
-		"connection reset",
-		"connection refused",
-		"unexpected eof",
-		"eof",
-		"temporary failure",
-		"no such host",
-		"broken pipe",
-		"server misbehaving",
-		// Throttling is temporary by definition. Without these a rate-limited
-		// provider is treated as a definitive answer: not retried, not cooled
-		// down, and reported to the user as though the show does not exist.
-		"too many requests",
-		"rate limited",
-		"rate limit",
-		"status 429",
-	} {
-		if strings.Contains(message, transient) {
-			return true
-		}
-	}
-	return false
-}
 
 // Provider is a streaming host as the rest of the app sees it: a
 // providers.Provider whose episode lookups take the whole Config.

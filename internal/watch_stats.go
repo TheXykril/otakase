@@ -8,14 +8,11 @@ import (
 	"time"
 )
 
-// The stats page keeps no file of its own. Everything on it is read from the
-// tracker when the page opens: the tracker already records every episode, and
-// a second copy here would drift from it the first time someone updated their
-// list from the website.
+// The film's numbers come from the host's AniList: totals over their whole
+// list, and the dated activity its streak and binge scenes are built from.
 //
-// This file holds the parts that are pure arithmetic over what came back --
-// buckets, streaks, formatting -- so they can be tested against fixed times
-// without a network.
+// This file holds the parts that are pure arithmetic over what came back, so
+// they can be tested against fixed times without a network.
 
 // statsHistoryDays is how far back the dated history reaches. AniList pages
 // its activity feed, and every page is a request against a rate limit shared
@@ -29,8 +26,6 @@ type statsActivity struct {
 	MediaID  int
 	Title    string
 	Episodes int
-	// Minutes per episode, 0 when unknown.
-	Duration int
 }
 
 // statCount is one row of a "top few" breakdown: a genre, format or status.
@@ -50,30 +45,11 @@ type aniListStatsTotals struct {
 	Statuses        []statCount
 }
 
-// myAnimeListStatsTotals is MyAnimeList's anime_statistics block.
-type myAnimeListStatsTotals struct {
-	Items       int
-	Watching    int
-	Completed   int
-	OnHold      int
-	Dropped     int
-	PlanToWatch int
-	Episodes    int
-	DaysWatched float64
-	Rewatched   int
-	MeanScore   float64
-}
-
-// watchStats is everything the page shows, from whichever tracker answered.
+// watchStats is what AniList says about the host. AniList is nil when it did
+// not answer.
 type watchStats struct {
-	Source      string
-	AniList     *aniListStatsTotals
-	MyAnimeList *myAnimeListStatsTotals
-	Activities  []statsActivity
-	// HistoryNote says why the dated part is partial, when it is: the feed
-	// stopped answering part way, or ran past the page cap. The totals above it
-	// are still right, so the page is still worth showing.
-	HistoryNote string
+	AniList    *aniListStatsTotals
+	Activities []statsActivity
 }
 
 // statsActivityEpisodes reads how many episodes one activity covers.

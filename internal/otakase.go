@@ -7,12 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"time"
-
-	"github.com/gen2brain/beeep"
-
-	"github.com/thexykril/otakase/internal/appicon"
 )
 
 // LogFileName is the debug log inside the storage directory.
@@ -57,79 +52,7 @@ func Log(data any) error {
 	return writeLogLine(fmt.Sprintf("[LOG] %s %s:%d: %s\n", stamp, file, line, encoded))
 }
 
-func Out(data interface{}) {
-	userConfig := GetGlobalConfig()
-	if userConfig == nil {
-		userConfig = &Config{}
-	}
-	busyNoteOutput()
-	message := fmt.Sprintf("%v", data)
-	// While the cast panel owns the screen, the terminal shows the panel and
-	// nothing else. A message printed into it would either land inside the
-	// frame or scroll it away, so it goes where a launch with no terminal
-	// already sends its messages: a desktop notification.
-	if castPanelOwnsScreen() {
-		notifyDesktop(message)
-		Log(message)
-		return
-	}
-
-	if !userConfig.RofiSelection {
-		// Raw mode, which the cast controls turn on, disables the translation
-		// that makes \n also return the cursor. A bare newline there leaves the
-		// next line starting wherever the last one ended, and the output walks
-		// diagonally across the screen.
-		if castRawModeActive() {
-			fmt.Print(message + "\r\n")
-		} else {
-			fmt.Println(message)
-		}
-		return
-	}
-
-	// Launched from rofi there is no terminal to print to.
-	switch runtime.GOOS {
-	case "windows":
-		notifyDesktop(message)
-	case "linux":
-		icon := ""
-		if image, text, ok := splitImageNotice(message); ok && userConfig.ImagePreview {
-			icon, message = image, text
-		} else if strings.HasPrefix(message, "-i") && userConfig.ImagePreview {
-			// Meant to carry a cover but malformed; dropped rather than
-			// shown with the -i in it.
-			return
-		}
-		if err := sendLinuxNotification(notifyTagMain, icon, message); err != nil {
-			Log(fmt.Sprintf("Failed to send notification: %v", err))
-		}
-	}
-}
-
-// splitImageNotice takes an imageNotice apart. The path is the second word,
-// so it cannot contain a space.
-func splitImageNotice(message string) (imagePath, text string, ok bool) {
-	if !strings.HasPrefix(message, "-i") {
-		return "", "", false
-	}
-	parts := strings.SplitN(message, " ", 3)
-	if len(parts) != 3 {
-		return "", "", false
-	}
-	return parts[1], strings.Trim(parts[2], "\""), true
-}
-
-// notifyDesktop sends a desktop notification, which is how otakase reaches a
-// viewer who is not looking at a terminal -- either because there is none, or
-// because the cast panel owns the one there is.
-func notifyDesktop(message string) {
-	if runtime.GOOS == "linux" {
-		if err := sendLinuxNotification(notifyTagMain, "", message); err != nil {
-			Log(fmt.Sprintf("Failed to send notification: %v", err))
-		}
-		return
-	}
-	if err := beeep.Notify(DisplayName, message, appicon.Path()); err != nil {
-		Log(fmt.Sprintf("Failed to send notification: %v", err))
-	}
+// Out prints a message for whoever runs the program.
+func Out(data any) {
+	fmt.Println(data)
 }

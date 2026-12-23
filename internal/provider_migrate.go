@@ -429,3 +429,14 @@ func parseConfigBool(text string) (bool, error) {
 	}
 	return false, fmt.Errorf("invalid bool %q", text)
 }
+
+// menuActions are the MenuOrder entries that did something rather than show
+// a list. Old config files kept both in one setting.
+var menuActions = map[string]bool{
+	"UNTRACKED": true, "CONTINUE_LAST": true, "SURPRISE": true, "UPDATE": true, "REMAP_PROVIDER": true,
+	"TRACKER": true, "CAST": true, "STATS": true, "MOVIES": true, "COMMUNITY": true,
+}
+
+func isMenuActionKey(key string) bool {
+	return menuActions[strings.ToUpper(strings.TrimSpace(key))]
+}

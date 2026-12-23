@@ -40,7 +40,7 @@ func MovieRoomFilm(dir, presenter, anilistToken string) ([]string, float64, erro
 		if err := os.WriteFile(anilistTokenPath(config), []byte(anilistToken), 0o600); err != nil {
 			return nil, 0, err
 		}
-		fetched, err := fetchWatchStats(config)
+		fetched, err := fetchAniListWatchStats(config, time.Now())
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "note movie stats unavailable: %v\n", err)
 		} else {

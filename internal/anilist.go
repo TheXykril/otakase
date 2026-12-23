@@ -37,22 +37,9 @@ func (t aniListTitle) animeTitle() AnimeTitle {
 }
 
 type aniListMedia struct {
-	ID         int          `json:"id"`
-	IDMal      int          `json:"idMal"`
-	IsAdult    bool         `json:"isAdult"`
-	Episodes   int          `json:"episodes"`
-	Duration   int          `json:"duration"`
-	Format     string       `json:"format"`
-	Status     string       `json:"status"`
-	SiteURL    string       `json:"siteUrl"`
-	Title      aniListTitle `json:"title"`
-	CoverImage struct {
-		Large string `json:"large"`
-	} `json:"coverImage"`
-	NextAiringEpisode *struct {
-		Episode         int `json:"episode"`
-		TimeUntilAiring int `json:"timeUntilAiring"`
-	} `json:"nextAiringEpisode"`
+	IsAdult  bool         `json:"isAdult"`
+	Episodes int          `json:"episodes"`
+	Title    aniListTitle `json:"title"`
 }
 
 type aniListMediaResponse struct {
@@ -100,26 +87,6 @@ type statusError func(code int, body []byte) error
 
 func requestStatusError(code int, body []byte) error {
 	return fmt.Errorf("failed with status %d: %s", code, body)
-}
-
-// postAniList sends one GraphQL body and returns the raw answer. The token is
-// swapped for the stored AniList one when there is one (the caller may hold
-// the MyAnimeList token), and an "invalid token" answer gets one renewal and
-// a second try.
-func postAniList(url string, body []byte, headers map[string]string, token string, onStatus statusError) ([]byte, error) {
-	token = anilistTokenForAPI(nil, token)
-	data, err := sendAniList(url, body, headers, token, onStatus)
-	if err == nil || token == "" || !isInvalidTokenError(err) {
-		return data, err
-	}
-	renewed, ok, renewErr := tryRenewAniListTokenForAPI(token, "invalid token")
-	if renewErr != nil {
-		return nil, renewErr
-	}
-	if !ok {
-		return nil, err
-	}
-	return sendAniList(url, body, headers, renewed, onStatus)
 }
 
 // newAniListRequest builds one JSON POST. Extra headers override the
@@ -184,8 +151,7 @@ func sendAniList(endpoint string, body []byte, headers map[string]string, token 
 }
 
 // graphQLErrors reports the "errors" member of a 200 answer. AniList sends
-// an expired token this way too, which is what triggers the renewal above.
-// A body that is not JSON is left for the caller's decode to reject.
+// an expired token this way too. A body that is not JSON is left for the caller's decode to reject.
 func graphQLErrors(data []byte) error {
 	var envelope map[string]json.RawMessage
 	if json.Unmarshal(data, &envelope) != nil {
@@ -248,7 +214,7 @@ func makePostRequest(endpoint, query string, variables map[string]interface{}, h
 		return nil, encodeErr
 	}
 	rest, bearer := splitBearer(headers)
-	payload, postErr := postAniList(endpoint, body, rest, bearer, requestStatusError)
+	payload, postErr := sendAniList(endpoint, body, rest, bearer, requestStatusError)
 	if postErr != nil {
 		return nil, postErr
 	}
@@ -265,7 +231,7 @@ func aniListQuery(query string, variables map[string]interface{}, token string, 
 	if err != nil {
 		return err
 	}
-	data, err := postAniList(anilistEndpoint, body, nil, token, requestStatusError)
+	data, err := sendAniList(anilistEndpoint, body, nil, token, requestStatusError)
 	if err != nil {
 		return err
 	}
@@ -287,24 +253,6 @@ func decodeAniList(data []byte, out interface{}) error {
 	return nil
 }
 
-// add files an entry under its status. An unknown status is dropped.
-func (list *AnimeList) add(entry Entry) {
-	switch entry.Status {
-	case "CURRENT":
-		list.Watching = append(list.Watching, entry)
-	case "COMPLETED":
-		list.Completed = append(list.Completed, entry)
-	case "PAUSED":
-		list.Paused = append(list.Paused, entry)
-	case "DROPPED":
-		list.Dropped = append(list.Dropped, entry)
-	case "PLANNING":
-		list.Planning = append(list.Planning, entry)
-	case "REPEATING":
-		list.Rewatching = append(list.Rewatching, entry)
-	}
-}
-
 // mediaShapeError checks the two levels every single-Media answer must have.
 func mediaShapeError(hasData, hasMedia bool) error {
 	switch {
@@ -318,15 +266,12 @@ func mediaShapeError(hasData, hasMedia bool) error {
 
 const aniListAnimeDetailsQuery = `query ($id: Int) {
 	Media(id: $id, type: ANIME) {
-		id idMal isAdult episodes duration status
+		isAdult episodes
 		` + aniListTitleFields + `
-		coverImage { large }
-		nextAiringEpisode { episode }
 	}
 }`
 
-// GetAnimeDataByID fetches the details of one show that the player needs
-// before the list entry, if any, is known.
+// GetAnimeDataByID fetches what finding a show's episodes needs to know.
 func GetAnimeDataByID(mediaID int, token string) (Anime, error) {
 	var answer aniListMediaResponse
 	if queryErr := aniListQuery(aniListAnimeDetailsQuery, map[string]interface{}{"id": mediaID}, token, &answer); queryErr != nil {
@@ -337,16 +282,10 @@ func GetAnimeDataByID(mediaID int, token string) (Anime, error) {
 	}
 
 	media := answer.Data.Media
-	details := Anime{
+	return Anime{
 		AnilistId:     mediaID,
-		MalId:         media.IDMal,
 		IsAdult:       media.IsAdult,
 		TotalEpisodes: media.Episodes,
 		Title:         media.Title.animeTitle(),
-		CoverImage:    media.CoverImage.Large,
-		// A show with a next episode scheduled is airing whatever its status says.
-		IsAiring: media.Status == "RELEASING" || media.NextAiringEpisode != nil,
-	}
-	details.Ep.Duration = media.Duration * 60
-	return details, nil
+	}, nil
 }

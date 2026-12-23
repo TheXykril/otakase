@@ -42,7 +42,6 @@ func episodeModeResultWithProviders(config Config, anime *Anime, epNo int, mode 
 
 		providerID, err := findProviderIDForAnime(provider, &config, anime, mode)
 		if err != nil {
-			noteProviderResult(providerName, "lookup", err)
 			failures = append(failures, fmt.Sprintf("%s lookup: %v", providerName, err))
 			continue
 		}
@@ -66,7 +65,6 @@ func episodeModeResultWithProviders(config Config, anime *Anime, epNo int, mode 
 		if err == nil && len(links) == 0 {
 			err = fmt.Errorf("no episode links")
 		}
-		noteProviderResult(providerName, "episode", err)
 		if err != nil {
 			failures = append(failures, fmt.Sprintf("%s episode: %v", providerName, err))
 			continue
@@ -81,9 +79,9 @@ func episodeModeResultWithProviders(config Config, anime *Anime, epNo int, mode 
 			ProviderID:   providerID,
 			Mode:         mode,
 		}
-		// Every way an episode is resolved for playing, casting or
-		// downloading ends here, so the quality is chosen once for all.
-		applyQualityPreference(&config, anime, &result)
+		// Every way an episode is resolved ends here, so the quality is chosen
+		// once for all.
+		applyQualityPreference(&config, &result)
 		return result, nil
 	}
 

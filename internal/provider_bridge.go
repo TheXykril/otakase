@@ -3,17 +3,19 @@ package internal
 import (
 	"net/http"
 
+	"github.com/thexykril/otakase/internal/cast"
 	_ "github.com/thexykril/otakase/internal/loadproviders"
 
 	"github.com/thexykril/otakase/internal/providerhost"
 	"github.com/thexykril/otakase/internal/providers"
 )
 
-// The providers package cannot import this one, so what it needs from the
-// app is handed to it here.
+// The providers and cast packages cannot import this one, so what they need
+// from it is handed to them here.
 func init() {
 	providerhost.HTTPClient = func() *http.Client { return sharedHTTPClient }
 	providerhost.Log = func(msg string) { _ = Log(msg) }
+	cast.Log = func(msg string) { _ = Log(msg) }
 }
 
 // normalizeTranslationType is the canonical "sub" or "dub" for an audio value.
@@ -108,15 +110,4 @@ func (a *providerAdapter) GetEpisodeURLForModeWithHints(config Config, id string
 	}
 	links, hints, err := resolver.GetEpisodeURLForModeWithHints(toPlaybackConfig(config), id, epNo, mode)
 	return links, fromStreamHints(hints), err
-}
-
-// SkipRange passes on the opening and ending a provider ships with its streams.
-// Without it the adapter hid them: the skip lookup asks for this method, and
-// no provider it was handed ever had it. A provider with nothing to say
-// reports nothing, which the lookup reads as "ask the next source".
-func (a *providerAdapter) SkipRange(id, mode string, epNo int) (intro, outro []int, err error) {
-	if ranger, ok := a.inner.(providers.SkipRanger); ok {
-		return ranger.SkipRange(id, mode, epNo)
-	}
-	return nil, nil, nil
 }

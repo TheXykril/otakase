@@ -46,7 +46,7 @@ func TestRemovedProvidersAreGone(t *testing.T) {
 }
 
 func TestProviderByNameFollowsTheDisabledList(t *testing.T) {
-	withGlobalConfig(t, &Config{})
+	useConfig(t, &Config{})
 	if _, err := ProviderByName("sukebei"); err == nil {
 		t.Fatal("a disabled sukebei was handed out")
 	}
@@ -65,18 +65,18 @@ func TestProviderByNameFollowsTheDisabledList(t *testing.T) {
 }
 
 func TestAdultOnlyProvidersNeedAdultContent(t *testing.T) {
-	withGlobalConfig(t, &Config{})
+	useConfig(t, &Config{})
 	if ProviderEnabled("sukebei") {
 		t.Fatal("sukebei is enabled with AdultContent off")
 	}
-	withGlobalConfig(t, &Config{AdultContent: true})
+	useConfig(t, &Config{AdultContent: true})
 	if !ProviderEnabled("sukebei") {
 		t.Fatalf("sukebei is off with AdultContent on: %s", ProviderDisabledReason("sukebei"))
 	}
 }
 
 func TestConfigDisabledProvidersAreDisabled(t *testing.T) {
-	withGlobalConfig(t, &Config{DisabledProviders: "anizone, Kick-Ass Anime"})
+	useConfig(t, &Config{DisabledProviders: "anizone, Kick-Ass Anime"})
 
 	for _, name := range []string{"anizone", "kickassanime"} {
 		if ProviderEnabled(name) {

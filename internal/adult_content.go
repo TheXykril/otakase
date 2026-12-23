@@ -2,12 +2,6 @@ package internal
 
 import "github.com/thexykril/otakase/internal/providers"
 
-// AdultContent=false keeps 18+ titles out of sight: the list menus, their
-// counts, Surprise Me, the continue-watching rows and AniList search. It only
-// hides them. The entries stay on the tracker and keep syncing, because a
-// list that silently lost entries would read to dual sync as entries to copy
-// or delete.
-
 // providerNamesForShow is the provider stack to look for one show on. An
 // adult show is carried only by adult providers, so with AdultContent on it
 // goes to those alone: the general hosts cannot have it, and asking them

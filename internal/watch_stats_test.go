@@ -1,7 +1,6 @@
 package internal
 
 import (
-	"errors"
 	"testing"
 	"time"
 )
@@ -16,7 +15,7 @@ func statsAt(day, hour int) time.Time {
 }
 
 func watched(at time.Time, mediaID, episodes int) statsActivity {
-	return statsActivity{At: at, MediaID: mediaID, Title: "Show " + string(rune('A'+mediaID)), Episodes: episodes, Duration: 24}
+	return statsActivity{At: at, MediaID: mediaID, Title: "Show " + string(rune('A'+mediaID)), Episodes: episodes}
 }
 
 func TestStatsActivityEpisodesReadsRangesAndCompletions(t *testing.T) {
@@ -154,27 +153,5 @@ func TestFormatStatsCount(t *testing.T) {
 		if got := formatStatsCount(value); got != want {
 			t.Errorf("%d: got %q, want %q", value, got, want)
 		}
-	}
-}
-
-// A switched tracker must not be answered from the other tracker's cache.
-func TestStatsCacheIsPerTracker(t *testing.T) {
-	statsCacheMu.Lock()
-	saved := statsCache
-	statsCache = statsCacheEntry{key: TrackingRemoteAniList, stats: watchStats{Source: "AniList"}, fetchedAt: time.Now()}
-	statsCacheMu.Unlock()
-	t.Cleanup(func() {
-		statsCacheMu.Lock()
-		statsCache = saved
-		statsCacheMu.Unlock()
-	})
-
-	stats, err := fetchWatchStats(&Config{TrackingRemote: TrackingRemoteAniList})
-	if err != nil || stats.Source != "AniList" {
-		t.Fatalf("a fresh cache was not reused: %+v %v", stats, err)
-	}
-	// Local tracking never reaches the cache or the network.
-	if _, err := fetchWatchStats(&Config{TrackingRemote: TrackingRemoteNone}); !errors.Is(err, errStatsNeedTracker) {
-		t.Errorf("local tracking gave %v", err)
 	}
 }

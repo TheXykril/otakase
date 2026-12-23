@@ -1,11 +1,5 @@
-// Package theme resolves the colour palette otakase draws its menus with.
-//
-// On Omarchy the active theme is a directory of generated config fragments under
-// ~/.local/state/omarchy/current/theme, with colors.toml as the canonical source
-// every other fragment is rendered from. Reading that file lets otakase match the
-// rest of the desktop instead of shipping its own fixed palette.
-//
-// Nothing here writes to the Omarchy theme; it is read-only.
+// Package theme holds the colours the film is drawn with, in the app's own
+// palette.
 package theme
 
 // Source says where a palette came from.
@@ -17,7 +11,7 @@ const (
 )
 
 // Palette is the resolved set of colours the UI draws with. Every field is a
-// "#rrggbb" string so it can be handed straight to lipgloss or a rofi theme.
+// "#rrggbb" string so it can be handed to ffmpeg and ASS alike.
 type Palette struct {
 	Name   string
 	Source Source
