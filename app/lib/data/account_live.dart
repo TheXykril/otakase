@@ -26,20 +26,16 @@ class LiveDevice {
   const LiveDevice({
     required this.device,
     required this.name,
-    this.tv = false,
     this.host = false,
     this.remote = '',
-    this.os = '',
   });
-  final String device, name, remote, os;
-  final bool tv, host;
+  final String device, name, remote;
+  final bool host;
   factory LiveDevice.fromJson(Json j) => LiveDevice(
     device: j['device'] as String? ?? '',
     name: j['name'] as String? ?? 'Device',
-    tv: j['tv'] == true,
     host: j['host'] == true,
     remote: j['remote'] as String? ?? '',
-    os: j['os'] as String? ?? '',
   );
 }
 
@@ -69,8 +65,8 @@ class AccountLive extends ChangeNotifier {
   final Duration pingEvery;
   WebSocket? _socket;
   Timer? _retry, _ping;
-  int _fails = 0;
-  bool _wanted = false, closed = false;
+  int _fails = 0, _attempt = 0;
+  bool _wanted = false, _heard = false, closed = false;
   List<LiveDevice> online = const [];
   final _messages = StreamController<LiveMessage>.broadcast();
   final _offline = StreamController<String>.broadcast();
@@ -99,53 +95,73 @@ class AccountLive extends ChangeNotifier {
   }
 
   /// Drops the connection while the app is in the background.
-  Future<void> stop() async {
+  void stop() {
     _wanted = false;
+    _attempt++;
     _retry?.cancel();
     _ping?.cancel();
     final s = _socket;
     _socket = null;
     online = const [];
-    await s?.close();
+    unawaited(s?.close());
     notifyListeners();
   }
 
   /// Reconnects with the current remote id and host role.
-  Future<void> restart() async {
+  void restart() {
     if (!_wanted) return;
-    await stop();
+    stop();
     start();
   }
 
   Future<void> _connect() async {
     _retry?.cancel();
     if (!_wanted || closed || session.signedOut) return;
+    // Only the newest try counts: a restart while one is still connecting
+    // would otherwise leave two connections, each handing on every message.
+    final attempt = ++_attempt;
     try {
       final url = await session.liveUri({
         if (remoteId.isNotEmpty) 'remote': remoteId,
         if (hostsRemote) 'host': '1',
       });
       final ws = await connect(url);
-      if (!_wanted || closed) {
+      if (closed || attempt != _attempt) {
         await ws.close();
         return;
       }
       _socket = ws;
       _fails = 0;
       ws.listen(
-        _frame,
+        (raw) {
+          // Closing takes a moment, and messages can still arrive in it.
+          if (_socket == ws) _frame(raw);
+        },
         onDone: () => _lost(ws),
         onError: (Object _) {},
         cancelOnError: true,
       );
       _ping?.cancel();
-      // The server answers "ping" without waking up, so this costs nothing.
-      _ping = Timer.periodic(pingEvery, (_) => _socket?.add('ping'));
+      _heard = true;
+      _ping = Timer.periodic(pingEvery, (_) => _beat(ws));
       notifyListeners();
     } catch (caught) {
       logCaught('account_live', caught);
-      _again();
+      if (attempt == _attempt) _again();
     }
+  }
+
+  /// Asks the server for a sign of life, which it gives without waking up.
+  /// With nothing heard since the last time, the connection died quietly,
+  /// as when a phone changes networks, so it is made again.
+  void _beat(WebSocket ws) {
+    if (!_heard) {
+      _lost(ws);
+      unawaited(ws.close());
+      return;
+    }
+    _heard = false;
+    ws.add('ping');
   }
 
   void _lost(WebSocket ws) {
@@ -168,6 +184,7 @@ class AccountLive extends ChangeNotifier {
   }
 
   void _frame(dynamic raw) {
+    _heard = true;
     if (raw is! String || raw == 'pong') return;
     final Json j;
     try {

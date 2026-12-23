@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -14,6 +15,10 @@ import 'auth_test.dart' show MemoryTokens;
 class FakeHub {
   late final HttpServer server;
   final sockets = <String, WebSocket>{};
+
+  /// Every connection made, also the ones replaced since.
+  int connections = 0;
+  bool answersPing = true;
   final info = <String, Map<String, Object>>{};
 
   Future<void> start() async {
@@ -22,6 +27,8 @@ class FakeHub {
       final q = r.uri.queryParameters;
       final device = q['access']!;
       final ws = await WebSocketTransformer.upgrade(r);
+      connections++;
+      unawaited(sockets[device]?.close(4000, 'replaced'));
       sockets[device] = ws;
       info[device] = {
         'device': device,
@@ -40,7 +47,10 @@ class FakeHub {
       }
       ws.listen(
         (raw) {
-          if (raw == 'ping') return;
+          if (raw == 'ping') {
+            if (answersPing) ws.add('pong');
+            return;
+          }
           final j = jsonDecode(raw as String) as Map;
           if (j['t'] != 'to') return;
           final to = sockets[j['to']];
@@ -58,6 +68,7 @@ class FakeHub {
           );
         },
         onDone: () {
+          if (sockets[device] != ws) return;
           sockets.remove(device);
           info.remove(device);
         },
@@ -189,6 +200,53 @@ void main() {
     expect(link.tv.port, tv.port);
     await link.send('play');
     await until(() => actions.length == 2);
+  });
+
+  group('the live connection', () {
+    late FakeHub hub;
+    setUp(() async {
+      HttpOverrides.global = _RealHttp();
+      addTearDown(() => HttpOverrides.global = null);
+      hub = FakeHub();
+      await hub.start();
+      addTearDown(hub.close);
+    });
+
+    test('restarted while it connects, stays one connection', () async {
+      final gate = Completer<void>();
+      final open = <WebSocket>[];
+      final live = AccountLive(
+        session: FakeSession(hub, 'phone'),
+        connect: (url) async {
+          await gate.future;
+          final ws = await liveSocket(url);
+          open.add(ws);
+          return ws;
+        },
+      );
+      addTearDown(live.dispose);
+      live.start();
+      live.restart();
+      gate.complete();
+      await until(() => open.length == 2 && live.connected);
+      await until(() => open.where((ws) => ws.closeCode == null).length == 1);
+    });
+
+    test('that stops answering is made again', () async {
+      final live = AccountLive(
+        session: FakeSession(hub, 'phone'),
+        pingEvery: const Duration(milliseconds: 40),
+      );
+      addTearDown(live.dispose);
+      live.start();
+      await until(() => live.connected);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(hub.connections, 1);
+      hub.answersPing = false;
+      await until(() => !live.connected);
+      hub.answersPing = true;
+      await until(() => hub.connections == 2 && live.connected);
+    });
   });
 
   test(

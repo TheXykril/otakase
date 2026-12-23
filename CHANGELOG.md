@@ -124,6 +124,14 @@
   plays next. Mute works while casting. Stop on the phone remote closes the
   player even with a panel open. With fillers skipped and only fillers
   left, the end screen shows instead of a frozen picture.
+- **Your Otakase account catches up.** A part of the sync you switch back
+  on now brings what changed while it was off. A connection that went
+  silent is noticed and made again, so changes and the phone remote come
+  through without a restart.
+- **Leaving the app on Android no longer freezes it.** With a TV that did
+  not answer, closing the app while casting could hang for many seconds.
+- **New episode alerts for long lists.** With more than 50 shows, some
+  never got an alert.
 - **Crash reports say more on Android 12 and later.** When the player or the
   screen drawing closes the app, the report now includes what failed and
   where, instead of only "native crash".

@@ -212,7 +212,6 @@ private class VideoScreen(context: CarContext) : Screen(context), SurfaceCallbac
 
 /** Continue watching from the phone; a pick plays on the car screen. */
 private class ShelfScreen(context: CarContext) : Screen(context) {
-    private var asked: String? = null
     private val redraw: () -> Unit = { invalidate() }
 
     init {
@@ -232,13 +231,7 @@ private class ShelfScreen(context: CarContext) : Screen(context) {
             val row = Row.Builder().setTitle(item.title.ifBlank { "Episode" })
             if (item.detail.isNotBlank()) row.addText(item.detail)
             row.setOnClickListener {
-                asked = item.title
-                if (CarPlayer.pick(item.key)) {
-                    screenManager.pop()
-                } else {
-                    asked = null
-                    invalidate()
-                }
+                if (CarPlayer.pick(item.key)) screenManager.pop() else invalidate()
             }
             list.addItem(row.build())
         }

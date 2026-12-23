@@ -6,7 +6,6 @@ import 'dart:math';
 import 'package:crypto/crypto.dart' as hash;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_log.dart';
 import '../host.dart';
@@ -103,8 +102,6 @@ class AccountSession extends ChangeNotifier {
   String get deviceId => _data['device'] as String? ?? '';
   String get base => _data['base'] as String? ?? accountHosts.first;
   bool get hasDiscord => (_data['discord'] as String? ?? '').isNotEmpty;
-  String get discordId => _data['discord'] as String? ?? '';
-  Json get data => Map.unmodifiable(_data);
   String get _refreshKey => 'otakase.account.$id';
 
   @override
@@ -265,7 +262,6 @@ class PairCode {
 class AccountManager extends ChangeNotifier {
   AccountManager({
     required this.tokens,
-    required this.preferences,
     required this.device,
     http.Client? client,
     this.keys,
@@ -274,7 +270,6 @@ class AccountManager extends ChangeNotifier {
   }) : client = client ?? LoggedClient('account'),
        now = now ?? DateTime.now;
   final TokenStore tokens;
-  final SharedPreferences preferences;
   DeviceInfo device;
   final http.Client client;
   final DeviceKeys? keys;
@@ -295,7 +290,6 @@ class AccountManager extends ChangeNotifier {
   Future<void> Function(AccountSession session)? onSignedOut;
 
   List<AccountSession> get accounts => List.unmodifiable(_accounts);
-  bool get signedIn => _accounts.isNotEmpty;
   AccountSession? account(String id) =>
       _accounts.where((a) => a.id == id).firstOrNull;
 

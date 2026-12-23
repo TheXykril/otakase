@@ -264,6 +264,18 @@ class AccountSync extends ChangeNotifier {
     return out;
   }
 
+  /// Switches one part on or off for this device. Switched on again, the
+  /// account is read from the start: what other devices changed meanwhile
+  /// was passed over.
+  Future<void> setPart(SyncPart part, bool on) async {
+    await switches.set(part, on);
+    if (!on) return;
+    // A run in progress would write its own version over this.
+    await _running;
+    await preferences.setInt('$_p.sync.version', 0);
+    await sync();
+  }
+
   // ---- Running ----------------------------------------------------------
 
   /// Something changed on this device: send it after a short wait, so a

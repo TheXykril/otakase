@@ -474,7 +474,9 @@ class MainActivity : FlutterActivity() {
         deviceChannel = null
         channel?.setMethodCallHandler(null)
         channel = null
-        core.close()
+        // Closing tells a cast device to stop, and one that does not answer
+        // would hold up the screen's thread for many seconds.
+        Thread { core.close() }.start()
         workers.shutdown()
         super.cleanUpFlutterEngine(flutterEngine)
     }

@@ -303,7 +303,7 @@ class _OtakaseAccountSectionState extends State<OtakaseAccountSection> {
         isTV: widget.isTV,
         onTap: () => openSubPage<void>(
           context,
-          SyncSettingsPage(center: c, run: r, isTV: widget.isTV),
+          SyncSettingsPage(run: r, isTV: widget.isTV),
           isTV: widget.isTV,
         ),
       ),
@@ -1004,13 +1004,7 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
 
 /// The per-part sync switches for this device.
 class SyncSettingsPage extends StatefulWidget {
-  const SyncSettingsPage({
-    super.key,
-    required this.center,
-    required this.run,
-    required this.isTV,
-  });
-  final AccountCenter center;
+  const SyncSettingsPage({super.key, required this.run, required this.isTV});
   final AccountRun run;
   final bool isTV;
   @override
@@ -1039,11 +1033,11 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
               title: Text(part.label),
               value: switches.on(part),
               onChanged: (value) async {
-                await switches.set(part, value);
+                final done = widget.run.sync.setPart(part, value);
                 setState(() {});
-                if (value) {
-                  await widget.run.sync.sync();
-                  if (part == SyncPart.logins) await widget.run.vault.sync();
+                await done;
+                if (value && part == SyncPart.logins) {
+                  await widget.run.vault.sync();
                 }
               },
             ),

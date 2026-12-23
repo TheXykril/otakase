@@ -247,7 +247,6 @@ Future<AccountManager> signedInDevice(
 ) async {
   final m = AccountManager(
     tokens: tokens,
-    preferences: prefs,
     device: device,
     client: server.client(),
     keys: TokenStoreKeys(tokens),
@@ -287,7 +286,6 @@ void main() {
       () async {
         final m = AccountManager(
           tokens: MemoryTokens(),
-          preferences: await SharedPreferences.getInstance(),
           device: device,
           client: FakeServer().client(),
           keys: TokenStoreKeys(MemoryTokens()),
@@ -333,7 +331,6 @@ void main() {
         // A second manager on the same device finds it again.
         final again = AccountManager(
           tokens: tokens,
-          preferences: await SharedPreferences.getInstance(),
           device: device,
           client: server.client(),
         );
@@ -345,7 +342,6 @@ void main() {
     test('refuses a link without a sign-in in progress', () async {
       final m = AccountManager(
         tokens: MemoryTokens(),
-        preferences: await SharedPreferences.getInstance(),
         device: device,
         client: FakeServer().client(),
       );
@@ -543,6 +539,42 @@ void main() {
       await sync.start(upload: true);
       expect(server.docs.containsKey('1|settings'), isFalse);
       expect(server.docs.containsKey('1|profile'), isTrue);
+    });
+
+    test('a part switched back on brings what changed meanwhile', () async {
+      final server = FakeServer();
+      final prefs = await SharedPreferences.getInstance();
+      final profiles = await manager(preferences: prefs);
+      final accounts = await signedInDevice(server, MemoryTokens(), prefs);
+      final sync = AccountSync(
+        session: accounts.accounts.single,
+        profiles: profiles,
+        preferences: prefs,
+      );
+      addTearDown(sync.dispose);
+      await sync.start(upload: true);
+      await sync.setPart(SyncPart.settings, false);
+      // Another device changes a setting while this one does not listen.
+      final id = profiles.profiles.single.id;
+      final later = DateTime.now().millisecondsSinceEpoch + 60000;
+      await accounts.accounts.single.request(
+        'POST',
+        '/sync',
+        body: {
+          'docs': [
+            {
+              'profile': id,
+              'kind': 'settings',
+              'fields': {'SubOrDub': 'dub'},
+              'times': {'SubOrDub': later},
+            },
+          ],
+        },
+      );
+      await sync.sync();
+      expect(profiles.session!.store.text('SubOrDub'), 'sub');
+      await sync.setPart(SyncPart.settings, true);
+      expect(profiles.session!.store.text('SubOrDub'), 'dub');
     });
 
     test('a profile deleted on one device goes on the other', () async {

@@ -70,7 +70,6 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
         manager ??
         AccountManager(
           tokens: tokens,
-          preferences: preferences,
           device: device,
           client: client,
           keys: keys,
@@ -311,7 +310,7 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
       run.live
         ..hostsRemote = hosting
         ..remoteId = remoteId;
-      unawaited(run.live.restart());
+      run.live.restart();
     }
     if (hosting && services != null) {
       if (run.host?.remote != services.tvRemote) {
@@ -368,7 +367,7 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
         _foreground = false;
         for (final run in runs.values) {
           unawaited(run.sync.flush());
-          unawaited(run.live.stop());
+          run.live.stop();
         }
       default:
     }

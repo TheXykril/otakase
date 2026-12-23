@@ -953,19 +953,27 @@ class TVRemote extends ChangeNotifier {
         !RegExp(r'^(best|worst|\d{3,4})$').hasMatch('${args['value']}')) {
       return (400, {'error': 'Choose a quality.'});
     }
+    return _queueRun(
+      () async => command?.call(action, args),
+      'TV control failed. Try again.',
+    );
+  }
+
+  /// Runs [job] after the controls before it; [failed] is what the TV says
+  /// when it does not work.
+  (int, Json) _queueRun(Future<void> Function() job, String failed) {
     if (_pendingCommands >= 10) {
       return (429, {'error': 'Wait for the TV to finish this action.'});
     }
     _pendingCommands++;
     _commands = (_commands ?? Future<void>.value())
-        .catchError((Object _) {})
         .then((_) async {
           if (closed) return;
           try {
-            await command?.call(action, args);
+            await job();
           } catch (caught) {
             logCaught('tv_remote', caught);
-            if (!closed) _events.add('TV control failed. Try again.');
+            if (!closed) _events.add(failed);
           }
         })
         .whenComplete(() => _pendingCommands--);
@@ -1021,22 +1029,10 @@ class TVRemote extends ChangeNotifier {
     if (begin == null) {
       return (409, {'error': 'Open Otakase on the TV first.'});
     }
-    if (_pendingCommands >= 10) {
-      return (429, {'error': 'Wait for the TV to finish this action.'});
-    }
-    _pendingCommands++;
-    _commands = (_commands ?? Future<void>.value())
-        .catchError((Object _) {})
-        .then((_) async {
-          if (closed) return;
-          try {
-            await begin(show, episode, position, mode as String);
-          } catch (e) {
-            if (!closed) _events.add('Could not start what the phone sent.');
-          }
-        })
-        .whenComplete(() => _pendingCommands--);
-    return (202, {'id': id, 'name': name, ..._state()});
+    return _queueRun(
+      () => begin(show, episode, position, mode as String),
+      'Could not start what the phone sent.',
+    );
   }
 
   (int, Json) _startTitle(Json args) {
@@ -1049,22 +1045,10 @@ class TVRemote extends ChangeNotifier {
     if (begin == null) {
       return (409, {'error': 'Update Otakase on the TV to play films there.'});
     }
-    if (_pendingCommands >= 10) {
-      return (429, {'error': 'Wait for the TV to finish this action.'});
-    }
-    _pendingCommands++;
-    _commands = (_commands ?? Future<void>.value())
-        .catchError((Object _) {})
-        .then((_) async {
-          if (closed) return;
-          try {
-            await begin(title, season, episode, position);
-          } catch (e) {
-            if (!closed) _events.add('Could not start what the phone sent.');
-          }
-        })
-        .whenComplete(() => _pendingCommands--);
-    return (202, {'id': id, 'name': name, ..._state()});
+    return _queueRun(
+      () => begin(title, season, episode, position),
+      'Could not start what the phone sent.',
+    );
   }
 
   /// A phone's answer to [askScore]: a score from 1 to 10, or 0 to skip.
@@ -1109,9 +1093,8 @@ class TVRemote extends ChangeNotifier {
 
   /// Pairs a phone that proved it belongs to the same account (the
   /// account only lets its own devices reach each other): no Allow
-  /// needed. The
-  /// answer carries this TV's address so the phone can use the local
-  /// network next time.
+  /// needed. The answer carries this TV's address so the phone can use the
+  /// local network next time.
   Future<Json> grant(String phone) async => {
     ...await _addClient(phone),
     'host': address,
@@ -1490,6 +1473,9 @@ class RemoteLink extends ChangeNotifier {
   bool _closed = false, _finding = false;
   final _acks = <int, Completer<void>>{};
 
+  /// How long the TV has to take a control.
+  static const _answerIn = Duration(seconds: 5);
+
   bool get live =>
       state == LinkState.live ||
       state == LinkState.polling ||
@@ -1522,6 +1508,7 @@ class RemoteLink extends ChangeNotifier {
       // Not upgraded: an older TV, or this phone is no longer paired.
       try {
         status = await remote.send(tv);
+        if (_closed) return;
         _fails = 0;
         _set(LinkState.polling);
         _poll?.cancel();
@@ -1581,7 +1568,7 @@ class RemoteLink extends ChangeNotifier {
     }
     final old = _socket;
     _socket = socket;
-    if (old != null) unawaited(old.close());
+    if (old != null) unawaited(_retire(old));
     _fails = 0;
     _set(as);
     socket.listen(
@@ -1612,6 +1599,16 @@ class RemoteLink extends ChangeNotifier {
       }
       _home = Timer.periodic(homeEvery, (_) => unawaited(_tryHome()));
     }
+  }
+
+  /// Closes a connection that was replaced, once the controls sent over it
+  /// are answered.
+  Future<void> _retire(RemoteChannel old) async {
+    await Future.wait([
+      for (final done in _acks.values)
+        done.future.then((_) {}, onError: (Object _) {}),
+    ]).timeout(_answerIn, onTimeout: () => const []);
+    await old.close();
   }
 
   /// While away, moves back to the local network once it reaches the TV.
@@ -1773,7 +1770,7 @@ class RemoteLink extends ChangeNotifier {
     _acks[seq] = done;
     socket.add(jsonEncode({'seq': seq, 'action': action, 'args': args}));
     return done.future.timeout(
-      const Duration(seconds: 5),
+      _answerIn,
       onTimeout: () {
         _acks.remove(seq);
         throw StateError('${tv.name} did not answer. Try again.');

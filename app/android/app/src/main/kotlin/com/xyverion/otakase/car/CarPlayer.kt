@@ -46,12 +46,6 @@ object CarPlayer {
     var driving = false
         private set
 
-    /** The car reports its speed, so [driving] can be trusted. */
-    var speedKnown = false
-        private set
-
-    var title = ""
-        private set
     private var load = 0
     private var active = false
     private var error = ""
@@ -131,7 +125,6 @@ object CarPlayer {
         val subtitle = args["subtitle"] as? String ?: ""
         val start = (args["start"] as? Number)?.toDouble() ?: 0.0
         durationHint = (args["duration"] as? Number)?.toDouble() ?: 0.0
-        title = args["title"] as? String ?: ""
 
         val http = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
@@ -259,7 +252,6 @@ object CarPlayer {
     fun stop() {
         release()
         active = false
-        title = ""
         note = ""
         error = ""
         changed()
@@ -307,7 +299,6 @@ object CarPlayer {
     /** The car's speed: video pauses as soon as it moves. */
     fun speed(metersPerSecond: Float?) {
         if (metersPerSecond == null) return
-        speedKnown = true
         val moving = if (driving) metersPerSecond > 0.3f else metersPerSecond > 1.0f
         if (moving == driving) return
         driving = moving

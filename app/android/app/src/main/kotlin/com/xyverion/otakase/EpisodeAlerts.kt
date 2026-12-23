@@ -11,6 +11,7 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
@@ -40,10 +41,13 @@ class EpisodeAlerts : JobService() {
         private const val jobId = 47614
         private const val prefsName = "otakase_episode_alerts"
         private const val channelId = "episodes"
+        /// AniList's largest page.
+        private const val pageSize = 50
         private const val query =
-            "query(\$ids:[Int]){Page(perPage:50){media(id_in:\$ids){id status episodes nextAiringEpisode{episode}}}}"
+            "query(\$ids:[Int]){Page(perPage:$pageSize){media(id_in:\$ids){id status episodes nextAiringEpisode{episode}}}}"
 
         /// Saves the shows to follow and starts or stops the checks.
+        @Synchronized
         fun update(context: Context, on: Boolean, shows: List<Map<String, Any?>>) {
             val list = JSONArray()
             for (s in shows) {
@@ -96,10 +100,19 @@ class EpisodeAlerts : JobService() {
         private fun check(context: Context) {
             val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
             if (!prefs.getBoolean("on", false)) return
-            val shows = JSONArray(prefs.getString("shows", "[]"))
-            if (shows.length() == 0) return
-            val ids = JSONArray()
-            for (i in 0 until shows.length()) ids.put(shows.getJSONObject(i).getInt("id"))
+            val ids = known(prefs.getString("shows", null)).keys
+            val aired = mutableMapOf<Int, Int>()
+            for (some in ids.chunked(pageSize)) aired += latest(some) ?: return
+            for ((show, episode) in unannounced(prefs, aired)) {
+                notify(context, show.getInt("id"), show.optString("title"), episode)
+            }
+        }
+
+        /// The newest episode out of each show, or null when AniList did not
+        /// answer.
+        private fun latest(ids: List<Int>): Map<Int, Int>? {
+            val variables = JSONObject().put("ids", JSONArray(ids))
+            val request = JSONObject().put("query", query).put("variables", variables).toString()
             val connection = URL("https://graphql.anilist.co").openConnection() as HttpURLConnection
             connection.connectTimeout = 15000
             connection.readTimeout = 15000
@@ -107,11 +120,13 @@ class EpisodeAlerts : JobService() {
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json")
             connection.setRequestProperty("Accept", "application/json")
-            connection.outputStream.use {
-                it.write(JSONObject().put("query", query).put("variables", JSONObject().put("ids", ids)).toString().toByteArray())
+            val body = try {
+                connection.outputStream.use { it.write(request.toByteArray()) }
+                if (connection.responseCode != 200) return null
+                connection.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                connection.disconnect()
             }
-            if (connection.responseCode != 200) return
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
             val media = JSONObject(body).getJSONObject("data").getJSONObject("Page").getJSONArray("media")
             val aired = mutableMapOf<Int, Int>()
             for (i in 0 until media.length()) {
@@ -123,17 +138,27 @@ class EpisodeAlerts : JobService() {
                     else -> 0
                 }
             }
-            var changed = false
+            return aired
+        }
+
+        /// The followed shows with an episode out that was not announced,
+        /// counted as announced from then on. Reads the list again, since the
+        /// app may have handed over a new one while AniList was asked.
+        @Synchronized
+        private fun unannounced(prefs: SharedPreferences, aired: Map<Int, Int>): List<Pair<JSONObject, Int>> {
+            if (!prefs.getBoolean("on", false)) return emptyList()
+            val shows = JSONArray(prefs.getString("shows", "[]"))
+            val new = mutableListOf<Pair<JSONObject, Int>>()
             for (i in 0 until shows.length()) {
                 val s = shows.getJSONObject(i)
                 val episode = s.getInt("episode")
-                val out = aired[s.getInt("id")] ?: continue
-                if (episode <= 0 || out < episode) continue
-                notify(context, s.getInt("id"), s.optString("title"), out)
-                s.put("episode", out + 1)
-                changed = true
+                val latest = aired[s.getInt("id")] ?: continue
+                if (episode <= 0 || latest < episode) continue
+                s.put("episode", latest + 1)
+                new += s to latest
             }
-            if (changed) prefs.edit().putString("shows", shows.toString()).apply()
+            if (new.isNotEmpty()) prefs.edit().putString("shows", shows.toString()).apply()
+            return new
         }
 
         private fun notify(context: Context, id: Int, title: String, episode: Int) {
