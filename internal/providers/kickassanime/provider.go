@@ -156,16 +156,16 @@ func episodeURLForLocale(id string, epNo int, locale string) ([]string, map[stri
 		// Two different hosts with two different rules, and getting this wrong
 		// yields a manifest that opens and then plays nothing:
 		//
-		//   the manifest wants Referer: kaa.lt
+		//   the manifest wants the site as Referer
 		//   the video segments live elsewhere and 403 unless Origin names the
 		//   player's domain -- a Referer, even the right one, is not accepted
 		//
-		// So the referrer stays kaa.lt for the manifest and Origin is sent
+		// So the referrer stays the site for the manifest and Origin is sent
 		// alongside for the segments. The subtitles are a separate file MPV has
 		// to be told about.
 		hints := map[string]providers.StreamPlaybackHint{
 			sources.Manifest: {
-				Referrer:  referer,
+				Referrer:  referer(),
 				Subtitle:  englishSubtitle(sources.Subtitles),
 				Subtitles: providerTracks(sources.Subtitles),
 				Headers:   map[string]string{"Origin": playerOrigin(server.Src)},

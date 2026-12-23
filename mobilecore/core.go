@@ -53,6 +53,7 @@ type Core struct {
 	downloads downloadSet
 	// presence is the viewer's Discord status on desktop.
 	presence presence
+	skips    skipMemory
 }
 
 type task struct {
@@ -476,6 +477,9 @@ func (c *Core) execute(ctx context.Context, input string) string {
 		if err == nil && len(streams) == 0 {
 			return failure("no_stream", "Provider returned no playable streams.", true)
 		}
+		if err == nil {
+			c.skips.keep(searcher, req)
+		}
 		data = map[string]any{"streams": streams}
 	case "match":
 		if len(req.Titles) == 0 && req.MalID <= 0 && req.AnilistID <= 0 {
@@ -497,6 +501,10 @@ func (c *Core) execute(ctx context.Context, input string) string {
 	case "skip":
 		if !validShowID(req.ShowID) || req.Episode <= 0 || req.Episode > 10000 {
 			return failure("invalid_request", "A show id and positive episode are required.", false)
+		}
+		if times, known := c.skips.get(req); known {
+			data = map[string]any{"intro": validRange(times.intro), "outro": validRange(times.outro)}
+			break
 		}
 		ranger, ok := searcher.(providers.SkipRanger)
 		if !ok {

@@ -1,4 +1,4 @@
-// Package kickassanime resolves episodes from KickassAnime (kaa.lt).
+// Package kickassanime resolves episodes from KickassAnime (kaa.al).
 //
 // It is the most conventional source otakase talks to: a documented-shaped JSON
 // API with no anti-bot gate, no persisted-query handshake, and stream URLs that
@@ -13,16 +13,29 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/thexykril/otakase/internal/providerhost"
 )
 
-const (
-	apiBase = "https://kaa.lt"
-	// referer is required: the API answers 403 without it.
-	referer   = "https://kaa.lt/"
-	userAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-)
+const userAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+// site is the site's address. It changes every few months (kaa.to, kaa.lt,
+// kaa.al), and the old one then answers with a permanent redirect.
+var site = struct {
+	sync.Mutex
+	url string
+}{url: "https://kaa.al"}
+
+func siteURL() string {
+	site.Lock()
+	defer site.Unlock()
+	return site.url
+}
+
+// referer is what the site's player and manifests want to be asked from. The
+// API answers 403 without one, too.
+func referer() string { return siteURL() + "/" }
 
 // localeForMode maps otakase's sub/dub to the locales this host indexes by. A show
 // lists the locales it actually has, so asking for a dub that does not exist
@@ -61,25 +74,53 @@ type episodeDetail struct {
 	} `json:"servers"`
 }
 
-// request performs one API call. body is nil for GET.
-func request(method, path string, body []byte, dest any) error {
+// send makes one API call to the site at base. body is nil for GET.
+func send(base, method, path string, body []byte) (*http.Response, error) {
 	var reader io.Reader
 	if body != nil {
 		reader = bytes.NewReader(body)
 	}
-	req, err := http.NewRequest(method, apiBase+path, reader)
+	req, err := http.NewRequest(method, base+path, reader)
 	if err != nil {
-		return fmt.Errorf("kickassanime: build request: %w", err)
+		return nil, fmt.Errorf("kickassanime: build request: %w", err)
 	}
 	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Referer", referer)
+	req.Header.Set("Referer", base+"/")
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-
 	resp, err := providerhost.HTTPClient().Do(req)
 	if err != nil {
-		return fmt.Errorf("kickassanime: request failed: %w", err)
+		return nil, fmt.Errorf("kickassanime: request failed: %w", err)
+	}
+	return resp, nil
+}
+
+// movedTo is the address resp was permanently redirected to, or "".
+func movedTo(resp *http.Response) string {
+	from := resp.Request.Response
+	if from == nil || from.StatusCode != http.StatusMovedPermanently && from.StatusCode != http.StatusPermanentRedirect {
+		return ""
+	}
+	return resp.Request.URL.Scheme + "://" + resp.Request.URL.Host
+}
+
+// request makes one API call and reads the answer into dest. After a move it
+// asks again, since the redirect has turned a search into a plain GET. The
+// new address is kept only once it answers like the API: a network that
+// blocks the site may redirect to a page of its own.
+func request(method, path string, body []byte, dest any) error {
+	base := siteURL()
+	resp, err := send(base, method, path, body)
+	if err != nil {
+		return err
+	}
+	if to := movedTo(resp); to != "" && to != base {
+		resp.Body.Close()
+		base = to
+		if resp, err = send(base, method, path, body); err != nil {
+			return err
+		}
 	}
 	defer resp.Body.Close()
 
@@ -93,12 +134,12 @@ func request(method, path string, body []byte, dest any) error {
 	if !providerhost.HTTPStatusOK(resp.StatusCode) {
 		return providerhost.HTTPStatusError("kickassanime "+path, resp.StatusCode, payload)
 	}
-	if dest == nil {
-		return nil
-	}
 	if err := json.Unmarshal(payload, dest); err != nil {
 		return fmt.Errorf("kickassanime: parse %s response: %w", path, err)
 	}
+	site.Lock()
+	site.url = base
+	site.Unlock()
 	return nil
 }
 
@@ -149,7 +190,7 @@ func fetchPlayerPage(src string) ([]byte, error) {
 		return nil, fmt.Errorf("kickassanime: build player request: %w", err)
 	}
 	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Referer", referer)
+	req.Header.Set("Referer", referer())
 
 	resp, err := providerhost.HTTPClient().Do(req)
 	if err != nil {

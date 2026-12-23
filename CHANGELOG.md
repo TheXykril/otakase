@@ -115,6 +115,11 @@
   browser saved the wrong spot after a resume or skip, and its page showed no
   length. An episode without subtitles no longer gets those of the one
   before it, and skipping while paused plays on everywhere.
+- **A source that had stopped working is back.** Its site had moved. The app now
+  follows a site to its new address by itself.
+- **Skip opening and Skip ending show up more often.** One source sent the times
+  but the app lost them, and for the others they are there about a second
+  sooner.
 
 ## 26.6.0 - 2026-12-07
 

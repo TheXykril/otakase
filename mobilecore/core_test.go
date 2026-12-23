@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/thexykril/otakase/internal/providerhost"
 	"github.com/thexykril/otakase/internal/providers"
+	"github.com/thexykril/otakase/internal/providers/reanime"
 	"github.com/thexykril/otakase/internal/sources"
 )
 
@@ -330,6 +332,37 @@ func TestSkipRangeValidation(t *testing.T) {
 	}
 	if got := validRange([]int{80, 170}); len(got) != 2 {
 		t.Errorf("valid range dropped: %v", got)
+	}
+}
+
+// The player asks for the skip times right after the episode was resolved.
+// They came with the streams, so the source is not asked for it all again.
+func TestSkipTimesComeFromTheResolve(t *testing.T) {
+	c := replay(t)
+	search := dataAs[struct {
+		Shows []show `json:"shows"`
+	}](t, call(t, c, requestJSON("search", "anikoto", "")))
+	id := search.Shows[0].ID
+	call(t, c, requestJSON("resolve", "anikoto", id))
+	c.transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return nil, fmt.Errorf("asked for %s again", r.URL)
+	})
+	got := dataAs[map[string][]int](t, call(t, c, requestJSON("skip", "anikoto", id)))
+	if !slices.Equal(got["intro"], []int{0, 89}) || !slices.Equal(got["outro"], []int{1460, 1549}) {
+		t.Errorf("got %v", got)
+	}
+}
+
+func TestSkipMemoryStaysSmall(t *testing.T) {
+	var m skipMemory
+	source := &reanime.Provider{}
+	for episode := range maxSkipMemory + 1 {
+		m.keep(source, request{Provider: "reanime", Episode: episode + 1})
+	}
+	_, first := m.get(request{Provider: "reanime", Episode: 1})
+	_, last := m.get(request{Provider: "reanime", Episode: maxSkipMemory + 1})
+	if first || !last || len(m.times) != maxSkipMemory || len(m.order) != maxSkipMemory {
+		t.Errorf("first kept: %v, last kept: %v, %d entries", first, last, len(m.times))
 	}
 }
 
