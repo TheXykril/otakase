@@ -99,7 +99,7 @@ func discoverDLNA(ctx context.Context) ([]Device, error) {
 // ssdpSearch multicasts one search and collects the description URLs that
 // answer before the context ends.
 func ssdpSearch(ctx context.Context, target string) ([]string, error) {
-	conn, err := listenSSDP(currentDiscoveryPort())
+	conn, err := listenSSDP(DefaultDiscoveryPort)
 	if err != nil {
 		return nil, fmt.Errorf("SSDP: %w", err)
 	}

@@ -463,6 +463,19 @@ func rewritePlaylist(body string, base *url.URL, address func(kind, u string) st
 	return strings.TrimRight(out.String(), "\n") + "\n"
 }
 
+// normaliseLanguage folds the codes hosts use for the two languages that
+// matter here onto one spelling each.
+func normaliseLanguage(code string) string {
+	code = strings.ToLower(strings.TrimSpace(code))
+	switch code {
+	case "en", "eng", "english":
+		return "en"
+	case "ja", "jp", "jpn", "japanese":
+		return "ja"
+	}
+	return code
+}
+
 var (
 	languageAttribute = regexp.MustCompile(`[:,]LANGUAGE="([^"]*)"`)
 	nameAttribute     = regexp.MustCompile(`[:,]NAME="([^"]*)"`)
@@ -473,7 +486,7 @@ var (
 // has that. Hosts put every dub in one stream with Japanese marked default,
 // and a device given all of them plays that one whatever the viewer picked.
 func keepAudio(body, language string) string {
-	language = NormaliseLanguage(language)
+	language = normaliseLanguage(language)
 	if language == "" {
 		return body
 	}
@@ -491,7 +504,7 @@ func keepAudio(body, language string) string {
 		}
 		if spoken != nil {
 			code, _, _ := strings.Cut(spoken[1], "-")
-			wanted = NormaliseLanguage(code) == language
+			wanted = normaliseLanguage(code) == language
 		}
 		return group, wanted, true
 	}

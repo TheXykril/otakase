@@ -53,11 +53,11 @@ func TestServeProgressiveJoinsSegmentsAsTheyArrive(t *testing.T) {
 	}
 }
 
-func TestReadPlaylistSegmentsIgnoresOutsidePaths(t *testing.T) {
+func TestReadPlaylistIgnoresOutsidePaths(t *testing.T) {
 	dir := t.TempDir()
 	name := filepath.Join(dir, PlaylistName)
 	os.WriteFile(name, []byte("#EXTM3U\nseg0.ts\n../secret\n/etc/passwd\nhttp://x/y.ts\n"), 0o644)
-	segments, finished := readPlaylistSegments(name)
+	segments, finished := ReadPlaylist(name)
 	if len(segments) != 1 || segments[0] != "seg0.ts" || finished {
 		t.Fatalf("segments = %v finished = %v", segments, finished)
 	}

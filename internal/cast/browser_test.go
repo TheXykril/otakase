@@ -13,7 +13,7 @@ import (
 // listener goes with the test process, as the real one goes with otakase's.
 func startTestHub(t *testing.T) *browserHub {
 	t.Helper()
-	hub, err := startBrowserHub(BrowserSettings{Port: 0, Token: "tok3n"})
+	hub, err := startBrowserHub(0, "tok3n")
 	if err != nil {
 		t.Skipf("no LAN address to serve on: %v", err)
 	}
@@ -244,9 +244,12 @@ func TestBrowserCommandsReachTheHandler(t *testing.T) {
 	}
 }
 
-func TestNewBrowserTokenIsShortAndUnambiguous(t *testing.T) {
+func TestBrowserTokenIsShortAndUnambiguous(t *testing.T) {
 	for range 50 {
-		token := NewBrowserToken()
+		token, err := newBrowserToken()
+		if err != nil {
+			t.Fatal(err)
+		}
 		if len(token) != 5 || strings.ContainsAny(token, "01ilo") {
 			t.Fatalf("token %q", token)
 		}

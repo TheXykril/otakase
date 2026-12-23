@@ -109,7 +109,7 @@ func presenceActivity(req presenceRequest, now time.Time) (client.Activity, erro
 		return client.Activity{}, fmt.Errorf("a title of 1 to 128 bytes is required")
 	}
 	if len(req.Buttons) > 2 {
-		return client.Activity{}, fmt.Errorf("Discord shows two buttons at most")
+		return client.Activity{}, fmt.Errorf("only two buttons fit")
 	}
 	var buttons []*client.Button
 	for _, b := range req.Buttons {

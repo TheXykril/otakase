@@ -664,14 +664,14 @@ func (s *castSession) probeDuration(load int, ffmpeg string, req castRequest) {
 	if err != nil {
 		return
 	}
-	info, err := cast.ProbeStream(ffprobe, req.URL, req.Headers)
-	if err != nil || info.Duration <= 0 {
+	seconds, err := cast.ProbeDuration(ffprobe, req.URL, req.Headers)
+	if err != nil {
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.load == load && s.duration <= 0 {
-		s.duration = info.Duration
+		s.duration = seconds
 	}
 }
 

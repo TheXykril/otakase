@@ -40,18 +40,11 @@ func FirewallPorts() []FirewallPort {
 		{DefaultStreamPort, "tcp"},
 		{DefaultRebuildPort, "tcp"},
 		{DefaultBrowserPort, "tcp"},
-		{currentDiscoveryPortOr(DefaultDiscoveryPort), "udp"},
+		{DefaultDiscoveryPort, "udp"},
 		{5353, "udp"},
 		{RemotePort, "tcp"},
 		{RemotePort, "udp"},
 	}
-}
-
-func currentDiscoveryPortOr(fallback int) int {
-	if p := currentDiscoveryPort(); p > 0 {
-		return p
-	}
-	return fallback
 }
 
 // Firewall names the host firewall that can be opened for casting: "ufw",

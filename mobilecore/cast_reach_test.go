@@ -15,7 +15,7 @@ func shortGraces(t *testing.T) {
 }
 
 func TestCastNeverFetchedGoesStraightToSource(t *testing.T) {
-	if cast.LocalAddress() == "" {
+	if cast.LocalSubnet() == "" {
 		t.Skip("no LAN address in this environment")
 	}
 	shortGraces(t)
@@ -40,7 +40,7 @@ func TestCastNeverFetchedGoesStraightToSource(t *testing.T) {
 }
 
 func TestCastNeverFetchedWithHeadersIsBlocked(t *testing.T) {
-	if cast.LocalAddress() == "" {
+	if cast.LocalSubnet() == "" {
 		t.Skip("no LAN address in this environment")
 	}
 	shortGraces(t)
@@ -59,7 +59,7 @@ func TestCastNeverFetchedWithHeadersIsBlocked(t *testing.T) {
 }
 
 func TestCastIdleWithoutPlayingIsAnError(t *testing.T) {
-	if cast.LocalAddress() == "" {
+	if cast.LocalSubnet() == "" {
 		t.Skip("no LAN address in this environment")
 	}
 	shortGraces(t)

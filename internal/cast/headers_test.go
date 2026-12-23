@@ -13,7 +13,7 @@ func TestInputHeadersCarryTheProvidersHeaders(t *testing.T) {
 	for name, args := range map[string][]string{
 		"remux": BuildRemuxArgs("https://host/master.m3u8", headers),
 		"burn":  BuildBurnArgs("https://host/master.m3u8", "s.vtt", Encoder{Name: "libx264"}, 0, headers),
-		"probe": ProbeStreamArgs("https://host/master.m3u8", headers),
+		"probe": ProbeArgs("https://host/master.m3u8", headers),
 	} {
 		joined := strings.Join(args, " ")
 		want := "-headers Origin: https://player.test\r\nReferer: https://kaa.test/\r\n "

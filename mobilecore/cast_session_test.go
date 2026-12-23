@@ -102,7 +102,7 @@ func startOn(t *testing.T, c *Core, s *castSession, body string) {
 }
 
 func TestCastDLNAJoinsPlaylistAndResumes(t *testing.T) {
-	if cast.LocalAddress() == "" {
+	if cast.LocalSubnet() == "" {
 		t.Skip("no LAN address in this environment")
 	}
 	t.Setenv("PATH", "")
@@ -153,7 +153,7 @@ func TestCastDLNAJoinsPlaylistAndResumes(t *testing.T) {
 }
 
 func TestCastKodiSeeksAfterStart(t *testing.T) {
-	if cast.LocalAddress() == "" {
+	if cast.LocalSubnet() == "" {
 		t.Skip("no LAN address in this environment")
 	}
 	c := NewCore()
@@ -181,7 +181,7 @@ func TestCastKodiSeeksAfterStart(t *testing.T) {
 }
 
 func TestCastSeekWhilePausedPlaysOn(t *testing.T) {
-	if cast.LocalAddress() == "" {
+	if cast.LocalSubnet() == "" {
 		t.Skip("no LAN address in this environment")
 	}
 	c := NewCore()
@@ -210,7 +210,7 @@ func TestCastPlaysTheAudioPicked(t *testing.T) {
 	if err != nil {
 		t.Skip("ffmpeg is not installed")
 	}
-	if cast.LocalAddress() == "" {
+	if cast.LocalSubnet() == "" {
 		t.Skip("no LAN address in this environment")
 	}
 	src := t.TempDir()
@@ -278,7 +278,7 @@ func TestCastBurnsSubtitlesWithFFmpeg(t *testing.T) {
 	if err != nil {
 		t.Skip("ffmpeg is not installed")
 	}
-	if cast.LocalAddress() == "" {
+	if cast.LocalSubnet() == "" {
 		t.Skip("no LAN address in this environment")
 	}
 	src := t.TempDir()

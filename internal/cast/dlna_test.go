@@ -224,14 +224,6 @@ func TestListenSSDPFallsBackWhenPortTaken(t *testing.T) {
 	}
 }
 
-func TestSetDiscoveryPortRejectsOutOfRange(t *testing.T) {
-	t.Cleanup(func() { SetDiscoveryPort(DefaultDiscoveryPort) })
-	SetDiscoveryPort(70000)
-	if got := currentDiscoveryPort(); got != 0 {
-		t.Errorf("port %d, want 0 (random)", got)
-	}
-}
-
 // The refusals a TV gives while its "allow this device?" prompt is up are
 // waited on; anything else is a real error.
 func TestDLNAAwaitingApproval(t *testing.T) {

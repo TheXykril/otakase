@@ -25,7 +25,6 @@ type Server struct {
 	server   *http.Server
 	baseURL  string
 	mu       sync.Mutex
-	err      error
 	fetched  bool
 }
 
@@ -101,11 +100,6 @@ func NewServerOnPort(dir string, port int) (*Server, error) {
 				w.Header().Set("Content-Type", ctype)
 			}
 
-			// A jump within a stream already written: see jump.go.
-			if serveJump(w, r, dir, files) {
-				return
-			}
-
 			// A DLNA renderer is given one continuous transport stream,
 			// assembled from the playlist's segments as they are written.
 			if strings.HasSuffix(r.URL.Path, "/"+ProgressiveName) {
@@ -122,9 +116,7 @@ func NewServerOnPort(dir string, port int) (*Server, error) {
 		err := server.server.Serve(listener)
 		// Close is how this normally ends; only an unasked-for stop is a fault.
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			server.mu.Lock()
-			server.err = fmt.Errorf("cast: the stream server stopped: %w", err)
-			server.mu.Unlock()
+			Log(fmt.Sprintf("cast: the stream server stopped: %v", err))
 		}
 	}()
 
@@ -134,16 +126,6 @@ func NewServerOnPort(dir string, port int) (*Server, error) {
 // URL is where the cast device should fetch name from.
 func (s *Server) URL(name string) string {
 	return s.baseURL + "/" + name
-}
-
-// Err reports why the server stopped serving, or nil while it is still up or
-// if it was closed deliberately. The device gives no sign that its source has
-// died -- it just stops playing -- so the caller polls this to tell a dead
-// server from a finished episode.
-func (s *Server) Err() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.err
 }
 
 // Fetched reports whether anything has ever asked this server for a file.
@@ -177,16 +159,6 @@ func outboundIP() (net.IP, error) {
 	}
 	defer conn.Close()
 	return conn.LocalAddr().(*net.UDPAddr).IP, nil
-}
-
-// LocalAddress is this machine's LAN address, or "" when it has none -- for
-// naming the subnet in a firewall hint.
-func LocalAddress() string {
-	ip, err := outboundIP()
-	if err != nil {
-		return ""
-	}
-	return ip.String()
 }
 
 // castContentType is the media type to serve a cast stream's file as, or "" to

@@ -68,3 +68,22 @@ func TestPlayGivesUpAtTheDeadline(t *testing.T) {
 		t.Errorf("gave up after %v, far past its deadline", time.Since(start))
 	}
 }
+
+// A load replaces the stream, but the receiver answers a moment longer about
+// the one it was told to leave.
+func TestAStatusForTheStreamBeforeIsStale(t *testing.T) {
+	if !staleStatus("http://pc/g0/stream.m3u8", "http://pc/g1/stream.m3u8", time.Second) {
+		t.Fatal("the old stream's status was taken for the new one")
+	}
+	if staleStatus("http://pc/g1/stream.m3u8", "http://pc/g1/stream.m3u8", time.Second) {
+		t.Fatal("the new stream's status was taken as stale")
+	}
+	// Not forever: a receiver that names the stream some other way is
+	// believed again.
+	if staleStatus("other", "http://pc/g1/stream.m3u8", staleStatusWindow+time.Second) {
+		t.Fatal("still stale long after the load")
+	}
+	if staleStatus("", "http://pc/g1/stream.m3u8", time.Second) {
+		t.Fatal("a status naming nothing was taken as stale")
+	}
+}

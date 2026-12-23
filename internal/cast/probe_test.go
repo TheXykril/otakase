@@ -1,15 +1,19 @@
 package cast
 
 import (
+	"errors"
+	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestTheProbeAllowsTheDisguisedSegmentsTheRemuxAllows(t *testing.T) {
-	args := strings.Join(ProbeStreamArgs("https://example.test/master.m3u8", nil), " ")
+	args := strings.Join(ProbeArgs("https://example.test/master.m3u8", nil), " ")
 	// Providers serve HLS segments named .jpg. ffprobe refuses unrecognised
 	// extensions exactly as ffmpeg does, so a probe without these fails on the
 	// streams that need a probe most.
@@ -21,7 +25,7 @@ func TestTheProbeAllowsTheDisguisedSegmentsTheRemuxAllows(t *testing.T) {
 }
 
 func TestTheProbeSendsTheReferrerBeforeTheInput(t *testing.T) {
-	args := ProbeStreamArgs("https://example.test/master.m3u8", map[string]string{"Referer": "https://player.test/"})
+	args := ProbeArgs("https://example.test/master.m3u8", map[string]string{"Referer": "https://player.test/"})
 
 	headers, input := -1, -1
 	for i, arg := range args {
@@ -46,7 +50,7 @@ func TestTheProbeSendsTheReferrerBeforeTheInput(t *testing.T) {
 }
 
 func TestAStreamWithNoReferrerSendsNoHeaders(t *testing.T) {
-	for _, arg := range ProbeStreamArgs("https://example.test/master.m3u8", map[string]string{"Referer": "   "}) {
+	for _, arg := range ProbeArgs("https://example.test/master.m3u8", map[string]string{"Referer": "   "}) {
 		if arg == "-headers" {
 			t.Fatal("a blank referrer still produced a -headers option")
 		}
@@ -54,8 +58,7 @@ func TestAStreamWithNoReferrerSendsNoHeaders(t *testing.T) {
 }
 
 func TestTheProbeReadsTheLengthOfTheEpisode(t *testing.T) {
-	// ffprobe's output for a real anikoto episode: 24:40, where the tracker's
-	// average for the series says 24:00.
+	// ffprobe's output for a real episode of 24:40.
 	seconds, ok := ParseProbedDuration("1480.020778\n")
 	if !ok {
 		t.Fatal("a plain duration was not read")
@@ -114,5 +117,41 @@ func TestAnFFmpegWithNoFFprobeBesideItFallsBackToPath(t *testing.T) {
 	}
 	if filepath.Dir(got) == dir {
 		t.Fatalf("resolved %q from a directory holding no ffprobe", got)
+	}
+}
+
+// A stream that never sends a byte -- a torrent nobody seeds -- ends the
+// probe at its bound instead of holding the cast forever.
+func TestProbeDurationGivesUpOnASilentStream(t *testing.T) {
+	ffprobe, err := exec.LookPath("ffprobe")
+	if err != nil {
+		t.Skip("no ffprobe")
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			defer conn.Close() // accepted, never answered
+		}
+	}()
+
+	previous := ProbeTimeout
+	ProbeTimeout = 300 * time.Millisecond
+	defer func() { ProbeTimeout = previous }()
+
+	start := time.Now()
+	_, err = ProbeDuration(ffprobe, "http://"+listener.Addr().String()+"/abc", nil)
+	if !errors.Is(err, ErrProbeTimeout) {
+		t.Fatalf("got %v, want ErrProbeTimeout", err)
+	}
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Errorf("the probe took %s to give up", elapsed)
 	}
 }

@@ -11,9 +11,7 @@ func TestDiscoveryCarriesOnWhenOneKindPanics(t *testing.T) {
 	t.Cleanup(func() { Panicked = nil })
 	found, err := discoverAll(context.Background(), []backend{
 		{kind: KindDLNA, discover: func(context.Context) ([]Device, error) {
-			var none map[string]int
-			none["x"] = 1 // panics
-			return nil, nil
+			panic("discovery broke")
 		}},
 		{kind: KindKodi, discover: func(context.Context) ([]Device, error) {
 			return []Device{{Name: "Living room"}}, nil

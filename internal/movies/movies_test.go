@@ -263,8 +263,7 @@ func TestParseSeriesPage(t *testing.T) {
 // found the way the player finds it: the embed page names a player host,
 // whose page holds the token.
 func TestVidsrcAPIToken(t *testing.T) {
-	var player *httptest.Server
-	player = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	player := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/embed/tv/tt1":
 			w.Write([]byte(`<script>window.CFG = {"playerUrl":"\/embed\/player\/tv\/tt1?vs=abc&x=1"};</script>`))

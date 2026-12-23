@@ -16,8 +16,7 @@ import (
 // fakeKodi answers the JSON-RPC calls the player makes, the way Kodi 20 does.
 type fakeKodi struct {
 	mu       sync.Mutex
-	user     string
-	password string
+	locked   bool // its web server asks for a login
 	playing  bool
 	paused   bool
 	position float64
@@ -30,12 +29,9 @@ type fakeKodi struct {
 }
 
 func (k *fakeKodi) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if k.user != "" {
-		user, password, ok := r.BasicAuth()
-		if !ok || user != k.user || password != k.password {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
+	if k.locked {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
 	}
 	var req struct {
 		Method string                     `json:"method"`
@@ -55,8 +51,6 @@ func (k *fakeKodi) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch req.Method {
 	case "JSONRPC.Ping":
 		result = "pong"
-	case "XBMC.GetInfoLabels":
-		result = map[string]string{"System.FriendlyName": "Living Room Kodi"}
 	case "Player.Open":
 		var item struct {
 			File string `json:"file"`
@@ -188,37 +182,24 @@ func TestKodiSeekFallsBackForKodi18(t *testing.T) {
 	}
 }
 
-func TestKodiLogin(t *testing.T) {
-	kodi := &fakeKodi{user: "kodi", password: "secret"}
+func TestKodiLoginHint(t *testing.T) {
+	kodi := &fakeKodi{locked: true}
 	device := startFakeKodi(t, kodi)
 
-	SetKodi(KodiSettings{})
-	t.Cleanup(func() { SetKodi(KodiSettings{}) })
 	if _, err := Connect(device); err == nil || !strings.Contains(err.Error(), "Require authentication") {
 		t.Fatalf("expected a login hint, got %v", err)
 	}
 
-	SetKodi(KodiSettings{User: "kodi", Password: "secret"})
-	if _, err := Connect(device); err != nil {
-		t.Fatal(err)
-	}
 }
 
-// A Kodi named in KodiHost is offered by its own name once it answers, and an
-// address that answers nothing is left out rather than failing discovery.
-func TestDiscoverKodiConfiguredHosts(t *testing.T) {
-	kodi := &fakeKodi{}
-	device := startFakeKodi(t, kodi)
-	hostPort := net.JoinHostPort(device.Addr.String(), strconv.Itoa(device.Port))
-
+// An instance that announces itself twice is listed once.
+func TestDiscoverKodiListsAnInstanceOnce(t *testing.T) {
+	device := startFakeKodi(t, &fakeKodi{})
 	previous := kodiBrowse
 	kodiBrowse = func(ctx context.Context) ([]Device, error) {
-		// The same instance also announcing itself is listed once.
-		return []Device{device}, nil
+		return []Device{device, device}, nil
 	}
 	t.Cleanup(func() { kodiBrowse = previous })
-	SetKodi(KodiSettings{Hosts: []string{" " + hostPort + " ", "", "127.0.0.1:1"}})
-	t.Cleanup(func() { SetKodi(KodiSettings{}) })
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()

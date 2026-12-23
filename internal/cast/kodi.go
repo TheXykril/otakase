@@ -19,8 +19,8 @@ import (
 
 // Kodi casting: Kodi itself, and everything that runs it -- an Android TV box
 // or Fire TV with Kodi installed, a LibreELEC or OSMC Raspberry Pi. Found by
-// the zeroconf service Kodi announces for its web interface, or by address
-// from KodiHost; driven by JSON-RPC over HTTP.
+// the zeroconf service Kodi announces for its web interface; driven by
+// JSON-RPC over HTTP.
 //
 // Kodi is handed the same plain transport stream a DLNA renderer gets. It plays
 // HLS too, but it treats a playlist that is still growing as live TV and joins
@@ -39,34 +39,6 @@ const kodiService = "_xbmc-jsonrpc-h._tcp"
 
 // kodiDefaultPort is Kodi's web server port when nothing else is set.
 const kodiDefaultPort = 8080
-
-// KodiSettings is how to reach Kodi instances discovery cannot find, and the
-// login Kodi's web server asks for when one is set.
-type KodiSettings struct {
-	// Hosts are host or host:port entries to offer whether or not they
-	// announce themselves.
-	Hosts    []string
-	User     string
-	Password string
-}
-
-var (
-	kodiMu       sync.Mutex
-	kodiSettings KodiSettings
-)
-
-// SetKodi sets how Kodi instances are reached. Call it before Discover.
-func SetKodi(settings KodiSettings) {
-	kodiMu.Lock()
-	kodiSettings = settings
-	kodiMu.Unlock()
-}
-
-func currentKodiSettings() KodiSettings {
-	kodiMu.Lock()
-	defer kodiMu.Unlock()
-	return kodiSettings
-}
 
 // kodiHTTP is the client for JSON-RPC calls. Kodi on the LAN answers in
 // milliseconds; Player.Open can take a moment while it opens the stream.
@@ -118,64 +90,16 @@ func kodiDevice(name string, addr net.IP, port int) Device {
 	}
 }
 
-// discoverKodi lists the Kodi instances that announce themselves and the ones
-// named in the settings that answer.
+// discoverKodi lists the Kodi instances that announce themselves.
 func discoverKodi(ctx context.Context) ([]Device, error) {
-	settings := currentKodiSettings()
-
-	var (
-		mu      sync.Mutex
-		devices []Device
-		errs    []error
-		wg      sync.WaitGroup
-	)
-	add := func(found ...Device) {
-		mu.Lock()
-		devices = append(devices, found...)
-		mu.Unlock()
+	devices, err := kodiBrowse(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		defer carryOn("cast discovery")
-		found, err := kodiBrowse(ctx)
-		if err != nil {
-			mu.Lock()
-			errs = append(errs, err)
-			mu.Unlock()
-		}
-		add(found...)
-	}()
-
-	for _, host := range settings.Hosts {
-		host = strings.TrimSpace(host)
-		if host == "" {
-			continue
-		}
-		wg.Add(1)
-		go func(host string) {
-			defer wg.Done()
-			defer carryOn("cast discovery")
-			device, err := probeKodiHost(ctx, host, settings)
-			if err != nil {
-				Log(fmt.Sprintf("cast: Kodi at %s did not answer: %v", host, err))
-				return
-			}
-			add(device)
-		}(host)
-	}
-	wg.Wait()
-
-	devices = dedupeKodi(devices)
-	if len(devices) == 0 && len(errs) > 0 {
-		return nil, errs[0]
-	}
-	return devices, nil
+	return dedupeKodi(devices), nil
 }
 
-// dedupeKodi drops the second sighting of an instance: one named in the
-// settings usually announces itself as well.
+// dedupeKodi drops the second sighting of an instance.
 func dedupeKodi(devices []Device) []Device {
 	seen := map[string]bool{}
 	out := devices[:0]
@@ -189,38 +113,9 @@ func dedupeKodi(devices []Device) []Device {
 	return out
 }
 
-// probeKodiHost resolves a configured host and asks it for its name, which
-// also proves it answers.
-func probeKodiHost(ctx context.Context, host string, settings KodiSettings) (Device, error) {
-	name, portText, err := net.SplitHostPort(host)
-	if err != nil {
-		name, portText = host, strconv.Itoa(kodiDefaultPort)
-	}
-	port, err := strconv.Atoi(portText)
-	if err != nil || port <= 0 || port > 65535 {
-		return Device{}, fmt.Errorf("bad port in %q", host)
-	}
-	addrs, err := net.DefaultResolver.LookupIP(ctx, "ip4", name)
-	if err != nil || len(addrs) == 0 {
-		return Device{}, fmt.Errorf("cannot resolve %q", name)
-	}
-
-	device := kodiDevice(name, addrs[0], port)
-	client := kodiClient{endpoint: device.Location, user: settings.User, password: settings.Password}
-	var labels map[string]string
-	if err := client.call(ctx, "XBMC.GetInfoLabels", map[string]any{"labels": []string{"System.FriendlyName"}}, &labels); err != nil {
-		return Device{}, err
-	}
-	if friendly := strings.TrimSpace(labels["System.FriendlyName"]); friendly != "" {
-		device.Name = friendly
-	}
-	return device, nil
-}
-
 // kodiClient speaks JSON-RPC to one Kodi.
 type kodiClient struct {
-	endpoint       string
-	user, password string
+	endpoint string
 }
 
 type kodiError struct {
@@ -246,9 +141,6 @@ func (c kodiClient) call(ctx context.Context, method string, params any, result 
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	if c.user != "" || c.password != "" {
-		req.SetBasicAuth(c.user, c.password)
-	}
 
 	resp, err := kodiHTTP.Do(req)
 	if err != nil {
@@ -293,10 +185,9 @@ type kodiPlayer struct {
 }
 
 func connectKodi(d Device) (*kodiPlayer, error) {
-	settings := currentKodiSettings()
 	p := &kodiPlayer{
 		name:   d.Name,
-		client: kodiClient{endpoint: d.Location, user: settings.User, password: settings.Password},
+		client: kodiClient{endpoint: d.Location},
 		volume: 1,
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

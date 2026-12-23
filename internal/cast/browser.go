@@ -20,17 +20,14 @@ import (
 // LAN and the viewer opens its link there.
 const KindBrowser Kind = "browser"
 
-// BrowserDeviceName is the browser entry's name, which is also what CastDevice
-// is set to to pick it without a menu.
+// BrowserDeviceName is the browser entry's name.
 const BrowserDeviceName = "Browser"
 
 // BrowserDeviceUUID is the browser entry's key in the device picker.
 const BrowserDeviceUUID = "browser"
 
-// DefaultBrowserPort is the port the player page is served on when the config
-// names none. Fixed rather than random so the link stays the same from one
-// episode and one run to the next: a TV can keep the page open, or bookmark it,
-// and a firewall needs one rule for it.
+// DefaultBrowserPort is the port the player page is served on. Fixed rather
+// than random so a firewall needs one rule for it.
 const DefaultBrowserPort = 8012
 
 // browserGone is how long the page may go without reporting before the cast
@@ -49,19 +46,9 @@ const browserPrimaryWindow = 5 * time.Second
 //go:embed browserpage
 var browserPage embed.FS
 
-// BrowserSettings is how the player page is served.
-type BrowserSettings struct {
-	// Port is the port to serve on; 0 means DefaultBrowserPort.
-	Port int
-	// Token is the secret part of the link, so a neighbour on the same
-	// network does not stumble onto what is playing.
-	Token string
-}
-
 var (
-	browserMu       sync.Mutex
-	browserSettings BrowserSettings
-	browserRunning  *browserHub
+	browserMu      sync.Mutex
+	browserRunning *browserHub
 	// browserCommand receives what a viewer pressed on the page: one of
 	// "toggle", "back", "forward", "volup", "voldown", "stop".
 	browserCommand func(string)
@@ -74,33 +61,28 @@ func SetBrowserCommands(handle func(command string)) {
 	browserCommand = handle
 }
 
-// NewBrowserToken makes a link secret: short enough to type with a TV remote,
-// and drawn from letters and digits that cannot be misread for one another.
-func NewBrowserToken() string {
+// newBrowserToken makes the secret part of the link, so a neighbour on the
+// same network does not stumble onto what is playing. It is short enough to
+// type with a TV remote, and drawn from letters and digits that cannot be
+// misread for one another.
+func newBrowserToken() (string, error) {
 	const alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
 	token := make([]byte, 5)
 	for i := range token {
 		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(alphabet))))
 		if err != nil {
-			return "watch"
+			return "", fmt.Errorf("cast: could not make the browser link: %w", err)
 		}
 		token[i] = alphabet[n.Int64()]
 	}
-	return string(token)
+	return string(token), nil
 }
 
-// BrowserDevice is the browser entry for the device picker. It does not start
-// serving anything: the device picker runs in processes that never cast, and
-// the page is only served once the entry is connected to.
+// BrowserDevice is the browser entry for the device picker. Nothing is served
+// until the entry is connected to.
 func BrowserDevice() Device {
-	browserMu.Lock()
-	port := browserSettings.Port
-	browserMu.Unlock()
-	if port == 0 {
-		port = DefaultBrowserPort
-	}
 	addr, _ := outboundIP()
-	return Device{Name: BrowserDeviceName, UUID: BrowserDeviceUUID, Addr: addr, Port: port, Kind: KindBrowser}
+	return Device{Name: BrowserDeviceName, UUID: BrowserDeviceUUID, Addr: addr, Port: DefaultBrowserPort, Kind: KindBrowser}
 }
 
 // BrowserViewers is how many pages are open on the link now.
@@ -123,14 +105,11 @@ func browserHubRunning() (*browserHub, error) {
 	if browserRunning != nil {
 		return browserRunning, nil
 	}
-	settings := browserSettings
-	if settings.Port == 0 {
-		settings.Port = DefaultBrowserPort
+	token, err := newBrowserToken()
+	if err != nil {
+		return nil, err
 	}
-	if settings.Token == "" {
-		settings.Token = NewBrowserToken()
-	}
-	hub, err := startBrowserHub(settings)
+	hub, err := startBrowserHub(DefaultBrowserPort, token)
 	if err != nil {
 		return nil, err
 	}
@@ -182,23 +161,23 @@ type browserHub struct {
 	lastError  string
 }
 
-func startBrowserHub(settings BrowserSettings) (*browserHub, error) {
+func startBrowserHub(port int, token string) (*browserHub, error) {
 	addr, err := outboundIP()
 	if err != nil {
 		return nil, err
 	}
-	listener, err := net.Listen("tcp", net.JoinHostPort(addr.String(), strconv.Itoa(settings.Port)))
+	listener, err := net.Listen("tcp", net.JoinHostPort(addr.String(), strconv.Itoa(port)))
 	if err != nil {
 		// Another otakase already serving the page holds the port. A link that
 		// changes is better than no cast at all.
-		Log(fmt.Sprintf("cast: port %d for the browser page is taken (%v), using a free one", settings.Port, err))
+		Log(fmt.Sprintf("cast: port %d for the browser page is taken (%v), using a free one", port, err))
 		listener, err = net.Listen("tcp", net.JoinHostPort(addr.String(), "0"))
 		if err != nil {
 			return nil, fmt.Errorf("cast: could not serve the browser page: %w", err)
 		}
 	}
 	hub := &browserHub{
-		token:    settings.Token,
+		token:    token,
 		baseURL:  fmt.Sprintf("http://%s:%d", addr, listener.Addr().(*net.TCPAddr).Port),
 		listener: listener,
 		clients:  map[int]*browserClient{},

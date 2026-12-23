@@ -51,7 +51,7 @@ func TestInputArgsLeaveWholeFilesAlone(t *testing.T) {
 	for name, args := range map[string][]string{
 		"remux": BuildRemuxArgs(torrent, nil),
 		"burn":  BuildBurnArgs(torrent, "", Encoder{}, 115, nil),
-		"probe": ProbeStreamArgs(torrent, nil),
+		"probe": ProbeArgs(torrent, nil),
 	} {
 		if joined := strings.Join(args, " "); strings.Contains(joined, "allowed_extensions") {
 			t.Errorf("%s args for a torrent carry HLS options: %s", name, joined)

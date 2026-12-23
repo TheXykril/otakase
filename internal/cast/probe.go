@@ -1,28 +1,68 @@
 package cast
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
-// The cast panel has no length to show while an episode is playing. The device
-// reports dur=-1 for the whole episode, because the remux writes no
-// EXT-X-ENDLIST until it finishes, so the receiver treats the playlist as live.
-// The tracker's average episode length fills that gap but is only an average:
-// AniList said 24 minutes for an episode that runs 24:40.
-//
-// The source playlist knows exactly, and ffprobe reads it without fetching a
-// single segment, so the real length is available before playback starts.
+// The device cannot say how long an episode is while it plays: the remux
+// writes no EXT-X-ENDLIST until it finishes, so the receiver treats the
+// playlist as live and reports a length of -1. The source playlist knows, and
+// ffprobe reads it without fetching the episode.
 
-// ParseProbedDuration reads the seconds out of ffprobe's output.
+// ProbeTimeout bounds ProbeDuration. A torrent needs peers before its first
+// byte, and a slow swarm can take a minute to find them.
+var ProbeTimeout = 90 * time.Second
+
+// ErrProbeTimeout is a probe that got nothing from the stream in time.
+var ErrProbeTimeout = errors.New("cast: timed out reading the stream")
+
+// ProbeDuration asks ffprobe how many seconds a stream runs.
 //
-// ffprobe prints "N/A" for a stream whose length it cannot work out, and an
-// empty line for one it could not open at all. Both mean the same thing here --
-// no length -- and neither is worth an error the caller has to distinguish,
-// because every failure has the same answer: fall back to what we already had.
+// It is bounded by ProbeTimeout: a torrent with nobody to download from never
+// sends a byte, and ffprobe waits for one forever.
+func ProbeDuration(ffprobePath, streamURL string, headers map[string]string) (float64, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), ProbeTimeout)
+	defer cancel()
+	out, err := quiet(exec.CommandContext(ctx, ffprobePath, ProbeArgs(streamURL, headers)...)).Output()
+	if ctx.Err() != nil {
+		return 0, fmt.Errorf("cast: the stream sent nothing to read in %s: %w", ProbeTimeout, ErrProbeTimeout)
+	}
+	if err != nil {
+		return 0, fmt.Errorf("cast: could not probe the stream: %w", err)
+	}
+	seconds, ok := ParseProbedDuration(string(out))
+	if !ok {
+		return 0, errors.New("cast: ffprobe found no length for the stream")
+	}
+	return seconds, nil
+}
+
+// ProbeArgs assembles the ffprobe command that reads a stream's length.
+func ProbeArgs(streamURL string, headers map[string]string) []string {
+	args := []string{"-hide_banner", "-v", "error"}
+
+	// The same allowances the remux needs: providers disguise HLS segments as
+	// images, and ffprobe rejects unrecognised extensions exactly as ffmpeg
+	// does. Without these a probe fails on the streams most in need of it.
+	args = append(args, InputArgs(streamURL)...)
+
+	// Per-input option, so it has to precede -i, the same as in BuildRemuxArgs.
+	args = append(args, inputHeaderArgs(headers)...)
+
+	return append(args, "-show_entries", "format=duration", "-of", "csv=p=0", "-i", streamURL)
+}
+
+// ParseProbedDuration reads the seconds out of ffprobe's output. ffprobe
+// prints "N/A" for a stream whose length it cannot work out, and nothing for
+// one it could not open.
 func ParseProbedDuration(output string) (float64, bool) {
 	for _, line := range strings.Split(output, "\n") {
 		line = strings.TrimSpace(line)

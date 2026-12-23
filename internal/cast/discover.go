@@ -17,33 +17,9 @@ import (
 const DefaultDiscoveryTimeout = 3 * time.Second
 
 // DefaultDiscoveryPort is the UDP port SSDP searches are sent from, so a
-// firewall needs one rule to let the answers back in.
+// firewall needs one rule to let the answers back in. mDNS (Chromecast, Kodi)
+// listens on 5353 instead, where its answers are multicast.
 const DefaultDiscoveryPort = 8011
-
-var (
-	discoveryPortMu sync.Mutex
-	discoveryPort   = DefaultDiscoveryPort
-)
-
-// SetDiscoveryPort sets the UDP port discovery listens for answers on; 0 means
-// a random free one. Call it before Discover.
-//
-// Only SSDP (DLNA) uses it. mDNS (Chromecast, Kodi) already listens on 5353,
-// where its answers are multicast, so that port needs no setting of its own.
-func SetDiscoveryPort(port int) {
-	if port < 0 || port > 65535 {
-		port = 0
-	}
-	discoveryPortMu.Lock()
-	discoveryPort = port
-	discoveryPortMu.Unlock()
-}
-
-func currentDiscoveryPort() int {
-	discoveryPortMu.Lock()
-	defer discoveryPortMu.Unlock()
-	return discoveryPort
-}
 
 var (
 	discoveryIfaceMu sync.Mutex
