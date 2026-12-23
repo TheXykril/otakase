@@ -18,7 +18,7 @@
 <p align="center">
   <a href="https://otakase.com/">Website</a> ·
   <a href="#install">Install</a> ·
-  <a href="https://github.com/TheXykril/otakase/wiki">Wiki</a> ·
+  <a href="https://otakase.com/help/">Help</a> ·
   <a href="https://otakase.com/discord/">Discord</a>
 </p>
 
@@ -114,13 +114,13 @@ On a computer, the launcher is a small popup you open with a keyboard shortcut
 from anywhere: type to filter, Enter to pick, Esc to go back. Set the shortcut
 under **Settings > Playback > Launcher shortcut**.
 
-More on the [wiki](https://github.com/TheXykril/otakase/wiki).
+More on the [help pages](https://otakase.com/help/).
 
 ## Help
 
-See [Troubleshooting](https://github.com/TheXykril/otakase/wiki/Troubleshooting)
-on the wiki. **Diagnostics** in the app shows what went wrong, and **Report a
-problem** sends it to the team without an account. Still stuck? Ask on
+See [Troubleshooting](https://otakase.com/help/Troubleshooting). **Diagnostics**
+in the app shows what went wrong, and **Report a problem** sends it to the team
+without an account. Still stuck? Ask on
 [Discord](https://otakase.com/discord/) or
 [open an issue](https://github.com/TheXykril/otakase/issues).
 
