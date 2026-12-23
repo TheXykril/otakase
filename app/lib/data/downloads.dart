@@ -113,17 +113,28 @@ String downloadErrorText(String error) {
   };
 }
 
-/// A file name that every system accepts.
-String safeFileName(String name) {
-  final cleaned = name
-      .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), ' ')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim()
-      .replaceAll(RegExp(r'[. ]+$'), '');
-  final short = cleaned.length > 120
-      ? cleaned.substring(0, 120).trim()
-      : cleaned;
-  return short.isEmpty ? 'Otakase' : short;
+String _cleanName(String name) => name
+    .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), ' ')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim()
+    .replaceAll(RegExp(r'[. ]+$'), '');
+
+/// A file name that every system accepts, with [label] after it. A long
+/// name is cut before the label, so two episodes never share a file, and by
+/// its size on disk, where a Japanese letter takes three bytes.
+String safeFileName(String name, {String label = ''}) {
+  final cleaned = _cleanName(name), tail = _cleanName(label);
+  final end = tail.isEmpty ? '' : ' - $tail';
+  final kept = StringBuffer();
+  var room = 180 - utf8.encode(end).length;
+  for (final rune in cleaned.runes.take(120)) {
+    final letter = String.fromCharCode(rune);
+    room -= utf8.encode(letter).length;
+    if (room < 0) break;
+    kept.write(letter);
+  }
+  final short = _cleanName('$kept');
+  return '${short.isEmpty ? 'Otakase' : short}$end';
 }
 
 /// Saves streams to the device through the core and keeps the list of saved
@@ -143,7 +154,7 @@ class DownloadManager extends ChangeNotifier {
   final Future<String> Function() _folder;
   final List<DownloadItem> items = [];
   Timer? _poll;
-  bool _disposed = false;
+  bool _disposed = false, _refreshing = false;
   static const key = 'downloads.v1';
 
   void _read() {
@@ -207,9 +218,14 @@ class DownloadManager extends ChangeNotifier {
       return existing;
     }
     final folder = await _folder();
-    final name = safeFileName(label.isEmpty ? title : '$title - $label');
+    final name = safeFileName(title, label: label);
     final dir = '$folder${Host.pathSeparator}${safeFileName(title)}';
-    final base = '$dir${Host.pathSeparator}$name';
+    // The sub and the dub of an episode have the same name; the second one
+    // gets a number.
+    var base = '$dir${Host.pathSeparator}$name';
+    for (var n = 2; items.any((i) => i.id != id && i.base == base); n++) {
+      base = '$dir${Host.pathSeparator}$name ($n)';
+    }
     final headers = Map<String, String>.of(stream.headers);
     if (stream.referrer.isNotEmpty) headers['Referer'] = stream.referrer;
     final d = await core.request({
@@ -287,6 +303,18 @@ class DownloadManager extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    // On a slow device an answer can take longer than the timer. A second
+    // one would find a download that just finished gone from the core.
+    if (_refreshing) return;
+    _refreshing = true;
+    try {
+      await _refresh();
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  Future<void> _refresh() async {
     final running = items.where((i) => i.running && i.coreId > 0).toList();
     if (running.isEmpty) {
       _poll?.cancel();
@@ -337,32 +365,23 @@ class DownloadManager extends ChangeNotifier {
     if (changed) await _persist();
   }
 
-  Future<void> cancel(DownloadItem item) async {
-    if (item.coreId > 0) {
-      try {
-        await core.request({'operation': 'download_cancel', 'id': item.coreId});
-      } catch (caught) {
-        logCaught('downloads', caught);
-        /* Removing it below still clears it from the list. */
-      }
-    }
-    await remove(item);
-  }
-
-  /// Deletes the item and its files.
+  /// Stops the download if it is running, then deletes the item and its
+  /// files.
   Future<void> remove(DownloadItem item) async {
     if (item.running && item.coreId > 0) {
       try {
         await core.request({'operation': 'download_cancel', 'id': item.coreId});
       } catch (caught) {
         logCaught('downloads', caught);
+        /* It still goes from the list. */
       }
     }
     items.remove(item);
     _notify();
     await _persist();
     final dir = Directory(File(item.base).parent.path);
-    final prefix = File(item.base).uri.pathSegments.last;
+    // The dot keeps "Episode 1" from taking "Episode 10" along.
+    final prefix = '${File(item.base).uri.pathSegments.last}.';
     try {
       await for (final f in dir.list()) {
         final name = f.uri.pathSegments.last;

@@ -144,6 +144,7 @@ class CastClient {
     required ResolvedStream stream,
     required String title,
     String subtitle = '',
+    String audio = '',
     double start = 0,
     double duration = 0,
   }) async {
@@ -153,6 +154,7 @@ class CastClient {
         stream: stream,
         title: title,
         subtitle: subtitle,
+        audio: audio,
         start: start,
         duration: duration,
       );
@@ -167,6 +169,7 @@ class CastClient {
         'headers': headers,
         'hls': stream.hls || stream.url.contains('.m3u8'),
         'subtitle': subtitle,
+        'audio': audio,
         'start': start,
         'duration': duration,
         'title': title,

@@ -83,6 +83,7 @@ void main() {
       }),
       title: 'Frieren · Episode 3',
       subtitle: 'https://cdn.example/en.vtt',
+      audio: 'en',
       start: 90,
     );
     final start = calls.singleWhere((c) => c.method == 'start');
@@ -93,6 +94,7 @@ void main() {
       'Referer': 'https://site.example/',
     });
     expect(args['start'], 90);
+    expect(args['audio'], 'en');
     final status = await client.status();
     expect(status.label, 'Paused on Car screen');
     expect(status.position, 42);

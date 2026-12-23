@@ -50,11 +50,13 @@ class PlayerCast {
   }
 
   /// Sends a copy to the device and starts polling it with [poll] every
-  /// second. Throws [CoreFailure] when the device refuses it.
+  /// second. [audio] is the language to hear, as a code, when the stream
+  /// carries several. Throws [CoreFailure] when the device refuses it.
   Future<void> send({
     required ResolvedStream stream,
     required String title,
     required String subtitle,
+    String audio = '',
     required double start,
     required double duration,
     required void Function() poll,
@@ -66,6 +68,7 @@ class PlayerCast {
       stream: stream,
       title: title,
       subtitle: subtitle,
+      audio: audio,
       start: start,
       duration: duration,
     );

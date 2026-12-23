@@ -32,6 +32,9 @@ void _notice(BuildContext context, String text) {
       .showSnackBar(placeNote(context, SnackBar(content: Text(text))));
 }
 
+String _startedText(DownloadItem item, String what) =>
+    item.done ? '$what is already downloaded.' : 'Downloading $what.';
+
 int _quality(AppServices services) =>
     int.tryParse(services.store.text('Quality')) ?? 0;
 
@@ -52,7 +55,7 @@ Future<void> downloadTitle(
       scope: RequestScope(),
       status: (_) {},
     );
-    await services.downloads.start(
+    final saved = await services.downloads.start(
       id: 'title:${title.key}:${episode?.code ?? ''}',
       kind: title.kind,
       title: title.title,
@@ -72,7 +75,7 @@ Future<void> downloadTitle(
     if (context.mounted) {
       _notice(
         context,
-        'Downloading ${title.title}${label.isEmpty ? '' : ' $label'}.',
+        _startedText(saved, '${title.title}${label.isEmpty ? '' : ' $label'}'),
       );
     }
   } on CoreFailure catch (e) {
@@ -129,7 +132,7 @@ Future<void> _downloadAnime(
       mode: mode,
       exclude: torrentSources,
     );
-    await services.downloads.start(
+    final saved = await services.downloads.start(
       id: 'anime:${anime.key}:$episode:${source.mode}',
       kind: 'anime',
       title: anime.title,
@@ -140,7 +143,7 @@ Future<void> _downloadAnime(
       meta: {'anime': anime.toJson(), 'episode': episode, 'mode': source.mode},
     );
     if (context.mounted) {
-      _notice(context, 'Downloading ${anime.title} episode $episode.');
+      _notice(context, _startedText(saved, '${anime.title} episode $episode'));
     }
   } on CoreFailure catch (e) {
     if (context.mounted) _notice(context, e.message);
@@ -341,7 +344,7 @@ class DownloadsPage extends StatelessWidget {
                 IconButton(
                   tooltip: d.running ? 'Cancel' : 'Delete',
                   onPressed: () => d.running
-                      ? services.downloads.cancel(d)
+                      ? services.downloads.remove(d)
                       : _confirmDelete(context, d),
                   icon: Icon(
                     d.running ? LucideIcons.x : LucideIcons.trash2,

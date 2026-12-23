@@ -93,6 +93,7 @@ void main() {
       }),
       title: 'Frieren · Episode 3',
       subtitle: 'https://cdn.example/en.vtt',
+      audio: 'en',
       start: 90,
     );
     final cast = core.requests.last['cast'] as Map;
@@ -104,6 +105,7 @@ void main() {
       'Referer': 'https://site.example/',
     });
     expect(cast['subtitle'], 'https://cdn.example/en.vtt');
+    expect(cast['audio'], 'en');
     expect(cast['start'], 90);
     final status = await client.status();
     expect(status.playing, isTrue);

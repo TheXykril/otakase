@@ -114,6 +114,16 @@
 - **Errors in plain words.** Several pages showed the raw text of a failed
   connection, with addresses and codes in it. They now say what went wrong
   in one line. The full text stays in the app's log for reports.
+- **Deleting one download keeps the others.** Deleting episode 1 also
+  deleted 10, 11, 12 and so on. The sub and the dub of an episode no longer
+  replace each other, and episodes of a show with a very long name each
+  keep their own file.
+- **A cast plays the dub you picked.** Some sources keep every language in
+  one stream, and the TV then played Japanese.
+- **Player fixes.** The next episode card names the episode that really
+  plays next. Mute works while casting. Stop on the phone remote closes the
+  player even with a panel open. With fillers skipped and only fillers
+  left, the end screen shows instead of a frozen picture.
 - **Crash reports say more on Android 12 and later.** When the player or the
   screen drawing closes the app, the report now includes what failed and
   where, instead of only "native crash".

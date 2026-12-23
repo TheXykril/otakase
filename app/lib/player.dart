@@ -278,7 +278,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       fullscreen = false,
       busy = true,
       panelOpen = false,
-      skipRequested = false,
       finished = false,
       subSelected = false,
       audioSelected = false;
@@ -1910,13 +1909,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       caster: cast.client,
     );
     panelOpen = false;
-    if (target == null || !mounted) return;
+    if (!mounted) return;
     switch (target) {
       case PlayOnCast(:final device):
         await startCast(device);
       case PlayOnTV(:final tv):
         await handOff(tv);
-      case PlayHere():
+      case PlayHere() || null:
         showControls();
     }
   }
@@ -1941,7 +1940,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               },
       );
     } catch (e) {
-      if (mounted) flash.show(e is StateError ? e.message : '$e');
+      if (mounted) flash.show(errorMessage(e));
       return;
     }
     if (!mounted) return;
@@ -2010,6 +2009,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               ].where((s) => s.isNotEmpty).join(' · ')
             : '${anime.title} · Episode $episode',
         subtitle: castSubtitle(stream),
+        audio: isTitle ? '' : animeAudioCode(source!.mode),
         start: start,
         duration: duration.inMilliseconds / 1000,
         poll: () => unawaited(pollCast()),
@@ -2201,7 +2201,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         await watchProgress.flush();
         if (casting) await stopCast(resumeHere: false);
         await player.stop();
-        if (mounted) Navigator.pop(context);
+        if (mounted) {
+          // A panel or a question may be open over the player.
+          final here = ModalRoute.of(context);
+          Navigator.of(context)
+            ..popUntil((route) => route == here || route.isFirst)
+            ..pop();
+        }
     }
     if (mounted && !quiet) showControls();
   }
@@ -2233,7 +2239,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// The level a phone remote shows: the cast device's, else this
   /// device's own media volume on Android, else the player's.
   int remoteVolume() => casting
-      ? ((castStatus?.volume ?? 1) * 100).round()
+      ? volume.round()
       : systemVolume.current() ?? player.state.volume.round();
 
   Json animeStatus() => {
@@ -2304,7 +2310,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         target++;
       }
       if (anime.airedEpisodes > 0 && target > anime.airedEpisodes) {
-        return;
+        // Only filler was left, so this was the end of the show.
+        if (!mounted) return;
+        setState(upcoming.hide);
+        endFor = endKey;
+        endLoading = animeEnding(
+          widget.services,
+          anime,
+          target - 1,
+          open: openAnimeAtEnd,
+        );
+        return showEnding();
       }
     }
     if (!mounted) return;
@@ -2794,8 +2810,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     return animeAudioLanguage(source?.mode ?? audioMode);
   }
 
-  /// What a phone remote shows beyond the basics: art, skip marks, the
-  /// skip button and the track and quality choices.
   /// Where to next, for a phone remote: once the end screen offers picks,
   /// the phone lists them too, so they can be opened there.
   Json? endRemote() {
@@ -2814,6 +2828,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     };
   }
 
+  /// What a phone remote shows beyond the basics: art, skip marks, the
+  /// skip button and the track and quality choices.
   Json remoteExtras() {
     final tracks = player.state.tracks, chosen = player.state.track;
     return {
@@ -3035,15 +3051,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           PlayerAction.volumeUpSmall => 2,
           _ => -2,
         };
-        final now = casting
-            ? (castStatus?.volume ?? 1) * 100
-            : player.state.volume;
-        final level = (now + step).clamp(0, 100).round();
+        final level = (volume + step).clamp(0, 100).round();
         unawaited(control('volume', {'volume': level}));
         flash.show('Volume $level%');
       case PlayerAction.mute:
+        final mute = volume > 0;
         toggleMute();
-        flash.show(player.state.volume > 0 ? 'Muted' : 'Sound on');
+        flash.show(mute ? 'Muted' : 'Sound on');
       case PlayerAction.skipSegment:
         final span = active;
         if (span == null) return false;
@@ -3159,8 +3173,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   /// Alt+U / Alt+D: votes on the skip playing now, else the episode's
   /// first AniSkip time.
-  Future<void> voteKey({required bool up}) async =>
-      flash.show(await skips.vote(up: up));
+  Future<void> voteKey({required bool up}) async {
+    final note = await skips.vote(up: up);
+    if (mounted) flash.show(note);
+  }
 
   Future<void> keysPanel() async {
     panelOpen = true;
@@ -3173,8 +3189,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (mounted) showControls();
   }
 
-  String time(Duration d) =>
-      '${d.inMinutes.toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -3301,10 +3315,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   double lastVolume = 100;
 
+  /// How loud it plays, 0 to 100, here or on the cast device.
+  double get volume =>
+      casting ? (castStatus?.volume ?? 1) * 100 : player.state.volume;
+
   void toggleMute() {
-    final volume = player.state.volume;
-    if (volume > 0) lastVolume = volume;
-    unawaited(player.setVolume(volume > 0 ? 0 : lastVolume));
+    final mute = volume > 0;
+    if (mute) lastVolume = volume;
+    final level = mute ? 0.0 : lastVolume;
+    unawaited(
+      casting ? castControl('volume', level / 100) : player.setVolume(level),
+    );
     showControls();
   }
 
@@ -3336,7 +3357,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 ? castStatus?.state == 'buffering' ||
                       castStatus?.state == 'loading'
                 : player.state.buffering,
-            silent: player.state.volume == 0,
+            silent: volume == 0,
             fullscreen: fullscreen,
             trackLabel: isTitle
                 ? 'Tracks'
@@ -3463,7 +3484,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    isTitle ? upNext?.subtitle ?? '' : 'Episode ${episode + 1}',
+                    isTitle ? upNext?.subtitle ?? '' : 'Episode $episodeAfter',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -3539,7 +3560,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       Text(
                         isTitle
                             ? 'Next · ${upNext?.subtitle ?? ''}'
-                            : 'Next · Episode ${episode + 1}',
+                            : 'Next · Episode $episodeAfter',
                         style: uiStyle(
                           context,
                           size: 15,

@@ -27,6 +27,9 @@ class OtherAudio {
 String animeAudioLanguage(String mode) =>
     mode == 'dub' ? 'english' : 'japanese';
 
+/// The same as the language code streams use.
+String animeAudioCode(String mode) => mode == 'dub' ? 'en' : 'ja';
+
 /// The other copies worth offering: those whose language no audio track of
 /// the playing copy already has, each language once.
 List<OtherAudio> offeredAudio(List<OtherAudio> found, List<AudioTrack> tracks) {

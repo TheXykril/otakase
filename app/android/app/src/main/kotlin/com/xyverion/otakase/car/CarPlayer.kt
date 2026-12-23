@@ -171,6 +171,11 @@ object CarPlayer {
             override fun onPlaybackStateChanged(state: Int) = changed()
             override fun onIsPlayingChanged(playing: Boolean) = changed()
         })
+        // Some streams carry every dub; play the one that was picked.
+        (args["audio"] as? String)?.takeIf { it.isNotBlank() }?.let {
+            p.trackSelectionParameters =
+                p.trackSelectionParameters.buildUpon().setPreferredAudioLanguage(it).build()
+        }
         player = p
         load++
         active = true
