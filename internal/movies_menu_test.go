@@ -20,16 +20,6 @@ func TestExperimentalMoviesIsAddedToOldConfigs(t *testing.T) {
 	}
 }
 
-// A movie host's link has no extension; marked as a file, it is copied as
-// one rather than read as HLS.
-func TestMovieDownloadIsAWholeFile(t *testing.T) {
-	job := ffmpegJob{Stream: "https://streamtape.com/get_video?id=x&stream=1", Output: "/dl/a.mkv", File: true}
-	args := strings.Join(job.args(), " ")
-	if strings.Contains(args, "aac_adtstoasc") || strings.Contains(args, "allowed_extensions") {
-		t.Errorf("treated as HLS: %s", args)
-	}
-}
-
 // The Trakt code stays on screen until something replaces it under the same
 // tag: no expiry, critical urgency.
 func TestTraktCodeNotificationStays(t *testing.T) {

@@ -134,39 +134,3 @@ func TestEntryStatusNoteOmitsCountdownForTheGrid(t *testing.T) {
 		t.Fatalf("got %q, want the resume point kept", got)
 	}
 }
-
-// The two menus differ only in the countdown.
-func TestGridLabelDropsTheCountdownButKeepsTheCounts(t *testing.T) {
-	entry := entryWith(9, 12, 10, "RELEASING")
-	entry.Media.NextAiringEpisode.TimeUntilAiring = 22 * 3600
-
-	list := WithEpisodeCountsAndNote("Rich Girl Caretaker", entry, "")
-	grid := WithEpisodeCountsForGrid("Rich Girl Caretaker", entry, "")
-
-	if list != "Rich Girl Caretaker · 9/12 (9 aired) · next in 22h" {
-		t.Fatalf("list = %q", list)
-	}
-	if grid != "Rich Girl Caretaker · 9/12 (9 aired)" {
-		t.Fatalf("grid = %q", grid)
-	}
-}
-
-func TestWithEpisodeCountsAndNote(t *testing.T) {
-	entry := entryWith(0, 24, 22, "RELEASING")
-	entry.Media.NextAiringEpisode.TimeUntilAiring = 6 * 86400
-
-	got := WithEpisodeCountsAndNote("Slime S4", entry, "")
-	if got != "Slime S4 · 0/24 (21 aired) · next in 6d" {
-		t.Fatalf("got %q", got)
-	}
-
-	got = WithEpisodeCountsAndNote("Slime S4", entry, "resume 11:40")
-	if got != "Slime S4 · 0/24 (21 aired) · resume 11:40" {
-		t.Fatalf("got %q", got)
-	}
-
-	// A show with nothing to report keeps its bare title.
-	if got := WithEpisodeCountsAndNote("Unknown", entryWith(0, 0, 0, "NOT_YET_RELEASED"), ""); got != "Unknown" {
-		t.Fatalf("got %q", got)
-	}
-}

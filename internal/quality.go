@@ -343,15 +343,6 @@ func mpvHLSBitrateArgs(bitrate int, callerArgs []string) []string {
 	return []string{"--hls-bitrate=" + mpvHLSBitrateValue(bitrate)}
 }
 
-// resetMPVHLSBitrate sets a running instance's hls-bitrate for the episode
-// about to load. Like the headers it is global to the instance, so it is set
-// every time, back to "max" when this episode has no cap.
-func resetMPVHLSBitrate(send mpvCommandSender, ipcSocketPath string, bitrate int) {
-	if _, err := send(ipcSocketPath, []interface{}{"set_property", "hls-bitrate", mpvHLSBitrateValue(bitrate)}); err != nil {
-		Log(fmt.Sprintf("Failed to set the HLS bitrate: %v", err))
-	}
-}
-
 // qualityChoices are the per-show values offered in the update menu. Quality
 // itself accepts any number of lines; these are the heights hosts serve.
 // "setting" stands for the empty value, which clears the override: selection

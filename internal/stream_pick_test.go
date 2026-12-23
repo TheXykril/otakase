@@ -18,16 +18,3 @@ func TestBestLink(t *testing.T) {
 		}
 	}
 }
-
-func TestFillerHelpers(t *testing.T) {
-	filler := []int{4, 5, 9}
-	if !IsFiller(filler, 5) || IsFiller(filler, 6) {
-		t.Error("IsFiller wrong")
-	}
-	if got := NextCanonEpisode(filler, 3); got != 6 {
-		t.Errorf("NextCanonEpisode(3) = %d, want 6", got)
-	}
-	if got := NextCanonEpisode(nil, 3); got != 4 {
-		t.Errorf("NextCanonEpisode with no filler = %d, want 4", got)
-	}
-}

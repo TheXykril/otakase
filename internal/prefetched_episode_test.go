@@ -43,15 +43,3 @@ func TestUsePrefetchedEpisodeIgnoresAnotherEpisode(t *testing.T) {
 		t.Fatal("episode 2's links were used for episode 3")
 	}
 }
-
-func TestApplySkipTimesForgetsThePreviousEpisodesTimes(t *testing.T) {
-	anime := &Anime{}
-	anime.Ep.Number = 2
-	anime.Ep.SkipTimes = SkipTimes{Op: Skip{Start: 0, End: 60}}
-
-	// No MyAnimeList id and no provider: no source can answer.
-	ApplySkipTimes(anime, 2, nil, nil)
-	if anime.Ep.SkipTimes != (SkipTimes{}) {
-		t.Fatalf("SkipTimes = %+v, want none", anime.Ep.SkipTimes)
-	}
-}

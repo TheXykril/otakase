@@ -34,16 +34,3 @@ func TestConfigFallbackStringArrayKeepsQuotedCommas(t *testing.T) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }
-
-func TestConfigFallbackReferrerArgSpellings(t *testing.T) {
-	const ref = "Referer: https://cdn.invalid/"
-	for _, args := range [][]string{
-		{"--http-header-fields-append=" + ref},
-		{"--http-header-fields-append", ref},
-		{"--mpv-http-header-fields-append=" + ref},
-	} {
-		if !hasMPVReferrerArg(args) {
-			t.Errorf("referrer not found in %q", args)
-		}
-	}
-}

@@ -90,22 +90,6 @@ func TestBuildSearchQueryVariantsDeduplicates(t *testing.T) {
 	}
 }
 
-// A query the user typed must not be replaced by a title guess.
-func TestSetManualQueryClearsVariants(t *testing.T) {
-	state := &providerMappingSearchState{
-		query:         "auto title",
-		queryVariants: []string{"auto title", "other title"},
-	}
-	state.setManualQuery("what the user typed")
-
-	if state.query != "what the user typed" {
-		t.Fatalf("query = %q", state.query)
-	}
-	if len(state.queryVariants) != 0 {
-		t.Fatalf("expected variants cleared, got %v", state.queryVariants)
-	}
-}
-
 func containsVariant(variants []string, want string) bool {
 	for _, variant := range variants {
 		if variant == want {

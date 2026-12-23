@@ -66,38 +66,10 @@ type autoClientID struct {
 	blockedUntil time.Time
 }
 
-func newAutoClientID(storagePath string) *autoClientID {
-	return &autoClientID{
-		storagePath: strings.TrimSpace(os.ExpandEnv(storagePath)),
-		http:        &http.Client{Timeout: animeSkipTimeout},
-		pageURL:     animeSkipPlaygroundURL,
-		refused:     map[string]bool{},
-	}
-}
-
 var (
 	animeSkipResolversMu sync.Mutex
 	animeSkipResolvers   = map[string]*autoClientID{}
 )
-
-// animeSkipClientIDs returns the resolver for a storage path, making it once.
-//
-// The skip sources are rebuilt for every episode, so a resolver created along
-// with them would forget everything each time: it would re-read the page on
-// every lookup, and could not know that the id it is about to use is the one
-// just refused.
-func animeSkipClientIDs(storagePath string) *autoClientID {
-	key := strings.TrimSpace(os.ExpandEnv(storagePath))
-
-	animeSkipResolversMu.Lock()
-	defer animeSkipResolversMu.Unlock()
-	if existing := animeSkipResolvers[key]; existing != nil {
-		return existing
-	}
-	created := newAutoClientID(key)
-	animeSkipResolvers[key] = created
-	return created
-}
 
 func (a *autoClientID) ClientID() (string, error) {
 	a.mu.Lock()

@@ -10,12 +10,6 @@ import (
 	"github.com/vishen/go-chromecast/cast"
 )
 
-// Span is a stretch of an episode worth skipping, in seconds.
-type Span struct {
-	Start float64
-	End   float64
-}
-
 // Progress is where the device is in the episode.
 type Progress struct {
 	Position float64
@@ -30,31 +24,6 @@ type Progress struct {
 	// Buffering reports that the device is waiting for more of the stream
 	// rather than playing it.
 	Buffering bool
-}
-
-// ShouldMarkComplete reports whether enough of the episode has played to count
-// as watched, by the same threshold mpv playback uses.
-func ShouldMarkComplete(p Progress, thresholdPercent int) bool {
-	if thresholdPercent <= 0 || p.Duration <= 0 {
-		return false
-	}
-	return p.Position/p.Duration*100 >= float64(thresholdPercent)
-}
-
-// NextSkip reports where to seek to, if the position is inside a span.
-//
-// The end of a span is not inside it: seeking there when the player has just
-// arrived would seek to where it already is, on every poll, forever.
-func NextSkip(position float64, spans []Span) (float64, bool) {
-	for _, span := range spans {
-		if span.End <= span.Start {
-			continue
-		}
-		if position >= span.Start && position < span.End {
-			return span.End, true
-		}
-	}
-	return 0, false
 }
 
 // Session is a connected cast device.

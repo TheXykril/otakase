@@ -1,32 +1,9 @@
 package cast
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
-
-// The session cannot tell the device to play a playlist that does not exist
-// yet, and ffmpeg takes a moment to write the first segment.
-func TestWaitForPlaylistReturnsOnceItExists(t *testing.T) {
-	dir := t.TempDir()
-	go func() {
-		time.Sleep(50 * time.Millisecond)
-		os.WriteFile(filepath.Join(dir, PlaylistName), []byte("#EXTM3U\n"), 0o644)
-	}()
-
-	if err := WaitForPlaylist(dir, 2*time.Second); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-func TestWaitForPlaylistGivesUp(t *testing.T) {
-	if err := WaitForPlaylist(t.TempDir(), 100*time.Millisecond); err == nil {
-		t.Error("waiting for a playlist that never appears should fail")
-	}
-}
 
 // The receiver ignores SEEK on an event playlist, so a seek rebuilds the stream
 // from the target instead. Where the offset goes decides whether that takes a

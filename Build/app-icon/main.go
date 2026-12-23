@@ -13,7 +13,6 @@
 //   - Build/app-icon/otakase.icns, kept ready for a macOS app bundle
 //   - internal/appicon/otakase.png, otakase-menu.png and otakase.svg, embedded
 //     in the binary
-//   - internal/mpvskin/assets/logo/otakase.ass, the player's loading logo
 //   - site/img/mark-256.png, the 任 Discord shows beside the cover
 //
 // Only the shapes the icon uses are understood: rect with rx, and paths made
@@ -74,14 +73,10 @@ func main() {
 	write(filepath.Join(root, "internal/appicon/otakase-menu.png"), encodePNG(full.render(112)))
 	write(filepath.Join(root, "site/img/mark-256.png"), encodePNG(small.render(256)))
 	copyFile(filepath.Join(root, "site/img/icon.svg"), filepath.Join(root, "internal/appicon/otakase.svg"))
-	write(filepath.Join(root, "internal/mpvskin/assets/logo/otakase.ass"), []byte(full.ass()))
-
 }
 
 type shape struct {
 	fill color.NRGBA
-	// role names the palette colour the player logo takes for this shape.
-	role string
 	cmds []cmd
 	// rect, when set, is a rounded tile instead of a path.
 	rect *[5]float64 // x, y, w, h, rx
@@ -101,16 +96,6 @@ var (
 	numRe  = regexp.MustCompile(`-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?`)
 )
 
-// roles maps the icon's colours to what they are, so the player can draw the
-// logo in the active theme instead of the icon's own red.
-var roles = map[string]string{
-	"#0e0d0c": "tile",
-	"#582419": "shadow",
-	"#d2492f": "mark",
-	"#ece4d6": "kana",
-	"#8a8276": "name",
-}
-
 func mustParse(path string) *icon {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -121,7 +106,7 @@ func mustParse(path string) *icon {
 	for _, tag := range rectRe.FindAllString(src, -1) {
 		a := attrs(tag)
 		r := [5]float64{num(a["x"]), num(a["y"]), num(a["width"]), num(a["height"]), num(a["rx"])}
-		ic.shapes = append(ic.shapes, shape{fill: hexColor(a["fill"]), role: roles[a["fill"]], rect: &r})
+		ic.shapes = append(ic.shapes, shape{fill: hexColor(a["fill"]), rect: &r})
 	}
 	for _, tag := range pathRe.FindAllString(src, -1) {
 		a := attrs(tag)
@@ -129,7 +114,7 @@ func mustParse(path string) *icon {
 		if err != nil {
 			log.Fatalf("%s: %v", path, err)
 		}
-		ic.shapes = append(ic.shapes, shape{fill: hexColor(a["fill"]), role: roles[a["fill"]], cmds: cmds})
+		ic.shapes = append(ic.shapes, shape{fill: hexColor(a["fill"]), cmds: cmds})
 	}
 	return ic
 }
@@ -274,41 +259,6 @@ func roundedRect(r *vector.Rasterizer, rc *[5]float64, s float32) {
 	r.LineTo(x, y+rx)
 	r.CubeTo(x, y+rx-k, x+rx-k, y, x+rx, y)
 	r.ClosePath()
-}
-
-// ass writes each shape but the tile as an ASS vector drawing in the icon's
-// 0-100 units, one "role drawing" line each. ASS has only cubic curves, so
-// each quadratic is raised to the cubic that traces the same curve.
-func (ic *icon) ass() string {
-	var b strings.Builder
-	b.WriteString("; otakase logo for the player, written by Build/app-icon. One shape per line:\n")
-	b.WriteString("; the palette role it is drawn in, then an ASS drawing in 0-100 units.\n")
-	f := func(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) }
-	for _, sh := range ic.shapes {
-		if sh.rect != nil || sh.role == "" || sh.role == "tile" {
-			continue
-		}
-		b.WriteString(sh.role)
-		var x, y float64
-		for _, c := range sh.cmds {
-			p := c.pts
-			switch c.op {
-			case 'M':
-				fmt.Fprintf(&b, " m %s %s", f(p[0]), f(p[1]))
-				x, y = p[0], p[1]
-			case 'L':
-				fmt.Fprintf(&b, " l %s %s", f(p[0]), f(p[1]))
-				x, y = p[0], p[1]
-			case 'Q':
-				c1x, c1y := x+2.0/3*(p[0]-x), y+2.0/3*(p[1]-y)
-				c2x, c2y := p[2]+2.0/3*(p[0]-p[2]), p[3]+2.0/3*(p[1]-p[3])
-				fmt.Fprintf(&b, " b %s %s %s %s %s %s", f(c1x), f(c1y), f(c2x), f(c2y), f(p[2]), f(p[3]))
-				x, y = p[2], p[3]
-			}
-		}
-		b.WriteString("\n")
-	}
-	return b.String()
 }
 
 func encodePNG(img image.Image) []byte {

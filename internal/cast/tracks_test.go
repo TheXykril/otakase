@@ -39,60 +39,6 @@ func TestParseProbedStreamReadsTracksAndLength(t *testing.T) {
 	}
 }
 
-// A dub asked for from a stream that carries every language gets the English
-// track -- not the default Japanese one ffmpeg would pick on its own -- and the
-// sharpest video, because naming one stream stops ffmpeg choosing any other.
-func TestSelectTracksPicksTheRequestedLanguage(t *testing.T) {
-	info, _ := ParseProbedStream([]byte(multiAudioProbe))
-
-	dub := SelectTracks(info, "en")
-	if got := strings.Join(dub.Maps, " "); got != "-map 0:4 -map 0:1" {
-		t.Errorf("dub maps %q, want the 1080p video and the English audio", got)
-	}
-	if dub.AudioLanguage != "en" {
-		t.Errorf("dub audio language %q, want en", dub.AudioLanguage)
-	}
-
-	sub := SelectTracks(info, "ja")
-	if got := strings.Join(sub.Maps, " "); got != "-map 0:4 -map 0:2" {
-		t.Errorf("sub maps %q, want the Japanese audio", got)
-	}
-}
-
-// With no track in the language asked for, the one the host marks default
-// plays, and the selection says what it is so the caller can act on it.
-func TestSelectTracksFallsBackToTheDefault(t *testing.T) {
-	info, _ := ParseProbedStream([]byte(multiAudioProbe))
-	got := SelectTracks(info, "de")
-	if got.AudioLanguage != "ja" || !strings.Contains(strings.Join(got.Maps, " "), "0:2") {
-		t.Errorf("expected the default Japanese track, got %+v", got)
-	}
-}
-
-// A stream with one audio track has nothing to choose, and ffmpeg's own
-// selection is left alone.
-func TestSelectTracksLeavesASingleAudioStreamAlone(t *testing.T) {
-	info, _ := ParseProbedStream([]byte(`{"streams":[
-		{"index":0,"codec_type":"video","width":1920,"height":1080},
-		{"index":1,"codec_type":"audio","tags":{"language":"eng"}}]}`))
-	got := SelectTracks(info, "ja")
-	if len(got.Maps) != 0 {
-		t.Errorf("mapped a stream with nothing to choose: %v", got.Maps)
-	}
-	if got.AudioLanguage != "en" {
-		t.Errorf("the language of the only track was not reported, normalised: %q", got.AudioLanguage)
-	}
-}
-
-func TestSelectTracksReportsNothingForAnUntaggedStream(t *testing.T) {
-	info, _ := ParseProbedStream([]byte(`{"streams":[
-		{"index":0,"codec_type":"video","width":1920,"height":1080},
-		{"index":1,"codec_type":"audio"}]}`))
-	if got := SelectTracks(info, "en"); got.AudioLanguage != "" || len(got.Maps) != 0 {
-		t.Errorf("expected nothing known, got %+v", got)
-	}
-}
-
 func TestTheMapsReachFFmpegAfterTheInput(t *testing.T) {
 	maps := []string{"-map", "0:4", "-map", "0:1"}
 	for name, args := range map[string][]string{
@@ -146,32 +92,6 @@ func TestTheProbeAsksForWhatTheSubtitleChoiceNeeds(t *testing.T) {
 		if !strings.Contains(args, want) {
 			t.Errorf("probe args %q do not ask for %s", args, want)
 		}
-	}
-}
-
-// The full track, not signs and songs, which only translates on-screen text.
-func TestSelectSubtitlePrefersTheFullEnglishTrack(t *testing.T) {
-	info, _ := ParseProbedStream([]byte(releaseProbe))
-	track, ok := SelectSubtitle(info)
-	if !ok || track.Index != 3 {
-		t.Fatalf("picked %+v (ok=%t), want the full English track at 3", track, ok)
-	}
-}
-
-func TestSelectSubtitleTakesAnUnlabelledTrack(t *testing.T) {
-	info := StreamInfo{Subtitles: []SubtitleTrack{{Index: 2, Codec: "ass"}}}
-	if track, ok := SelectSubtitle(info); !ok || track.Index != 2 {
-		t.Errorf("an unlabelled track was not picked: %+v (ok=%t)", track, ok)
-	}
-}
-
-func TestSelectSubtitleSkipsOtherLanguagesAndPictures(t *testing.T) {
-	info := StreamInfo{Subtitles: []SubtitleTrack{
-		{Index: 2, Codec: "subrip", Language: "es"},
-		{Index: 3, Codec: "hdmv_pgs_subtitle", Language: "en"},
-	}}
-	if track, ok := SelectSubtitle(info); ok {
-		t.Errorf("picked %+v; neither a Spanish nor a picture track can be drawn as English text", track)
 	}
 }
 

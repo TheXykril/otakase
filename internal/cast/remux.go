@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 )
 
 // PlaylistName is the playlist ffmpeg writes and the device is pointed at.
@@ -156,23 +155,6 @@ func (r *Remux) Err() error {
 // nothing left to wait for.
 func (r *Remux) Done() <-chan struct{} {
 	return r.done
-}
-
-// WaitForPlaylist blocks until ffmpeg has written the playlist.
-//
-// The device cannot be told to play a file that does not exist yet, and the
-// first segment takes a moment.
-func WaitForPlaylist(outDir string, timeout time.Duration) error {
-	playlist := filepath.Join(outDir, PlaylistName)
-	deadline := time.Now().Add(timeout)
-
-	for time.Now().Before(deadline) {
-		if info, err := os.Stat(playlist); err == nil && info.Size() > 0 {
-			return nil
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	return fmt.Errorf("cast: the stream did not start within %s", timeout)
 }
 
 // seekArgs is the input-side seek shared by the remux and the burn.

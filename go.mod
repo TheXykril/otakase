@@ -4,9 +4,7 @@ go 1.26.0
 
 require (
 	github.com/BourgeoisBear/rasterm v1.1.2
-	github.com/Microsoft/go-winio v0.6.2
 	github.com/anacrolix/torrent v1.61.0
-	github.com/atotto/clipboard v0.1.4
 	github.com/charmbracelet/bubbles v1.0.0
 	github.com/charmbracelet/bubbletea v1.3.10
 	github.com/charmbracelet/lipgloss v1.1.0
@@ -19,11 +17,11 @@ require (
 	golang.org/x/crypto/x509roots/fallback v0.0.0-20261113174652-9ccaac6145fb
 	golang.org/x/term v0.46.0
 	golang.org/x/time v0.14.0
-	rsc.io/qr v0.2.0
 )
 
 require (
 	git.sr.ht/~jackmordaunt/go-toast v1.1.2 // indirect
+	github.com/atotto/clipboard v0.1.4 // indirect
 	github.com/clipperhouse/displaywidth v0.9.0 // indirect
 	github.com/clipperhouse/stringish v0.1.1 // indirect
 	github.com/clipperhouse/uax29/v2 v2.5.0 // indirect

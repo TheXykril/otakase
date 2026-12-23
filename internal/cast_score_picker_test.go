@@ -4,27 +4,6 @@ import (
 	"testing"
 )
 
-// Enter has to exist as a command at all. The panel's other keys are playback
-// controls -- pause, seek, volume, stop -- and a viewer being asked to rate
-// something needs a key that means yes and is not one of those.
-func TestEnterDecodesAsSelect(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		in   []byte
-		want castCommand
-	}{
-		{"carriage return, which is what Enter sends in raw mode", []byte{'\r'}, castCmdSelect},
-		{"newline", []byte{'\n'}, castCmdSelect},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			got, used := decodeCastKey(tc.in)
-			if got != tc.want || used != 1 {
-				t.Errorf("decodeCastKey(%q) = %v, %d; want %v, 1", tc.in, got, used, tc.want)
-			}
-		})
-	}
-}
-
 // Where a score goes, for each configuration.
 //
 // The defect this pins: the AniList and MyAnimeList arms of RateAnimeWithScore

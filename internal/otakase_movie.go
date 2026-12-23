@@ -5,13 +5,9 @@ import (
 	"math"
 	"math/rand/v2"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
-	"github.com/thexykril/otakase/internal/mpvskin"
 	"github.com/thexykril/otakase/internal/theme"
 )
 
@@ -171,116 +167,6 @@ func movieViewerName(user *User, extras movieExtras) string {
 		}
 	}
 	return ""
-}
-
-// PlayOtakaseMovie plays the film and returns once it is closed. milestone is
-// the episode count being celebrated, or 0.
-func PlayOtakaseMovie(config *Config, user *User, milestone int) {
-	palette := theme.Builtin()
-	terminal := config == nil || !config.RofiSelection
-	if terminal {
-		printOtakaseLogo(palette)
-	}
-
-	var stats watchStats
-	var extras movieExtras
-	if statsTrackerKey(config) != TrackingRemoteNone {
-		endBusy := BeginBusy(config, "Developing the film")
-		fetched, err := fetchWatchStats(config)
-		if err != nil {
-			Log(fmt.Sprintf("Otakase movie: no stats: %v", err))
-		} else {
-			stats = fetched
-		}
-		if extras, err = fetchMovieExtras(config); err != nil {
-			Log(fmt.Sprintf("Otakase movie: no extras: %v", err))
-		}
-		endBusy()
-	}
-
-	facts := gatherMovieFacts(stats, extras, movieViewerName(user, extras), milestone, time.Now())
-	tagline := "The movie"
-	if milestone > 0 {
-		tagline = formatStatsCount(milestone) + " episodes"
-	}
-	// A new draw of wordings every time it plays.
-	rng := rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 1))
-	if err := playMovieFilm(facts, tagline, extras.Favourites, palette, rng); err != nil {
-		Log(fmt.Sprintf("Otakase movie: %v", err))
-		if terminal {
-			printMovieStory(facts, rng)
-		}
-	}
-}
-
-// playMovieFilm writes the picture and the music and plays them, waiting for
-// the window to close.
-func playMovieFilm(facts movieFacts, tagline string, wall []movieFavourite, palette theme.Palette, rng *rand.Rand) error {
-	binary, err := findMPV()
-	if err != nil {
-		return fmt.Errorf("mpv not found: %w", err)
-	}
-	dir, err := os.MkdirTemp("", AppName+"-movie-")
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(dir)
-
-	script, timeline := movieScript(facts, tagline, wall, palette, theme.MonospaceFont(), "sans-serif", rng)
-	scriptPath := filepath.Join(dir, "credits.ass")
-	if err := os.WriteFile(scriptPath, []byte(script), 0o600); err != nil {
-		return err
-	}
-	musicPath := filepath.Join(dir, "music.wav")
-	if err := os.WriteFile(musicPath, movieSoundtrack(timeline.Score), 0o600); err != nil {
-		return err
-	}
-
-	chaptersPath := filepath.Join(dir, "chapters.txt")
-	if err := os.WriteFile(chaptersPath, []byte(movieChaptersFile(timeline)), 0o600); err != nil {
-		return err
-	}
-
-	// mpv numbers tracks from 1: the background is vid1, each cover after it.
-	args := []string{
-		"--no-terminal", "--force-window=yes", "--keep-open=no",
-		"--no-resume-playback", "--save-position-on-quit=no",
-		"--osd-level=0", "--sub-ass-override=no", "--sub-visibility=yes",
-		"--sub-file=" + scriptPath, "--audio-file=" + musicPath, "--chapters-file=" + chaptersPath,
-		"--title=" + otakaseMovieTitle, "--force-media-title=" + otakaseMovieTitle,
-	}
-	var images []string
-	for i, favourite := range wall {
-		args = append(args, "--external-file="+favourite.Path)
-		images = append(images, fmt.Sprintf("[vid%d]", i+2))
-	}
-	args = append(args,
-		"--lavfi-complex="+movieFilterGraph("[vid1]", images, "[vo]", timeline.Pictures)+";[aid1]anull[ao]",
-	)
-	// The player is set up the way the user set it for episodes: their
-	// window name, the skin in its film mode, and their MpvArgs last, so
-	// fullscreen and the like carry over.
-	config := GetGlobalConfig()
-	if skin := movieSkinArgs(config, binary); len(skin) > 0 {
-		args = append(skin, args...)
-	}
-	args = append(mpvWindowArgs(config, binary), args...)
-	if config != nil {
-		args = append(args, config.MpvArgs...)
-	}
-	args = append(args, movieBackground(palette, timeline.End))
-	return exec.Command(binary, args...).Run()
-}
-
-// movieSkinArgs are the skin's flags in its film mode, where the seek bar
-// shows the film's parts and nothing moves the picture, which is a
-// subtitle; nil when the player keeps its own look.
-func movieSkinArgs(config *Config, binary string) []string {
-	skin := mpvSkinArgs(config, binary, false)
-	if len(skin) == 0 {
-		return nil
-	}
-	return append(skin, "--script-opts-append="+mpvskin.ScriptName+"-film=yes")
 }
 
 // movieChaptersFile lists the film's parts in the ffmetadata form mpv reads

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -53,15 +52,6 @@ type StreamInfo struct {
 	// fonts their ASS styles name; without them libass falls back to whatever
 	// the system has, and signs and typesetting come out in the wrong face.
 	Fonts []int
-}
-
-// TrackSelection is the video and audio a cast plays.
-type TrackSelection struct {
-	// Maps are ffmpeg -map arguments, empty when ffmpeg's own choice stands.
-	Maps []string
-	// AudioLanguage is the normalised language of the audio that plays, or ""
-	// when the stream does not say.
-	AudioLanguage string
 }
 
 // NormaliseLanguage folds the codes hosts use for the two languages that
@@ -183,49 +173,6 @@ var ProbeTimeout = 90 * time.Second
 // ErrProbeTimeout is a probe that got nothing from the stream in time.
 var ErrProbeTimeout = errors.New("cast: timed out reading the stream")
 
-// SelectTracks picks the audio in the wanted language, else the one the host
-// marks default, else the first, and the video with the most pixels.
-//
-// A stream with a single audio track has nothing to choose and gets no maps:
-// ffmpeg's own selection has served it all along. Naming any stream stops
-// ffmpeg choosing the others, which is why the video is named too.
-func SelectTracks(info StreamInfo, wantLanguage string) TrackSelection {
-	if len(info.Audio) == 0 {
-		return TrackSelection{}
-	}
-	if len(info.Audio) == 1 {
-		return TrackSelection{AudioLanguage: info.Audio[0].Language}
-	}
-
-	audio := info.Audio[0]
-	for _, track := range info.Audio {
-		if track.Default {
-			audio = track
-			break
-		}
-	}
-	for _, track := range info.Audio {
-		if wantLanguage != "" && track.Language == NormaliseLanguage(wantLanguage) {
-			audio = track
-			break
-		}
-	}
-
-	if len(info.Video) == 0 {
-		return TrackSelection{AudioLanguage: audio.Language}
-	}
-	video := info.Video[0]
-	for _, track := range info.Video[1:] {
-		if track.Width*track.Height > video.Width*video.Height {
-			video = track
-		}
-	}
-	return TrackSelection{
-		Maps:          []string{"-map", "0:" + strconv.Itoa(video.Index), "-map", "0:" + strconv.Itoa(audio.Index)},
-		AudioLanguage: audio.Language,
-	}
-}
-
 // isFontAttachment reports whether an attachment is a font. Muxers disagree on
 // how to say so -- some set a codec, some only a MIME type, some only a file
 // name -- so any of the three is enough.
@@ -243,49 +190,4 @@ func isFontAttachment(codec, mimeType, filename string) bool {
 		return true
 	}
 	return false
-}
-
-// textSubtitleCodecs are the subtitle formats ffmpeg can turn into ASS, which
-// is what the subtitles filter draws. Picture-based ones (PGS, VobSub) are not
-// text at all and would need overlaying instead.
-var textSubtitleCodecs = map[string]bool{
-	"ass": true, "ssa": true, "subrip": true, "srt": true,
-	"webvtt": true, "mov_text": true, "text": true,
-}
-
-// SelectSubtitle picks the embedded subtitle track to draw: English when the
-// release labels one, else one with no language at all, which on a fansub
-// release is English in practice. A "signs & songs" or forced track only
-// translates on-screen text, so a full one is preferred whenever there is one,
-// and among equals the track the release marks default wins.
-//
-// Only text tracks are considered. ok is false when there is nothing to draw,
-// including when every track is in some other language.
-func SelectSubtitle(info StreamInfo) (track SubtitleTrack, ok bool) {
-	best := -1
-	for _, candidate := range info.Subtitles {
-		if !textSubtitleCodecs[strings.ToLower(candidate.Codec)] {
-			continue
-		}
-		score := 0
-		switch candidate.Language {
-		case "en":
-			score += 100
-		case "", "und":
-			score += 50
-		default:
-			continue
-		}
-		title := strings.ToLower(candidate.Title)
-		if !candidate.Forced && !strings.Contains(title, "sign") && !strings.Contains(title, "song") {
-			score += 20
-		}
-		if candidate.Default {
-			score += 5
-		}
-		if score > best {
-			best, track, ok = score, candidate, true
-		}
-	}
-	return track, ok
 }

@@ -251,19 +251,6 @@ func TestApplyStreamPlaybackHintsCarriesTheBitrate(t *testing.T) {
 	}
 }
 
-func TestResetMPVHLSBitrate(t *testing.T) {
-	var sent [][]interface{}
-	send := func(_ string, cmd []interface{}) (interface{}, error) {
-		sent = append(sent, cmd)
-		return nil, nil
-	}
-	resetMPVHLSBitrate(send, "sock", 0)
-	resetMPVHLSBitrate(send, "sock", 900000)
-	if len(sent) != 2 || sent[0][2] != "max" || sent[1][2] != "900000" {
-		t.Fatalf("sent %v", sent)
-	}
-}
-
 // A playlist named without .m3u8 (megavid's /vid/<video>/<token>) is still
 // narrowed when its provider marks it as HLS.
 func TestApplyQualityReadsAMarkedPlaylist(t *testing.T) {

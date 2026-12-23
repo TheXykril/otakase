@@ -68,14 +68,6 @@ var (
 	browserCommand func(string)
 )
 
-// SetBrowser sets how the player page is served. It takes effect the first time
-// the page is needed; a page already being served keeps its link.
-func SetBrowser(settings BrowserSettings) {
-	browserMu.Lock()
-	defer browserMu.Unlock()
-	browserSettings = settings
-}
-
 // SetBrowserCommands sets what receives the presses made on the page.
 func SetBrowserCommands(handle func(command string)) {
 	browserMu.Lock()
@@ -112,15 +104,6 @@ func BrowserDevice() Device {
 	return Device{Name: BrowserDeviceName, UUID: BrowserDeviceUUID, Addr: addr, Port: port, Kind: KindBrowser}
 }
 
-// BrowserLink is the address of the player page, starting it if needed.
-func BrowserLink() (string, error) {
-	hub, err := browserHubRunning()
-	if err != nil {
-		return "", err
-	}
-	return hub.link(), nil
-}
-
 // BrowserViewers is how many pages are open on the link now.
 func BrowserViewers() int {
 	browserMu.Lock()
@@ -130,29 +113,6 @@ func BrowserViewers() int {
 		return 0
 	}
 	return hub.viewers()
-}
-
-// BrowserStatus shows a line of what otakase is doing on every open page: the
-// same messages the terminal panel shows, so a viewer away from the terminal
-// knows why nothing is playing yet. Nothing is sent when no page is served.
-func BrowserStatus(text string) {
-	browserMu.Lock()
-	hub := browserRunning
-	browserMu.Unlock()
-	if hub == nil {
-		return
-	}
-	lines := []string{}
-	for _, line := range strings.Split(text, "\n") {
-		if !IsQRLine(line) {
-			lines = append(lines, line)
-		}
-	}
-	text = strings.TrimSpace(strings.Join(lines, "\n"))
-	hub.mu.Lock()
-	defer hub.mu.Unlock()
-	hub.status = text
-	hub.broadcast(map[string]any{"cmd": "status", "text": text})
 }
 
 // browserHubRunning returns the page server, starting it the first time. It is
