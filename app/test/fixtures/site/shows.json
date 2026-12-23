@@ -15,7 +15,7 @@
   ],
   "score": 76,
   "studio": "J.C.STAFF",
-  "desc": "Sin Yeong-U (a.k.a. Grid), an unlucky man in life and a low-level player in the popular VR game “Satisfy,” finds a powerful item that earns him a rare legendary class title: “Pagma’s Successor.” He’s now a skilled blacks",
+  "desc": "Sin Yeong-U (a.k.a. Grid), an unlucky man in life and a low-level player in the popular VR game “Satisfy,” finds a powerful item that earns him a rare legendary class title: “Pagma’s Successor.”",
   "eps": [
    {
     "n": 1,
@@ -39,7 +39,7 @@
    },
    {
     "n": 5,
-    "t": "Family`s Trust",
+    "t": "Family's Trust",
     "img": "212888-e5.jpg"
    },
    {
@@ -65,7 +65,7 @@
   ],
   "score": 87,
   "studio": "Studio Pierrot",
-  "desc": "As tyranny engulfs the Clover Kingdom, Asta and the Magic Knights launch a desperate raid on the Spade Kingdom to rescue their squad captains from the Dark Triad. But their mission leads them into a brutal battle against",
+  "desc": "As tyranny engulfs the Clover Kingdom, Asta and the Magic Knights launch a desperate raid on the Spade Kingdom to rescue their squad captains from the Dark Triad.",
   "eps": [
    {
     "n": 1,
@@ -110,11 +110,11 @@
   ],
   "score": 87,
   "studio": "Toei Animation",
-  "desc": "Gold Roger was known as the Pirate King, the strongest and most infamous being to have sailed the Grand Line. The capture and death of Roger by the World Government brought a change throughout the world. His last words b",
+  "desc": "Gold Roger was known as the Pirate King, the strongest and most infamous being to have sailed the Grand Line. The capture and death of Roger by the World Government brought a change throughout the world.",
   "eps": [
    {
     "n": 1,
-    "t": "I`m Luffy! The Man Who`s Gonna Be King of the Pirates!",
+    "t": "I'm Luffy! The Man Who's Gonna Be King of the Pirates!",
     "img": "21-e1.jpg"
    },
    {
@@ -124,12 +124,12 @@
    },
    {
     "n": 3,
-    "t": "Morgan vs. Luffy! Who`s the Mysterious Pretty Girl?",
+    "t": "Morgan vs. Luffy! Who's the Mysterious Pretty Girl?",
     "img": "21-e3.jpg"
    },
    {
     "n": 4,
-    "t": "Luffy`s Past! Enter Red-Haired Shanks!",
+    "t": "Luffy's Past! Enter Red-Haired Shanks!",
     "img": "21-e4.jpg"
    },
    {
@@ -170,7 +170,7 @@
   ],
   "score": 83,
   "studio": "TRIGGER",
-  "desc": "Cyberpunk: Edgerunners 2 pulls you back into Night City, where lives become entangled to the extreme. Weak, a washed-up cyberpunk legend, is now forced to live without chrome as he searches for a sense of purpose in a wo",
+  "desc": "Cyberpunk: Edgerunners 2 pulls you back into Night City, where lives become entangled to the extreme.",
   "eps": [
    {
     "n": 1,
@@ -238,7 +238,7 @@
    },
    {
     "n": 2,
-    "t": "Fire Rat`s Cloak",
+    "t": "Fire Rat's Cloak",
     "img": "195516-e2.jpg"
    },
    {
@@ -274,7 +274,7 @@
   ],
   "score": 79,
   "studio": "Studio Pierrot",
-  "desc": "Ichigo Kurosaki is a rather normal high school student apart from the fact he has the ability to see ghosts. This ability never impacted his life in a major way until the day he encounters the Shinigami Kuchiki Rukia, wh",
+  "desc": "Ichigo Kurosaki is a rather normal high school student apart from the fact he has the ability to see ghosts.",
   "eps": [
    {
     "n": 1,
@@ -332,7 +332,7 @@
   ],
   "score": 80,
   "studio": "TMS Entertainment",
-  "desc": "Aoi Ashito’s game has now earned him a spot on the A team, but he is quickly overwhelmed by his harsh new reality. Surrounded by elite players like Kuribayashi and Akutsu, practices are just as merciless as the matches. ",
+  "desc": "Aoi Ashito’s game has now earned him a spot on the A team, but he is quickly overwhelmed by his harsh new reality. Surrounded by elite players like Kuribayashi and Akutsu, practices are just as merciless as the matches.",
   "eps": [
    {
     "n": 1,
@@ -367,47 +367,82 @@
   ]
  },
  {
-  "id": 208025,
-  "title": "I'm Dating a Dark Summoner",
-  "native": "ダークサモナーとデキている",
-  "banner": "208025-b.jpg",
-  "cover": "208025-c.jpg",
-  "year": 2026,
-  "format": "TV_SHORT",
+  "id": 140960,
+  "title": "SPY x FAMILY",
+  "native": "SPY×FAMILY",
+  "banner": "140960-b.jpg",
+  "cover": "140960-c.jpg",
+  "year": 2022,
+  "format": "TV",
   "episodes": 12,
   "genres": [
+   "Action",
    "Comedy",
-   "Ecchi",
-   "Fantasy"
+   "Slice of Life"
   ],
-  "score": 67,
-  "studio": "AtoriE",
-  "desc": "Amona’s a dark summoner with demonic powers. Roni’s a devout priest who’s way too uptight. By all rights, they should hate each other. Instead, they end up fast-tracking their enemies-to-lovers arc with a one-night stand",
+  "score": 83,
+  "studio": "WIT STUDIO",
+  "desc": "The spy Twilight has one week to put a family together for a mission. The daughter he adopts can read minds, his new wife is an assassin, and none of them tells the others.",
   "eps": [
    {
     "n": 1,
-    "t": "The Dark Summoner and the Stubborn Priest",
-    "img": "208025-e1.jpg"
+    "t": "Operation Strix",
+    "img": "140960-e1.jpg"
    },
    {
     "n": 2,
-    "t": "The Dark Summoner Is Trapped in a Room",
-    "img": "208025-e2.jpg"
+    "t": "Secure a Wife",
+    "img": "140960-e2.jpg"
    },
    {
     "n": 3,
-    "t": "The Dark Summoner and the Phantom S*men Thief",
-    "img": "208025-e3.jpg"
+    "t": "Prepare for the Interview",
+    "img": "140960-e3.jpg"
    },
    {
     "n": 4,
-    "t": "The Dark Summoner and the Orc Nest",
-    "img": "208025-e4.jpg"
+    "t": "The Prestigious School's Interview",
+    "img": "140960-e4.jpg"
    },
    {
     "n": 5,
-    "t": "Dark Summoner to Elf no Kako",
-    "img": "208025-e5.jpg"
+    "t": "Will They Pass or Fail?",
+    "img": "140960-e5.jpg"
+   },
+   {
+    "n": 6,
+    "t": "The Friendship Scheme",
+    "img": "140960-e6.jpg"
+   },
+   {
+    "n": 7,
+    "t": "The Target's Second Son",
+    "img": "140960-e7.jpg"
+   },
+   {
+    "n": 8,
+    "t": "The Counter-Secret Police Cover Operation",
+    "img": "140960-e8.jpg"
+   },
+   {
+    "n": 9,
+    "t": "Show Off How in Love You Are",
+    "img": "140960-e9.jpg"
+   },
+   {
+    "n": 10,
+    "t": "The Great Dodgeball Plan",
+    "img": "140960-e10.jpg"
+   },
+   {
+    "n": 11,
+    "t": "Stella",
+    "img": "140960-e11.jpg"
+   },
+   {
+    "n": 12,
+    "t": "Penguin Park",
+    "img": "140960-e12.jpg"
    }
   ]
  }

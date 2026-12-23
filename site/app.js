@@ -198,7 +198,7 @@
   frame();
 
   // Real app screens: one random show per visit, kept until the page reloads.
-  const SHOTS = [212888, 195604, 21, 195539, 195516, 269, 191788, 208025];
+  const SHOTS = [212888, 195604, 21, 195539, 195516, 269, 191788, 140960];
   const pickShow = SHOTS[Math.floor(Math.random() * SHOTS.length)];
   for (const [k, n] of [['pc', 'computer'], ['play', 'player'], ['ph', 'phone'], ['tv', 'tv']]) $('img-' + k).src = `img/shots/${pickShow}-${n}.webp`;
   $('img-mpc').src = `img/shots/${pickShow}-computer.webp`;
