@@ -37,9 +37,8 @@ var defaultMirrors = []string{"https://anikototv.to", "https://anikoto.cz"}
 
 const (
 	// referer is what megaplay's CDN wants on every manifest and segment.
-	referer        = "https://megaplay.buzz/"
-	requestTimeout = 25 * time.Second
-	userAgent      = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+	referer   = "https://megaplay.buzz/"
+	userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 	// episodeCacheTTL keeps one episode listing for the length of a play: the
 	// language check and the stream lookup both need it.
@@ -144,11 +143,8 @@ type client struct {
 	links    map[string]cachedLink
 }
 
-func newClient() *client {
-	return &client{
-		mirrors: defaultMirrors,
-		http:    &http.Client{Timeout: requestTimeout},
-	}
+func newClient(http *http.Client) *client {
+	return &client{mirrors: defaultMirrors, http: http}
 }
 
 // fetch GETs rawURL with a browser user-agent and the given referrer.

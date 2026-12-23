@@ -10,11 +10,3 @@ func NormalizeTranslationType(mode string) string {
 	}
 	return "sub"
 }
-
-// AlternateTranslationType is the audio to fall back to from mode.
-func AlternateTranslationType(mode string) string {
-	if NormalizeTranslationType(mode) == "sub" {
-		return "dub"
-	}
-	return "sub"
-}

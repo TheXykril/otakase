@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"net"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -19,20 +20,16 @@ type Provider struct {
 	client *client
 }
 
-func (p *Provider) Name() string { return "megavid" }
+// New builds the source on client, which every request goes through.
+func New(client *http.Client) *Provider { return &Provider{client: newClient(client)} }
 
-func (p *Provider) api() *client {
-	if p.client == nil {
-		p.client = newClient()
-	}
-	return p.client
-}
+func (p *Provider) Name() string { return "megavid" }
 
 // SearchAnime returns AniList matches keyed by MAL id. Each carries its MAL id
 // as a SearchHit, so the app ties it to the list entry exactly instead of by
 // title.
 func (p *Provider) SearchAnime(query, mode string) ([]providers.SelectionOption, error) {
-	shows, err := p.api().search(query)
+	shows, err := p.client.search(query)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +70,7 @@ func (p *Provider) EpisodesList(showID, mode string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	count, err := p.api().episodeCount(malID)
+	count, err := p.client.episodeCount(malID)
 	if err != nil {
 		return nil, err
 	}
@@ -92,19 +89,9 @@ func (p *Provider) EpisodesList(showID, mode string) ([]string, error) {
 	return out, nil
 }
 
-func (p *Provider) GetEpisodeURL(config providers.PlaybackConfig, id string, epNo int) ([]string, error) {
-	urls, _, err := p.GetEpisodeURLForModeWithHints(config, id, epNo, config.SubOrDub)
-	return urls, err
-}
-
-func (p *Provider) GetEpisodeURLForMode(config providers.PlaybackConfig, id string, epNo int, mode string) ([]string, error) {
-	urls, _, err := p.GetEpisodeURLForModeWithHints(config, id, epNo, mode)
-	return urls, err
-}
-
-// GetEpisodeURLForModeWithHints returns every copy of the episode megavid
+// Streams returns every copy of the episode megavid
 // has, its own first, with the captions that come with each.
-func (p *Provider) GetEpisodeURLForModeWithHints(config providers.PlaybackConfig, id string, epNo int, mode string) ([]string, map[string]providers.StreamPlaybackHint, error) {
+func (p *Provider) Streams(id string, epNo int, mode string) ([]string, map[string]providers.StreamPlaybackHint, error) {
 	malID, err := parseID(id)
 	if err != nil {
 		return nil, nil, err
@@ -142,7 +129,7 @@ func (p *Provider) HasEpisode(id string, epNo int, mode string) error {
 		return err
 	}
 	for _, copyParam := range copies {
-		if _, err = p.api().source(malID, epNo, normalizeLang(mode), copyParam); err == nil {
+		if _, err = p.client.source(malID, epNo, normalizeLang(mode), copyParam); err == nil {
 			return nil
 		}
 	}
@@ -160,13 +147,13 @@ func (p *Provider) resolve(malID, epNo int, lang string) ([]source, error) {
 	var errs []string
 	seen := map[string]bool{}
 	for _, copyParam := range copies {
-		src, err := p.api().source(malID, epNo, lang, copyParam)
+		src, err := p.client.source(malID, epNo, lang, copyParam)
 		if err != nil {
 			errs = append(errs, err.Error())
 			continue
 		}
 		if lang == "dub" {
-			sub, err := p.api().source(malID, epNo, "sub", copyParam)
+			sub, err := p.client.source(malID, epNo, "sub", copyParam)
 			if err == nil && streamIdentity(sub.Source) == streamIdentity(src.Source) {
 				errs = append(errs, fmt.Sprintf("megavid %d episode %d: the dub is the sub stream", malID, epNo))
 				continue

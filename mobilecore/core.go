@@ -1,5 +1,6 @@
-// Package mobilecore is the JSON boundary used by the Android spike.
-// Only this package is bound with gomobile. Provider and HTTP types stay in Go.
+// Package mobilecore is the app's Go core behind a JSON boundary. Android binds
+// this package with gomobile; the desktop app reaches it through otakase-core.
+// Source and HTTP types stay on the Go side.
 package mobilecore
 
 import (
@@ -20,23 +21,11 @@ import (
 	"github.com/thexykril/otakase/internal/dnsfallback"
 	"github.com/thexykril/otakase/internal/providerhost"
 	"github.com/thexykril/otakase/internal/providers"
-	"github.com/thexykril/otakase/internal/providers/anikoto"
-	"github.com/thexykril/otakase/internal/providers/animex"
-	"github.com/thexykril/otakase/internal/providers/anizone"
-	"github.com/thexykril/otakase/internal/providers/kickassanime"
-	"github.com/thexykril/otakase/internal/providers/megavid"
 	"github.com/thexykril/otakase/internal/providers/nyaa"
 	"github.com/thexykril/otakase/internal/providers/reanime"
+	"github.com/thexykril/otakase/internal/sources"
 	"github.com/thexykril/otakase/internal/torrentstream"
 )
-
-// providerNames is the order sources are offered in. The torrent source comes
-// last, as in the CLI: it needs peers before the first frame.
-var providerNames = []string{"anikoto", "megavid", "animex", "kickassanime", "anizone", "reanime", "nyaa"}
-
-// adultProviderNames carry only 18+ titles. The app asks them for an 18+ show
-// when the viewer's AniList allows 18+ content, and never otherwise.
-var adultProviderNames = []string{"sukebei"}
 
 const requestTimeout = 90 * time.Second
 const maxRequests = 16
@@ -45,7 +34,8 @@ var hooksOnce sync.Once
 
 // Core owns outstanding requests. Create one per Android engine and Close it
 // when the engine is detached. Start/Result/Cancel are safe across threads.
-// Never import this package into the desktop CLI or bot: it owns providerhost.
+// A program that sets the providerhost hooks itself, like the bot's helper,
+// must not import this package.
 type Core struct {
 	mu        sync.Mutex
 	next      int64
@@ -56,7 +46,7 @@ type Core struct {
 	timeout   time.Duration
 	// cacheDir holds torrent downloads; empty means the system temp dir.
 	cacheDir string
-	torrent  *torrentstream.BotStream
+	torrent  *torrentstream.Stream
 	// caster runs the cast_* operations; see cast.go.
 	caster caster
 	// downloads are the files being saved for watching offline.
@@ -365,7 +355,7 @@ func (c *Core) execute(ctx context.Context, input string) string {
 		return c.castOperation(ctx, req)
 	}
 	if req.Operation == "providers" {
-		return encode(response{Version: 1, Data: map[string]any{"providers": providerNames, "adult": adultProviderNames}})
+		return encode(response{Version: 1, Data: map[string]any{"providers": sources.General, "adult": sources.Adult}})
 	}
 	if req.Operation == "torrent" {
 		return encode(response{Version: 1, Data: c.torrentProgress()})
@@ -375,7 +365,7 @@ func (c *Core) execute(ctx context.Context, input string) string {
 	}
 	transport := &requestTransport{ctx: ctx, base: c.transport}
 	client := &http.Client{Transport: transport, Timeout: requestTimeout}
-	searcher, ok := newProvider(req.Provider, client)
+	searcher, ok := sources.New(req.Provider, client)
 	if !ok {
 		return failure("unsupported_provider", "Unknown source.", false)
 	}
@@ -400,7 +390,7 @@ func (c *Core) execute(ctx context.Context, input string) string {
 		}
 		return encode(response{Version: 1, Data: map[string]any{"shows": entries}})
 	}
-	p, hints := searcher.(providers.HintResolver)
+	p, hints := searcher.(providers.StreamResolver)
 	torrentSource, isTorrent := searcher.(*nyaa.Provider)
 	if !hints && !isTorrent {
 		return failure("unsupported_provider", "Source cannot resolve streams.", false)
@@ -441,7 +431,7 @@ func (c *Core) execute(ctx context.Context, input string) string {
 		}
 		var urls []string
 		var hints map[string]providers.StreamPlaybackHint
-		urls, hints, err = p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{SubOrDub: req.Mode, SubStyle: "soft"}, req.ShowID, req.Episode, req.Mode)
+		urls, hints, err = p.Streams(req.ShowID, req.Episode, req.Mode)
 		streams := make([]stream, 0, len(urls))
 		relayStops := []func(){}
 		var lastRelayErr error
@@ -539,31 +529,6 @@ func (c *Core) execute(ctx context.Context, input string) string {
 		return failure("provider_error", "Source request failed ("+describeSourceFailure(ctx, err)+").", true)
 	}
 	return encode(response{Version: 1, Data: data})
-}
-
-// newProvider builds a fresh source. Sources that take a client get the
-// request's own, so cancelling a request stops their HTTP calls; anizone and
-// kickassanime use the shared providerhost client and stop at its timeout.
-func newProvider(name string, client *http.Client) (providers.Provider, bool) {
-	switch name {
-	case "anikoto":
-		return anikoto.NewWithHTTPClient(client), true
-	case "megavid":
-		return megavid.NewWithHTTPClient(client), true
-	case "animex":
-		return animex.NewWithHTTPClient(client), true
-	case "reanime":
-		return reanime.NewWithHTTPClient(client), true
-	case "anizone":
-		return &anizone.Provider{}, true
-	case "nyaa":
-		return nyaa.New(), true
-	case "sukebei":
-		return nyaa.NewSukebei(), true
-	case "kickassanime":
-		return &kickassanime.Provider{}, true
-	}
-	return nil, false
 }
 
 func validRange(r []int) []int {
@@ -737,7 +702,7 @@ func (t *requestTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 // an error, so the show is not taken for unplayable; so is any failure of a
 // source that does not use the request's own client, as its answers are
 // not seen here.
-func available(searcher providers.Provider, resolver providers.HintResolver, torrent bool, req request, transport *requestTransport) (bool, error) {
+func available(searcher providers.Provider, resolver providers.StreamResolver, torrent bool, req request, transport *requestTransport) (bool, error) {
 	found, err := matchShow(searcher, req)
 	if err != nil {
 		return false, err
@@ -761,7 +726,7 @@ func available(searcher providers.Provider, resolver providers.HintResolver, tor
 		}
 	} else {
 		var urls []string
-		urls, _, err = resolver.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{SubOrDub: req.Mode, SubStyle: "soft"}, found.ID, 1, req.Mode)
+		urls, _, err = resolver.Streams(found.ID, 1, req.Mode)
 		if err == nil {
 			return len(urls) > 0, nil
 		}

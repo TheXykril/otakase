@@ -278,7 +278,7 @@ func TestKoiKoiTrashTalk(t *testing.T) {
 	}
 	togetherPost(b, (*bot).togetherJoin, "a", togetherIn{Room: "r"}, nil)
 	adminPost(b, "a", adminIn{Kind: "trash"}, nil)
-	b.together.m["r"].running = true
+	togetherHold(b, "r")
 	var e struct{ Error string }
 	if code := togetherPost(b, (*bot).togetherStart, "a", togetherIn{Room: "r", Game: "koikoi", Stat: "2"}, &e); code != http.StatusOK {
 		t.Fatalf("start: %d %s", code, e.Error)
@@ -290,9 +290,11 @@ func TestKoiKoiTrashTalk(t *testing.T) {
 	if !tb.talk {
 		t.Fatal("bots should talk")
 	}
+	// A shuffle that never changes would redeal the same bad hand for ever.
+	intn := seeded()
 	for range 40 {
 		*now = now.Add(kkBotTime * 40)
-		tb.step(*now, func(string) bool { return true }, func(n int) int { return 0 })
+		tb.step(*now, func(string) bool { return true }, intn)
 		if tb.say != "" {
 			return
 		}

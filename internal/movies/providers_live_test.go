@@ -15,16 +15,11 @@ func TestVidsrcLive(t *testing.T) {
 		t.Skip("set OTAKASE_LIVE_MOVIES=1 to reach vidsrc")
 	}
 	v := NewVidsrc()
-	found, err := v.Search("interstellar")
-	if err != nil || len(found) == 0 {
-		t.Fatalf("search: %v %v", found, err)
-	}
-	t.Logf("first: %+v", found[0])
-	movie, sources, err := v.Open(found[0])
+	movie, sources, err := v.Open(Movie{Path: "tt0816692", Title: "Interstellar"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("%s: %d sources", movie.Label(), len(sources))
+	t.Logf("%s: %d sources", movie.Title, len(sources))
 	for _, source := range sources {
 		stream, err := source.Resolve()
 		if err != nil {
@@ -69,7 +64,7 @@ func TestFilmukasLive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("%s: %.100s", movie.Label(), stream.URL)
+	t.Logf("%s: %.100s", movie.Title, stream.URL)
 }
 
 // Asks imgsto.re for a movie's file the ways a player might, and logs what

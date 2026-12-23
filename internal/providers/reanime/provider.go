@@ -3,6 +3,7 @@ package reanime
 
 import (
 	"fmt"
+	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
@@ -26,23 +27,17 @@ type skipTimes struct {
 	outro []int
 }
 
-func (p *Provider) Name() string { return "reanime" }
+// New builds the source on client, which every request goes through.
+func New(client *http.Client) *Provider { return &Provider{client: newClient(client)} }
 
-func (p *Provider) api() *apiClient {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.client == nil {
-		p.client = newClient()
-	}
-	return p.client
-}
+func (p *Provider) Name() string { return "reanime" }
 
 func (p *Provider) SearchAnime(query, mode string) ([]providers.SelectionOption, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
 		return nil, fmt.Errorf("reanime: empty search query")
 	}
-	matches, err := p.api().search(query)
+	matches, err := p.client.search(query)
 	if err != nil {
 		return nil, err
 	}
@@ -74,14 +69,14 @@ func (p *Provider) SearchAnime(query, mode string) ([]providers.SelectionOption,
 }
 
 func (p *Provider) EpisodesList(id, mode string) ([]string, error) {
-	list, err := p.api().episodes(id)
+	list, err := p.client.episodes(id)
 	if err != nil {
 		return nil, err
 	}
 	maxDub := 0
 	if providers.NormalizeTranslationType(mode) == "dub" {
 		var detail show
-		if err := p.api().json("/api/v1/anime/"+url.PathEscape(id), &detail); err == nil {
+		if err := p.client.json("/api/v1/anime/"+url.PathEscape(id), &detail); err == nil {
 			if detail.Subbed > 0 && detail.Dubbed == 0 {
 				return nil, fmt.Errorf("reanime: no dub for %s", id)
 			}
@@ -108,34 +103,24 @@ func (p *Provider) EpisodesList(id, mode string) ([]string, error) {
 	return labels, nil
 }
 
-func (p *Provider) GetEpisodeURL(cfg providers.PlaybackConfig, id string, epNo int) ([]string, error) {
-	links, _, err := p.GetEpisodeURLForModeWithHints(cfg, id, epNo, cfg.SubOrDub)
-	return links, err
-}
-
-func (p *Provider) GetEpisodeURLForMode(cfg providers.PlaybackConfig, id string, epNo int, mode string) ([]string, error) {
-	links, _, err := p.GetEpisodeURLForModeWithHints(cfg, id, epNo, mode)
-	return links, err
-}
-
-func (p *Provider) GetEpisodeURLForModeWithHints(_ providers.PlaybackConfig, id string, epNo int, mode string) ([]string, map[string]providers.StreamPlaybackHint, error) {
+func (p *Provider) Streams(id string, epNo int, mode string) ([]string, map[string]providers.StreamPlaybackHint, error) {
 	audio := providers.NormalizeTranslationType(mode)
-	servers, err := p.api().servers(id, epNo, audio)
+	servers, err := p.client.servers(id, epNo, audio)
 	if err != nil {
 		return nil, nil, err
 	}
 	var lastErr error
 	for _, server := range servers {
-		stream, err := p.api().stream(server.Link)
+		stream, err := p.client.stream(server.Link)
 		if err != nil {
 			lastErr = err
 			continue
 		}
 		// Sub and dub can point to the exact same FlixCloud embed.
-		// Only accept a dub if its HLS master confirms English audio;
-		// mpv and the watch relay then select that language.
+		// Only accept a dub if its HLS master confirms English audio, which
+		// the player then selects.
 		if audio == "dub" && server.SharedWithSub {
-			if err := p.api().verifyEnglishAudio(stream); err != nil {
+			if err := p.client.verifyEnglishAudio(stream); err != nil {
 				lastErr = err
 				continue
 			}

@@ -6,11 +6,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 
 	"github.com/thexykril/otakase/internal/providerhost"
 	"github.com/thexykril/otakase/internal/providers"
-	"github.com/thexykril/otakase/internal/torrentstream"
 )
 
 // Provider searches one Nyaa-software index: nyaa itself, or sukebei.
@@ -26,18 +24,6 @@ func New() *Provider { return &Provider{name: "nyaa", feed: feedURL} }
 func NewSukebei() *Provider { return &Provider{name: "sukebei", feed: sukebeiFeedURL} }
 
 func (p *Provider) Name() string { return p.name }
-
-// Stream-info only needs infohashes, not an active torrent connection.
-// It is set by the non-interactive stream-info CLI before looking up providers.
-var streamInfoOnly atomic.Bool
-
-func SetStreamInfoOnly(enabled bool) { streamInfoOnly.Store(enabled) }
-
-// streamInfoCandidates is how many releases stream-info hands over, best first.
-const streamInfoCandidates = 3
-
-// botQuality is the resolution the watch room asks for first.
-const botQuality = 720
 
 // preferQuality moves releases of quality to the front, keeping the order
 // within both groups.
@@ -336,49 +322,6 @@ func (p *Provider) EpisodesList(showID, mode string) ([]string, error) {
 	return episodes, nil
 }
 
-func (p *Provider) GetEpisodeURL(config providers.PlaybackConfig, id string, epNo int) ([]string, error) {
-	return p.GetEpisodeURLForMode(config, id, epNo, config.SubOrDub)
-}
-
-func (p *Provider) GetEpisodeURLForMode(config providers.PlaybackConfig, id string, epNo int, mode string) ([]string, error) {
-	candidates, err := p.episodeCandidates(id, epNo, mode)
-	if err != nil {
-		return nil, err
-	}
-
-	if streamInfoOnly.Load() {
-		// The watch room tries these in turn, so a release whose swarm
-		// does not answer is not the end of it. It plays 720p: half the
-		// download of 1080p, and the room shows no more than 720p anyway.
-		candidates = preferQuality(candidates, botQuality)
-		var links []string
-		for _, release := range candidates[:min(len(candidates), streamInfoCandidates)] {
-			links = append(links, "magnet:?xt=urn:btih:"+release.InfoHash)
-		}
-		return links, nil
-	}
-	for _, release := range candidates {
-		providerhost.Log(fmt.Sprintf("%s: episode %d -> %q (%d seeders, %s)",
-			p.name, epNo, release.Title, release.Seeders, release.Size))
-
-		streamURL, err := torrentstream.Stream(release.InfoHash)
-		if err != nil {
-			// Another release may have a healthier swarm.
-			providerhost.Log(fmt.Sprintf("%s: %q did not start: %v", p.name, release.Title, err))
-			continue
-		}
-		return []string{streamURL}, nil
-	}
-
-	if len(candidates) == 0 && providers.NormalizeTranslationType(mode) == "dub" {
-		return nil, fmt.Errorf("no dub release indexed for episode %d", epNo)
-	}
-	if len(candidates) == 0 {
-		return nil, fmt.Errorf("no release indexed for episode %d", epNo)
-	}
-	return nil, fmt.Errorf("no release of episode %d would start", epNo)
-}
-
 // episodeCandidates is every release of episode epNo in mode, best first.
 func (p *Provider) episodeCandidates(id string, epNo int, mode string) ([]Release, error) {
 	releases, err := p.releasesForEpisode(id, epNo, mode)
@@ -478,25 +421,8 @@ func episodeQueries(id string, epNo int) []string {
 	}
 }
 
-// ResolveProviderID lets otakase recover when a stored id no longer matches how
-// the index titles the show.
-func (p *Provider) ResolveProviderID(providerID, query string) (string, error) {
-	if strings.TrimSpace(providerID) != "" {
-		if episodes, err := p.EpisodesList(providerID, "sub"); err == nil && len(episodes) > 0 {
-			return providerID, nil
-		}
-	}
-	options, err := p.SearchAnime(query, "sub")
-	if err != nil {
-		return "", err
-	}
-	return options[0].Key, nil
-}
-
 // EpisodeReleases is every release of episode epNo in mode, best first, with
-// releases of quality moved to the front when quality is set. Apps that run
-// their own torrent client use it instead of GetEpisodeURLForMode, which
-// starts the CLI's shared one.
+// releases of quality moved to the front when quality is set.
 func (p *Provider) EpisodeReleases(id string, epNo int, mode string, quality int) ([]Release, error) {
 	candidates, err := p.episodeCandidates(id, epNo, mode)
 	if err != nil {

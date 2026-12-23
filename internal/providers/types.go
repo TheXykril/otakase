@@ -20,31 +20,23 @@ type SearchHit struct {
 	Episodes int
 }
 
-// PlaybackConfig is the part of the user's settings a provider reads.
-type PlaybackConfig struct {
-	SubOrDub string // "sub" or "dub"
-	SubStyle string // sub mode only: "ask", "soft" or "hard" subtitles
-}
-
 // StreamPlaybackHint is what the player needs to know about one stream URL
 // beyond the URL itself.
 type StreamPlaybackHint struct {
 	Referrer, Subtitle string
-	// Headers are extra HTTP headers the stream's CDN requires. A referrer alone
-	// is not always enough: one host rejects its own video segments with 403
-	// unless Origin names the player's domain, and MPV's --referrer cannot set
-	// Origin. Anything here is passed through to the player as-is.
+	// Headers are extra HTTP headers the stream's CDN requires, passed to the
+	// player as they are. A referrer alone is not always enough: one host
+	// answers its own video segments with 403 unless Origin names the player's
+	// domain.
 	Headers map[string]string
-	// FlixCloudKey is the per-embed playlist decoding key, not a URL.
-	// The bot carries it in stream-info and the local player uses its relay.
+	// FlixCloudKey decodes this embed's playlist; reanime.StartRelay takes it.
 	FlixCloudKey string
 	// Subtitles lists every subtitle track the host offers for the stream, so
 	// the player can use a language other than the one Subtitle defaults to.
 	// Empty when the host offers one track or none.
 	Subtitles []SubtitleTrack
 	// HLS marks a stream that is an HLS playlist although its address does
-	// not say so (no .m3u8 in it). Players that choose by the address -- the
-	// quality pick, the bot's watch room -- read this instead.
+	// not say so (no .m3u8 in it).
 	HLS bool
 }
 
@@ -52,34 +44,27 @@ type StreamPlaybackHint struct {
 type SubtitleTrack struct {
 	URL string
 	// Language is whatever the host calls it: a code ("en", "por") or a name
-	// ("English", "Portuguese - Brazilian"). LanguageMatches reads either.
+	// ("English", "Portuguese - Brazilian"). CanonicalLanguage reads either.
 	Language string
 	// Label is the host's own name for the track, shown in the player.
 	Label string
 }
 
-// Provider is a streaming host: it finds shows, lists their episodes and
-// turns an episode into stream URLs.
+// Provider is an anime source: it finds shows and lists their episodes.
 type Provider interface {
-	// Name is the canonical name the provider registered under.
+	// Name is the source's name in the sources package.
 	Name() string
 	// SearchAnime looks a title up in the given audio.
 	SearchAnime(title, mode string) ([]SelectionOption, error)
 	// EpisodesList lists a show's episodes by the labels the host uses.
 	EpisodesList(id, mode string) ([]string, error)
-	// GetEpisodeURL resolves an episode in cfg.SubOrDub to stream URLs.
-	GetEpisodeURL(cfg PlaybackConfig, id string, epNo int) ([]string, error)
 }
 
-// ModeResolver is a provider that can be asked for a given audio regardless
-// of the user's SubOrDub setting, which the audio fallback needs.
-type ModeResolver interface {
-	GetEpisodeURLForMode(cfg PlaybackConfig, id string, epNo int, mode string) ([]string, error)
-}
-
-// HintResolver is a ModeResolver that also reports per-stream player hints.
-type HintResolver interface {
-	GetEpisodeURLForModeWithHints(cfg PlaybackConfig, id string, epNo int, mode string) (links []string, hints map[string]StreamPlaybackHint, err error)
+// StreamResolver is a source that turns an episode into stream URLs, best
+// first, with what the player needs to know about each. A torrent source is
+// not one: it names releases, and torrentstream plays them.
+type StreamResolver interface {
+	Streams(id string, epNo int, mode string) (links []string, hints map[string]StreamPlaybackHint, err error)
 }
 
 // EpisodeChecker answers whether a source has an episode with fewer

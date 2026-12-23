@@ -1,7 +1,6 @@
 package movies
 
 import (
-	"cmp"
 	"compress/gzip"
 	"context"
 	"encoding/base64"
@@ -36,40 +35,19 @@ type Vidsrc struct {
 	// Embed is vidsrc's player site. The API answers stream links only with
 	// a single-use token that the player page is rendered with; it is read
 	// from there. Empty skips the token.
-	Embed     string
-	SearchURL string
-	Client    *http.Client
-	// Subtitles picks the subtitle language for a movie; nil is English.
-	Subtitles func(Movie) SubtitleLanguage
-	// ListEpisodes lists a series' episodes by its IMDb id. vidsrc has no
-	// list of its own; Trakt's is used.
-	ListEpisodes func(imdb string) ([]Episode, error)
+	Embed  string
+	Client *http.Client
+	// Subtitles is the subtitle language.
+	Subtitles SubtitleLanguage
 }
 
 // NewVidsrc returns vidsrc at its usual addresses.
 func NewVidsrc() *Vidsrc {
 	return &Vidsrc{
-		API:       "https://data.vidsrc.sh",
-		Embed:     "https://vidsrc.sh",
-		SearchURL: "https://v3.sg.media-imdb.com/suggestion/x/",
-		Client:    &http.Client{Timeout: 25 * time.Second},
+		API:    "https://data.vidsrc.sh",
+		Embed:  "https://vidsrc.sh",
+		Client: &http.Client{Timeout: 25 * time.Second},
 	}
-}
-
-func (*Vidsrc) Name() string  { return VidsrcName }
-func (*Vidsrc) Label() string { return "vidsrc (English)" }
-
-// imdbSuggestions is IMDb's suggestion list.
-type imdbSuggestions struct {
-	D []struct {
-		ID    string `json:"id"`
-		Title string `json:"l"`
-		Year  int    `json:"y"`
-		Kind  string `json:"qid"`
-		Image struct {
-			URL string `json:"imageUrl"`
-		} `json:"i"`
-	} `json:"d"`
 }
 
 func (v *Vidsrc) get(rawURL string, header map[string]string) ([]byte, error) {
@@ -96,39 +74,9 @@ func (v *Vidsrc) get(rawURL string, header map[string]string) ([]byte, error) {
 	return body, nil
 }
 
-// Search finds films and series by title.
-func (v *Vidsrc) Search(query string) ([]Movie, error) {
-	query = strings.TrimSpace(query)
-	if query == "" {
-		return nil, nil
-	}
-	body, err := v.get(v.SearchURL+url.PathEscape(strings.ToLower(query))+".json", nil)
-	if err != nil {
-		return nil, err
-	}
-	var found imdbSuggestions
-	if err := json.Unmarshal(body, &found); err != nil {
-		return nil, fmt.Errorf("IMDb search: %w", err)
-	}
-	movies := []Movie{}
-	for _, item := range found.D {
-		series := item.Kind == "tvSeries" || item.Kind == "tvMiniSeries"
-		if !strings.HasPrefix(item.ID, "tt") || (item.Kind != "movie" && item.Kind != "tvMovie" && !series) {
-			continue
-		}
-		movie := Movie{Provider: VidsrcName, Path: item.ID, Title: item.Title, IMDb: item.ID, Poster: item.Image.URL, Series: series}
-		if item.Year > 0 {
-			movie.Year = fmt.Sprint(item.Year)
-		}
-		movies = append(movies, movie)
-	}
-	return movies, nil
-}
-
 // vidsrcAnswer is the API's answer for one film or episode.
 type vidsrcAnswer struct {
 	Data struct {
-		Title      string `json:"title"`
 		FileName   string `json:"file_name"`
 		StreamURLs string `json:"stream_urls"`
 	} `json:"data"`
@@ -145,14 +93,6 @@ func (v *Vidsrc) Open(movie Movie) (Movie, []Source, error) {
 	}
 	sources, err := v.streams(movie, Episode{})
 	return movie, sources, err
-}
-
-// Episodes lists a series' aired episodes.
-func (v *Vidsrc) Episodes(show Movie) ([]Episode, error) {
-	if v.ListEpisodes == nil {
-		return nil, fmt.Errorf("no episode list for vidsrc series")
-	}
-	return v.ListEpisodes(cmp.Or(show.IMDb, show.Path))
 }
 
 // OpenEpisode lists one episode's streams.
@@ -268,7 +208,7 @@ func (v *Vidsrc) streams(movie Movie, episode Episode) ([]Source, error) {
 	var found []Subtitle
 	subtitles := func() []Subtitle {
 		subtitlesOnce.Do(func() {
-			found = openSubtitles(v.Client, openSubtitlesQuery(movie.IMDb, episode), name, answer.Data.FileName, v.subtitleLanguage(movie))
+			found = openSubtitles(v.Client, openSubtitlesQuery(movie.IMDb, episode), name, answer.Data.FileName, v.Subtitles)
 		})
 		return found
 	}
@@ -286,13 +226,6 @@ func (v *Vidsrc) streams(movie Movie, episode Episode) ([]Source, error) {
 		}})
 	}
 	return sources, nil
-}
-
-func (v *Vidsrc) subtitleLanguage(movie Movie) SubtitleLanguage {
-	if v.Subtitles == nil {
-		return English
-	}
-	return v.Subtitles(movie)
 }
 
 // decrypt runs the key module over the encrypted links: alloc room for them,

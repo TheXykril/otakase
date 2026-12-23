@@ -35,7 +35,6 @@ type playerConfig struct {
 	Src       string `json:"src"`
 	Subtitles []struct {
 		Title    string `json:"title"`
-		Format   string `json:"format"`
 		Language string `json:"language"`
 		Default  bool   `json:"default"`
 		File     string `json:"file"`
@@ -120,25 +119,13 @@ func (p *Provider) EpisodesList(showID, mode string) ([]string, error) {
 	return episodes, nil
 }
 
-// GetEpisodeURL resolves one episode to a playable stream.
-func (p *Provider) GetEpisodeURL(config providers.PlaybackConfig, id string, epNo int) ([]string, error) {
-	links, _, err := p.GetEpisodeURLForModeWithHints(config, id, epNo, config.SubOrDub)
-	return links, err
-}
-
-// GetEpisodeURLForMode resolves an episode for an explicit audio mode.
-func (p *Provider) GetEpisodeURLForMode(config providers.PlaybackConfig, id string, epNo int, mode string) ([]string, error) {
-	links, _, err := p.GetEpisodeURLForModeWithHints(config, id, epNo, mode)
-	return links, err
-}
-
-// GetEpisodeURLForModeWithHints resolves an episode and reports what the
+// Streams resolves an episode and reports what the
 // player needs to fetch it.
 //
 // anizone serves one stream per episode with subtitles alongside it, so there
 // is no hardsubbed variant to choose: the subtitle track is handed back as a
 // hint, and it is up to the caller whether to render it or draw it in.
-func (p *Provider) GetEpisodeURLForModeWithHints(config providers.PlaybackConfig, id string, epNo int, mode string) ([]string, map[string]providers.StreamPlaybackHint, error) {
+func (p *Provider) Streams(id string, epNo int, mode string) ([]string, map[string]providers.StreamPlaybackHint, error) {
 	page, err := fetch(fmt.Sprintf("%s/anime/%s/%d", baseURL, id, epNo))
 	if err != nil {
 		return nil, nil, err

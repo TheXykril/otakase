@@ -28,11 +28,10 @@ import (
 )
 
 const (
-	baseURL        = "https://megavid.buzz"
-	anilistURL     = "https://graphql.anilist.co"
-	referer        = "https://megavid.buzz/"
-	requestTimeout = 40 * time.Second // the source endpoint can take a while
-	userAgent      = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+	baseURL    = "https://megavid.buzz"
+	anilistURL = "https://graphql.anilist.co"
+	referer    = "https://megavid.buzz/"
+	userAgent  = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 	// sourceCacheTTL keeps a resolved episode for the length of a play: the
 	// dub check, the stream lookup and the skip range all need it.
@@ -95,8 +94,8 @@ type client struct {
 	sources map[string]cachedSource
 }
 
-func newClient() *client {
-	return &client{base: baseURL, anilist: anilistURL, http: &http.Client{Timeout: requestTimeout}}
+func newClient(http *http.Client) *client {
+	return &client{base: baseURL, anilist: anilistURL, http: http}
 }
 
 func (c *client) do(req *http.Request) ([]byte, error) {

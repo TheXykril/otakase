@@ -6,8 +6,7 @@ import (
 	"os"
 	"strings"
 	"testing"
-
-	"github.com/thexykril/otakase/internal/providers"
+	"time"
 )
 
 // TestAnikotoLive exercises the real host end to end: search, episode list,
@@ -20,7 +19,7 @@ func TestAnikotoLive(t *testing.T) {
 	if os.Getenv("OTAKASE_LIVE_ANIKOTO") != "1" {
 		t.Skip("set OTAKASE_LIVE_ANIKOTO=1 to run against the real host")
 	}
-	p := &Provider{}
+	p := New(&http.Client{Timeout: 40 * time.Second})
 
 	results, err := p.SearchAnime("frieren", "sub")
 	if err != nil {
@@ -41,7 +40,7 @@ func TestAnikotoLive(t *testing.T) {
 		t.Logf("no dub: %v", err)
 	}
 
-	urls, hints, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, showID, 1, "sub")
+	urls, hints, err := p.Streams(showID, 1, "sub")
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}

@@ -26,6 +26,14 @@ func togetherBot(t *testing.T) (*bot, *time.Time) {
 	return b, &now
 }
 
+// togetherHold stops the room from starting its own clock: only the test
+// moves the game on, and no goroutine outlives it.
+func togetherHold(b *bot, room string) {
+	b.together.mu.Lock()
+	defer b.together.mu.Unlock()
+	b.together.room(room).running = true
+}
+
 // togetherPost sends body as user and decodes the answer into out.
 func togetherPost(b *bot, fn func(*bot, http.ResponseWriter, *http.Request), user string, body any, out any) int {
 	data, _ := json.Marshal(body)
@@ -67,12 +75,12 @@ func TestTogetherHigherLower(t *testing.T) {
 	for _, u := range []string{"a", "b", "c"} {
 		togetherPost(b, (*bot).togetherJoin, u, togetherIn{Room: "r"}, nil)
 	}
+	togetherHold(b, "r")
 	var v togetherView
 	if code := togetherPost(b, (*bot).togetherStart, "a", togetherIn{Room: "r", Game: "hl"}, &v); code != 200 || v.Phase != "hl" {
 		t.Fatalf("start: %d %+v", code, v)
 	}
 	room := b.together.m["r"]
-	room.running = true // the test drives the clock itself
 	higher := hlValue(room.b, "score") > hlValue(room.a, "score")
 	togetherPost(b, (*bot).togetherVote, "a", togetherIn{Room: "r", Higher: higher}, nil)
 	togetherPost(b, (*bot).togetherVote, "b", togetherIn{Room: "r", Higher: higher}, nil)

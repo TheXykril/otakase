@@ -15,6 +15,7 @@ import (
 
 	"github.com/thexykril/otakase/internal/providerhost"
 	"github.com/thexykril/otakase/internal/providers"
+	"github.com/thexykril/otakase/internal/sources"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -283,7 +284,7 @@ func TestProvidersOperationListsEverySource(t *testing.T) {
 		t.Fatalf("adult providers = %v", resp.Data.Adult)
 	}
 	for _, name := range append(resp.Data.Providers, resp.Data.Adult...) {
-		if _, ok := newProvider(name, http.DefaultClient); !ok {
+		if _, ok := sources.New(name, http.DefaultClient); !ok {
 			t.Errorf("%s has no constructor", name)
 		}
 	}

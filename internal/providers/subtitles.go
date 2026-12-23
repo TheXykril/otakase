@@ -5,7 +5,7 @@ import (
 )
 
 // subtitleLanguages maps every spelling hosts use for a language onto one
-// canonical name. The first entry of each list is what mpv's --slang wants.
+// canonical name.
 var subtitleLanguages = map[string][]string{
 	"english":    {"en", "eng", "english"},
 	"japanese":   {"ja", "jpn", "japanese"},

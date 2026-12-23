@@ -6,8 +6,7 @@ import (
 	"os"
 	"strings"
 	"testing"
-
-	"github.com/thexykril/otakase/internal/providers"
+	"time"
 )
 
 // TestAnimexLive goes through search, the episode list, stream resolution and
@@ -18,7 +17,7 @@ func TestAnimexLive(t *testing.T) {
 	if os.Getenv("OTAKASE_LIVE_ANIMEX") != "1" {
 		t.Skip("set OTAKASE_LIVE_ANIMEX=1 to run against the real host")
 	}
-	p := &Provider{}
+	p := New(&http.Client{Timeout: 40 * time.Second})
 
 	results, err := p.SearchAnime("fullmetal alchemist brotherhood", "sub")
 	if err != nil {
@@ -34,7 +33,7 @@ func TestAnimexLive(t *testing.T) {
 	t.Logf("%d episodes", len(episodes))
 
 	for _, mode := range []string{"sub", "dub"} {
-		urls, hints, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, showID, 1, mode)
+		urls, hints, err := p.Streams(showID, 1, mode)
 		if err != nil {
 			t.Errorf("%s: %v", mode, err)
 			continue

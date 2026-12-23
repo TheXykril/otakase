@@ -114,7 +114,7 @@ func TestDubOnly(t *testing.T) {
 func TestPreferQuality(t *testing.T) {
 	releases := []Release{{Title: "a", Quality: 1080}, {Title: "b", Quality: 720}, {Title: "c", Quality: 480}, {Title: "d", Quality: 720}}
 	got := ""
-	for _, release := range preferQuality(releases, botQuality) {
+	for _, release := range preferQuality(releases, 720) {
 		got += release.Title
 	}
 	if got != "bdac" {

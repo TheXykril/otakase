@@ -23,7 +23,6 @@ import (
 	"github.com/tetratelabs/wazero"
 	"golang.org/x/crypto/pbkdf2"
 
-	"github.com/thexykril/otakase/internal/providerhost"
 	"github.com/thexykril/otakase/internal/providers"
 )
 
@@ -45,12 +44,8 @@ type apiClient struct {
 	resolveEmbed func(string) (resolved, error) // injectable in unit tests
 }
 
-func newClient() *apiClient {
-	client := http.DefaultClient
-	if providerhost.HTTPClient != nil {
-		client = providerhost.HTTPClient()
-	}
-	return &apiClient{base: siteURL, flix: flixURL, http: client}
+func newClient(http *http.Client) *apiClient {
+	return &apiClient{base: siteURL, flix: flixURL, http: http}
 }
 
 type statusError struct {
@@ -246,7 +241,6 @@ func (c *apiClient) episodes(slug string) ([]episode, error) {
 }
 
 type server struct {
-	ID            string `json:"$id"`
 	Name          string `json:"serverName"`
 	Link          string `json:"dataLink"`
 	DataType      string `json:"dataType"`

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/thexykril/otakase/internal/providerhost"
-	"github.com/thexykril/otakase/internal/providers"
 )
 
 // Live tests talk to the real host, so they are gated on an environment
@@ -48,7 +47,7 @@ func TestLiveResolvesAnEpisode(t *testing.T) {
 	}
 	t.Logf("%d episodes listed", len(episodes))
 
-	links, hints, err := provider.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{SubOrDub: "sub"}, results[0].Key, 1, "sub")
+	links, hints, err := provider.Streams(results[0].Key, 1, "sub")
 	if err != nil {
 		t.Fatalf("episode url: %v", err)
 	}

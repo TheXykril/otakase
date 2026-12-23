@@ -119,7 +119,7 @@ func TestDramacoolResolvesPlayer(t *testing.T) {
 	defer server.Close()
 	d := NewDramacool()
 	d.Client = server.Client()
-	d.Subtitles = func() []string { return []string{"indonesian", "English"} }
+	d.Subtitles = []string{"indonesian", "English"}
 	stream, err := d.resolvePlayer(server.URL+"/kisskh/1", "queen-of-tears-1")
 	if err != nil {
 		t.Fatal(err)
@@ -161,11 +161,11 @@ func TestDramacoolLive(t *testing.T) {
 			show = m
 		}
 	}
-	episodes, err := d.Episodes(show)
-	if err != nil || len(episodes) < 16 {
-		t.Fatalf("episodes: %d %v", len(episodes), err)
+	episodes, err := d.EpisodeCount(show.Path)
+	if err != nil || episodes < 16 {
+		t.Fatalf("episodes: %d %v", episodes, err)
 	}
-	sources, err := d.OpenEpisode(show, episodes[0])
+	sources, err := d.OpenEpisode(show, Episode{Season: 1, Number: 1})
 	if err != nil || len(sources) == 0 {
 		t.Fatalf("open: %v %v", sources, err)
 	}

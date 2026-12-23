@@ -35,15 +35,12 @@ func localeForMode(mode string) string {
 }
 
 type searchResult struct {
-	Slug   string `json:"slug"`
-	Title  string `json:"title"`
-	Type   string `json:"type"`
-	Status string `json:"status"`
+	Slug  string `json:"slug"`
+	Title string `json:"title"`
+	Type  string `json:"type"`
 }
 
 type showDetail struct {
-	Slug    string   `json:"slug"`
-	Title   string   `json:"title"`
 	Locales []string `json:"locales"`
 }
 

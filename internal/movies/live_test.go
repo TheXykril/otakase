@@ -31,7 +31,7 @@ func TestLiveResolvesAMovie(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("%s: servers %q", page.Label(), page.Servers)
+	t.Logf("%s: servers %q", page.Title, page.Servers)
 	for _, source := range site.Sources(page) {
 		stream, err := source.Resolve()
 		if err != nil {

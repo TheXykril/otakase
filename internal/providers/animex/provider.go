@@ -3,6 +3,7 @@ package animex
 import (
 	"fmt"
 	"math"
+	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
@@ -16,20 +17,16 @@ type Provider struct {
 	client *client
 }
 
-func (p *Provider) Name() string { return "animex" }
+// New builds the source on client, which every request goes through.
+func New(client *http.Client) *Provider { return &Provider{client: newClient(client)} }
 
-func (p *Provider) api() *client {
-	if p.client == nil {
-		p.client = newClient()
-	}
-	return p.client
-}
+func (p *Provider) Name() string { return "animex" }
 
 // SearchAnime returns AniList matches keyed by AniList id. Each carries its MAL
 // id as a SearchHit, so the app ties it to the list entry exactly instead of
 // by title.
 func (p *Provider) SearchAnime(query, mode string) ([]providers.SelectionOption, error) {
-	shows, err := p.api().search(query)
+	shows, err := p.client.search(query)
 	if err != nil {
 		return nil, err
 	}
@@ -70,11 +67,11 @@ func (p *Provider) EpisodesList(showID, mode string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	slug, err := p.api().slug(anilistID)
+	slug, err := p.client.slug(anilistID)
 	if err != nil {
 		return nil, err
 	}
-	count, err := p.api().episodeCount(anilistID)
+	count, err := p.client.episodeCount(anilistID)
 	if err != nil {
 		return nil, err
 	}
@@ -93,24 +90,14 @@ func (p *Provider) EpisodesList(showID, mode string) ([]string, error) {
 	return out, nil
 }
 
-func (p *Provider) GetEpisodeURL(config providers.PlaybackConfig, id string, epNo int) ([]string, error) {
-	urls, _, err := p.GetEpisodeURLForModeWithHints(config, id, epNo, config.SubOrDub)
-	return urls, err
-}
-
-func (p *Provider) GetEpisodeURLForMode(config providers.PlaybackConfig, id string, epNo int, mode string) ([]string, error) {
-	urls, _, err := p.GetEpisodeURLForModeWithHints(config, id, epNo, mode)
-	return urls, err
-}
-
-// GetEpisodeURLForModeWithHints returns the episode from each server that has
+// Streams returns the episode from each server that has
 // it, with the headers its host asked for and its captions.
-func (p *Provider) GetEpisodeURLForModeWithHints(config providers.PlaybackConfig, id string, epNo int, mode string) ([]string, map[string]providers.StreamPlaybackHint, error) {
+func (p *Provider) Streams(id string, epNo int, mode string) ([]string, map[string]providers.StreamPlaybackHint, error) {
 	anilistID, err := parseID(id)
 	if err != nil {
 		return nil, nil, err
 	}
-	slug, err := p.api().slug(anilistID)
+	slug, err := p.client.slug(anilistID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -150,7 +137,7 @@ func (p *Provider) GetEpisodeURLForModeWithHints(config providers.PlaybackConfig
 // Japanese audio under a dub label, and a cast would then skip burning the
 // subtitles it needs.
 func (p *Provider) resolve(slug string, epNo int, lang string) ([]source, error) {
-	list, err := p.api().serverList(slug, epNo)
+	list, err := p.client.serverList(slug, epNo)
 	if err != nil {
 		return nil, err
 	}
@@ -164,13 +151,13 @@ func (p *Provider) resolve(slug string, epNo int, lang string) ([]source, error)
 		if !slices.Contains(offered, server) {
 			continue
 		}
-		src, err := p.api().source(slug, epNo, lang, server)
+		src, err := p.client.source(slug, epNo, lang, server)
 		if err != nil {
 			errs = append(errs, err.Error())
 			continue
 		}
 		if lang == "dub" {
-			sub, err := p.api().source(slug, epNo, "sub", server)
+			sub, err := p.client.source(slug, epNo, "sub", server)
 			if err == nil && streamIdentity(sub.Stream) == streamIdentity(src.Stream) {
 				errs = append(errs, fmt.Sprintf("animex %s episode %d (%s): the dub is the sub stream", slug, epNo, server))
 				continue
@@ -255,7 +242,7 @@ func (p *Provider) SkipRange(id, mode string, epNo int) (intro, outro []int, err
 	if err != nil {
 		return nil, nil, err
 	}
-	slug, err := p.api().slug(anilistID)
+	slug, err := p.client.slug(anilistID)
 	if err != nil {
 		return nil, nil, err
 	}

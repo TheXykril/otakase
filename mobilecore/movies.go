@@ -339,8 +339,7 @@ func movieProvider(name string, client *http.Client, subtitles string) (movies.P
 	case movies.VidsrcName:
 		v := movies.NewVidsrc()
 		v.Client = client
-		language := subtitleLanguage(subtitles)
-		v.Subtitles = func(movies.Movie) movies.SubtitleLanguage { return language }
+		v.Subtitles = subtitleLanguage(subtitles)
 		return v, true
 	case movies.FilmukasName:
 		f := movies.NewFilmukas()
@@ -349,17 +348,14 @@ func movieProvider(name string, client *http.Client, subtitles string) (movies.P
 	case movies.TwoEmbedName:
 		e := movies.NewTwoEmbed()
 		e.Client = client
-		language := subtitleLanguage(subtitles)
-		e.Subtitles = func(movies.Movie) movies.SubtitleLanguage { return language }
+		e.Subtitles = subtitleLanguage(subtitles)
 		return e, true
 	case movies.DramacoolName:
 		d := movies.NewDramacool()
 		d.Client = client
-		wanted := []string{"English"}
 		if name := providers.CanonicalLanguage(subtitles); name != "" && name != "english" {
-			wanted = []string{name, "English"}
+			d.Subtitles = []string{name, "English"}
 		}
-		d.Subtitles = func() []string { return wanted }
 		return d, true
 	case movies.FilmaiName:
 		filmaiAddress.Lock()
@@ -371,8 +367,7 @@ func movieProvider(name string, client *http.Client, subtitles string) (movies.P
 			filmaiAddress.Unlock()
 		})
 		site.Client.Transport = client.Transport
-		p, err := movies.NewProvider(movies.FilmaiName, site)
-		return p, err == nil
+		return movies.NewFilmai(site), true
 	}
 	return nil, false
 }
@@ -412,7 +407,11 @@ func matchMovie(client *http.Client, req movieRequest) (movieTitle, error) {
 	if req.Provider == movies.DramacoolName {
 		return matchDrama(client, req)
 	}
-	p, _ := movieProvider(req.Provider, client, "")
+	provider, _ := movieProvider(req.Provider, client, "")
+	p, ok := provider.(movies.Searcher)
+	if !ok {
+		return movieTitle{}, errUnknownSource
+	}
 	type candidate struct {
 		movie movies.Movie
 		score int
@@ -489,7 +488,7 @@ func matchMovie(client *http.Client, req movieRequest) (movieTitle, error) {
 // "Transporter 4" for The Transporter Refueled: it searches the first word of
 // each title and opens the films from about the same year, taking one only
 // when its page names the same IMDb id. Without that id nothing is taken.
-func looseFilmaiMatch(p movies.Provider, req movieRequest) (movieTitle, bool) {
+func looseFilmaiMatch(p movies.Searcher, req movieRequest) (movieTitle, bool) {
 	if req.Provider != movies.FilmaiName || req.Series || !strings.HasPrefix(req.IMDb, "tt") {
 		return movieTitle{}, false
 	}

@@ -12,8 +12,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-
-	"github.com/thexykril/otakase/internal/providers"
 )
 
 // encryptForTest is megaplay's side of decryptMegaplay.
@@ -172,7 +170,7 @@ func TestOldAniListKeysAreRefused(t *testing.T) {
 
 func TestStreamResolvesThroughMegaplay(t *testing.T) {
 	p, s := stubHost(t)
-	urls, hints, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, "frieren-c6fbj", 1, "sub")
+	urls, hints, err := p.Streams("frieren-c6fbj", 1, "sub")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +195,7 @@ func TestStreamResolvesThroughMegaplay(t *testing.T) {
 func TestADeadServerFallsBackToTheNext(t *testing.T) {
 	p, s := stubHost(t)
 	s.failFirstServer = true
-	urls, _, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, "frieren-c6fbj", 1, "sub")
+	urls, _, err := p.Streams("frieren-c6fbj", 1, "sub")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +212,7 @@ func TestADeadServerFallsBackToTheNext(t *testing.T) {
 // subtitles that stream needs.
 func TestADubRequestIsRefusedWhenTheShowHasNoDub(t *testing.T) {
 	p, _ := stubHost(t)
-	links, _, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{SubOrDub: "dub"}, "frieren-c6fbj", 2, "dub")
+	links, _, err := p.Streams("frieren-c6fbj", 2, "dub")
 	if err == nil {
 		t.Fatalf("a dub request for a sub-only episode returned %d links and no error", len(links))
 	}
@@ -222,7 +220,7 @@ func TestADubRequestIsRefusedWhenTheShowHasNoDub(t *testing.T) {
 
 func TestADubRequestStillWorksWhenTheDubExists(t *testing.T) {
 	p, _ := stubHost(t)
-	links, _, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{SubOrDub: "dub"}, "frieren-c6fbj", 1, "dub")
+	links, _, err := p.Streams("frieren-c6fbj", 1, "dub")
 	if err != nil {
 		t.Fatalf("episode 1 has a dub, got %v", err)
 	}
@@ -235,7 +233,7 @@ func TestADubRequestStillWorksWhenTheDubExists(t *testing.T) {
 // must not resolve everything again.
 func TestSkipRangeReusesTheResolvedStream(t *testing.T) {
 	p, s := stubHost(t)
-	if _, _, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, "frieren-c6fbj", 1, "sub"); err != nil {
+	if _, _, err := p.Streams("frieren-c6fbj", 1, "sub"); err != nil {
 		t.Fatal(err)
 	}
 	before := s.serverGets.Load()

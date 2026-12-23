@@ -2,6 +2,7 @@ package anikoto
 
 import (
 	"fmt"
+	"net/http"
 	"sort"
 	"strconv"
 	"strings"
@@ -15,20 +16,16 @@ type Provider struct {
 	client *client
 }
 
-func (p *Provider) Name() string { return "anikoto" }
+// New builds the source on client, which every request goes through.
+func New(client *http.Client) *Provider { return &Provider{client: newClient(client)} }
 
-func (p *Provider) api() *client {
-	if p.client == nil {
-		p.client = newClient()
-	}
-	return p.client
-}
+func (p *Provider) Name() string { return "anikoto" }
 
 // SearchAnime returns matches labelled with format and year, because a search
 // for a long-running title returns several seasons whose names differ only in
 // ways that are easy to misread.
 func (p *Provider) SearchAnime(query, mode string) ([]providers.SelectionOption, error) {
-	results, err := p.api().search(query)
+	results, err := p.client.search(query)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +48,7 @@ func (p *Provider) SearchAnime(query, mode string) ([]providers.SelectionOption,
 
 // Catalog lists one page of the shows anikoto carries.
 func (p *Provider) Catalog(sort, query string, page int) ([]providers.CatalogEntry, error) {
-	return p.api().catalog(sort, query, page)
+	return p.client.catalog(sort, query, page)
 }
 
 func describe(result searchResult) string {
@@ -73,7 +70,7 @@ func describe(result searchResult) string {
 // A show that exists only in one language must report an empty list for the
 // other, not a list that cannot play.
 func (p *Provider) EpisodesList(showID, mode string) ([]string, error) {
-	episodes, err := p.api().episodeList(showID)
+	episodes, err := p.client.episodeList(showID)
 	if err != nil {
 		return nil, err
 	}
@@ -100,26 +97,15 @@ func (p *Provider) EpisodesList(showID, mode string) ([]string, error) {
 	return out, nil
 }
 
-func (p *Provider) GetEpisodeURL(config providers.PlaybackConfig, id string, epNo int) ([]string, error) {
-	urls, _, err := p.GetEpisodeURLForModeWithHints(config, id, epNo, config.SubOrDub)
-	return urls, err
-}
-
-func (p *Provider) GetEpisodeURLForMode(config providers.PlaybackConfig, id string, epNo int, mode string) ([]string, error) {
-	urls, _, err := p.GetEpisodeURLForModeWithHints(config, id, epNo, mode)
-	return urls, err
-}
-
-// GetEpisodeURLForModeWithHints resolves the stream and the headers it needs.
+// Streams resolves the stream and the headers it needs.
 //
 // megaplay's CDN refuses manifests and segments without its own page as the
 // referrer, so that and a browser user-agent travel with the link.
 //
 // A language the episode does not carry fails here rather than resolving to the
-// other one under the wrong label, which lets GetEpisodeURLForPlayback's
-// fallback offer the other language instead.
-func (p *Provider) GetEpisodeURLForModeWithHints(config providers.PlaybackConfig, id string, epNo int, mode string) ([]string, map[string]providers.StreamPlaybackHint, error) {
-	response, err := p.api().link(id, normalizeCategory(mode), epNo)
+// other one under the wrong label, so the caller can offer the other language.
+func (p *Provider) Streams(id string, epNo int, mode string) ([]string, map[string]providers.StreamPlaybackHint, error) {
+	response, err := p.client.link(id, normalizeCategory(mode), epNo)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -169,7 +155,7 @@ func preferredSubtitle(subtitles []subtitle) string {
 // seconds. It comes back with the stream, and the client keeps the last few
 // resolutions, so asking right after playing costs nothing extra.
 func (p *Provider) SkipRange(id, mode string, epNo int) (intro, outro []int, err error) {
-	response, err := p.api().link(id, normalizeCategory(mode), epNo)
+	response, err := p.client.link(id, normalizeCategory(mode), epNo)
 	if err != nil {
 		return nil, nil, err
 	}

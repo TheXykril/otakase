@@ -26,9 +26,6 @@ func NewFilmukas() *Filmukas {
 	return &Filmukas{Base: "https://www.filmukas.com", Client: &http.Client{Timeout: 25 * time.Second}}
 }
 
-func (*Filmukas) Name() string  { return FilmukasName }
-func (*Filmukas) Label() string { return "Filmukas (Lithuanian, family)" }
-
 var (
 	filmukasItemPattern   = regexp.MustCompile(`(?s)<li id="li_\d+">\s*<a href="(/[a-z-]+/[^"]+-\d+)".*?</li>`)
 	filmukasImagePattern  = regexp.MustCompile(`data-src="([^"]+)"[^>]*alt="([^"]*)"`)

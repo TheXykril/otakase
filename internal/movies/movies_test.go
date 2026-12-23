@@ -53,9 +53,6 @@ func TestParsePage(t *testing.T) {
 	if strings.Join(page.Servers, ",") != "t/01/34494076,,qubt61nlwkxx,jvVlA0BJdqczRGx" {
 		t.Errorf("servers = %q", page.Servers)
 	}
-	if page.Label() != "Alkis / Hungry (2026)" {
-		t.Errorf("label = %q", page.Label())
-	}
 }
 
 func TestParsePageTellsSeriesApart(t *testing.T) {
@@ -65,7 +62,7 @@ func TestParsePageTellsSeriesApart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !page.Series || page.HasStreams() || len(page.Episodes) != 1 || page.EpisodeServers[1][2] != "zlimpqfjjx79" {
+	if !page.Series || page.HasStreams() || len(page.EpisodeServers) != 1 || page.EpisodeServers[1][2] != "zlimpqfjjx79" {
 		t.Fatalf("series page read as %+v", page)
 	}
 }
@@ -208,7 +205,7 @@ func TestFilmukasListing(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("got %+v", got)
 	}
-	if got[0].Title != "Lapė ir šuo" || got[0].Poster != "https://www.filmukas.com/inc/i02/media/u/1779455995838.jpg" || got[0].Key() != "filmukas:/pilnametraziai/lape-ir-suo-703" {
+	if got[0].Title != "Lapė ir šuo" || got[0].Poster != "https://www.filmukas.com/inc/i02/media/u/1779455995838.jpg" || got[0].Path != "/pilnametraziai/lape-ir-suo-703" {
 		t.Errorf("first = %+v", got[0])
 	}
 	if got[1].Year != "2017" {
@@ -252,17 +249,11 @@ func TestParseSeriesPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !page.Series || len(page.Episodes) != 2 || page.Episodes[1].Number != 2 {
-		t.Fatalf("episodes = %+v", page.Episodes)
-	}
-	if page.Episodes[0].Season != 11 {
-		t.Errorf("season = %d", page.Episodes[0].Season)
+	if !page.Series || len(page.EpisodeServers) != 2 {
+		t.Fatalf("episodes = %v", page.EpisodeServers)
 	}
 	if got := page.EpisodeServers[2]; got[1] != "n2" || got[3] != "s2" || got[0] != "" {
 		t.Errorf("episode 2 servers = %q", got)
-	}
-	if seasonOf("/serialai/x-online/") != 1 {
-		t.Error("a page without a season number is season 1")
 	}
 }
 

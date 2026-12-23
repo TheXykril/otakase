@@ -6,8 +6,7 @@ import (
 	"os"
 	"strings"
 	"testing"
-
-	"github.com/thexykril/otakase/internal/providers"
+	"time"
 )
 
 // TestMegavidLive goes through search, the episode list, stream resolution and
@@ -18,7 +17,7 @@ func TestMegavidLive(t *testing.T) {
 	if os.Getenv("OTAKASE_LIVE_MEGAVID") != "1" {
 		t.Skip("set OTAKASE_LIVE_MEGAVID=1 to run against the real host")
 	}
-	p := &Provider{}
+	p := New(&http.Client{Timeout: 40 * time.Second})
 
 	results, err := p.SearchAnime("frieren", "sub")
 	if err != nil {
@@ -39,7 +38,7 @@ func TestMegavidLive(t *testing.T) {
 	}
 
 	for _, mode := range []string{"sub", "dub"} {
-		urls, hints, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, showID, 1, mode)
+		urls, hints, err := p.Streams(showID, 1, mode)
 		if err != nil {
 			t.Fatalf("resolve %s: %v", mode, err)
 		}
@@ -65,7 +64,7 @@ func TestMegavidLive(t *testing.T) {
 
 	// Keroro Gunsou☆ (2026) has no English dub; megavid answers the dub with
 	// the sub stream, which must be refused.
-	if _, _, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, "63157", 1, "dub"); err == nil {
+	if _, _, err := p.Streams("63157", 1, "dub"); err == nil {
 		t.Error("a show with no dub resolved a dub stream")
 	}
 }

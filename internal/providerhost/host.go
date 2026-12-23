@@ -1,5 +1,5 @@
-// Package providerhost is what providers may use of the app. The app fills
-// the hooks in from its init, so providers never import it.
+// Package providerhost holds the HTTP client and log the sources share. The
+// program sets them before it uses a source.
 package providerhost
 
 import (
@@ -9,7 +9,6 @@ import (
 	"strings"
 )
 
-// Hooks into the app, set by its init before any provider runs.
 var (
 	HTTPClient func() *http.Client
 	Log        func(string)

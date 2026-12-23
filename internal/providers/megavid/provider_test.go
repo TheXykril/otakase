@@ -152,7 +152,7 @@ func TestRateLimitIsReportedAsSuch(t *testing.T) {
 
 func TestStreamsOwnCopyFirst(t *testing.T) {
 	p, _ := stubHost(t)
-	urls, hints, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, "52991", 1, "sub")
+	urls, hints, err := p.Streams("52991", 1, "sub")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func TestStreamsOwnCopyFirst(t *testing.T) {
 
 func TestADubIsNotPreloadedWithSubtitles(t *testing.T) {
 	p, _ := stubHost(t)
-	urls, hints, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, "52991", 1, "dub")
+	urls, hints, err := p.Streams("52991", 1, "dub")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,13 +197,13 @@ func TestADubIsNotPreloadedWithSubtitles(t *testing.T) {
 // even though each answer carries a fresh token and the URLs never match.
 func TestASubStreamUnderADubLabelIsRefused(t *testing.T) {
 	p, _ := stubHost(t)
-	if links, _, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, "63157", 1, "dub"); err == nil {
+	if links, _, err := p.Streams("63157", 1, "dub"); err == nil {
 		t.Fatalf("got %v for a show with no dub", links)
 	}
 	if _, err := p.EpisodesList("63157", "dub"); err == nil {
 		t.Error("the dub episode list of a show with no dub should be an error")
 	}
-	urls, _, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, "63157", 1, "sub")
+	urls, _, err := p.Streams("63157", 1, "sub")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +214,7 @@ func TestASubStreamUnderADubLabelIsRefused(t *testing.T) {
 
 func TestAMissingEpisodeIsAnError(t *testing.T) {
 	p, _ := stubHost(t)
-	_, _, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, "52991", 99, "sub")
+	_, _, err := p.Streams("52991", 99, "sub")
 	if err == nil || !strings.Contains(err.Error(), "couldn't find") {
 		t.Errorf("err = %v, want megavid's own message", err)
 	}
@@ -222,7 +222,7 @@ func TestAMissingEpisodeIsAnError(t *testing.T) {
 
 func TestSkipRangeComesFromChapters(t *testing.T) {
 	p, s := stubHost(t)
-	if _, _, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, "52991", 1, "sub"); err != nil {
+	if _, _, err := p.Streams("52991", 1, "sub"); err != nil {
 		t.Fatal(err)
 	}
 	before := s.sources.Load()
@@ -265,7 +265,7 @@ func TestACopyOnAMissingHostIsLeftOut(t *testing.T) {
 	copies = []string{"noax=1", "gone=1"}
 	t.Cleanup(func() { copies = previous })
 
-	urls, _, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, "52991", 1, "sub")
+	urls, _, err := p.Streams("52991", 1, "sub")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -95,7 +95,7 @@ func stubHost(t *testing.T) (*Provider, *stub) {
 		}
 	}))
 	t.Cleanup(s.server.Close)
-	c := newClient()
+	c := newClient(s.server.Client())
 	c.site = s.server.URL
 	c.api = s.server.URL
 	c.anilist = s.server.URL + "/graphql"
@@ -139,7 +139,7 @@ func TestEpisodesListCountsAiredEpisodes(t *testing.T) {
 
 func TestSubStreamsFromEachServerWithTheirHeaders(t *testing.T) {
 	p, _ := stubHost(t)
-	urls, hints, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, "5114", 1, "sub")
+	urls, hints, err := p.Streams("5114", 1, "sub")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestSubStreamsFromEachServerWithTheirHeaders(t *testing.T) {
 
 func TestDubOnlyFromServersThatListItAndNotLoadingSubtitles(t *testing.T) {
 	p, _ := stubHost(t)
-	urls, hints, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, "5114", 1, "dub")
+	urls, hints, err := p.Streams("5114", 1, "dub")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestDubOnlyFromServersThatListItAndNotLoadingSubtitles(t *testing.T) {
 
 func TestDubThatIsTheSubStreamIsRefused(t *testing.T) {
 	p, _ := stubHost(t)
-	if _, err := p.GetEpisodeURLForMode(providers.PlaybackConfig{}, "1", 1, "dub"); err == nil || !strings.Contains(err.Error(), "the dub is the sub stream") {
+	if _, _, err := p.Streams("1", 1, "dub"); err == nil || !strings.Contains(err.Error(), "the dub is the sub stream") {
 		t.Fatalf("fake dub: %v", err)
 	}
 	if _, err := p.EpisodesList("1", "dub"); err == nil {
@@ -194,7 +194,7 @@ func TestDubThatIsTheSubStreamIsRefused(t *testing.T) {
 
 func TestMissingEpisodeIsAnError(t *testing.T) {
 	p, _ := stubHost(t)
-	if _, err := p.GetEpisodeURL(providers.PlaybackConfig{SubOrDub: "sub"}, "5114", 999); err == nil || !strings.Contains(err.Error(), "episode servers not found") {
+	if _, _, err := p.Streams("5114", 999, "sub"); err == nil || !strings.Contains(err.Error(), "episode servers not found") {
 		t.Fatalf("missing episode: %v", err)
 	}
 }
@@ -213,7 +213,7 @@ func TestSkipRangeFromChapters(t *testing.T) {
 func TestSourcesAreCachedForAPlay(t *testing.T) {
 	p, s := stubHost(t)
 	for range 3 {
-		if _, err := p.GetEpisodeURL(providers.PlaybackConfig{SubOrDub: "sub"}, "5114", 1); err != nil {
+		if _, _, err := p.Streams("5114", 1, "sub"); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -26,12 +26,10 @@ import (
 )
 
 const (
-	siteURL        = "https://animex.one"
-	apiURL         = "https://pp.animex.one"
-	anilistURL     = "https://graphql.anilist.co"
-	siteReferer    = "https://animex.one/"
-	requestTimeout = 30 * time.Second
-	userAgent      = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+	siteURL    = "https://animex.one"
+	apiURL     = "https://pp.animex.one"
+	anilistURL = "https://graphql.anilist.co"
+	userAgent  = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 	// cacheTTL keeps a slug and a resolved episode for the length of a play:
 	// the episode list, the stream lookup and the skip range all need them.
@@ -114,8 +112,8 @@ type client struct {
 	sources map[string]cached[source]
 }
 
-func newClient() *client {
-	return &client{site: siteURL, api: apiURL, anilist: anilistURL, http: &http.Client{Timeout: requestTimeout}}
+func newClient(http *http.Client) *client {
+	return &client{site: siteURL, api: apiURL, anilist: anilistURL, http: http}
 }
 
 func (c *client) do(req *http.Request) ([]byte, int, error) {
@@ -438,8 +436,7 @@ func (c *client) fetchSource(slug string, episode int, lang, server string) (sou
 	var out struct {
 		Error   string `json:"error"`
 		Sources []struct {
-			URL  string `json:"url"`
-			Type string `json:"type"`
+			URL string `json:"url"`
 		} `json:"sources"`
 		Tracks   []track           `json:"tracks"`
 		Chapters []chapter         `json:"chapters"`

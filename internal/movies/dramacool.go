@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -31,20 +30,17 @@ import (
 type Dramacool struct {
 	Base   string
 	Client *http.Client
-	// Subtitles picks the subtitle languages to fetch, by the names the
-	// player gives them ("English", "Indonesia"); nil fetches English.
-	Subtitles func() []string
+	// Subtitles are the subtitle languages to fetch, by the names the
+	// player gives them ("English", "Indonesia").
+	Subtitles []string
 	// address is where Base redirected to, once known.
 	address string
 }
 
 // NewDramacool returns dramacool.com.tr.
 func NewDramacool() *Dramacool {
-	return &Dramacool{Base: "https://dramacool.com.tr", Client: &http.Client{Timeout: 25 * time.Second}}
+	return &Dramacool{Base: "https://dramacool.com.tr", Client: &http.Client{Timeout: 25 * time.Second}, Subtitles: []string{"English"}}
 }
-
-func (*Dramacool) Name() string  { return DramacoolName }
-func (*Dramacool) Label() string { return "Dramacool (Asian dramas, English subtitles)" }
 
 var (
 	dramacoolItemPattern     = regexp.MustCompile(`(?s)<a href="https?://[^"/]+(/drama-detail/[^"/]+/)" class="img" title="[^"]*">.*?</a>`)
@@ -203,25 +199,6 @@ func (d *Dramacool) Open(movie Movie) (Movie, []Source, error) {
 	return opened, sources, err
 }
 
-// Episodes lists a title's episodes in order.
-func (d *Dramacool) Episodes(show Movie) ([]Episode, error) {
-	page, err := d.page(show.Path)
-	if err != nil {
-		return nil, err
-	}
-	_, season := DramacoolSeason(page.movie.Title)
-	numbers := make([]int, 0, len(page.episodes))
-	for n := range page.episodes {
-		numbers = append(numbers, n)
-	}
-	sort.Ints(numbers)
-	episodes := make([]Episode, 0, len(numbers))
-	for _, n := range numbers {
-		episodes = append(episodes, Episode{Season: season, Number: n})
-	}
-	return episodes, nil
-}
-
 // OpenEpisode lists one episode's servers. The site has a page per season,
 // so the episode's season is the page's and only its number counts.
 func (d *Dramacool) OpenEpisode(show Movie, episode Episode) ([]Source, error) {
@@ -300,15 +277,14 @@ func (d *Dramacool) resolvePlayer(player, name string) (Stream, error) {
 	if err != nil {
 		return Stream{}, err
 	}
-	base, _ := url.Parse(player)
+	base, err := url.Parse(player)
+	if err != nil {
+		return Stream{}, err
+	}
 	link = base.ResolveReference(link)
 	stream := Stream{URL: link.String(), Referrer: player, HLS: strings.Contains(link.Path, ".m3u8")}
-	wanted := []string{"English"}
-	if d.Subtitles != nil {
-		wanted = d.Subtitles()
-	}
 	for _, track := range answer.Tracks {
-		if track.File == "" || track.Kind != "" && track.Kind != "captions" && track.Kind != "subtitles" || !wantedTrack(track.Label, wanted) {
+		if track.File == "" || track.Kind != "" && track.Kind != "captions" && track.Kind != "subtitles" || !wantedTrack(track.Label, d.Subtitles) {
 			continue
 		}
 		file, err := base.Parse(track.File)

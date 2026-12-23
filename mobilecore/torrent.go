@@ -94,7 +94,7 @@ func (c *Core) resolveTorrent(ctx context.Context, p *nyaa.Provider, req request
 			return nil, err
 		}
 		wait, cancel := context.WithTimeout(ctx, torrentMetadataWait)
-		s, err := torrentstream.StreamForBot(wait, release.InfoHash, dir, nil)
+		s, err := torrentstream.Open(wait, release.InfoHash, dir)
 		cancel()
 		if err != nil {
 			os.RemoveAll(dir)

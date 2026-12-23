@@ -20,7 +20,6 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -42,7 +41,7 @@ const userAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, li
 
 // Movie is one search result or movie page.
 type Movie struct {
-	// Provider names where the movie is from; see ProviderNames.
+	// Provider names where the movie is from; see the provider names.
 	Provider string
 	// Path is the page's path on the site, /filmas/<slug>/. It is the movie's
 	// key: the address in front of it changes, the path does not.
@@ -54,44 +53,13 @@ type Movie struct {
 	Poster   string
 	IMDb     string
 	// Series is a show, played an episode at a time, rather than a film.
-	Series bool `json:",omitempty"`
+	Series bool
 }
 
 // Episode is one episode of a series.
 type Episode struct {
 	Season int
 	Number int
-	Title  string
-}
-
-// Label is how an episode reads in a menu: "S1E3 · Title".
-func (e Episode) Label() string {
-	label := fmt.Sprintf("S%dE%d", e.Season, e.Number)
-	if e.Title != "" {
-		label += " · " + e.Title
-	}
-	return label
-}
-
-// Key identifies the movie in the history: its provider and its path there.
-func (m Movie) Key() string {
-	provider := m.Provider
-	if provider == "" {
-		provider = FilmaiName
-	}
-	return provider + ":" + m.Path
-}
-
-// Label is how a movie reads in a menu.
-func (m Movie) Label() string {
-	label := m.Title
-	if m.Original != "" && !strings.EqualFold(m.Original, m.Title) {
-		label += " / " + m.Original
-	}
-	if m.Year != "" {
-		label += " (" + m.Year + ")"
-	}
-	return label
 }
 
 // Page is a movie page: the movie and the ids of its streams.
@@ -100,11 +68,8 @@ type Page struct {
 	// Servers holds the stream ids by server number, as the page's data line
 	// lists them; an empty string is a server the movie is not on.
 	Servers []string
-	// Subtitles is the data line's fifth field, empty for most movies.
-	Subtitles string
-	// Episodes are a series season's episodes, and EpisodeServers each
-	// one's stream ids by episode number, as Servers are a film's.
-	Episodes       []Episode
+	// EpisodeServers are a series season's stream ids by episode number, as
+	// Servers are a film's.
 	EpisodeServers map[int][]string
 }
 
@@ -126,13 +91,6 @@ type Site struct {
 // NewSite returns the site behind entry, starting from a remembered address
 // when there is one. remember may be nil.
 func NewSite(entry, remembered string, remember func(string)) *Site {
-	entry = strings.TrimRight(strings.TrimSpace(entry), "/")
-	if entry == "" {
-		entry = DefaultSiteURL
-	}
-	if !strings.Contains(entry, "://") {
-		entry = "https://" + entry
-	}
 	return &Site{
 		Entry: entry,
 		Client: &http.Client{
@@ -274,16 +232,12 @@ func (s *Site) Page(path string) (Page, error) {
 	if page.Path == "" {
 		page.Path = path
 	}
-	for i := range page.Episodes {
-		page.Episodes[i].Season = seasonOf(page.Path)
-	}
 	return page, nil
 }
 
 var (
 	articlePattern   = regexp.MustCompile(`(?s)<article\b.*?</article>`)
 	moviePathInHref  = regexp.MustCompile(`href="(?:https?://[^/"]+)?(/(?:filmas|serialai)/[^"#?]+)`)
-	seasonInPath     = regexp.MustCompile(`-(\d+)-sezonas`)
 	pnamePattern     = regexp.MustCompile(`(?s)class="pname[^"]*"[^>]*>(.*?)</`)
 	titleLinkPattern = regexp.MustCompile(`(?s)class="title"[^>]*>\s*<a[^>]*>(.*?)</a>`)
 	altPattern       = regexp.MustCompile(`\balt="([^"]+)"`)
@@ -365,18 +319,13 @@ func parsePage(body string) (Page, error) {
 	}
 	if isSeriesData(data[1]) {
 		page.Series = true
-		season := seasonOf(page.Path)
 		page.EpisodeServers = parseSeriesData(data[1])
-		for number := range page.EpisodeServers {
-			page.Episodes = append(page.Episodes, Episode{Season: season, Number: number})
-		}
-		sort.Slice(page.Episodes, func(i, j int) bool { return page.Episodes[i].Number < page.Episodes[j].Number })
-		if len(page.Episodes) == 0 {
+		if len(page.EpisodeServers) == 0 {
 			return page, errNoStreams
 		}
 		return page, nil
 	}
-	page.Servers, page.Subtitles = parseData(data[1])
+	page.Servers = parseData(data[1])
 	if !page.HasStreams() {
 		return page, errNoStreams
 	}
@@ -403,7 +352,7 @@ func parseSeriesData(data string) map[int][]string {
 		if err != nil || n <= 0 {
 			continue
 		}
-		servers, _ := parseData(fields)
+		servers := parseData(fields)
 		if (Page{Servers: servers}).HasStreams() {
 			episodes[n] = servers
 		}
@@ -411,32 +360,20 @@ func parseSeriesData(data string) map[int][]string {
 	return episodes
 }
 
-// seasonOf reads the season number off a series page's path,
-// /serialai/<name>-2-sezonas-online/, taking 1 when it has none.
-func seasonOf(path string) int {
-	if n, err := strconv.Atoi(firstGroup(path, seasonInPath)); err == nil && n > 0 {
-		return n
-	}
-	return 1
-}
-
-// parseData splits a movie's data line. The fields are the stream ids of
-// servers 0 to 3, then a subtitle field. A series uses a different shape
-// (episode=fields;..., see parseSeriesData), which gives no servers here.
-func parseData(data string) ([]string, string) {
+// parseData splits a movie's data line: the stream ids of servers 0 to 3,
+// then a language. A series uses a different shape (episode=fields;..., see
+// parseSeriesData), which gives no servers here.
+func parseData(data string) []string {
 	if isSeriesData(data) {
-		return nil, ""
+		return nil
 	}
-	fields := strings.Split(data, "|")
 	servers := make([]string, 4)
-	for i := 0; i < 4 && i < len(fields); i++ {
-		servers[i] = strings.TrimSpace(fields[i])
+	for i, field := range strings.Split(data, "|") {
+		if i < len(servers) {
+			servers[i] = strings.TrimSpace(field)
+		}
 	}
-	subtitles := ""
-	if len(fields) > 4 {
-		subtitles = strings.TrimSpace(fields[4])
-	}
-	return servers, subtitles
+	return servers
 }
 
 // HasStreams reports whether any server has the movie.

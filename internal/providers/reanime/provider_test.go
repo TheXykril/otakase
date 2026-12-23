@@ -381,7 +381,7 @@ func TestSharedDubRequiresEnglishHLSAudio(t *testing.T) {
 					return resolved{URL: "https://cdn.flixcloud.cc/master.m3u8"}, nil
 				},
 			}}
-			links, _, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, "my-show", 1, "dub")
+			links, _, err := p.Streams("my-show", 1, "dub")
 			if tc.wantDub && (err != nil || len(links) != 1) {
 				t.Fatalf("English dub not usable: %v, %v", links, err)
 			}
@@ -532,7 +532,7 @@ func TestFlixCloudPlaybackRequiresBrowserUserAgent(t *testing.T) {
 	}}
 	for _, mode := range []string{"sub", "dub"} {
 		t.Run(mode, func(t *testing.T) {
-			links, hints, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, "my-show", 1, mode)
+			links, hints, err := p.Streams("my-show", 1, mode)
 			if err != nil || len(links) != 1 || links[0] != playlist {
 				t.Fatalf("%s stream = %v, %v", mode, links, err)
 			}
@@ -588,7 +588,7 @@ func TestSharedDubEncryptedHLSAudio(t *testing.T) {
 			return resolved{URL: "https://fetch1.flixcloud.cc/master.m3u8", ManifestKey: base64.StdEncoding.EncodeToString(key)}, nil
 		},
 	}}
-	links, hints, err := p.GetEpisodeURLForModeWithHints(providers.PlaybackConfig{}, "test", 1, "dub")
+	links, hints, err := p.Streams("test", 1, "dub")
 	if err != nil || len(links) != 1 {
 		t.Fatalf("encrypted English HLS = %v, %v", links, err)
 	}

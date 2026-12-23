@@ -32,14 +32,12 @@ func TestPreferredSubtitlePicksEnglish(t *testing.T) {
 	player.Subtitles = append(player.Subtitles,
 		struct {
 			Title    string `json:"title"`
-			Format   string `json:"format"`
 			Language string `json:"language"`
 			Default  bool   `json:"default"`
 			File     string `json:"file"`
 		}{Title: "Arabic (Saudi Arabia)", Language: "ar", File: "https://cdn.test/0_ar.ass"},
 		struct {
 			Title    string `json:"title"`
-			Format   string `json:"format"`
 			Language string `json:"language"`
 			Default  bool   `json:"default"`
 			File     string `json:"file"`

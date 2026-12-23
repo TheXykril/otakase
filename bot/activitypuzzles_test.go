@@ -236,6 +236,7 @@ func TestTogetherPuzzle(t *testing.T) {
 	for _, u := range []string{"a", "b"} {
 		togetherPost(b, (*bot).togetherJoin, u, togetherIn{Room: "r"}, nil)
 	}
+	togetherHold(b, "r")
 	var v togetherView
 	if code := togetherPost(b, (*bot).togetherStart, "a", togetherIn{Room: "r", Game: "timeline"}, &v); code != 200 || v.Phase != "pz" {
 		t.Fatalf("start: %d %+v", code, v)

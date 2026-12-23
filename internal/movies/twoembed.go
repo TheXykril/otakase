@@ -27,22 +27,13 @@ import (
 type TwoEmbed struct {
 	Base   string
 	Client *http.Client
-	// Subtitles picks the subtitle language; nil is English.
-	Subtitles func(Movie) SubtitleLanguage
+	// Subtitles is the subtitle language.
+	Subtitles SubtitleLanguage
 }
 
 // NewTwoEmbed returns vidsrc.buzz.
 func NewTwoEmbed() *TwoEmbed {
-	return &TwoEmbed{Base: "https://vidsrc.buzz", Client: &http.Client{Timeout: 25 * time.Second}}
-}
-
-func (*TwoEmbed) Name() string  { return TwoEmbedName }
-func (*TwoEmbed) Label() string { return "2Embed (English)" }
-
-// Search is not offered: titles are played by IMDb id, which the app has
-// from Trakt.
-func (*TwoEmbed) Search(string) ([]Movie, error) {
-	return nil, fmt.Errorf("2embed plays titles by IMDb id and has no search")
+	return &TwoEmbed{Base: "https://vidsrc.buzz", Client: &http.Client{Timeout: 25 * time.Second}, Subtitles: English}
 }
 
 func (t *TwoEmbed) Open(movie Movie) (Movie, []Source, error) {
@@ -52,10 +43,6 @@ func (t *TwoEmbed) Open(movie Movie) (Movie, []Source, error) {
 	}
 	sources, err := t.servers(movie, Episode{})
 	return movie, sources, err
-}
-
-func (t *TwoEmbed) Episodes(Movie) ([]Episode, error) {
-	return nil, fmt.Errorf("2embed has no episode list")
 }
 
 func (t *TwoEmbed) OpenEpisode(show Movie, episode Episode) ([]Source, error) {
@@ -72,8 +59,7 @@ type twoEmbedPage struct {
 	Token string `json:"t"`
 	SSR   struct {
 		Servers []struct {
-			Ref  string `json:"ref"`
-			Name string `json:"name"`
+			Ref string `json:"ref"`
 		} `json:"servers"`
 	} `json:"ssr"`
 }
@@ -146,11 +132,7 @@ func (t *TwoEmbed) servers(movie Movie, episode Episode) ([]Source, error) {
 	var found []Subtitle
 	subtitles := func() []Subtitle {
 		subtitlesOnce.Do(func() {
-			language := English
-			if t.Subtitles != nil {
-				language = t.Subtitles(movie)
-			}
-			found = openSubtitles(t.Client, openSubtitlesQuery(movie.IMDb, episode), "2embed-"+name, "", language)
+			found = openSubtitles(t.Client, openSubtitlesQuery(movie.IMDb, episode), "2embed-"+name, "", t.Subtitles)
 		})
 		return found
 	}
