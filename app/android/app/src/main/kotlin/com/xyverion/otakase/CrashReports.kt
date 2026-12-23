@@ -5,7 +5,9 @@ import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.io.PrintWriter
 import java.io.StringWriter
 
@@ -16,6 +18,9 @@ import java.io.StringWriter
  */
 object CrashReports {
     private const val maxTrace = 32 * 1024
+
+    /** Native crash records hold memory dumps too, so they run to megabytes. */
+    private const val maxNativeRecord = 8 * 1024 * 1024
     private var installed = false
 
     private fun dir(context: Context) = File(context.cacheDir, "otakase-crash")
@@ -84,23 +89,32 @@ object CrashReports {
         else -> null
     }
 
-    /** A frozen app's thread dump. A native crash's record is binary and the core writes its own. */
+    /** A frozen app's thread dump, or what a native crash's record says (Android 12 on). */
     @TargetApi(30)
     private fun trace(info: ApplicationExitInfo): String? {
-        if (info.reason != ApplicationExitInfo.REASON_ANR) return null
+        val native = info.reason == ApplicationExitInfo.REASON_CRASH_NATIVE
+        if (!native && info.reason != ApplicationExitInfo.REASON_ANR) return null
         return try {
             info.traceInputStream?.use { stream ->
-                val bytes = ByteArray(maxTrace)
-                var read = 0
-                while (read < bytes.size) {
-                    val n = stream.read(bytes, read, bytes.size - read)
-                    if (n < 0) break
-                    read += n
+                if (native) {
+                    NativeCrash.describe(readUpTo(stream, maxNativeRecord))?.take(maxTrace)
+                } else {
+                    String(readUpTo(stream, maxTrace))
                 }
-                String(bytes, 0, read)
             }
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun readUpTo(stream: InputStream, limit: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        val part = ByteArray(16 * 1024)
+        while (out.size() < limit) {
+            val n = stream.read(part, 0, minOf(part.size, limit - out.size()))
+            if (n < 0) break
+            out.write(part, 0, n)
+        }
+        return out.toByteArray()
     }
 }

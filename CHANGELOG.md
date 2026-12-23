@@ -47,6 +47,9 @@
   twentieth of the length, around five minutes in a film.
 - **Connection problems no longer push the phone remote's controls down.**
   They show as one small line at the top; tap it to read all of it.
+- **Crash reports say more on Android 12 and later.** When the player or the
+  screen drawing closes the app, Diagnostics, Copy report now includes what
+  failed and where, instead of only "native crash".
 
 ## 26.6.0 - 2026-12-07
 
