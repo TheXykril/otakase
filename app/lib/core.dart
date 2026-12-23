@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' show ClientException;
 
 import 'data/app_log.dart';
 import 'data/models.dart';
@@ -16,12 +18,19 @@ class CoreFailure implements Exception {
 }
 
 /// What a person reads when something fails: the message alone, without
-/// Dart's "Bad state:" or "Exception:" prefixes or a core error code.
+/// Dart's "Bad state:" or "Exception:" prefixes or a core error code. An
+/// error from the network or the system itself says what to do instead.
 String errorMessage(Object error) {
-  if (error is CoreFailure) return error.message;
   var text = switch (error) {
+    CoreFailure e => e.message,
     StateError e => e.message,
     ArgumentError e => '${e.message}',
+    PlatformException e => e.message ?? _unknownError,
+    TimeoutException _ => 'This took too long. Try again.',
+    SocketException _ || HttpException _ || TlsException _ => _noConnection,
+    ClientException _ || WebSocketException _ => _noConnection,
+    FileSystemException e => e.osError?.message ?? e.message,
+    FormatException _ || Error _ || MissingPluginException _ => _unknownError,
     _ => error.toString(),
   };
   for (var again = true; again;) {
@@ -35,6 +44,9 @@ String errorMessage(Object error) {
   }
   return text;
 }
+
+const _noConnection = 'Could not connect. Check your connection and try again.';
+const _unknownError = 'Something went wrong. Try again.';
 
 class RequestScope {
   bool cancelled = false;

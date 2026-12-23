@@ -532,7 +532,8 @@ class MovieService extends ChangeNotifier {
       await _push(merged.pending);
       await _removeStale(merged.stale);
     } catch (e) {
-      lastError = 'Trakt sync failed. $e';
+      logCaught('movies', e);
+      lastError = 'Trakt sync failed. ${errorMessage(e)}';
     } finally {
       syncing = false;
       _notify();

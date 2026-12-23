@@ -139,7 +139,9 @@ Future<void> askRating(
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         placeNote(
           context,
-          SnackBar(content: Text('The score was not saved: $e')),
+          SnackBar(
+            content: Text('The score was not saved: ${errorMessage(e)}'),
+          ),
         ),
       );
     }
@@ -177,7 +179,11 @@ Future<void> askTitleRating(
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         placeNote(
           context,
-          SnackBar(content: Text('The score was not sent to Trakt: $e')),
+          SnackBar(
+            content: Text(
+              'The score was not sent to Trakt: ${errorMessage(e)}',
+            ),
+          ),
         ),
       );
     }

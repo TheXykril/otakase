@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../core.dart';
 import 'app_log.dart';
 import 'auth.dart';
 import 'catalog.dart';
@@ -898,7 +899,8 @@ class TrackingService extends ChangeNotifier {
     push: (key, p) => pushResume(_shows[key]!, p),
     finish: (key, ep, total) => _recordCompletion(_shows[key]!, ep, total),
     onError: (e) {
-      lastError = e.toString();
+      logCaught('tracking', e);
+      lastError = errorMessage(e);
       notifyListeners();
     },
   );

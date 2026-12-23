@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+import '../core.dart';
 import 'app_links.dart';
 import 'app_log.dart';
 import '../desktop/desktop_core.dart';
@@ -248,7 +249,8 @@ class AuthService extends ChangeNotifier {
           try {
             await accept(Uri.parse(call.arguments as String));
           } catch (e) {
-            lastError = e.toString();
+            logCaught('auth', e);
+            lastError = errorMessage(e);
             notifyListeners();
           }
         }

@@ -1,4 +1,9 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' show ClientException;
 import 'package:otakase/core.dart';
 import 'package:otakase/data/models.dart';
 import 'package:otakase/data/movies.dart';
@@ -60,6 +65,21 @@ void main() {
     expect(errorMessage(StateError('Bad state: Connect it.')), 'Connect it.');
     expect(errorMessage(StateError('Connect it.')), 'Connect it.');
     expect(errorMessage(Exception('Gone.')), 'Gone.');
+    for (final error in [
+      const SocketException('Failed host lookup: example.com'),
+      ClientException('Connection closed', Uri.https('example.com', '/x')),
+    ]) {
+      expect(errorMessage(error), startsWith('Could not connect.'));
+    }
+    expect(errorMessage(TimeoutException('x')), startsWith('This took too'));
+    expect(
+      errorMessage(const FormatException('Unexpected character')),
+      'Something went wrong. Try again.',
+    );
+    expect(
+      errorMessage(PlatformException(code: 'x', message: 'Not on this TV.')),
+      'Not on this TV.',
+    );
     expect(
       errorMessage(const CoreFailure('no_stream', 'Nothing.')),
       'Nothing.',

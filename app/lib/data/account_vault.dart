@@ -6,6 +6,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core.dart';
 import 'app_log.dart';
 import 'account.dart';
 import 'auth.dart';
@@ -280,7 +281,8 @@ class AccountVault extends ChangeNotifier {
         } while (_again && !closed);
         lastError = null;
       } catch (e) {
-        lastError = e.toString();
+        logCaught('accounts', e);
+        lastError = errorMessage(e);
       } finally {
         _running = null;
         notifyListeners();

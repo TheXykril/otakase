@@ -667,7 +667,10 @@ Future<void> offerRatingShare(
     }
   } catch (e) {
     if (context.mounted) {
-      communityMessage(context, 'Could not share your score: $e');
+      communityMessage(
+        context,
+        'Could not share your score: ${errorMessage(e)}',
+      );
     }
   }
 }

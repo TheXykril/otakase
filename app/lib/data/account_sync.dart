@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core.dart';
 import 'app_log.dart';
 import 'account.dart';
 import 'models.dart';
@@ -299,7 +300,8 @@ class AccountSync extends ChangeNotifier {
         lastError = null;
         lastSynced = now();
       } catch (e) {
-        lastError = e.toString();
+        logCaught('accounts', e);
+        lastError = errorMessage(e);
       } finally {
         _running = null;
         notifyListeners();

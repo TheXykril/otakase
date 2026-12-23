@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../core.dart';
 import '../data/app_log.dart';
 import '../data/models.dart';
 import '../data/movies.dart';
@@ -439,7 +440,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
       final page = await services.tracking.combinedList(adult: adult);
       watching = page.entries.where((e) => e.status == 'CURRENT').toList();
     } catch (e) {
-      message = 'Lists could not load: $e';
+      message = 'Lists could not load: ${errorMessage(e)}';
     }
     if (!mounted) return;
     setState(() {
@@ -623,7 +624,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
               ],
             )
             .catchError((Object e) {
-              failures.add('Anime search failed: $e');
+              failures.add('Anime search failed: ${errorMessage(e)}');
               return <LauncherItem>[];
             }),
       if (showsTitles)
@@ -633,7 +634,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
               (titles) => [for (final t in titles) titleRow(t)],
             )
             .catchError((Object e) {
-              failures.add('Movie search failed: $e');
+              failures.add('Movie search failed: ${errorMessage(e)}');
               return <LauncherItem>[];
             }),
     ]);

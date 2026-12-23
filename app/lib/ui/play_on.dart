@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core.dart';
 import '../data/app_log.dart';
 import '../cast/cast.dart';
 import '../data/models.dart';
@@ -58,7 +59,7 @@ Future<void> queueOnTV(
         ? 'Update Otakase on ${tv.name} to use the queue.'
         : e.message;
   } catch (e) {
-    text = '$e';
+    text = errorMessage(e);
   }
   final note = SnackBar(content: Text(text));
   messenger.showSnackBar(context.mounted ? placeNote(context, note) : note);

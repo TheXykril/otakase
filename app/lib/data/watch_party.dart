@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../core.dart';
 import 'app_log.dart';
 import 'discord.dart';
 import 'models.dart';
@@ -755,7 +756,8 @@ class WatchParties extends ChangeNotifier {
       watchWithMe = true;
       _begin(welcome);
     } catch (e) {
-      lastError = e.toString();
+      logCaught('watch_party', e);
+      lastError = errorMessage(e);
       notifyListeners();
     } finally {
       _starting = false;

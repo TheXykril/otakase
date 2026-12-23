@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core.dart';
 import 'app_log.dart';
 import '../services.dart';
 import 'account.dart';
@@ -107,7 +108,8 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
       try {
         await manager.accept(uri);
       } catch (e) {
-        manager.lastError = e.toString();
+        logCaught('accounts', e);
+        manager.lastError = errorMessage(e);
         manager.notifyListeners();
       }
     };

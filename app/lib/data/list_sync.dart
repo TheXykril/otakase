@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../core.dart';
 import 'app_log.dart';
 import 'auth.dart';
 import 'models.dart';
@@ -81,7 +82,8 @@ class ListSync extends ChangeNotifier {
       final page = await tracking.combinedList(adult: store.adultAllowed);
       afterLoad(page, force: true);
     } catch (e) {
-      await store.set('ListSyncError', e.toString());
+      logCaught('list_sync', e);
+      await store.set('ListSyncError', errorMessage(e));
       if (!closed) notifyListeners();
     }
   }

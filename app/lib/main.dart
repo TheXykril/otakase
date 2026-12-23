@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core.dart';
 import 'data/account.dart';
 import 'data/account_center.dart';
 import 'data/app_links.dart';
@@ -132,7 +133,7 @@ Future<void> main([List<String> args = const []]) async {
     await profiles.initialize(playbackProfile: playback?.profileId);
   } catch (e) {
     logCaught('profiles', e);
-    profiles.error = e.toString();
+    profiles.error = errorMessage(e);
   }
   if (!isDesktop) {
     await SystemChrome.setEnabledSystemUIMode(
@@ -299,7 +300,8 @@ class _ProfileHostState extends State<ProfileHost> {
                                   playbackProfile: widget.playback?.profileId,
                                 );
                               } catch (e) {
-                                widget.manager.error = e.toString();
+                                logCaught('profiles', e);
+                                widget.manager.error = errorMessage(e);
                                 if (mounted) setState(() {});
                               }
                             },

@@ -467,7 +467,8 @@ class ProfileManager extends ChangeNotifier {
       _avatarChanged();
       await _save();
     } catch (e) {
-      error = e.toString();
+      logCaught('profiles', e);
+      error = errorMessage(e);
       rethrow;
     } finally {
       busy = false;

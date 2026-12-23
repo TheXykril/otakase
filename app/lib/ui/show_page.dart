@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../core.dart';
 import '../data/app_log.dart';
 import 'remote_now_playing.dart';
 import 'play_on.dart';
@@ -371,9 +372,7 @@ class _ShowPageState extends State<ShowPage> {
             args: {'anilist_id': anime.id, 'episode': ep, 'mode': mode},
           );
         } catch (e) {
-          final note = SnackBar(
-            content: Text(e is StateError ? e.message : '$e'),
-          );
+          final note = SnackBar(content: Text(errorMessage(e)));
           messenger.showSnackBar(mounted ? placeNote(context, note) : note);
           return;
         }

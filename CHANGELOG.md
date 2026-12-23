@@ -111,6 +111,9 @@
   background work on Android 15 and later, leaving the player, connecting a
   controller or changing a display setting while playing, and odd answers
   from devices on your network while looking for TVs.
+- **Errors in plain words.** Several pages showed the raw text of a failed
+  connection, with addresses and codes in it. They now say what went wrong
+  in one line. The full text stays in the app's log for reports.
 - **Crash reports say more on Android 12 and later.** When the player or the
   screen drawing closes the app, the report now includes what failed and
   where, instead of only "native crash".

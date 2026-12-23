@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../core.dart';
 import 'app_log.dart';
 import '../host.dart';
 import 'auth.dart';
@@ -670,7 +671,8 @@ class DiscordService extends ChangeNotifier {
 
   void _error(Object e) {
     if (!closed) {
-      lastError = e.toString();
+      logCaught('discord', e);
+      lastError = errorMessage(e);
       notifyListeners();
     }
   }

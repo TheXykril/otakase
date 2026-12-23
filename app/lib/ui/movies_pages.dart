@@ -1025,9 +1025,7 @@ class _TitlePageState extends State<TitlePage> {
           await link.ready();
           await link.send('start', args: request.remote!);
         } catch (e) {
-          final note = SnackBar(
-            content: Text(e is StateError ? e.message : '$e'),
-          );
+          final note = SnackBar(content: Text(errorMessage(e)));
           messenger.showSnackBar(mounted ? placeNote(context, note) : note);
           return;
         }

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core.dart';
 import '../data/app_log.dart';
 import '../services.dart';
 import '../ui/components.dart';
@@ -182,7 +183,9 @@ class _LauncherShortcutPageState extends State<LauncherShortcutPage> {
             '${e.message}\nChange that line yourself to use it for Otakase.',
       );
     } catch (e) {
-      setState(() => message = 'Could not change ${c.path}: $e');
+      setState(
+        () => message = 'Could not change ${c.path}: ${errorMessage(e)}',
+      );
     }
   }
 
