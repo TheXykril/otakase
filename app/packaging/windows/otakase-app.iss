@@ -61,6 +61,11 @@ Name: "{userdesktop}\Otakase"; Filename: "{app}\otakase.exe"; Tasks: desktopicon
 ; Win+R otakase
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\otakase.exe"; ValueType: string; ValueName: ""; ValueData: "{app}\otakase.exe"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\otakase.exe"; ValueType: string; ValueName: "Path"; ValueData: "{app}"
+; otakase:// links from the Discord
+Root: HKCU; Subkey: "Software\Classes\otakase"; ValueType: string; ValueName: ""; ValueData: "URL:Otakase"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\otakase"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\otakase\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\otakase.exe,0"
+Root: HKCU; Subkey: "Software\Classes\otakase\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\otakase.exe"" ""%1"""
 ; The app adds this one itself, to show notifications under its name.
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\Xykril.Otakase"; Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\CLSID\{{6f0b7a52-3f0e-4c57-9d5e-2b8f6f1c7a94}"; Flags: dontcreatekey uninsdeletekey

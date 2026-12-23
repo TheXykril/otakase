@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+import 'app_links.dart';
 import 'app_log.dart';
 import '../desktop/desktop_core.dart';
 import '../desktop/open_link.dart';
@@ -225,6 +226,10 @@ class AuthService extends ChangeNotifier {
     if (platformCallbacks) {
       platform.setMethodCallHandler((call) async {
         if (closed) return;
+        if (call.method == 'link') {
+          await AppLinks.instance.fetch(platform);
+          return;
+        }
         if (call.method == 'remote' && call.arguments is String) {
           await remoteLink?.call(Uri.parse(call.arguments as String));
           return;

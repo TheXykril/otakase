@@ -64,6 +64,30 @@ class Popups: NSObject, UNUserNotificationCenterDelegate {
   }
 }
 
+/// otakase:// links, kept until the app asks (app/lib/data/app_links.dart).
+class Links {
+  static let shared = Links()
+  private var channel: FlutterMethodChannel?
+  private var waiting: String?
+
+  func attach(_ messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "otakase/links", binaryMessenger: messenger)
+    channel?.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "takeLink" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      result(self?.waiting)
+      self?.waiting = nil
+    }
+  }
+
+  func open(_ link: String) {
+    waiting = link
+    channel?.invokeMethod("link", arguments: nil)
+  }
+}
+
 class MainFlutterWindow: NSWindow {
   private var popups: Popups?
 
@@ -79,6 +103,7 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     popups = Popups(messenger: flutterViewController.engine.binaryMessenger)
+    Links.shared.attach(flutterViewController.engine.binaryMessenger)
 
     super.awakeFromNib()
   }

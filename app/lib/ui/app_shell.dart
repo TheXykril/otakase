@@ -5,8 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/app_links.dart';
 import '../data/app_log.dart';
 import '../data/app_updates.dart';
+import '../data/auth.dart';
+import '../data/catalog.dart';
 import '../cast/car_screen.dart';
 import '../core.dart';
 import '../data/models.dart';
@@ -32,6 +35,7 @@ import 'remote_end_picks.dart';
 import 'remote_now_playing.dart';
 import 'tv_remote_page.dart';
 import 'update_page.dart';
+import 'watch_party_page.dart';
 import '../data/tv_remote.dart';
 import '../desktop/desktop_core.dart';
 import '../desktop/top_bar.dart';
@@ -156,8 +160,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     widget.services.episodeAlerts.show = episodeOut;
     widget.services.notices.fallback = fromDiscord;
     widget.services.auth.openPage = openPage;
+    AppLinks.instance.addListener(openLink);
     SystemPopups.instance.onOpen = openPopup;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (Host.android) await AppLinks.instance.fetch(AuthService.platform);
+      unawaited(openLink());
       await widget.services.discord.initialize();
       if (mounted && noticesEnabled && !desktopLauncher.value) {
         widget.services.notices.start();
@@ -322,6 +329,80 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
+  /// Opens the show or watch party an otakase:// link names. Playing and
+  /// joining still take a press there, since any web page can make a link.
+  Future<void> openLink() async {
+    if (!mounted) return;
+    final link = AppLinks.instance.take();
+    if (link == null) return;
+    if (isDesktop) unawaited(showDesktopWindow());
+    if (widget.services.playerStatus != null) {
+      if (await _askLeavePlayer() != true || !mounted) return;
+      await widget.services.stopPlayback?.call();
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+    switch (link) {
+      case PlayLink(:final anilistId, :final episode):
+        await openShowLink(anilistId, episode);
+      case PartyLink(:final id):
+        await Navigator.push(
+          context,
+          OtakaseRoute<void>(
+            builder: (_) => WatchPartiesPage(
+              services: widget.services,
+              isTV: widget.isTV,
+              invite: id,
+            ),
+          ),
+        );
+    }
+  }
+
+  Future<void> openShowLink(int anilistId, int? episode) async {
+    final Anime anime;
+    try {
+      anime = await widget.services.catalog.detail(
+        Anime(id: anilistId, title: ''),
+        adult: widget.services.store.adultAllowed,
+      );
+    } catch (e) {
+      logCaught('links', e);
+      if (mounted) communityMessage(context, errorMessage(e));
+      return;
+    }
+    if (!mounted) return;
+    await Navigator.push(
+      context,
+      OtakaseRoute<void>(
+        builder: (_) => ShowPage(
+          services: widget.services,
+          anime: anime,
+          isTV: widget.isTV,
+          episode: episode,
+        ),
+      ),
+    );
+  }
+
+  Future<bool?> _askLeavePlayer() => showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('Stop watching and open the link?'),
+      actions: [
+        TextButton(
+          autofocus: true,
+          onPressed: () => Navigator.pop(c, false),
+          child: const Text('Keep watching'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(c, true),
+          child: const Text('Open the link'),
+        ),
+      ],
+    ),
+  );
+
   /// A watch party member opens the host's show and episode.
   Future<void> partyOpen(int anilistId, int episode) async {
     if (!mounted) return;
@@ -333,6 +414,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       );
     } catch (caught) {
       logCaught('app_shell', caught);
+      if (caught case CatalogFailure(statusCode: 403)) {
+        if (mounted) communityMessage(context, errorMessage(caught));
+        return;
+      }
       // The player looks the show up by its AniList id anyway.
     }
     if (!mounted) return;
@@ -371,6 +456,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (widget.services.auth.openPage == openPage) {
       widget.services.auth.openPage = null;
     }
+    AppLinks.instance.removeListener(openLink);
     if (SystemPopups.instance.onOpen == openPopup) {
       SystemPopups.instance.onOpen = null;
     }

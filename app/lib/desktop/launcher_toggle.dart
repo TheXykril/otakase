@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 
 import '../host.dart';
+import 'file_lock.dart';
 
 /// A shortcut invocation either owns the popup or asks its owner to close.
 class LauncherToggle {
@@ -37,13 +38,8 @@ class LauncherToggle {
     final prefix = '${directory.path}${Host.pathSeparator}launcher-$suffix';
     final signal = await File('$prefix.toggle').create();
     final initialLength = await signal.length();
-    final lock = await File('$prefix.lock').open(mode: FileMode.append);
-    try {
-      await lock.lock();
-    } on FileSystemException catch (error) {
-      await lock.close();
-      final contention = Host.windows ? const {32, 33} : const {11, 13, 35};
-      if (!contention.contains(error.osError?.errorCode)) rethrow;
+    final lock = await lockFile(File('$prefix.lock'));
+    if (lock == null) {
       await signal.writeAsBytes([1], mode: FileMode.append, flush: true);
       return null;
     }

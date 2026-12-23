@@ -49,11 +49,12 @@ Type=Application
 Name=Otakase
 GenericName=Video Player
 Comment=Anime, movies and shows, with your list kept in sync
-Exec="$image"
+Exec="$image" %u
 TryExec=$image
 Icon=otakase
 Terminal=false
 Categories=AudioVideo;Video;Player;
+MimeType=x-scheme-handler/otakase;
 Keywords=anime;anilist;myanimelist;trakt;movies;
 StartupWMClass=com.xyverion.otakase
 StartupNotify=true
@@ -100,6 +101,14 @@ refresh_caches() {
   touch "$icons" 2> /dev/null || true
 }
 
+# Takes otakase:// links over from the old terminal app, whose own menu
+# entry (otakase-link.desktop) may still be there. Best effort.
+own_links() {
+  if command -v xdg-mime > /dev/null 2>&1; then
+    xdg-mime default otakase.desktop x-scheme-handler/otakase 2> /dev/null || true
+  fi
+}
+
 ours() {
   [ -f "$entry" ] && grep -q '^X-Otakase-AppImage=true' "$entry"
 }
@@ -119,6 +128,7 @@ case $action in
     fi
     integrate || true
     refresh_caches
+    own_links
     say "Otakase is installed."
     say "  Open it from your app menu, or type: otakase"
     say "  Quick launcher: otakase --launcher"
@@ -147,7 +157,10 @@ case $action in
     # installed this way (removing the entry by hand sticks).
     [ -n "${APPIMAGE:-}" ] && [ -f "$image" ] || exit 0
     [ "$(readlink -f "$APPIMAGE")" = "$(readlink -f "$image")" ] && ours || exit 0
-    if integrate; then refresh_caches; fi
+    if integrate; then
+      refresh_caches
+      own_links
+    fi
     ;;
   --uninstall)
     if [ -L "$link" ] && [ "$(readlink "$link")" = "$image" ]; then

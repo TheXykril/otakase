@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/account.dart';
 import 'data/account_center.dart';
+import 'data/app_links.dart';
 import 'data/app_log.dart';
 import 'data/auth.dart';
 import 'data/discord.dart' show appVersion;
@@ -20,6 +21,7 @@ import 'desktop/desktop_core.dart';
 import 'desktop/launcher.dart';
 import 'desktop/launcher_playback.dart';
 import 'desktop/launcher_toggle.dart';
+import 'desktop/link_inbox.dart';
 import 'desktop/tiling.dart';
 import 'desktop/window_frame.dart';
 import 'host.dart';
@@ -33,6 +35,9 @@ import 'ui/theme.dart';
 import 'ui/profiles_page.dart';
 
 Future<void> main([List<String> args = const []]) async {
+  // Any web page can open a link, so one never comes with other arguments.
+  final link = args.where((a) => a.startsWith('otakase:')).firstOrNull;
+  if (link != null) args = const [];
   final binding = WidgetsFlutterBinding.ensureInitialized();
   askContentOnFirstRun = true;
   noticesEnabled = true;
@@ -70,6 +75,7 @@ Future<void> main([List<String> args = const []]) async {
       workspace = await focusedTilerWorkspace();
       await prepareLauncherWindow(fadeContent: wayland);
     } else {
+      if (playback == null || playback.opensFullApp) await takeLinks(link);
       await setUpDesktopWindow(
         size: playback == null || playback.opensFullApp
             ? fullAppSize
@@ -180,6 +186,29 @@ Future<void> main([List<String> args = const []]) async {
         }
       });
     }
+  }
+}
+
+/// Opens [link], the one this process was started for, and those opened
+/// later. The app that is already open gets [link] instead when there is one.
+Future<void> takeLinks(String? link) async {
+  if (Host.macOS) {
+    AppLinks.instance.listenOnMac();
+    return;
+  }
+  if (link != null) AppLinks.instance.add(link);
+  try {
+    final inbox = await LinkInbox.open(
+      await getApplicationSupportDirectory(),
+      link: link,
+    );
+    if (inbox != null) {
+      inbox.listen(AppLinks.instance.add);
+    } else if (link != null) {
+      exit(0);
+    }
+  } on FileSystemException catch (e) {
+    logCaught('links', e);
   }
 }
 

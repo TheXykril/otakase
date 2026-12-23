@@ -85,6 +85,12 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- MainActivity reads otakase:// links. Flutter would also push
+                 each one as a route, which the app does not have. -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="false"
+              />
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -102,6 +108,14 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="otakase" android:host="remote" />
+            </intent-filter>
+            <!-- Play in Otakase and Join in Otakase, from the Discord. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="otakase" android:host="play" />
+                <data android:scheme="otakase" android:host="party" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

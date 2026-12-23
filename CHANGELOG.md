@@ -57,6 +57,10 @@
 
 ### Fixed
 
+- **Play in Otakase and Join in Otakase open the app.** The buttons in the
+  Discord led to a link no app answered. They now open the show, ready to
+  play that episode, or the watch party with a Join button. On Linux the
+  app has to be installed for it (`--install`).
 - **Every TV player button works with the remote.** Moving right from
   Forward got lost on the picture before it reached Next, Audio & subs,
   Quality and Skip times. The buttons on the loading and error screens, the

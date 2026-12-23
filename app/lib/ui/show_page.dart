@@ -46,11 +46,15 @@ class ShowPage extends StatefulWidget {
     required this.anime,
     required this.isTV,
     this.heroTag,
+    this.episode,
   });
   final AppServices services;
   final Anime anime;
   final bool isTV;
   final Object? heroTag;
+
+  /// The episode Play starts with, when a link named one.
+  final int? episode;
   @override
   State<ShowPage> createState() => _ShowPageState();
 }
@@ -61,6 +65,7 @@ class _ShowPageState extends State<ShowPage> {
   bool loading = true;
   String? error;
   SyncedResume remote = noResume;
+  late int? askedEpisode = widget.episode;
   final playFocus = FocusNode(debugLabel: 'Resume or Play');
 
   /// Which block of 50 episodes the desktop grid shows.
@@ -307,24 +312,28 @@ class _ShowPageState extends State<ShowPage> {
     super.dispose();
   }
 
-  Future<void> play(int ep) => Navigator.push(
-    context,
-    OtakaseRoute<void>(
-      builder: (_) => PlayerPage(
-        services: widget.services,
-        anime: anime,
-        episode: ep,
-        isTV: widget.isTV,
-        mode: mode,
+  Future<void> play(int ep) {
+    askedEpisode = null;
+    return Navigator.push(
+      context,
+      OtakaseRoute<void>(
+        builder: (_) => PlayerPage(
+          services: widget.services,
+          anime: anime,
+          episode: ep,
+          isTV: widget.isTV,
+          mode: mode,
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   /// Plays [ep] where the viewer picks: here, on an Otakase TV this phone
   /// then controls, or on a cast device.
   Future<void> playOn(int ep) async {
     final target = await pickPlayTarget(context, widget.services, queue: true);
     if (target == null || !mounted) return;
+    askedEpisode = null;
     switch (target) {
       case PlayHere():
         await play(ep);
@@ -391,6 +400,7 @@ class _ShowPageState extends State<ShowPage> {
         ? h.episode + 1
         : h.episode;
     if (remote.valid && remote.episode > ep) ep = remote.episode;
+    ep = askedEpisode ?? ep;
     return anime.airedEpisodes > 0
         ? ep.clamp(1, anime.airedEpisodes)
         : max(1, ep);

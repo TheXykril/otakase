@@ -410,11 +410,9 @@ class LinkDiscordFirst extends StatelessWidget {
     super.key,
     required this.services,
     required this.isTV,
-    this.onLinked,
   });
   final AppServices services;
   final bool isTV;
-  final VoidCallback? onLinked;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -430,13 +428,10 @@ class LinkDiscordFirst extends StatelessWidget {
         filled: true,
         autofocus: true,
         isTV: isTV,
-        onPressed: () async {
-          await showDialog<void>(
-            context: context,
-            builder: (_) => DiscordLinkDialog(services: services, isTV: isTV),
-          );
-          onLinked?.call();
-        },
+        onPressed: () => showDialog<void>(
+          context: context,
+          builder: (_) => DiscordLinkDialog(services: services, isTV: isTV),
+        ),
       ),
     ],
   );

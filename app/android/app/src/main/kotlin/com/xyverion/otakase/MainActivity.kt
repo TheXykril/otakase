@@ -37,15 +37,20 @@ class MainActivity : FlutterActivity() {
     private var statusReceiver: BroadcastReceiver? = null
     private var pendingLogin: String? = null
     private var pendingRemote: String? = null
+    private var pendingLink: String? = null
     private var multicastLock: WifiManager.MulticastLock? = null
     private var workText: String? = null
-    private fun remoteUri(intent: Intent?): String? = intent?.data?.takeIf {
-        it.scheme == "otakase" && it.host == "remote"
-    }?.toString()
-    private fun loginUri(intent: Intent?): String? = intent?.data?.takeIf {
-        // Tracker logins and Otakase account sign-ins share one route.
-        it.scheme == "otakase" && (it.host == "login" || it.host == "account")
-    }?.toString()
+    /** The otakase:// link an intent carries, when it is for one of [hosts]. */
+    private fun appUri(intent: Intent?, vararg hosts: String): String? {
+        // Reopened from the recent apps list: that link was opened long ago.
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        return intent.data?.takeIf { it.scheme == "otakase" && it.host in hosts }?.toString()
+    }
+    private fun remoteUri(intent: Intent?) = appUri(intent, "remote")
+    // Tracker logins and Otakase account sign-ins share one route.
+    private fun loginUri(intent: Intent?) = appUri(intent, "login", "account")
+    // Shows and watch parties opened from the Discord.
+    private fun linkUri(intent: Intent?) = appUri(intent, "play", "party")
     // The Wi-Fi or Ethernet interface this device is on, as {name, index}.
     // Android 11 and later hide the interface list from the Go core, which
     // needs it to search for Chromecasts.
@@ -66,7 +71,6 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /** The name people gave this phone or TV in its settings, else its maker and model. */
     /** Media volume 0..100, or -1 when the device's volume is fixed. */
     private fun systemVolume(): Int {
         val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return -1
@@ -139,6 +143,7 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /** The name people gave this phone or TV in its settings, else its maker and model. */
     private fun deviceName(): String {
         val named = try {
             android.provider.Settings.Global.getString(contentResolver, "device_name")
@@ -219,6 +224,11 @@ class MainActivity : FlutterActivity() {
             if (deviceChannel != null) deviceChannel!!.invokeMethod("open", page)
             else pendingPage = page
         }
+        linkUri(intent)?.let { uri ->
+            pendingLink = uri
+            deviceChannel?.invokeMethod("link", null)
+            intent.data = null
+        }
         remoteUri(intent)?.let { uri ->
             pendingRemote = uri
             deviceChannel?.invokeMethod("remote", uri)
@@ -262,6 +272,7 @@ class MainActivity : FlutterActivity() {
         CarPlayer.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         pendingLogin = pendingLogin ?: loginUri(intent)
         pendingRemote = pendingRemote ?: remoteUri(intent)
+        pendingLink = pendingLink ?: linkUri(intent)
         intent.data = null
         pendingPage = pendingPage ?: noticePage(intent)
         deviceChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "otakase/device")
@@ -269,6 +280,7 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "initialLogin" -> { result.success(pendingLogin); pendingLogin = null }
                 "initialRemote" -> { result.success(pendingRemote); pendingRemote = null }
+                "takeLink" -> { result.success(pendingLink); pendingLink = null }
                 "initialPage" -> { result.success(pendingPage); pendingPage = null }
                 "localDiscovery" -> try {
                     if (call.arguments == true && multicastLock == null) {

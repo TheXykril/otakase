@@ -118,9 +118,13 @@ class WatchPartiesPage extends StatefulWidget {
     super.key,
     required this.services,
     required this.isTV,
+    this.invite,
   });
   final AppServices services;
   final bool isTV;
+
+  /// The party a Join in Otakase link opened the app with.
+  final String? invite;
   @override
   State<WatchPartiesPage> createState() => _WatchPartiesPageState();
 }
@@ -136,11 +140,22 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
   @override
   void initState() {
     super.initState();
+    widget.services.discord.addListener(linkChanged);
+    unawaited(load());
+  }
+
+  late bool linked = widget.services.discord.linked;
+
+  /// Discord was linked on this page, or its link was still being read.
+  void linkChanged() {
+    if (widget.services.discord.linked == linked) return;
+    linked = !linked;
     unawaited(load());
   }
 
   @override
   void dispose() {
+    widget.services.discord.removeListener(linkChanged);
     link.dispose();
     super.dispose();
   }
@@ -192,6 +207,47 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
     }
   }
 
+  /// The party the link named, to join with a press.
+  Widget invited(BuildContext context, String id) {
+    final planned = parties?.where((p) => p.id == id).firstOrNull;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Container(
+        key: const Key('party-invite'),
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: panel,
+          borderRadius: BorderRadius.circular(KageRadius.tile),
+          border: Border.all(color: line),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              planned?.title ?? 'Join this watch party?',
+              style: uiStyle(context, weight: FontWeight.w600),
+            ),
+            Text(
+              party.active
+                  ? 'You leave the party you are in now.'
+                  : 'Your player follows the host’s.',
+              style: uiStyle(context, color: muted, size: 15),
+            ),
+            const SizedBox(height: 10),
+            AppButton(
+              label: joining ? 'Joining…' : 'Join',
+              filled: true,
+              isTV: widget.isTV,
+              autofocus: true,
+              onPressed: joining ? null : () => join(id),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([
@@ -200,7 +256,6 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
       widget.services.store,
     ]),
     builder: (context, _) {
-      final linked = widget.services.discord.linked;
       final now = DateTime.now();
       return Scaffold(
         appBar: AppBar(
@@ -215,15 +270,11 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
           children: [
             const PageHeading('Watch together', '宴'),
             const SizedBox(height: 12),
-            if (!linked)
-              LinkDiscordFirst(
-                services: widget.services,
-                isTV: widget.isTV,
-                onLinked: () {
-                  if (mounted) setState(() {});
-                },
-              )
+            if (!widget.services.discord.linked)
+              LinkDiscordFirst(services: widget.services, isTV: widget.isTV)
             else ...[
+              if (widget.invite case final id? when id != party.id)
+                invited(context, id),
               if (party.active) ...[
                 SectionLabel(
                   party.hosting ? 'Hosting ${party.show}' : 'In ${party.show}',

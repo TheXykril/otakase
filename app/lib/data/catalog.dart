@@ -241,12 +241,7 @@ class Catalog {
         );
         final raw = (d['Media'] as Map).cast<String, dynamic>();
         var result = Anime.fromJson(raw);
-        if (!adult && result.isAdult) {
-          throw const CatalogFailure(
-            'This title is unavailable.',
-            statusCode: 403,
-          );
-        }
+        if (!adult && result.isAdult) throw _unavailable;
         final episodes = await _episodes.load(
           result.id,
           result.episodeArt,
@@ -273,10 +268,17 @@ class Catalog {
             (adult || !cached.isAdult)) {
           return cached;
         }
+        // AniList also answers 404 for an 18+ title this profile hides.
+        if (failure?.statusCode == 404) throw _unavailable;
         rethrow;
       }
     }
   }
+
+  static const _unavailable = CatalogFailure(
+    'This title is unavailable.',
+    statusCode: 403,
+  );
 
   Future<List<Airing>> schedule(
     DateTime day, {

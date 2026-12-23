@@ -169,7 +169,8 @@ void main() {
       final entry = await File(
         '$home/.local/share/applications/otakase.desktop',
       ).readAsString();
-      expect(entry, contains('Exec="$installed"'));
+      expect(entry, contains('Exec="$installed" %u'));
+      expect(entry, contains('MimeType=x-scheme-handler/otakase;'));
       expect(entry, contains('Exec="$installed" --launcher'));
       final icon = File(
         '$home/.local/share/icons/hicolor/256x256/apps/otakase.png',
