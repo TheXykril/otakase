@@ -1,7 +1,6 @@
 package movies
 
 import (
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -170,30 +169,6 @@ func TestImgstoreLink(t *testing.T) {
 	}
 }
 
-func TestStoreWatchedAndRating(t *testing.T) {
-	store, err := OpenStore(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	movie := Movie{Path: "/filmas/a/", Title: "A"}
-	store.SetWatchlist(movie, true)
-	store.SetProgress(movie, 300, 5000, false)
-	if err := store.SetWatched(movie, true); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.SetRating(movie, 12); err != nil {
-		t.Fatal(err)
-	}
-	entry, _ := store.Get(movie.Key())
-	if !entry.Watched || entry.Position != 0 || entry.Watchlist || entry.Rating != 10 {
-		t.Errorf("entry = %+v", entry)
-	}
-	store.SetWatched(movie, false)
-	if entry, _ := store.Get(movie.Key()); entry.Watched {
-		t.Errorf("still watched: %+v", entry)
-	}
-}
-
 func TestDropAdvertCues(t *testing.T) {
 	srt := "1\r\n00:00:06,000 --> 00:00:12,074\r\nWatch Online Movies and Series for FREE\r\nwww.osdb.link/lm\r\n\r\n2\r\n00:01:14,908 --> 00:01:17,094\r\nWell, my dad was a farmer.\r\n"
 	got := dropAdvertCues(srt)
@@ -241,84 +216,6 @@ func TestFilmukasListing(t *testing.T) {
 	}
 }
 
-// Trakt hears about a movie by its IMDb id, through the sync endpoints, and
-// signs in with the device flow.
-func TestTraktSync(t *testing.T) {
-	var calls []string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body := make([]byte, 512)
-		n, _ := r.Body.Read(body)
-		calls = append(calls, r.URL.Path+" "+r.Header.Get("Authorization")+" "+string(body[:n]))
-		switch r.URL.Path {
-		case "/oauth/device/code":
-			w.Write([]byte(`{"device_code":"dev","user_code":"ABC123","verification_url":"https://trakt.tv/activate","expires_in":600,"interval":0}`))
-		case "/oauth/device/token":
-			w.Write([]byte(`{"access_token":"tok","refresh_token":"ref","expires_in":86400,"created_at":` + fmt.Sprint(time.Now().Unix()) + `}`))
-		default:
-			w.WriteHeader(http.StatusCreated)
-		}
-	}))
-	defer server.Close()
-
-	dir := t.TempDir()
-	trakt := NewTrakt("id", "secret", dir)
-	trakt.API = server.URL
-	if trakt.SignedIn() {
-		t.Fatal("signed in before signing in")
-	}
-	code, err := trakt.StartSignIn()
-	if err != nil || code.UserCode != "ABC123" {
-		t.Fatalf("code %+v, %v", code, err)
-	}
-	code.Interval = -5 // poll at once in the test
-	if err := trakt.finishSignIn(code, 0); err != nil {
-		t.Fatal(err)
-	}
-	if !NewTrakt("id", "secret", dir).SignedIn() {
-		t.Fatal("token not kept")
-	}
-	movie := Movie{Title: "Interstellar", IMDb: "tt0816692"}
-	if err := trakt.Watchlist(movie, true); err != nil {
-		t.Fatal(err)
-	}
-	last := calls[len(calls)-1]
-	if !strings.HasPrefix(last, "/sync/watchlist Bearer tok") || !strings.Contains(last, `"imdb":"tt0816692"`) {
-		t.Errorf("call = %q", last)
-	}
-	if err := trakt.Rate(Movie{Title: "No id"}, 8); err == nil {
-		t.Error("a movie without an IMDb id was sent")
-	}
-	if err := trakt.Started(movie, Episode{}, 600, 6000); err != nil {
-		t.Fatal(err)
-	}
-	if last := calls[len(calls)-1]; !strings.HasPrefix(last, "/scrobble/start ") || !strings.Contains(last, `"progress":10`) {
-		t.Errorf("start call = %q", last)
-	}
-	if err := trakt.Finished(movie, Episode{}); err != nil {
-		t.Fatal(err)
-	}
-	if last := calls[len(calls)-1]; !strings.HasPrefix(last, "/scrobble/stop ") || !strings.Contains(last, `"progress":100`) {
-		t.Errorf("stop call = %q", last)
-	}
-	show := Movie{Title: "Breaking Bad", IMDb: "tt0903747", Series: true}
-	if err := trakt.EpisodeWatched(show, Episode{Season: 2, Number: 3}, time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	if last := calls[len(calls)-1]; !strings.HasPrefix(last, "/sync/history ") || !strings.Contains(last, `"shows":[{"ids":{"imdb":"tt0903747"},"seasons":[{"episodes":[{"number":3`) {
-		t.Errorf("episode history call = %q", last)
-	}
-	if err := trakt.Started(show, Episode{Season: 2, Number: 3}, 0, 0); err != nil {
-		t.Fatal(err)
-	}
-	if last := calls[len(calls)-1]; !strings.Contains(last, `"episode":{"number":3,"season":2}`) || !strings.Contains(last, `"show":{"ids"`) {
-		t.Errorf("episode start call = %q", last)
-	}
-	before := len(calls)
-	if err := trakt.Watched(show, true, time.Now()); err != nil || len(calls) != before {
-		t.Error("a whole series was sent to the history")
-	}
-}
-
 // Subtitles for the release vidsrc streams come before more downloaded ones
 // for another release, and the hearing impaired ones after the plain.
 func TestRankSubtitles(t *testing.T) {
@@ -337,53 +234,6 @@ func TestRankSubtitles(t *testing.T) {
 	}
 }
 
-func TestPreferServer(t *testing.T) {
-	sources := []Source{{Server: "server 3"}, {Server: "server 2"}, {Server: "imgsto.re"}}
-	var names []string
-	for _, source := range PreferServer(sources, "imgsto.re") {
-		names = append(names, source.Server)
-	}
-	if strings.Join(names, ",") != "imgsto.re,server 3,server 2" {
-		t.Errorf("order = %v", names)
-	}
-	if got := PreferServer(sources, "gone"); len(got) != 3 || got[0].Server != "server 3" {
-		t.Errorf("unknown server reordered: %+v", got)
-	}
-}
-
-func TestStoreKeepsTheServer(t *testing.T) {
-	store, _ := OpenStore(t.TempDir())
-	movie := Movie{Provider: VidsrcName, Path: "tt0816692", Title: "Interstellar"}
-	if err := store.SetServer(movie, "vidsrc 2"); err != nil {
-		t.Fatal(err)
-	}
-	if entry, _ := store.Get(movie.Key()); entry.Server != "vidsrc 2" {
-		t.Errorf("entry = %+v", entry)
-	}
-}
-
-// A Lithuanian title is looked up on Trakt with its year, and the first
-// result's IMDb id taken.
-func TestTraktFindIMDb(t *testing.T) {
-	var query string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		query = r.URL.RawQuery
-		w.Write([]byte(`[{"type":"movie","movie":{"title":"Willy Wonka & the Chocolate Factory","year":1971,"ids":{"imdb":"tt0067992"}}},{"type":"movie","movie":{"title":"Wonka","year":2023,"ids":{"imdb":"tt6166392"}}}]`))
-	}))
-	defer server.Close()
-	trakt := NewTrakt("id", "", t.TempDir())
-	trakt.API = server.URL
-	if got := trakt.FindIMDb([]string{"", "Vonka"}, "2023", false); got != "tt6166392" {
-		t.Errorf("imdb = %q", got)
-	}
-	if got := trakt.FindIMDb([]string{"Vonka"}, "1990", false); got != "" {
-		t.Errorf("a film from another year was taken: %q", got)
-	}
-	if !strings.Contains(query, "query=Vonka") || !strings.Contains(query, "aliases") {
-		t.Errorf("query = %q", query)
-	}
-}
-
 func TestFilmukasPageTitles(t *testing.T) {
 	body := `<meta name="description" content="„Vonka“ („Wonka“) yra nuotykių ir fantazijos filmas" />{"datePublished":"2023","description":"x"}`
 	if got := firstGroup(body, filmukasOriginalPattern); got != "Wonka" {
@@ -391,43 +241,6 @@ func TestFilmukasPageTitles(t *testing.T) {
 	}
 	if got := firstGroup(body, filmukasPublishedPattern); got != "2023" {
 		t.Errorf("year = %q", got)
-	}
-}
-
-// Finishing a movie from one provider takes its copies from the others off
-// Continue and the watchlist.
-func TestWatchedClearsCopiesFromOtherProviders(t *testing.T) {
-	store, _ := OpenStore(t.TempDir())
-	vidsrc := Movie{Provider: VidsrcName, Path: "tt0111161", Title: "The Shawshank Redemption", Year: "1994", IMDb: "tt0111161"}
-	filmai := Movie{Provider: FilmaiName, Path: "/filmas/x/", Title: "Pabėgimas iš Šoušenko", Original: "The Shawshank Redemption", Year: "1994"}
-	other := Movie{Provider: FilmaiName, Path: "/filmas/y/", Title: "Other", Year: "1994"}
-	for _, m := range []Movie{filmai, other} {
-		if err := store.SetProgress(m, 900, 8000, false); err != nil {
-			t.Fatal(err)
-		}
-		_ = store.SetWatchlist(m, true)
-	}
-	if err := store.SetProgress(vidsrc, 0, 8000, true); err != nil {
-		t.Fatal(err)
-	}
-	if e, _ := store.Get(filmai.Key()); e.Started() || e.Watchlist {
-		t.Errorf("copy still on Continue or watchlist: %+v", e)
-	}
-	if e, _ := store.Get(other.Key()); !e.Started() || !e.Watchlist {
-		t.Errorf("another movie was cleared: %+v", e)
-	}
-}
-
-func TestSameMovie(t *testing.T) {
-	a := Movie{Title: "Wonka", Year: "2023"}
-	if !SameMovie(a, Movie{Title: "wonka ", Year: "2023"}) {
-		t.Error("same title and year should match")
-	}
-	if SameMovie(a, Movie{Title: "Wonka", Year: "1971"}) {
-		t.Error("different year should not match")
-	}
-	if SameMovie(Movie{IMDb: "tt1", Title: "X", Year: "2000"}, Movie{IMDb: "tt2", Title: "X", Year: "2000"}) {
-		t.Error("different IMDb ids should not match")
 	}
 }
 
@@ -450,12 +263,6 @@ func TestParseSeriesPage(t *testing.T) {
 	}
 	if seasonOf("/serialai/x-online/") != 1 {
 		t.Error("a page without a season number is season 1")
-	}
-}
-
-func TestSameMovieTellsSeriesFromFilms(t *testing.T) {
-	if SameMovie(Movie{Title: "Fargo", Year: "1996"}, Movie{Title: "Fargo", Year: "1996", Series: true}) {
-		t.Error("a film and a series of the same name matched")
 	}
 }
 

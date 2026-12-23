@@ -138,21 +138,6 @@ func rankProviderSearchOptions(options []SelectionOption, anime *Anime, query st
 	return bestIndex, bestScore, runnerUp
 }
 
-// confidentProviderSearchMatch picks a result only when the scoring leaves no
-// doubt: the cover names the AniList id, or one exact title clearly beats the
-// rest. That is what lets an AniList romaji title match a host that lists
-// the show under its English name without asking.
-func confidentProviderSearchMatch(options []SelectionOption, anime *Anime, query string) (SelectionOption, bool) {
-	if len(options) == 0 {
-		return SelectionOption{}, false
-	}
-	best, score, runnerUp := rankProviderSearchOptions(options, anime, query)
-	if score >= 120 || (score >= 100 && (len(options) == 1 || score-runnerUp >= 30)) {
-		return options[best], true
-	}
-	return SelectionOption{}, false
-}
-
 // findProviderIDForAnime maps an anime onto one provider's own show id: the
 // stored one when it belongs to this provider, otherwise by searching.
 func findProviderIDForAnime(provider Provider, config *Config, anime *Anime, mode string) (string, error) {

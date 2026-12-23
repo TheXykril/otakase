@@ -2,32 +2,8 @@ package internal
 
 import (
 	"encoding/json"
-	"strings"
 	"testing"
 )
-
-func TestGetAnilistUserIDNamesTheMissingField(t *testing.T) {
-	cases := map[string]string{
-		`{}`:                               "data field missing",
-		`{"data":{}}`:                      "Viewer field missing",
-		`{"data":{"Viewer":{"name":"x"}}}`: "id field missing",
-		`{"data":{"Viewer":{"id":4}}}`:     "name field missing",
-		`{"data":{"Viewer":{"id":4,"name":"x"}}}`: "",
-	}
-	for answer, wantErr := range cases {
-		fakeAniList(t, answerAlways(answer))
-		id, name, err := GetAnilistUserID("token")
-		if wantErr == "" {
-			if err != nil || id != 4 || name != "x" {
-				t.Errorf("%s: got (%d, %q, %v)", answer, id, name, err)
-			}
-			continue
-		}
-		if err == nil || !strings.Contains(err.Error(), wantErr) {
-			t.Errorf("%s: err = %v, want it to mention %q", answer, err, wantErr)
-		}
-	}
-}
 
 func TestEncodeGraphQLBody(t *testing.T) {
 	body, err := encodeGraphQL("q", nil)

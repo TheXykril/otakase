@@ -7,22 +7,8 @@ import (
 	"net"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/thexykril/otakase/internal/providers"
-)
-
-const (
-	// providerSearchAttempts bounds retries for a single provider search.
-	providerSearchAttempts = 2
-	// providerSearchRetryDelay is the base backoff between search attempts.
-	providerSearchRetryDelay = 500 * time.Millisecond
-	// providerSearchGrace is how long a straggler gets once another provider has
-	// already produced results. Animepahe spends ~17s on its browser challenge;
-	// without this the whole search waits on it even when anipub answered in 0.2s.
-	providerSearchGrace = 2500 * time.Millisecond
-	// providerSearchDeadline caps a stacked search when nothing has succeeded yet.
-	providerSearchDeadline = 20 * time.Second
 )
 
 // isRetryableProviderError reports whether a provider failure looks transient
@@ -177,13 +163,6 @@ func configuredProviderNames(config *Config) []string {
 	return ensureEnabledProviderNames(parseProviderConfig(raw))
 }
 
-// ProviderStackContains reports whether the configured stack includes the
-// named provider.
-func ProviderStackContains(config *Config, providerName string) bool {
-	name := normalizeProviderName(providerName)
-	return name != "" && slices.Contains(configuredProviderNames(config), name)
-}
-
 // ProviderByName returns a fresh instance of a provider, unless it is
 // disabled.
 func ProviderByName(requested string) (Provider, error) {
@@ -222,18 +201,6 @@ func headProvider() Provider {
 	return fallback
 }
 
-// QualifyProviderID prefixes a show id with the provider it belongs to.
-func QualifyProviderID(provider, id string) string {
-	name := normalizeProviderName(provider)
-	if name == "" || id == "" {
-		return id
-	}
-	if owner, _, ok := ParseProviderQualifiedID(id); ok && owner == name {
-		return id // already qualified for this provider
-	}
-	return name + providerIDSeparator + id
-}
-
 // ParseProviderQualifiedID splits an id made by QualifyProviderID. A bare id
 // comes back unchanged with ok false.
 func ParseProviderQualifiedID(qualified string) (providerName, rawProviderID string, ok bool) {
@@ -244,19 +211,9 @@ func ParseProviderQualifiedID(qualified string) (providerName, rawProviderID str
 	return name, rawID, true
 }
 
-// CurrentAnimeProviderName is the provider an anime's stored id belongs to.
-func CurrentAnimeProviderName(anime *Anime) string {
-	return providerNameForAnime(anime)
-}
-
 func providerNameForAnime(anime *Anime) string {
 	name, _ := providerIDForAnime(anime)
 	return name
-}
-
-// AnimeProviderID returns the anime's provider and its id there.
-func AnimeProviderID(anime *Anime) (string, string) {
-	return providerIDForAnime(anime)
 }
 
 // providerIDForAnime reads the provider and id stored for an anime. A
@@ -301,154 +258,4 @@ func uniqueProviderNamesKeepingOrder(names []string) []string {
 		}
 	}
 	return unique
-}
-
-// qualifySelectionOption marks a stacked search result with its provider, in
-// the key so it can be resolved later and in the label so the user can tell
-// two hosts' copies of a show apart.
-func qualifySelectionOption(providerName string, opt SelectionOption) SelectionOption {
-	tag := sourceTag(providerName)
-	opt.Key = QualifyProviderID(providerName, opt.Key)
-	if !strings.Contains(opt.Label, tag) {
-		opt.Label += " " + tag
-	}
-	return opt
-}
-
-// sourceTag tells results from different sources apart without naming the
-// site: "[source 2]" for the second provider in the default stack.
-func sourceTag(providerName string) string {
-	name := normalizeProviderName(providerName)
-	for i, known := range defaultEnabledProviderStack() {
-		if known == name {
-			return fmt.Sprintf("[source %d]", i+1)
-		}
-	}
-	return "[source]"
-}
-
-// searchProviderWithRetry runs one provider search, retrying transient network
-// failures. A single slow response used to sink the whole search: providers were
-// tried one after another against a shared 15s client timeout, so one stalled host
-// consumed the budget and the run reported "all provider searches failed".
-func searchProviderWithRetry(providerName, query, mode string) ([]SelectionOption, error) {
-	provider, err := ProviderByName(providerName)
-	if err != nil {
-		return nil, err
-	}
-
-	// A provider that has just failed repeatedly is skipped rather than waited on
-	// again, so a host that is down stops costing a timeout per search.
-	if until, cooling := providerCoolingUntil(providerName); cooling {
-		return nil, &errProviderCooling{provider: providerName, until: until}
-	}
-
-	var lastErr error
-	for attempt := 1; attempt <= providerSearchAttempts; attempt++ {
-		options, err := provider.SearchAnime(query, mode)
-		if err == nil {
-			noteProviderSuccess(providerName)
-			noteProviderResult(providerName, "search", nil)
-			return options, nil
-		}
-		lastErr = err
-		if !isRetryableProviderError(err) || attempt == providerSearchAttempts {
-			break
-		}
-		Log(fmt.Sprintf("Provider %s search attempt %d/%d for %q failed transiently: %v", providerName, attempt, providerSearchAttempts, query, err))
-		time.Sleep(time.Duration(attempt) * providerSearchRetryDelay)
-	}
-	noteProviderFailure(providerName, lastErr)
-	noteProviderResult(providerName, "search", lastErr)
-	return nil, lastErr
-}
-
-// searchAnimeWithProviders queries every configured provider concurrently and
-// merges the results in stack order, so a dead or slow host costs one timeout in
-// parallel rather than delaying every provider behind it.
-func searchAnimeWithProviders(stack []string, query, mode string) ([]SelectionOption, error) {
-	switch len(stack) {
-	case 0:
-		return nil, fmt.Errorf("no providers configured")
-	case 1:
-		// A single provider's results are left unqualified: there is no
-		// other host they could be confused with.
-		return searchProviderWithRetry(stack[0], query, mode)
-	}
-
-	type providerSearch struct {
-		index   int
-		options []SelectionOption
-		err     error
-		done    bool
-	}
-
-	completed := make(chan providerSearch, len(stack))
-	for i, providerName := range stack {
-		go func(index int, name string) {
-			options, err := searchProviderWithRetry(name, query, mode)
-			completed <- providerSearch{index: index, options: options, err: err, done: true}
-		}(i, providerName)
-	}
-
-	outcomes := make([]providerSearch, len(stack))
-	// A straggler only gets providerSearchGrace once some other provider has
-	// produced results; until then the search waits out providerSearchDeadline.
-	var grace <-chan time.Time
-	deadline := time.After(providerSearchDeadline)
-	remaining := len(stack)
-
-collect:
-	for remaining > 0 {
-		select {
-		case outcome := <-completed:
-			outcomes[outcome.index] = outcome
-			remaining--
-			if grace == nil && outcome.err == nil && len(outcome.options) > 0 {
-				grace = time.After(providerSearchGrace)
-			}
-		case <-grace:
-			Log(fmt.Sprintf("Provider search for %q returning early; %d provider(s) still pending", query, remaining))
-			break collect
-		case <-deadline:
-			Log(fmt.Sprintf("Provider search for %q hit the %s deadline with %d provider(s) pending", query, providerSearchDeadline, remaining))
-			break collect
-		}
-	}
-
-	merged := []SelectionOption{}
-	seenKeys := map[string]bool{}
-	failures := make([]providerFailure, 0, len(stack))
-	for i, providerName := range stack {
-		outcome := outcomes[i]
-		if !outcome.done {
-			failures = append(failures, providerFailure{provider: providerName, timedOut: true})
-			continue
-		}
-		if outcome.err != nil {
-			Log(fmt.Sprintf("Provider %s search failed for %q: %v", providerName, query, outcome.err))
-			failures = append(failures, providerFailure{provider: providerName, err: outcome.err})
-		} else {
-			merged = appendQualifiedOptions(merged, seenKeys, providerName, outcome.options)
-		}
-	}
-
-	if len(merged) == 0 && len(failures) > 0 {
-		return nil, newProviderSearchError(query, failures)
-	}
-	return merged, nil
-}
-
-// appendQualifiedOptions adds one provider's results to merged, qualified
-// with the provider and skipping any key already seen.
-func appendQualifiedOptions(merged []SelectionOption, seen map[string]bool, providerName string, options []SelectionOption) []SelectionOption {
-	for _, opt := range options {
-		opt = qualifySelectionOption(providerName, opt)
-		if seen[opt.Key] {
-			continue
-		}
-		seen[opt.Key] = true
-		merged = append(merged, opt)
-	}
-	return merged
 }

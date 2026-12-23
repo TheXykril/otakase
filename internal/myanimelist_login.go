@@ -293,15 +293,6 @@ func GetMyAnimeListAccessToken(config *Config) (string, error) {
 	return renewMyAnimeListAccessToken(config, tokenPath, token, "expired token")
 }
 
-func ChangeMyAnimeListToken(config *Config, user *User) error {
-	accessToken, err := authenticateMyAnimeList(config, myAnimeListTokenPath(config))
-	if err != nil {
-		return err
-	}
-	user.Token = accessToken
-	return nil
-}
-
 // authenticateMyAnimeListWithBrowser runs the PKCE sign-in. A stored token is
 // used or refreshed first. The verifier and state are saved before the browser
 // opens, so if the callback never reaches us the user can paste it on the next

@@ -20,19 +20,6 @@ func TestTheLogoRowsLineUp(t *testing.T) {
 	}
 }
 
-func TestOnlyOtakaseFindsTheMovie(t *testing.T) {
-	for _, query := range []string{"otakase", "  OTAKASE ", "Otakase"} {
-		if !isOtakaseMovieQuery(query) {
-			t.Errorf("%q did not find the movie", query)
-		}
-	}
-	for _, query := range []string{"otaku", "otakase 2", ""} {
-		if isOtakaseMovieQuery(query) {
-			t.Errorf("%q found the movie", query)
-		}
-	}
-}
-
 func testFacts() movieFacts {
 	stats := watchStats{AniList: &aniListStatsTotals{
 		Count: 120, EpisodesWatched: 1500, MinutesWatched: 36000, MeanScore: 82,
@@ -193,12 +180,6 @@ func TestThePartsAreChapters(t *testing.T) {
 	for i := 1; i < len(timeline.Chapters); i++ {
 		if timeline.Chapters[i].At <= timeline.Chapters[i-1].At {
 			t.Fatalf("chapter %d starts before the one before it: %+v", i, timeline.Chapters)
-		}
-	}
-	file := movieChaptersFile(movieTimeline{End: 10, Chapters: []movieChapter{{0, "Opening"}, {4, "Chapter I: A=B"}}})
-	for _, want := range []string{";FFMETADATA1\n", "START=0\nEND=4000\ntitle=Opening\n", "START=4000\nEND=10000\ntitle=Chapter I: A\\=B\n"} {
-		if !strings.Contains(file, want) {
-			t.Errorf("chapters file misses %q:\n%s", want, file)
 		}
 	}
 }

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"strings"
 	"testing"
 
 	"github.com/thexykril/otakase/internal/providerhost"
@@ -70,10 +69,5 @@ func TestRateLimitReadsAsUnreachableNotAMiss(t *testing.T) {
 	failure := providerFailure{provider: "anizone", err: fmt.Errorf("anizone: %w", providerhost.ErrRateLimited)}
 	if got := failure.kind(); got != failureUnreachable {
 		t.Fatalf("kind = %v, want failureUnreachable", got)
-	}
-
-	message := newProviderSearchError("Some Show", []providerFailure{failure}).Error()
-	if strings.Contains(message, "none carries it") {
-		t.Fatalf("a rate limit must not be reported as the show not existing: %s", message)
 	}
 }

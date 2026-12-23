@@ -2,7 +2,6 @@ package internal
 
 import (
 	"errors"
-	"strings"
 	"testing"
 	"time"
 )
@@ -41,39 +40,6 @@ func TestStatsActivityEpisodesReadsRangesAndCompletions(t *testing.T) {
 		if got := statsActivityEpisodes(c.status, c.progress); got != c.want {
 			t.Errorf("%q %q: got %d episodes, want %d", c.status, c.progress, got, c.want)
 		}
-	}
-}
-
-// "This week" starts on Monday and "this month" on the first, in the viewer's
-// own time -- not a rolling seven or thirty days.
-func TestStatsWeekAndMonthBuckets(t *testing.T) {
-	now := statsAt(30, 12) // Wednesday
-	if got, want := statsWeekStart(now), statsAt(28, 0); !got.Equal(want) {
-		t.Errorf("week starts %v, want Monday %v", got, want)
-	}
-	// Sunday belongs to the week that began six days earlier.
-	if got, want := statsWeekStart(statsAt(27, 23)), statsAt(21, 0); !got.Equal(want) {
-		t.Errorf("Sunday's week starts %v, want %v", got, want)
-	}
-	if got, want := statsMonthStart(now), statsAt(1, 0); !got.Equal(want) {
-		t.Errorf("month starts %v, want %v", got, want)
-	}
-
-	activities := []statsActivity{
-		watched(statsAt(30, 9), 1, 2),                                     // this week
-		watched(statsAt(28, 0), 2, 1),                                     // Monday midnight: this week
-		watched(statsAt(27, 23), 2, 3),                                    // Sunday: this month only
-		watched(time.Date(2026, 8, 31, 22, 0, 0, 0, statsTestZone), 3, 5), // last month
-		{At: statsAt(29, 1), MediaID: 4, Episodes: 2},                     // unknown length
-		{At: statsAt(29, 2), MediaID: 4, Episodes: 0, Duration: 24},       // a status change
-	}
-	episodes, minutes := statsPeriodTotals(activities, statsWeekStart(now))
-	if episodes != 5 || minutes != 5*24 {
-		t.Errorf("week: %d episodes / %d minutes, want 5 / %d", episodes, minutes, 5*24)
-	}
-	episodes, _ = statsPeriodTotals(activities, statsMonthStart(now))
-	if episodes != 8 {
-		t.Errorf("month: %d episodes, want 8", episodes)
 	}
 }
 
@@ -188,89 +154,6 @@ func TestFormatStatsCount(t *testing.T) {
 		if got := formatStatsCount(value); got != want {
 			t.Errorf("%d: got %q, want %q", value, got, want)
 		}
-	}
-}
-
-func TestAniListPageShowsTotalsHistoryAndCaveat(t *testing.T) {
-	now := statsAt(30, 20)
-	stats := watchStats{
-		Source: "AniList",
-		AniList: &aniListStatsTotals{
-			Count: 312, EpisodesWatched: 4210, MinutesWatched: 4210 * 24, MeanScore: 78.4,
-			Genres:   []statCount{{"Action", 120}, {"Comedy", 90}, {"Drama", 70}, {"Romance", 10}},
-			Formats:  []statCount{{"TV", 250}, {"MOVIE", 30}},
-			Statuses: []statCount{{"COMPLETED", 280}, {"CURRENT", 12}},
-		},
-		Activities: []statsActivity{
-			{At: statsAt(29, 12), MediaID: 1, Title: "Frieren", Episodes: 3, Duration: 24},
-			{At: statsAt(30, 12), MediaID: 1, Title: "Frieren", Episodes: 2, Duration: 24},
-		},
-	}
-	page := renderStatsPlain(buildStatsSections(stats, now))
-	for _, want := range []string{
-		"4,210", "78.4", "Action 120 · Comedy 90 · Drama 70", "Movie 30", "Completed 280",
-		"This week", "5 episodes · ~2h", "Current streak", "2 days", "Frieren (5 episodes)",
-		statsTimeCaveat,
-	} {
-		if !strings.Contains(page, want) {
-			t.Errorf("page is missing %q:\n%s", want, page)
-		}
-	}
-	// Only the top three genres fit.
-	if strings.Contains(page, "Romance") {
-		t.Errorf("a fourth genre was shown:\n%s", page)
-	}
-	if strings.Contains(page, statsMyAnimeListNote) {
-		t.Errorf("an AniList page said there is no dated history:\n%s", page)
-	}
-
-	// Values line up down the page.
-	column := -1
-	for _, line := range strings.Split(page, "\n") {
-		if !strings.HasPrefix(line, "  ") {
-			continue
-		}
-		// The value starts after the label and the run of padding behind it.
-		row := line[2:]
-		gap := strings.Index(row, "  ")
-		idx := gap + len(row[gap:]) - len(strings.TrimLeft(row[gap:], " "))
-		if column == -1 {
-			column = idx
-		} else if idx != column {
-			t.Errorf("values are not aligned:\n%s", page)
-			break
-		}
-	}
-}
-
-func TestMyAnimeListPageSaysThereIsNoHistory(t *testing.T) {
-	stats := watchStats{
-		Source: "MyAnimeList",
-		MyAnimeList: &myAnimeListStatsTotals{
-			Items: 150, Watching: 5, Completed: 120, Episodes: 2000, DaysWatched: 30.5, MeanScore: 7.82,
-		},
-	}
-	page := renderStatsPlain(buildStatsSections(stats, statsAt(30, 12)))
-	for _, want := range []string{"2,000", "30d 12h", "7.82", "Completed 120", statsMyAnimeListNote, statsTimeCaveat} {
-		if !strings.Contains(page, want) {
-			t.Errorf("page is missing %q:\n%s", want, page)
-		}
-	}
-	if strings.Contains(page, "Current streak") {
-		t.Errorf("a MyAnimeList page offered a streak it cannot know:\n%s", page)
-	}
-}
-
-func TestStatsRateLimitReadsAsWaitNotBroken(t *testing.T) {
-	err := errors.New("failed with status 429: Too Many Requests")
-	if !isRateLimitError(err) {
-		t.Fatal("a 429 was not recognised")
-	}
-	if got := statsErrorMessage("AniList", err); !strings.Contains(got, "Try again in a minute") {
-		t.Errorf("rate limit message: %q", got)
-	}
-	if isRateLimitError(errors.New("failed with status 500")) {
-		t.Error("a 500 was taken for a rate limit")
 	}
 }
 

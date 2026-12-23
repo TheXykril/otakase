@@ -105,14 +105,6 @@ func isRateLimitError(err error) bool {
 		strings.Contains(strings.ToLower(message), "too many requests")
 }
 
-// statsErrorMessage turns a failed fetch into the line the page shows.
-func statsErrorMessage(source string, err error) string {
-	if isRateLimitError(err) {
-		return source + " is rate limiting requests right now. Try again in a minute."
-	}
-	return fmt.Sprintf("Could not read stats from %s: %v", source, err)
-}
-
 const aniListStatsQuery = `
 query {
 	Viewer {

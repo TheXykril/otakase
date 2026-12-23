@@ -265,49 +265,6 @@ func TestGetMyAnimeListAccessTokenSignsInWithoutTokenFile(t *testing.T) {
 	}
 }
 
-func TestMyAnimeListRequestSignsInAgainWhenTheRefreshIsRejected(t *testing.T) {
-	config := myAnimeListTestConfig(t, &OAuthToken{AccessToken: "revoked", RefreshToken: "rejected-refresh", ExpiresAt: time.Now().Add(time.Hour)})
-
-	apiCalls := 0
-	routeHTTPTo(t, func(w http.ResponseWriter, r *http.Request) {
-		switch r.Host {
-		case "myanimelist.net":
-			writeJSON(t, w, http.StatusBadRequest, `{"error":"invalid_grant"}`)
-		case "api.myanimelist.net":
-			apiCalls++
-			auth := r.Header.Get("Authorization")
-			if apiCalls == 1 {
-				if auth != "Bearer revoked" {
-					t.Errorf("first Authorization = %q, want the revoked token", auth)
-				}
-				writeJSON(t, w, http.StatusUnauthorized, `{"error":"invalid_token"}`)
-				return
-			}
-			if auth != "Bearer reauth-access" {
-				t.Errorf("retried Authorization = %q, want the new token", auth)
-			}
-			if got := r.URL.Query().Get("fields"); got != "id,name" {
-				t.Errorf("fields = %q, want id,name", got)
-			}
-			writeJSON(t, w, http.StatusOK, `{"id":123,"name":"tester"}`)
-		default:
-			t.Errorf("unexpected host %s", r.Host)
-		}
-	})
-	stubBrowserSignIn("reauth-access")
-
-	id, name, err := fetchMyAnimeListProfile(config)
-	if err != nil {
-		t.Fatalf("the request should sign in again and retry: %v", err)
-	}
-	if id != 123 || name != "tester" {
-		t.Fatalf("profile = %d %q, want 123 tester", id, name)
-	}
-	if apiCalls != 2 {
-		t.Fatalf("API called %d times, want 2", apiCalls)
-	}
-}
-
 func TestMyAnimeListRequestRetriesOnlyOnce(t *testing.T) {
 	config := myAnimeListTestConfig(t, &OAuthToken{AccessToken: "a", RefreshToken: "r", ExpiresAt: time.Now().Add(time.Hour)})
 	apiCalls := 0

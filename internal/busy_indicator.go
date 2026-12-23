@@ -7,8 +7,6 @@ import (
 	"runtime"
 	"sync"
 	"time"
-
-	"golang.org/x/term"
 )
 
 // Between one menu and the next, otakase often waits on the network: an AniList
@@ -66,8 +64,6 @@ var (
 	// busyOutput is where the terminal spinner draws. Stderr keeps it out of
 	// anything piping otakase's stdout.
 	busyOutput io.Writer = os.Stderr
-	// busyTerminal reports whether there is a terminal to draw on.
-	busyTerminal = func() bool { return term.IsTerminal(int(os.Stderr.Fd())) }
 	// busyNotifier sends the rofi-mode notification. On Linux it expires a
 	// little after the next refresh would have come, so once the step is done
 	// the popup goes away rather than saying "Finding episode 5" over the
@@ -84,77 +80,6 @@ var (
 	// busyNotifyRepeats is whether a notification can be refreshed in place.
 	busyNotifyRepeats = runtime.GOOS == "linux"
 )
-
-// BeginBusy shows that otakase is working on stage until the returned function
-// runs. The function is safe to call more than once.
-func BeginBusy(config *Config, stage string) func() {
-	if config == nil {
-		config = GetGlobalConfig()
-	}
-
-	// A slow launch already has its own notification; name the step there
-	// rather than starting a second one beside it.
-	startupMu.Lock()
-	startup := activeStartup
-	startupMu.Unlock()
-	if startup != nil {
-		startup.mu.Lock()
-		previous := startup.stage
-		startup.stage = stage
-		startup.mu.Unlock()
-		return sync.OnceFunc(func() {
-			startup.mu.Lock()
-			if startup.stage == stage {
-				startup.stage = previous
-			}
-			startup.mu.Unlock()
-		})
-	}
-
-	busyMu.Lock()
-	defer busyMu.Unlock()
-
-	if outer := activeBusy; outer != nil {
-		outer.mu.Lock()
-		previous := outer.stage
-		outer.stage = stage
-		outer.mu.Unlock()
-		return sync.OnceFunc(func() {
-			outer.mu.Lock()
-			if outer.stage == stage {
-				outer.stage = previous
-			}
-			outer.mu.Unlock()
-		})
-	}
-
-	notify := config != nil && config.RofiSelection
-	if !notify && !busyTerminal() {
-		// Nowhere to show it: output is going to a file or a pipe.
-		return func() {}
-	}
-
-	b := &busyIndicator{
-		stage:   stage,
-		started: time.Now(),
-		notify:  notify,
-		done:    make(chan struct{}),
-	}
-	activeBusy = b
-	go b.run()
-	return sync.OnceFunc(func() { b.end() })
-}
-
-// EndAllBusy stops any indicator, for exit paths that never reach the caller's
-// end function.
-func EndAllBusy() {
-	busyMu.Lock()
-	b := activeBusy
-	busyMu.Unlock()
-	if b != nil {
-		b.end()
-	}
-}
 
 // suspendBusy hides the indicator while a menu or prompt owns the screen. The
 // returned function brings it back, with its clock restarted: the wait after a

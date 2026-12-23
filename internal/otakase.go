@@ -15,10 +15,6 @@ import (
 	"github.com/thexykril/otakase/internal/appicon"
 )
 
-// inAppScreen is set while EnterAppScreen has the terminal on its
-// alternate buffer, so LeaveAppScreen only switches back once.
-var inAppScreen bool
-
 // LogFileName is the debug log inside the storage directory.
 //
 // It carries the program's name rather than being a bare debug.log, because it
@@ -59,84 +55,6 @@ func Log(data any) error {
 	}
 	stamp := time.Now().Format("2006/01/02 15:04:05")
 	return writeLogLine(fmt.Sprintf("[LOG] %s %s:%d: %s\n", stamp, file, line, encoded))
-}
-
-// EnterAppScreen moves the terminal to its alternate buffer, which the menus draw
-// on, so the shell's scrollback is left as it was. AlternateScreen=false turns
-// it off.
-func EnterAppScreen() {
-	if config := GetGlobalConfig(); config != nil && config.AlternateScreen {
-		// Alternate buffer, clear it, cursor home.
-		fmt.Print("\033[?1049h\033[2J\033[H")
-		inAppScreen = true
-	}
-}
-
-// LeaveAppScreen leaves the alternate buffer, if EnterAppScreen entered it.
-func LeaveAppScreen() {
-	if inAppScreen {
-		fmt.Print("\033[?1049l")
-		inAppScreen = false
-	}
-}
-
-// playingSocket is the mpv socket of the episode playing, "" when none is.
-func playingSocket() string {
-	if anime := GetGlobalAnime(); anime != nil {
-		return anime.Ep.Player.SocketPath
-	}
-	return ""
-}
-
-// exitErrorWorthShowing reports whether Exit should print err and fail. An mpv
-// that had already gone refuses the connection, which is no error at all.
-func exitErrorWorthShowing(err error, socketPath string) bool {
-	if err == nil {
-		return false
-	}
-	return socketPath == "" || !strings.Contains(err.Error(), "dial unix "+socketPath+": connect: connection refused")
-}
-
-// exitGreetingWanted answers whether the goodbye line is worth showing on
-// this exit.
-//
-// A real terminal keeps it -- one harmless line at the end of an interactive
-// session. Rofi mode drops it: rofi launches otakase fresh for every action,
-// so every one of those routine exits would otherwise surface as a desktop
-// notification, which reads as otakase saying goodbye after something as
-// small as opening the menu.
-//
-// A nil config -- Exit() reachable before SetGlobalConfig has run -- keeps the
-// greeting: RofiSelection defaults false, and Out() treats a nil config the
-// same way.
-func exitGreetingWanted(cfg *Config) bool {
-	return cfg == nil || !cfg.RofiSelection
-}
-
-// exitGreetings are the usual goodbyes, one picked at random per exit.
-var exitGreetings = []string{
-	"Mata ne!",
-	"Otsukare! Rest those eyes.",
-}
-
-// rareExitGreetings replace the usual ones roughly once in
-// rareExitGreetingOdds exits.
-var rareExitGreetings = []string{
-	"Achievement unlocked: touch grass.",
-	"Side quest unlocked: touch grass.",
-	"Plot twist: you go touch grass now.",
-}
-
-const rareExitGreetingOdds = 100
-
-// exitGreeting picks the goodbye line and says whether it is one of the rare
-// ones. roll is rand.IntN, taken as an argument so tests can choose the
-// outcome.
-func exitGreeting(roll func(int) int) (string, bool) {
-	if roll(rareExitGreetingOdds) == 0 {
-		return rareExitGreetings[roll(len(rareExitGreetings))], true
-	}
-	return exitGreetings[roll(len(exitGreetings))], false
 }
 
 func Out(data interface{}) {

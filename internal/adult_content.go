@@ -8,20 +8,6 @@ import "github.com/thexykril/otakase/internal/providers"
 // list that silently lost entries would read to dual sync as entries to copy
 // or delete.
 
-// hideAdultEntries drops 18+ titles unless the config shows them.
-func hideAdultEntries(entries []Entry, config *Config) []Entry {
-	if config == nil || config.AdultContent {
-		return entries
-	}
-	visible := make([]Entry, 0, len(entries))
-	for _, entry := range entries {
-		if !entry.Media.IsAdult {
-			visible = append(visible, entry)
-		}
-	}
-	return visible
-}
-
 // providerNamesForShow is the provider stack to look for one show on. An
 // adult show is carried only by adult providers, so with AdultContent on it
 // goes to those alone: the general hosts cannot have it, and asking them

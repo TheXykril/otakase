@@ -12,9 +12,6 @@ var globalLogFile string
 // SetGlobalAnime makes anime the show the rest of the program acts on.
 func SetGlobalAnime(anime *Anime) { globalAnime.Store(anime) }
 
-// GetGlobalAnime is the show set by SetGlobalAnime, or nil.
-func GetGlobalAnime() *Anime { return globalAnime.Load() }
-
 // SetGlobalLogFile points the debug log at path.
 func SetGlobalLogFile(path string) { globalLogFile = path }
 

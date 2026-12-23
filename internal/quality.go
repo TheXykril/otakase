@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/thexykril/otakase/internal/icons"
 	"github.com/thexykril/otakase/internal/providers"
 )
 
@@ -313,61 +312,4 @@ func applyQualityPreference(config *Config, anime *Anime, result *ProviderEpisod
 	result.Links = links
 	result.LinkHints = hints
 	Log(fmt.Sprintf("Quality: %dp wanted, playing the %dp variant", height, variant.Height))
-}
-
-// mpvHLSBitrateValue is what mpv's hls-bitrate is set to for a stream: the
-// variant's bandwidth, or "max" -- mpv's default -- when nothing was chosen.
-func mpvHLSBitrateValue(bitrate int) string {
-	if bitrate > 0 {
-		return strconv.Itoa(bitrate)
-	}
-	return "max"
-}
-
-// hasMPVHLSBitrateArg reports whether the viewer set --hls-bitrate in MpvArgs,
-// which then wins over any choice made here.
-func hasMPVHLSBitrateArg(args []string) bool {
-	for _, arg := range args {
-		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(arg)), "--hls-bitrate") {
-			return true
-		}
-	}
-	return false
-}
-
-// mpvHLSBitrateArgs caps a new mpv instance at the chosen variant.
-func mpvHLSBitrateArgs(bitrate int, callerArgs []string) []string {
-	if bitrate <= 0 || hasMPVHLSBitrateArg(callerArgs) {
-		return nil
-	}
-	return []string{"--hls-bitrate=" + mpvHLSBitrateValue(bitrate)}
-}
-
-// qualityChoices are the per-show values offered in the update menu. Quality
-// itself accepts any number of lines; these are the heights hosts serve.
-// "setting" stands for the empty value, which clears the override: selection
-// menus read an empty key as nothing picked.
-var qualityChoices = []SelectionOption{
-	{Key: "setting", Label: "Use the Quality setting", Icon: icons.Quality},
-	{Key: "best", Label: "Best available"},
-	{Key: "1080", Label: "1080p"},
-	{Key: "720", Label: "720p"},
-	{Key: "480", Label: "480p"},
-}
-
-// qualityLabel says a stored per-show value the way the menu does.
-func qualityLabel(value string) string {
-	if lines := parseQuality(value); lines > 0 {
-		return fmt.Sprintf("%dp", lines)
-	}
-	if strings.TrimSpace(value) == "" {
-		return "the Quality setting"
-	}
-	return "best available"
-}
-
-// setShowQuality remembers a quality for one show; "" goes back to the setting.
-func setShowQuality(config *Config, anilistID int, value string) error {
-	value = strings.ToLower(strings.TrimSpace(value))
-	return updateShowPrefs(showPrefsStorage(config), anilistID, func(p *ShowPrefs) { p.Quality = value })
 }

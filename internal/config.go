@@ -4,9 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
-
-	"github.com/thexykril/otakase/internal/icons"
 )
 
 // Config is every setting in otakase.conf. A field's config tag is its key
@@ -189,14 +186,6 @@ const (
 	maxMpvPlaybackStartTimeout = 10 * 60
 )
 
-// MpvPlaybackStartTimeoutDuration is how long to wait for mpv to start playing.
-func MpvPlaybackStartTimeoutDuration(config *Config) time.Duration {
-	if config == nil || config.MpvPlaybackStartTimeout <= 0 {
-		return MpvStartWaitSeconds * time.Second
-	}
-	return time.Duration(config.MpvPlaybackStartTimeout) * time.Second
-}
-
 var globalConfig *Config
 
 // ConfigFilePath is the config file this run loaded.
@@ -213,14 +202,6 @@ func GetStoragePath() string {
 		return os.ExpandEnv(globalConfig.StoragePath)
 	}
 	return filepath.Join(os.Getenv("HOME"), ".local", "share", AppName)
-}
-
-// VimKeysEnabled reports whether menus take vim-style motions.
-func VimKeysEnabled(config *Config) bool {
-	if config == nil {
-		config = globalConfig
-	}
-	return config != nil && config.VimKeys
 }
 
 func useEnglishAnimeNames(config *Config) bool {
@@ -263,47 +244,6 @@ func normalizeTrackingConfig(c *Config) {
 		c.TrackingConfigured = false
 	}
 	c.TrackingRemote = remote
-}
-
-// categoryIcon is the icon for a main menu entry or a list category.
-func categoryIcon(key string) icons.Icon {
-	switch key {
-	case "CURRENT":
-		return icons.Watching
-	case "ALL":
-		return icons.AllShows
-	case "UNTRACKED":
-		return icons.Search
-	case "UPDATE":
-		return icons.Edit
-	case "REMAP_PROVIDER":
-		return icons.Remap
-	case "CONTINUE_LAST":
-		return icons.History
-	case "SURPRISE":
-		return icons.Surprise
-	case "PLANNING":
-		return icons.Planning
-	case "COMPLETED":
-		return icons.Completed
-	case "PAUSED":
-		return icons.Paused
-	case "DROPPED":
-		return icons.Dropped
-	case "REWATCHING", "REPEATING":
-		return icons.Rewatching
-	case "TRACKER":
-		return icons.Tracker
-	case "CAST":
-		return icons.Cast
-	case "STATS":
-		return icons.Stats
-	case "MOVIES":
-		return icons.TV
-	case "COMMUNITY":
-		return icons.Info
-	}
-	return 0
 }
 
 // menuKeys is every key the home menu names, in order: MenuOrder's, then

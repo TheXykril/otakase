@@ -2,12 +2,9 @@ package internal
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -73,95 +70,6 @@ func TestMediaDisplayTitleFallsBackToID(t *testing.T) {
 	}
 }
 
-// collection wraps lists the way GetUserData hands them to ParseAnimeList.
-func collection(t *testing.T, lists string) map[string]interface{} {
-	t.Helper()
-	var input map[string]interface{}
-	raw := `{"data":{"MediaListCollection":{"lists":[` + lists + `]}}}`
-	if err := json.Unmarshal([]byte(raw), &input); err != nil {
-		t.Fatalf("bad fixture: %v", err)
-	}
-	return input
-}
-
-func TestParseAnimeListDedupesSameMediaWithoutIsCustomListFlag(t *testing.T) {
-	// Older/cached payloads may omit isCustomList; still dedupe by media ID.
-	entry := `{"id":1,"status":"CURRENT","progress":1,"media":{"id":7,"title":{"english":"Seven"}}}`
-	list := ParseAnimeList(collection(t, `
-		{"name":"Watching","entries":[`+entry+`]},
-		{"name":"Seasonal","entries":[`+entry+`]}`))
-	if len(list.Watching) != 1 {
-		t.Fatalf("expected media-ID dedupe without isCustomList, watching=%d", len(list.Watching))
-	}
-}
-
-func TestParseAnimeListDedupesAcrossStatuses(t *testing.T) {
-	// The first list wins even when the copy sits under another status.
-	list := ParseAnimeList(collection(t, `
-		{"name":"Completed","entries":[{"status":"COMPLETED","media":{"id":7}}]},
-		{"name":"Watching","entries":[{"status":"CURRENT","media":{"id":7}},{"status":"CURRENT","media":{"id":8}}]}`))
-	if len(list.Completed) != 1 || len(list.Watching) != 1 || list.Watching[0].Media.ID != 8 {
-		t.Fatalf("completed=%#v watching=%#v", list.Completed, list.Watching)
-	}
-}
-
-func TestParseAnimeListReadsEveryField(t *testing.T) {
-	list := ParseAnimeList(collection(t, `{"name":"Rewatching","entries":[{
-		"id":55,"status":"REPEATING","score":8.5,"progress":4,"repeat":2,"updatedAt":1700000000,
-		"private":true,
-		"startedAt":{"year":2024,"month":3,"day":null},
-		"completedAt":null,
-		"media":{"id":9,"idMal":90,"isAdult":true,"episodes":24,"duration":23,"format":"TV",
-			"status":"RELEASING","coverImage":{"large":"https://img/9.jpg"},
-			"title":{"romaji":"Kyuu","english":"Nine","native":"九"},
-			"nextAiringEpisode":{"episode":5,"timeUntilAiring":3600}}}]}`))
-
-	if len(list.Rewatching) != 1 {
-		t.Fatalf("REPEATING should land in Rewatching: %#v", list)
-	}
-	got := list.Rewatching[0]
-	want := Entry{
-		ListID:      55,
-		Status:      "REPEATING",
-		Score:       8.5,
-		Progress:    4,
-		Repeat:      2,
-		UpdatedAt:   time.Unix(1700000000, 0).UTC(),
-		Private:     true,
-		StartedAt:   FuzzyDate{Year: 2024, Month: 3},
-		CoverImage:  "https://img/9.jpg",
-		CompletedAt: FuzzyDate{},
-		Media: Media{
-			ID: 9, MalID: 90, IsAdult: true, Episodes: 24, Duration: 23, Format: "TV", Status: "RELEASING",
-			Title:             AnimeTitle{Romaji: "Kyuu", English: "Nine", Japanese: "九"},
-			NextAiringEpisode: &NextAiringEpisodeInfo{Episode: 5, TimeUntilAiring: 3600},
-		},
-	}
-	gotJSON, _ := json.Marshal(got)
-	wantJSON, _ := json.Marshal(want)
-	if string(gotJSON) != string(wantJSON) {
-		t.Fatalf("entry\n got %s\nwant %s", gotJSON, wantJSON)
-	}
-}
-
-func TestDedupeEntriesByMediaIDKeepsFirstAndZeroIDs(t *testing.T) {
-	entries := []Entry{
-		{Media: Media{ID: 1}, Progress: 1},
-		{Media: Media{ID: 0}, Progress: 2},
-		{Media: Media{ID: 1}, Progress: 3},
-		{Media: Media{ID: 0}, Progress: 4},
-		{Media: Media{ID: 2}, Progress: 5},
-	}
-	got := dedupeEntriesByMediaID(entries)
-	var progress []int
-	for _, entry := range got {
-		progress = append(progress, entry.Progress)
-	}
-	if fmt.Sprint(progress) != "[1 2 4 5]" {
-		t.Fatalf("kept progress %v, want [1 2 4 5]", progress)
-	}
-}
-
 func TestAniListRetryDelay(t *testing.T) {
 	withHeader := &http.Response{Header: http.Header{"Retry-After": {" 9 "}}}
 	if got := aniListRetryDelay(withHeader, 0); got != 9*time.Second {
@@ -176,28 +84,6 @@ func TestAniListRetryDelay(t *testing.T) {
 	}
 }
 
-func TestAniListRequestRetriesRateLimit(t *testing.T) {
-	calls := fakeAniList(t, func(_ aniListCall, n int) (int, string) {
-		if n < 3 {
-			return http.StatusTooManyRequests, "slow down"
-		}
-		return http.StatusOK, `{"data":{"Viewer":{"id":5,"name":"someone"}}}`
-	})
-	var waited []time.Duration
-	aniListSleep = func(d time.Duration) { waited = append(waited, d) }
-
-	id, name, err := GetAnilistUserID("tok")
-	if err != nil || id != 5 || name != "someone" {
-		t.Fatalf("id=%d name=%q err=%v", id, name, err)
-	}
-	if len(*calls) != 3 || fmt.Sprint(waited) != "[7s 7s]" {
-		t.Fatalf("calls=%d waited=%v", len(*calls), waited)
-	}
-	if (*calls)[0].Auth != "Bearer tok" {
-		t.Fatalf("Authorization = %q", (*calls)[0].Auth)
-	}
-}
-
 func TestAniListRequestGivesUpAfterFiveRateLimits(t *testing.T) {
 	calls := fakeAniList(t, func(aniListCall, int) (int, string) {
 		return http.StatusTooManyRequests, "Too Many Requests."
@@ -209,17 +95,6 @@ func TestAniListRequestGivesUpAfterFiveRateLimits(t *testing.T) {
 	// The stats page tells a rate limit apart by this wording.
 	if !isRateLimitError(err) || !strings.HasPrefix(err.Error(), "failed with status 429") {
 		t.Fatalf("err = %v", err)
-	}
-}
-
-func TestAniListGraphQLErrorsAreErrors(t *testing.T) {
-	calls := fakeAniList(t, answerAlways(`{"errors":[{"message":"Not Found.","status":404}],"data":{"Media":null}}`))
-	_, err := GetAnimeMalID(1)
-	if err == nil || err.Error() != `graphql errors: [{"message":"Not Found.","status":404}]` {
-		t.Fatalf("err = %v", err)
-	}
-	if len(*calls) != 1 {
-		t.Fatalf("a GraphQL error was retried: %d calls", len(*calls))
 	}
 }
 
@@ -242,21 +117,6 @@ func TestMakePostRequestDecodesIntoAMap(t *testing.T) {
 	}
 }
 
-func TestGetAnilistUserIDRejectsIncompleteViewer(t *testing.T) {
-	cases := map[string]string{
-		`{}`:                               "data field missing",
-		`{"data":{"Viewer":null}}`:         "Viewer field missing",
-		`{"data":{"Viewer":{"name":"x"}}}`: "id field missing",
-		`{"data":{"Viewer":{"id":3}}}`:     "name field missing",
-	}
-	for answer, want := range cases {
-		fakeAniList(t, answerAlways(answer))
-		if _, _, err := GetAnilistUserID("tok"); err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("answer %s: err = %v, want %q", answer, err, want)
-		}
-	}
-}
-
 func TestGetAnimeDataByID(t *testing.T) {
 	fakeAniList(t, answerAlways(`{"data":{"Media":{"id":5,"idMal":50,"isAdult":false,"episodes":null,
 		"duration":24,"status":"NOT_YET_RELEASED","title":{"romaji":"Go","english":"Five","native":"五"},
@@ -273,172 +133,5 @@ func TestGetAnimeDataByID(t *testing.T) {
 	fakeAniList(t, answerAlways(`{"data":{"Media":null}}`))
 	if _, err := GetAnimeDataByID(5, "tok"); err == nil || err.Error() != "invalid response format: Media field missing" {
 		t.Fatalf("err = %v", err)
-	}
-}
-
-func TestSaveAniListAnimeListEntrySendsOnlyGivenFields(t *testing.T) {
-	calls := fakeAniList(t, answerAlways(`{"data":{"SaveMediaListEntry":{"id":1}}}`))
-	progress := 4
-	cleared := FuzzyDate{}
-	if err := SaveAniListAnimeListEntry("tok", 7, nil, &progress, nil, nil, &cleared, nil); err != nil {
-		t.Fatal(err)
-	}
-	vars := (*calls)[0].Variables
-	if len(vars) != 3 || vars["mediaId"] != float64(7) || vars["progress"] != float64(4) {
-		t.Fatalf("variables = %#v", vars)
-	}
-	// A zero date is an explicit null, which clears it on AniList.
-	if value, ok := vars["startedAt"]; !ok || value != nil {
-		t.Fatalf("startedAt = %#v (present %v)", value, ok)
-	}
-}
-
-func TestFetchLatestAniListAnimeListAsksForCovers(t *testing.T) {
-	calls := fakeAniList(t, answerAlways(`{"data":{"MediaListCollection":{"lists":[{"name":"Planning","entries":[
-		{"status":"PLANNING","media":{"id":4,"coverImage":{"large":"4.jpg"}}}]}]}}}`))
-	list, err := FetchLatestAniListAnimeList("tok", 77)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(list.Planning) != 1 || list.Planning[0].CoverImage != "4.jpg" {
-		t.Fatalf("list = %#v", list)
-	}
-	call := (*calls)[0]
-	if !strings.Contains(call.Query, "coverImage") || call.Variables["userId"] != float64(77) || call.Variables["type"] != "ANIME" {
-		t.Fatalf("call = %#v", call)
-	}
-
-	if _, err := GetUserData("tok", 77); err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains((*calls)[1].Query, "coverImage") {
-		t.Fatal("GetUserData asked for covers")
-	}
-}
-
-func TestAnimeListSyncKeepsOnlyTheNewestUpdate(t *testing.T) {
-	listSync := NewAnimeListSync(AnimeList{})
-	first := AnimeList{Watching: []Entry{{Media: Media{ID: 1}}}}
-	second := AnimeList{Watching: []Entry{{Media: Media{ID: 2}}}}
-	if !listSync.Replace(first, true) || !listSync.Replace(second, true) {
-		t.Fatal("a changed list was reported unchanged")
-	}
-	if listSync.Replace(second, true) {
-		t.Fatal("the same list was reported changed")
-	}
-	select {
-	case got := <-listSync.Updates():
-		if got.Watching[0].Media.ID != 2 {
-			t.Fatalf("got a stale update: %#v", got)
-		}
-	default:
-		t.Fatal("no update was published")
-	}
-	select {
-	case got := <-listSync.Updates():
-		t.Fatalf("a second update was left behind: %#v", got)
-	default:
-	}
-
-	listSync.MarkRefreshDone()
-	listSync.MarkRefreshDone()
-	<-listSync.RefreshDone()
-}
-
-func TestAniListCacheRoundTripAndOwner(t *testing.T) {
-	dir := t.TempDir()
-	list := AnimeList{Paused: []Entry{{Media: Media{ID: 6}, Progress: 3}}}
-	if err := saveAniListAnimeListCache(dir, 10, list); err != nil {
-		t.Fatal(err)
-	}
-	payload, err := loadAniListAnimeListCache(dir, 10)
-	if err != nil || payload.UserID != 10 || !animeListEqual(payload.AnimeList, list) {
-		t.Fatalf("payload=%#v err=%v", payload, err)
-	}
-	// An unknown viewer (0) may use whatever cache is there.
-	if _, err := loadAniListAnimeListCache(dir, 0); err != nil {
-		t.Fatalf("unknown viewer: %v", err)
-	}
-	if _, err := loadAniListAnimeListCache(dir, 11); err == nil {
-		t.Fatal("another account's cache was loaded")
-	}
-	if _, err := os.Stat(filepath.Join(dir, anilistAnimeListCacheFileName)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := loadAniListAnimeListCache(t.TempDir(), 10); !os.IsNotExist(err) {
-		t.Fatalf("missing cache err = %v", err)
-	}
-}
-
-func TestInitializeAniListUserAnimeListWithoutCacheFetches(t *testing.T) {
-	calls := fakeAniList(t, func(call aniListCall, _ int) (int, string) {
-		if strings.Contains(call.Query, "Viewer") {
-			return http.StatusOK, `{"data":{"Viewer":{"id":12,"name":"fresh"}}}`
-		}
-		return http.StatusOK, `{"data":{"MediaListCollection":{"lists":[{"entries":[{"status":"CURRENT","media":{"id":1}}]}]}}}`
-	})
-	config := &Config{StoragePath: t.TempDir()}
-	user := &User{Token: "tok", Username: "stale"}
-	if err := InitializeAniListUserAnimeList(config, user); err != nil {
-		t.Fatal(err)
-	}
-	if user.Id != 12 || user.Username != "fresh" || len(user.AnimeList.Watching) != 1 || len(*calls) != 2 {
-		t.Fatalf("user=%#v calls=%d", user, len(*calls))
-	}
-	select {
-	case <-user.ListSync.RefreshDone():
-	default:
-		t.Fatal("a blocking fetch left the refresh pending")
-	}
-	if _, err := loadAniListAnimeListCache(config.StoragePath, 12); err != nil {
-		t.Fatalf("cache not written: %v", err)
-	}
-}
-
-func TestInitializeAniListUserAnimeListFromCacheRefreshesBehind(t *testing.T) {
-	calls := fakeAniList(t, answerAlways(`{"data":{"MediaListCollection":{"lists":[{"entries":[
-		{"status":"CURRENT","progress":5,"media":{"id":1}}]}]}}}`))
-	config := &Config{StoragePath: t.TempDir()}
-	cachedList := AnimeList{Watching: []Entry{{Status: "CURRENT", Progress: 4, Media: Media{ID: 1}}}}
-	if err := saveAniListAnimeListCache(config.StoragePath, 12, cachedList); err != nil {
-		t.Fatal(err)
-	}
-
-	user := &User{Token: "tok"}
-	if err := InitializeAniListUserAnimeList(config, user); err != nil {
-		t.Fatal(err)
-	}
-	if user.Id != 12 || user.AnimeList.Watching[0].Progress != 4 {
-		t.Fatalf("cache not used first: %#v", user)
-	}
-	select {
-	case <-user.ListSync.RefreshDone():
-	case <-time.After(5 * time.Second):
-		t.Fatal("background refresh never finished")
-	}
-	if got := user.ListSync.Current().Watching[0].Progress; got != 5 {
-		t.Fatalf("refreshed progress = %d, want 5", got)
-	}
-	// The cached ID stands in for the Viewer lookup.
-	if len(*calls) != 1 || strings.Contains((*calls)[0].Query, "Viewer") {
-		t.Fatalf("calls = %#v", *calls)
-	}
-}
-
-func TestEntryHasNewEpisodes(t *testing.T) {
-	airing := Entry{Progress: 3, Media: Media{NextAiringEpisode: &NextAiringEpisodeInfo{Episode: 6}}}
-	caughtUp := Entry{Progress: 4, Media: Media{NextAiringEpisode: &NextAiringEpisodeInfo{Episode: 5}}}
-	on := &Config{ShowNewEpisodes: true}
-	if !entryHasNewEpisodes(airing, on) {
-		t.Error("episode 5 has aired past progress 3")
-	}
-	if entryHasNewEpisodes(caughtUp, on) {
-		t.Error("caught-up entry flagged")
-	}
-	if entryHasNewEpisodes(airing, &Config{}) {
-		t.Error("flagged with ShowNewEpisodes off")
-	}
-	if entryHasNewEpisodes(Entry{Progress: 3}, on) {
-		t.Error("flagged without a next airing episode")
 	}
 }

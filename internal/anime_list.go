@@ -76,27 +76,3 @@ type NextAiringEpisodeInfo struct {
 	Episode         int
 	TimeUntilAiring int
 }
-
-// AniListAnime is one show in an AniList search result.
-type AniListAnime struct {
-	ID       int `json:"id"`
-	Episodes int `json:"episodes"`
-	Title    struct {
-		Romaji  string `json:"romaji"`
-		English string `json:"english"`
-		Native  string `json:"native"`
-	} `json:"title"`
-	CoverImage struct {
-		Large string `json:"large"`
-	} `json:"coverImage"`
-}
-
-// Page is the page of results an AniList search returns.
-type Page struct {
-	Media []AniListAnime `json:"media"`
-}
-
-// ResponseData is the data of an AniList search response.
-type ResponseData struct {
-	Page Page `json:"Page"`
-}

@@ -24,16 +24,6 @@ func Version() string {
 	return "dev"
 }
 
-// DisplayVersion is the version as menus show it: "v26.1.0" for a release,
-// the raw string for anything else.
-func DisplayVersion() string {
-	version := Version()
-	if versionNumbers(version) == nil {
-		return version
-	}
-	return "v" + strings.TrimLeft(version, "vV")
-}
-
 // versionNumbers reads "26.1.0", "v2.0.3" or "26.1.0-dev.4" as three
 // numbers; anything after a - or + is ignored and missing parts are zero.
 // Releases are numbered YY.DROP.HOTFIX, so the year outranks the old 2.x

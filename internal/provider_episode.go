@@ -1,48 +1,9 @@
 package internal
 
 import (
-	"errors"
 	"fmt"
-	"slices"
 	"strings"
 )
-
-// noStreamsError is the alternate audio coming up empty on every provider,
-// as opposed to a provider failing to answer.
-type noStreamsError struct{ mode string }
-
-func (e noStreamsError) Error() string {
-	return fmt.Sprintf("no %s streams available", e.mode)
-}
-
-// providerForID returns the provider a qualified id names with the id
-// inside it, or GetProvider and the id as given when it is bare.
-func providerForID(id string) (Provider, string, error) {
-	providerName, rawID, ok := ParseProviderQualifiedID(id)
-	if !ok {
-		return GetProvider(), id, nil
-	}
-	provider, err := ProviderByName(providerName)
-	return provider, rawID, err
-}
-
-// EpisodesList lists a show's episode numbers as its provider writes them.
-func EpisodesList(showID, mode string) ([]string, error) {
-	provider, rawID, err := providerForID(showID)
-	if err != nil {
-		return nil, err
-	}
-	return provider.EpisodesList(rawID, mode)
-}
-
-// GetEpisodeURL resolves an episode of a show by id, in config.SubOrDub.
-func GetEpisodeURL(config Config, id string, epNo int) ([]string, error) {
-	provider, rawID, err := providerForID(id)
-	if err != nil {
-		return nil, err
-	}
-	return getProviderEpisodeURLForMode(provider, config, rawID, epNo, config.SubOrDub)
-}
 
 func getProviderEpisodeURLForModeWithHints(provider Provider, config Config, id string, epNo int, mode string) ([]string, map[string]StreamPlaybackHint, error) {
 	mode = normalizeTranslationType(mode)
@@ -60,18 +21,6 @@ func getProviderEpisodeURLForMode(provider Provider, config Config, id string, e
 	}
 	config.SubOrDub = mode
 	return provider.GetEpisodeURL(config, id, epNo)
-}
-
-// episodeModeResult resolves an episode in one audio across the providers
-// suited to the show.
-func episodeModeResult(config Config, anime *Anime, epNo int, mode string) (ProviderEpisodeResult, error) {
-	mode = normalizeTranslationType(mode)
-	if anime == nil {
-		config.SubOrDub = mode
-		links, err := GetEpisodeURL(config, "", epNo)
-		return ProviderEpisodeResult{Links: links, ProviderName: GetProvider().Name(), Mode: mode}, err
-	}
-	return episodeModeResultWithProviders(config, anime, epNo, mode, providerNamesForAnime(&config, anime))
 }
 
 // episodeModeResultWithProviders tries providerNames in order and takes the
@@ -140,43 +89,4 @@ func episodeModeResultWithProviders(config Config, anime *Anime, epNo int, mode 
 
 	return ProviderEpisodeResult{}, fmt.Errorf("no %s episode links found across providers %s for %q episode %d: %s",
 		mode, strings.Join(providerNames, ","), animeSearchTitle(anime), epNo, strings.Join(failures, "; "))
-}
-
-// filterExcludedProviders drops the excluded providers, however they are
-// spelled, and keeps the rest as given.
-func filterExcludedProviders(providerNames []string, exclude []string) []string {
-	excluded := uniqueProviderNames(exclude)
-	return slices.DeleteFunc(slices.Clone(providerNames), func(name string) bool {
-		return slices.Contains(excluded, normalizeProviderName(name))
-	})
-}
-
-// ResolveEpisodeURLExcludingProvidersMode resolves an episode in an explicit
-// audio, skipping the providers in exclude: the ones whose stream just failed.
-func ResolveEpisodeURLExcludingProvidersMode(config Config, anime *Anime, epNo int, exclude []string, mode string) (ProviderEpisodeResult, error) {
-	providerNames := filterExcludedProviders(providerNamesForAnime(&config, anime), exclude)
-	if len(providerNames) == 0 {
-		return ProviderEpisodeResult{}, fmt.Errorf("no providers left to try")
-	}
-	return episodeModeResultWithProviders(config, anime, epNo, mode, providerNames)
-}
-
-// isNoStreamsError reports whether err says the other audio has nothing
-// anywhere, so offering it again is pointless.
-func isNoStreamsError(err error) bool {
-	var noStreams noStreamsError
-	return errors.As(err, &noStreams)
-}
-
-// ResolveEpisodeURL resolves an episode in config.SubOrDub, with no fallback.
-func ResolveEpisodeURL(config Config, anime *Anime, epNo int) (ProviderEpisodeResult, error) {
-	return episodeModeResult(config, anime, epNo, config.SubOrDub)
-}
-
-func audioFallbackPrompt(preferredMode, fallbackMode string) string {
-	unavailable := "Sub"
-	if normalizeTranslationType(preferredMode) == "dub" {
-		unavailable = "Dub"
-	}
-	return unavailable + " is unavailable for this episode. Play " + fallbackMode + " instead?"
 }

@@ -8,32 +8,12 @@
 // Nothing here writes to the Omarchy theme; it is read-only.
 package theme
 
-import (
-	"sync"
-)
-
 // Source says where a palette came from.
 type Source string
 
 const (
 	// SourceBuiltin is otakase's own palette, used off Omarchy or when disabled.
 	SourceBuiltin Source = "builtin"
-	// SourceOmarchy is the user's active Omarchy theme.
-	SourceOmarchy Source = "omarchy"
-	// SourceWal is a pywal colors.json (also written by wallust and matugen).
-	SourceWal Source = "wal"
-	// SourceBase16 is a base16 scheme, from tinty, stylix or a file.
-	SourceBase16 Source = "base16"
-	// SourceKDE is the KDE Plasma colour scheme.
-	SourceKDE Source = "kde"
-	// SourceGNOME is GNOME's dark style and accent colour.
-	SourceGNOME Source = "gnome"
-	// SourceMacOS is macOS's appearance and accent colour.
-	SourceMacOS Source = "macos"
-	// SourceWindows is Windows' app mode and accent colour.
-	SourceWindows Source = "windows"
-	// SourceFile is a palette file named by ThemeFile.
-	SourceFile Source = "file"
 )
 
 // Palette is the resolved set of colours the UI draws with. Every field is a
@@ -89,40 +69,4 @@ func Builtin() Palette {
 		Magenta: "#c47e9c",
 		Cyan:    "#72b5a9",
 	}
-}
-
-var (
-	activeMu sync.RWMutex
-	active   = Builtin()
-)
-
-// Mode selects which palette to resolve.
-type Mode string
-
-const (
-	// ModeAuto follows the first desktop theme it finds, see autoOrder.
-	ModeAuto Mode = "auto"
-	// ModeOmarchy forces the Omarchy theme, falling back if it cannot be read.
-	ModeOmarchy Mode = "omarchy"
-	// ModeWal forces pywal's colors.json (wallust and matugen can write it too).
-	ModeWal Mode = "wal"
-	// ModeBase16 forces the current base16 scheme from tinty or stylix.
-	ModeBase16 Mode = "base16"
-	// ModeKDE forces the KDE Plasma colour scheme.
-	ModeKDE Mode = "kde"
-	// ModeGNOME forces GNOME's dark style and accent colour.
-	ModeGNOME Mode = "gnome"
-	// ModeMacOS forces macOS's appearance and accent colour.
-	ModeMacOS Mode = "macos"
-	// ModeWindows forces Windows' app mode and accent colour.
-	ModeWindows Mode = "windows"
-	// ModeBuiltin forces otakase's own palette.
-	ModeBuiltin Mode = "builtin"
-)
-
-// Active returns the palette currently installed.
-func Active() Palette {
-	activeMu.RLock()
-	defer activeMu.RUnlock()
-	return active
 }

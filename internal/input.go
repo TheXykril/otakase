@@ -1,36 +1,11 @@
 package internal
 
 import (
-	"fmt"
-	"strconv"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 )
-
-// parseNonNegativeIntInput reads a typed whole number that may be zero. what
-// names the number in the error, which is shown to the user.
-func parseNonNegativeIntInput(text, what string) (int, error) {
-	n, err := strconv.Atoi(strings.TrimSpace(text))
-	switch {
-	case err != nil:
-		return 0, fmt.Errorf("invalid %s: %w", what, err)
-	case n < 0:
-		return 0, fmt.Errorf("%s cannot be negative", what)
-	}
-	return n, nil
-}
-
-// parsePositiveIntInput is parseNonNegativeIntInput for numbers that start at
-// one, such as episodes.
-func parsePositiveIntInput(text, what string) (int, error) {
-	n, err := parseNonNegativeIntInput(text, what)
-	if err == nil && n == 0 {
-		return 0, fmt.Errorf("%s must be greater than zero", what)
-	}
-	return n, err
-}
 
 // renderPrompt draws a question in the same frame the menus use, so stepping
 // from a list into a prompt does not look like leaving the program.
@@ -107,59 +82,4 @@ func promptCancelableWithDefault(config *Config, section, question, hint, initia
 		return "", true, nil
 	}
 	return answered.value(), answered.cancelled, nil
-}
-
-// promptEpisodeCancelable asks for an episode number, cancelling on an empty
-// answer and asking again on one that is not a number.
-func promptEpisodeCancelable(config *Config, section, question, hint string) (int, bool, error) {
-	return episodeFromAnswers(func() (string, bool, error) {
-		return promptCancelable(config, section, question, hint)
-	})
-}
-
-// promptProgressCancelable asks for a tracker progress.
-//
-// Progress is counted from zero rather than one: "none watched yet" is a real
-// answer to it, and the only difference from asking for an episode number.
-func promptProgressCancelable(config *Config, section, question, hint string) (int, bool, error) {
-	return numberFromAnswers(func(input string) (int, error) {
-		return parseNonNegativeIntInput(input, "progress")
-	}, func() (string, bool, error) {
-		return promptCancelable(config, section, question, hint)
-	})
-}
-
-// episodeFromAnswers turns repeated answers into an episode number, asking
-// again after one that is not a number.
-func episodeFromAnswers(ask func() (string, bool, error)) (int, bool, error) {
-	return numberFromAnswers(func(input string) (int, error) {
-		return parsePositiveIntInput(input, "episode number")
-	}, ask)
-}
-
-// numberFromAnswers turns repeated answers into a number.
-func numberFromAnswers(parse func(string) (int, error), ask func() (string, bool, error)) (int, bool, error) {
-	return valueFromAnswers(parse, ask)
-}
-
-// valueFromAnswers turns repeated answers into a value, asking again after one
-// that cannot be read as that value.
-//
-// Both the asking and the parsing are parameters so the retrying can be tested
-// without a terminal: the prompt itself needs one, and the rule worth pinning
-// -- that a typo costs the typo and not the work already done -- is in here,
-// not in the reading.
-func valueFromAnswers[T any](parse func(string) (T, error), ask func() (string, bool, error)) (T, bool, error) {
-	var zero T
-	for {
-		input, cancelled, err := ask()
-		if err != nil || cancelled {
-			return zero, true, err
-		}
-		value, parseErr := parse(input)
-		if parseErr == nil {
-			return value, false, nil
-		}
-		Out(fmt.Sprintf("%v — try again, or press escape to go back.", parseErr))
-	}
 }

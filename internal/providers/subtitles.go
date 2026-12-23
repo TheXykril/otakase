@@ -1,7 +1,6 @@
 package providers
 
 import (
-	"sort"
 	"strings"
 )
 
@@ -60,33 +59,6 @@ func CanonicalLanguage(value string) string {
 	return value
 }
 
-// MPVLanguageCodes is the --slang value for a language: every code mpv may
-// find in a track's language tag, most common first.
-func MPVLanguageCodes(language string) string {
-	name := CanonicalLanguage(language)
-	spellings, ok := subtitleLanguages[name]
-	if !ok {
-		return name
-	}
-	codes := make([]string, 0, len(spellings))
-	for _, spelling := range spellings {
-		if len(spelling) <= 3 {
-			codes = append(codes, spelling)
-		}
-	}
-	return strings.Join(codes, ",")
-}
-
-// SubtitleLanguageNames lists the languages known by name, sorted.
-func SubtitleLanguageNames() []string {
-	names := make([]string, 0, len(subtitleLanguages))
-	for name := range subtitleLanguages {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
-}
-
 // ThreeLetterCode is a language's ISO 639-2 code, as OpenSubtitles names
 // languages: "eng", "lit". An unknown language gives "".
 func ThreeLetterCode(language string) string {
@@ -96,51 +68,4 @@ func ThreeLetterCode(language string) string {
 		}
 	}
 	return ""
-}
-
-// TrackLanguage is the canonical language of a track, read from its language
-// field and, when that is empty, from its label.
-func TrackLanguage(track SubtitleTrack) string {
-	if language := CanonicalLanguage(track.Language); language != "" {
-		return language
-	}
-	return CanonicalLanguage(track.Label)
-}
-
-// PickSubtitle chooses the track in the wanted language, or fallback when no
-// track is in it. A plain track wins over a closed-caption or signs-only one
-// in the same language, since those are the variants people pick on purpose.
-func PickSubtitle(tracks []SubtitleTrack, wanted, fallback string) string {
-	wanted = CanonicalLanguage(wanted)
-	if wanted == "" {
-		return fallback
-	}
-	best := ""
-	for _, track := range tracks {
-		if strings.TrimSpace(track.URL) == "" || TrackLanguage(track) != wanted {
-			continue
-		}
-		if !isSpecialSubtitle(track) {
-			return track.URL
-		}
-		if best == "" {
-			best = track.URL
-		}
-	}
-	if best != "" {
-		return best
-	}
-	return fallback
-}
-
-// isSpecialSubtitle reports a track made for a narrower purpose than plain
-// dialogue: closed captions, or signs and songs only.
-func isSpecialSubtitle(track SubtitleTrack) bool {
-	label := strings.ToLower(track.Label + " " + track.Language)
-	for _, marker := range []string{"[cc]", "(cc)", " cc", "sdh", "signs", "forced"} {
-		if strings.Contains(label, marker) {
-			return true
-		}
-	}
-	return false
 }

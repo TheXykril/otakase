@@ -22,7 +22,6 @@ import (
 const (
 	anilistOAuthBase    = "https://anilist.co/api/v2/oauth"
 	anilistClientID     = "27869"
-	anilistRedirectURI  = "http://localhost:8000/oauth/callback"
 	anilistCallbackAddr = ":8000"
 
 	// AniList access tokens last a year.

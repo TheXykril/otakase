@@ -1,7 +1,6 @@
 package internal
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -17,31 +16,5 @@ func TestExperimentalMoviesIsAddedToOldConfigs(t *testing.T) {
 	}
 	if found["MovieSite"] {
 		t.Errorf("MovieSite is retired but was added: %v", added)
-	}
-}
-
-// The Trakt code stays on screen until something replaces it under the same
-// tag: no expiry, critical urgency.
-func TestTraktCodeNotificationStays(t *testing.T) {
-	var sent [][]string
-	old := notifySendRun
-	notifySendRun = func(args []string) (string, error) {
-		sent = append(sent, args)
-		return "42\n", nil
-	}
-	defer func() { notifySendRun = old }()
-
-	if err := sendLinuxStickyNotification(notifyTagTrakt, "enter ABC"); err != nil {
-		t.Fatal(err)
-	}
-	if err := sendLinuxNotification(notifyTagTrakt, "", "signed in"); err != nil {
-		t.Fatal(err)
-	}
-	first, second := strings.Join(sent[0], " "), strings.Join(sent[1], " ")
-	if !strings.Contains(first, "-t 0") || !strings.Contains(first, "-u critical") {
-		t.Errorf("code notification expires: %s", first)
-	}
-	if !strings.Contains(second, "-r 42") || strings.Contains(second, "critical") {
-		t.Errorf("result does not replace it: %s", second)
 	}
 }

@@ -23,15 +23,6 @@ const aniListAttempts = 5
 // aniListSleep waits out a 429. Tests swap it so a retry costs nothing.
 var aniListSleep = time.Sleep
 
-var aniListStatusLabels = map[string]string{
-	"CURRENT":   "Currently Watching",
-	"COMPLETED": "Completed",
-	"PAUSED":    "On Hold",
-	"DROPPED":   "Dropped",
-	"PLANNING":  "Plan to Watch",
-	"REPEATING": "Rewatching",
-}
-
 // The shapes below mirror the GraphQL selections. Fields a query does not ask
 // for simply stay zero.
 
@@ -70,86 +61,7 @@ type aniListMediaResponse struct {
 	} `json:"data"`
 }
 
-type aniListListEntry struct {
-	ID          int           `json:"id"`
-	Private     bool          `json:"private"`
-	Status      string        `json:"status"`
-	Score       float64       `json:"score"`
-	Progress    int           `json:"progress"`
-	Repeat      int           `json:"repeat"`
-	UpdatedAt   int64         `json:"updatedAt"`
-	StartedAt   FuzzyDate     `json:"startedAt"`
-	CompletedAt FuzzyDate     `json:"completedAt"`
-	Media       *aniListMedia `json:"media"`
-}
-
-type aniListCollectionResponse struct {
-	Data *struct {
-		MediaListCollection *struct {
-			Lists []aniListList `json:"lists"`
-		} `json:"MediaListCollection"`
-	} `json:"data"`
-}
-
-type aniListList struct {
-	Name         string             `json:"name"`
-	IsCustomList bool               `json:"isCustomList"`
-	Entries      []aniListListEntry `json:"entries"`
-}
-
 const aniListTitleFields = `title { romaji english native }`
-
-// The list query is the same with or without covers; only the preview grid
-// needs them, and they make the answer noticeably larger.
-const aniListCollectionQuery = `query ($userId: Int, $type: MediaType) {
-	MediaListCollection(userId: $userId, type: $type) {
-		lists {
-			name isCustomList
-			entries {
-				id private status score progress repeat updatedAt
-				startedAt { year month day }
-				completedAt { year month day }
-				media {
-					id idMal isAdult episodes duration format status%s
-					` + aniListTitleFields + `
-					nextAiringEpisode { episode timeUntilAiring }
-				}
-			}
-		}
-	}
-}`
-
-const aniListCoverField = `
-					coverImage { large }`
-
-func aniListCollectionQueryFor(withCover bool) string {
-	return fmt.Sprintf(aniListCollectionQuery, coverFieldIf(withCover))
-}
-
-func coverFieldIf(withCover bool) string {
-	if withCover {
-		return aniListCoverField
-	}
-	return ""
-}
-
-const aniListSaveEntryMutation = `mutation (
-	$mediaId: Int, $status: MediaListStatus, $progress: Int, $repeat: Int,
-	$score: Float, $startedAt: FuzzyDateInput, $completedAt: FuzzyDateInput
-) {
-	SaveMediaListEntry(
-		mediaId: $mediaId, status: $status, progress: $progress, repeat: $repeat,
-		score: $score, startedAt: $startedAt, completedAt: $completedAt
-	) {
-		id status progress repeat
-		startedAt { year month day }
-		completedAt { year month day }
-	}
-}`
-
-const aniListSetScoreMutation = `mutation ($mediaId: Int, $score: Float) {
-	SaveMediaListEntry(mediaId: $mediaId, score: $score) { id mediaId score }
-}`
 
 // mediaDisplayTitle names a show for a list row: English when that is the
 // configured language, else the first title it has, else its AniList ID.
@@ -185,10 +97,6 @@ func aniListRetryDelay(resp *http.Response, attempt int) time.Duration {
 // statusError builds the error for a non-200 answer. The two wordings are
 // kept apart because callers look for "status 429" in the general one.
 type statusError func(code int, body []byte) error
-
-func searchStatusError(code int, body []byte) error {
-	return fmt.Errorf("failed to search for anime. Status Code: %d, Response: %s", code, body)
-}
 
 func requestStatusError(code int, body []byte) error {
 	return fmt.Errorf("failed with status %d: %s", code, body)
@@ -351,12 +259,6 @@ func makePostRequest(endpoint, query string, variables map[string]interface{}, h
 	return decoded, nil
 }
 
-// doAniListSearchRequest posts a prepared body and returns the raw answer,
-// with search wording on a failed status.
-func doAniListSearchRequest(url string, requestBody []byte, token string) ([]byte, error) {
-	return postAniList(url, requestBody, nil, token, searchStatusError)
-}
-
 // aniListQuery runs one query against AniList and decodes the answer into out.
 func aniListQuery(query string, variables map[string]interface{}, token string, out interface{}) error {
 	body, err := encodeGraphQL(query, variables)
@@ -383,250 +285,6 @@ func decodeAniList(data []byte, out interface{}) error {
 		return fmt.Errorf("failed to unmarshal response: %w", err)
 	}
 	return nil
-}
-
-// GetAnilistUserID returns the signed-in viewer's ID and name.
-func GetAnilistUserID(token string) (int, string, error) {
-	var answer struct {
-		Data *struct {
-			Viewer *struct {
-				ID   *int   `json:"id"`
-				Name string `json:"name"`
-			} `json:"Viewer"`
-		} `json:"data"`
-	}
-	if queryErr := aniListQuery(`query { Viewer { id name } }`, nil, token, &answer); queryErr != nil {
-		return 0, "", queryErr
-	}
-
-	// The first piece missing, outermost first, is the one reported.
-	missing := ""
-	switch viewer := answer.Data; {
-	case viewer == nil:
-		missing = "data"
-	case viewer.Viewer == nil:
-		missing = "Viewer"
-	case viewer.Viewer.ID == nil:
-		missing = "id"
-	case viewer.Viewer.Name == "":
-		missing = "name"
-	}
-	if missing != "" {
-		return 0, "", fmt.Errorf("invalid AniList viewer response: %s field missing", missing)
-	}
-	me := answer.Data.Viewer
-	return *me.ID, me.Name, nil
-}
-
-// fetchAniListMedia looks one media up by ID. A missing Media means AniList
-// has no such ID, which callers report as "not found".
-func fetchAniListMedia(query string, id int, token string) (*aniListMedia, error) {
-	var response aniListMediaResponse
-	if err := aniListQuery(query, map[string]interface{}{"id": id}, token, &response); err != nil {
-		return nil, err
-	}
-	if response.Data == nil {
-		return nil, fmt.Errorf("invalid AniList media response: data field missing")
-	}
-	if response.Data.Media == nil {
-		return nil, fmt.Errorf("AniList media %d not found", id)
-	}
-	return response.Data.Media, nil
-}
-
-// GetAnimeMalID maps an AniList media ID to its MyAnimeList ID.
-func GetAnimeMalID(mediaID int) (int, error) {
-	found, lookupErr := fetchAniListMedia(`query ($id: Int) { Media(id: $id) { idMal } }`, mediaID, "")
-	switch {
-	case lookupErr != nil:
-		return 0, lookupErr
-	case found.IDMal == 0:
-		return 0, fmt.Errorf("AniList media %d has no MyAnimeList ID", mediaID)
-	}
-	return found.IDMal, nil
-}
-
-// GetUserData returns the viewer's whole anime list collection, undecoded,
-// for ParseAnimeList.
-func GetUserData(token string, viewerID int) (map[string]interface{}, error) {
-	vars := map[string]interface{}{"userId": viewerID, "type": "ANIME"}
-	return makePostRequest(anilistEndpoint, aniListCollectionQueryFor(false), vars, bearerHeader(token))
-}
-
-func bearerHeader(token string) map[string]string {
-	if token == "" {
-		return nil
-	}
-	return map[string]string{"Authorization": "Bearer " + token}
-}
-
-func UpdateAniListAnimeProgress(accessToken string, mediaID, progress int) error {
-	saveErr := SaveAniListAnimeListEntry(accessToken, mediaID, nil, &progress, nil, nil, nil, nil)
-	if saveErr == nil {
-		Out(fmt.Sprint("Anime progress updated! Latest watched episode: ", progress))
-	}
-	return saveErr
-}
-
-func UpdateAniListAnimeStatus(accessToken string, mediaID int, status string) error {
-	if saveErr := SaveAniListAnimeListEntry(accessToken, mediaID, &status, nil, nil, nil, nil, nil); saveErr != nil {
-		return fmt.Errorf("failed to update anime status: %w", saveErr)
-	}
-	Out("Anime status updated to: " + aniListStatusLabels[status])
-	return nil
-}
-
-// SaveAniListAnimeListEntry writes the given fields of a list entry; a nil
-// argument leaves that field as it is on AniList. A zero date is sent as null,
-// which clears the date there.
-func SaveAniListAnimeListEntry(token string, mediaID int, status *string, progress, repeat *int, score *float64, startedAt, completedAt *FuzzyDate) error {
-	vars := map[string]interface{}{"mediaId": mediaID}
-	setVariable(vars, "status", status)
-	setVariable(vars, "progress", progress)
-	setVariable(vars, "repeat", repeat)
-	setVariable(vars, "score", score)
-	setDateVariable(vars, "startedAt", startedAt)
-	setDateVariable(vars, "completedAt", completedAt)
-	return aniListQuery(aniListSaveEntryMutation, vars, token, nil)
-}
-
-func setVariable[T any](variables map[string]interface{}, key string, value *T) {
-	if value != nil {
-		variables[key] = *value
-	}
-}
-
-// setDateVariable sends a given date, or null for the zero date.
-func setDateVariable(variables map[string]interface{}, key string, date *FuzzyDate) {
-	if date != nil {
-		variables[key] = fuzzyDateInput(*date)
-	}
-}
-
-func fuzzyDateInput(date FuzzyDate) interface{} {
-	if date == (FuzzyDate{}) {
-		return nil
-	}
-	return date
-}
-
-func saveAniListAnimeScore(accessToken string, mediaID int, score float64) error {
-	vars := map[string]interface{}{"mediaId": mediaID, "score": score}
-	rateErr := aniListQuery(aniListSetScoreMutation, vars, accessToken, nil)
-	if rateErr == nil {
-		Out(fmt.Sprintf("Successfully rated anime (mediaId: %d) with score: %.2f", mediaID, score))
-	}
-	return rateErr
-}
-
-// dedupeEntriesByMediaID drops later entries for a Media.ID already seen.
-// Entries with no ID are all kept, since there is nothing to compare.
-func dedupeEntriesByMediaID(list []Entry) []Entry {
-	if len(list) <= 1 {
-		return list
-	}
-	seen := make(map[int]struct{}, len(list))
-	unique := make([]Entry, 0, len(list))
-	for _, candidate := range list {
-		id := candidate.Media.ID
-		if _, dup := seen[id]; dup && id != 0 {
-			continue
-		}
-		seen[id] = struct{}{}
-		unique = append(unique, candidate)
-	}
-	return unique
-}
-
-// ParseAnimeList sorts a MediaListCollection answer (as GetUserData returns
-// it) into status buckets.
-func ParseAnimeList(raw map[string]interface{}) AnimeList {
-	switch {
-	case raw == nil:
-		Log("AniList response is nil")
-		return AnimeList{}
-	case raw["data"] == nil:
-		Log("Anilist request failed")
-		return AnimeList{}
-	}
-	// Round-tripped through JSON so the typed decoder can be reused.
-	encoded, encodeErr := json.Marshal(raw)
-	if encodeErr != nil {
-		Log(fmt.Sprintf("AniList response could not be re-encoded: %v", encodeErr))
-		return AnimeList{}
-	}
-	var collection aniListCollectionResponse
-	if decodeErr := decodeAniList(encoded, &collection); decodeErr != nil {
-		Log(fmt.Sprintf("AniList response is invalid: %v", decodeErr))
-		return AnimeList{}
-	}
-	return animeListFromCollection(collection)
-}
-
-func animeListFromCollection(response aniListCollectionResponse) AnimeList {
-	if response.Data == nil {
-		Log("Anilist request failed")
-		return AnimeList{}
-	}
-	if response.Data.MediaListCollection == nil {
-		Log("AniList response MediaListCollection field is invalid")
-		return AnimeList{}
-	}
-
-	var flat []Entry
-	for _, list := range response.Data.MediaListCollection.Lists {
-		// Custom lists re-export entries that are already under a status
-		// list; reading them would count a show twice.
-		if list.IsCustomList {
-			continue
-		}
-		for _, item := range list.Entries {
-			if item.Media != nil {
-				flat = append(flat, item.entry())
-			}
-		}
-	}
-
-	// AniList should not file one show under two statuses; if it does, the
-	// first wins.
-	var sorted AnimeList
-	for _, entry := range dedupeEntriesByMediaID(flat) {
-		sorted.add(entry)
-	}
-	return sorted
-}
-
-func (raw aniListListEntry) entry() Entry {
-	media := raw.Media
-	entry := Entry{
-		ListID:      raw.ID,
-		Progress:    raw.Progress,
-		Repeat:      raw.Repeat,
-		Score:       raw.Score,
-		Status:      raw.Status,
-		StartedAt:   raw.StartedAt,
-		CompletedAt: raw.CompletedAt,
-		UpdatedAt:   time.Unix(raw.UpdatedAt, 0).UTC(),
-		CoverImage:  media.CoverImage.Large,
-		Private:     raw.Private,
-		Media: Media{
-			ID:       media.ID,
-			MalID:    media.IDMal,
-			Duration: media.Duration,
-			Episodes: media.Episodes,
-			Format:   media.Format,
-			Status:   media.Status,
-			Title:    media.Title.animeTitle(),
-			IsAdult:  media.IsAdult,
-		},
-	}
-	if next := media.NextAiringEpisode; next != nil {
-		entry.Media.NextAiringEpisode = &NextAiringEpisodeInfo{
-			Episode:         next.Episode,
-			TimeUntilAiring: next.TimeUntilAiring,
-		}
-	}
-	return entry
 }
 
 // add files an entry under its status. An unknown status is dropped.
@@ -691,22 +349,4 @@ func GetAnimeDataByID(mediaID int, token string) (Anime, error) {
 	}
 	details.Ep.Duration = media.Duration * 60
 	return details, nil
-}
-
-type (
-	// SequelInfo is one show AniList lists as a sequel, enough to offer it.
-	SequelInfo struct {
-		ID, Episodes int
-		Title        AnimeTitle
-		CoverImage   string
-		// Status is AniList's: FINISHED, RELEASING or NOT_YET_RELEASED.
-		Status  string
-		SiteURL string
-	}
-)
-
-// DeleteAniListListEntry removes a list entry by its list (not media) ID.
-func DeleteAniListListEntry(token string, entryID int) error {
-	const mutation = `mutation ($id: Int) { DeleteMediaListEntry(id: $id) { deleted } }`
-	return aniListQuery(mutation, map[string]interface{}{"id": entryID}, token, nil)
 }

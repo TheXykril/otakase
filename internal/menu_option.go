@@ -25,16 +25,3 @@ type SelectionOption struct {
 	// title instead of what it would make of the label.
 	Details []string
 }
-
-// RofiSelectPreview is one tile of the rofi cover grid.
-type RofiSelectPreview struct {
-	Title      string `json:"title"`
-	CoverImage string `json:"coverImage"`
-	// HasNewEpisodes marks a show with aired episodes the viewer has not
-	// seen (ShowNewEpisodes).
-	HasNewEpisodes bool `json:"-"`
-	// Rank is the display position this entry should hold. The grid is built
-	// from a map, which has no order, so the ordering has to travel with the
-	// value rather than being recovered by sorting titles at render time.
-	Rank int `json:"-"`
-}

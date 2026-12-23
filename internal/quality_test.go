@@ -138,34 +138,6 @@ func TestApplyQualitySubstitutesTheVariant(t *testing.T) {
 	}
 }
 
-func TestApplyQualityKeepsTheMasterWhenAudioIsSeparate(t *testing.T) {
-	master := `#EXTM3U
-#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="Japanese",DEFAULT=YES,URI="audio/jp.m3u8"
-#EXT-X-STREAM-INF:BANDWIDTH=1400000,RESOLUTION=854x480,AUDIO="aud"
-480/video.m3u8
-#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720,AUDIO="aud"
-720/video.m3u8
-`
-	server, _ := masterServer(t, master)
-	link := server.URL + "/master.m3u8"
-	result := qualityTestResult(link)
-
-	applyQualityPreference(&Config{StoragePath: t.TempDir(), Quality: "480"}, &Anime{}, &result)
-
-	if len(result.Links) != 1 || result.Links[0] != link {
-		t.Fatalf("a picture-only variant replaced the master: %v", result.Links)
-	}
-	if got := result.LinkHints[link].HLSBitrate; got != 1400000 {
-		t.Fatalf("HLSBitrate = %d, want the 480p variant's 1400000", got)
-	}
-	if args := mpvHLSBitrateArgs(result.LinkHints[link].HLSBitrate, nil); len(args) != 1 || args[0] != "--hls-bitrate=1400000" {
-		t.Fatalf("mpv args = %v", args)
-	}
-	if args := mpvHLSBitrateArgs(1400000, []string{"--hls-bitrate=min"}); args != nil {
-		t.Fatalf("overrode the viewer's own --hls-bitrate: %v", args)
-	}
-}
-
 func TestApplyQualityBestLeavesTheResultAlone(t *testing.T) {
 	server, hits := masterServer(t, testMaster)
 	link := server.URL + "/master.m3u8"
@@ -207,50 +179,6 @@ func TestApplyQualitySkipsLinksThatAreNotHLS(t *testing.T) {
 	}
 }
 
-func TestQualityForPrefersTheShow(t *testing.T) {
-	dir := t.TempDir()
-	config := &Config{StoragePath: dir, Quality: "1080"}
-	anime := &Anime{AnilistId: 21}
-	if got := qualityFor(config, anime); got != 1080 {
-		t.Fatalf("without a show pref got %d", got)
-	}
-	if err := setShowQuality(config, 21, "480"); err != nil {
-		t.Fatal(err)
-	}
-	if got := qualityFor(config, anime); got != 480 {
-		t.Fatalf("with a show pref got %d", got)
-	}
-	// "best" for one show overrides a capped setting.
-	if err := setShowQuality(config, 21, "best"); err != nil {
-		t.Fatal(err)
-	}
-	if got := qualityFor(config, anime); got != 0 {
-		t.Fatalf("best for the show got %d", got)
-	}
-	if got := qualityFor(config, &Anime{AnilistId: 99}); got != 1080 {
-		t.Fatalf("another show got %d", got)
-	}
-	// Clearing goes back to the setting and drops the entry.
-	if err := setShowQuality(config, 21, ""); err != nil {
-		t.Fatal(err)
-	}
-	if _, kept := loadShowPrefs(dir)["21"]; kept {
-		t.Fatal("cleared quality left an entry")
-	}
-}
-
-func TestApplyStreamPlaybackHintsCarriesTheBitrate(t *testing.T) {
-	anime := &Anime{}
-	applyStreamPlaybackHints(anime, []string{"m.m3u8"}, map[string]StreamPlaybackHint{"m.m3u8": {HLSBitrate: 42}})
-	if anime.Ep.StreamHLSBitrate != 42 {
-		t.Fatalf("StreamHLSBitrate = %d", anime.Ep.StreamHLSBitrate)
-	}
-	applyStreamPlaybackHints(anime, []string{"other.m3u8"}, nil)
-	if anime.Ep.StreamHLSBitrate != 0 {
-		t.Fatal("the last episode's cap was kept")
-	}
-}
-
 // A playlist named without .m3u8 (megavid's /vid/<video>/<token>) is still
 // narrowed when its provider marks it as HLS.
 func TestApplyQualityReadsAMarkedPlaylist(t *testing.T) {
@@ -270,5 +198,27 @@ func TestApplyQualityReadsAMarkedPlaylist(t *testing.T) {
 	}
 	if !result.LinkHints[result.Links[0]].HLS {
 		t.Error("the mark should follow the link to its variant")
+	}
+}
+
+func TestApplyQualityKeepsTheMasterWhenAudioIsSeparate(t *testing.T) {
+	master := `#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="Japanese",DEFAULT=YES,URI="audio/jp.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=1400000,RESOLUTION=854x480,AUDIO="aud"
+480/video.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720,AUDIO="aud"
+720/video.m3u8
+`
+	server, _ := masterServer(t, master)
+	link := server.URL + "/master.m3u8"
+	result := qualityTestResult(link)
+
+	applyQualityPreference(&Config{StoragePath: t.TempDir(), Quality: "480"}, &Anime{}, &result)
+
+	if len(result.Links) != 1 || result.Links[0] != link {
+		t.Fatalf("a picture-only variant replaced the master: %v", result.Links)
+	}
+	if got := result.LinkHints[link].HLSBitrate; got != 1400000 {
+		t.Fatalf("HLSBitrate = %d, want the 480p variant's 1400000", got)
 	}
 }

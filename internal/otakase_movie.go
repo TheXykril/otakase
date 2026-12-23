@@ -3,8 +3,6 @@ package internal
 import (
 	"fmt"
 	"math"
-	"math/rand/v2"
-	"os"
 	"strconv"
 	"strings"
 
@@ -25,8 +23,6 @@ import (
 // ships with the binary and the text always fits whatever window it lands in.
 
 const (
-	otakaseMovieKey   = "otakase-movie"
-	otakaseMovieTitle = "Otakase: The Movie"
 
 	// The subtitle is laid out on a 1080p canvas; mpv scales it to the window.
 	movieWidth  = 1920
@@ -66,20 +62,6 @@ func otakaseLogo() []string {
 		}
 	}
 	return rows
-}
-
-// isOtakaseMovieQuery reports whether a search is the one that finds the movie.
-func isOtakaseMovieQuery(query string) bool {
-	return strings.EqualFold(strings.TrimSpace(query), AppName)
-}
-
-// otakaseMovieOption is the search result the movie hides behind.
-func otakaseMovieOption() SelectionOption {
-	return SelectionOption{
-		Key:   otakaseMovieKey,
-		Label: otakaseMovieTitle + " (2026) · 1 episode · 10/10",
-		Title: otakaseMovieTitle,
-	}
 }
 
 // assColor writes "#rrggbb" the way ASS wants it: &HBBGGRR&.
@@ -152,76 +134,11 @@ func movieFilterGraph(background string, images []string, output string, picture
 	return graph.String()
 }
 
-// movieViewerName is the name the roll stars: the tracker account when there
-// is one, otherwise whoever is logged in to the computer.
-func movieViewerName(user *User, extras movieExtras) string {
-	if strings.TrimSpace(extras.Name) != "" {
-		return extras.Name
-	}
-	if user != nil && strings.TrimSpace(user.Username) != "" {
-		return user.Username
-	}
-	for _, key := range []string{"USER", "USERNAME"} {
-		if name := strings.TrimSpace(os.Getenv(key)); name != "" {
-			return name
-		}
-	}
-	return ""
-}
-
-// movieChaptersFile lists the film's parts in the ffmetadata form mpv reads
-// with --chapters-file.
-func movieChaptersFile(timeline movieTimeline) string {
-	var out strings.Builder
-	out.WriteString(";FFMETADATA1\n")
-	for i, chapter := range timeline.Chapters {
-		end := timeline.End
-		if i+1 < len(timeline.Chapters) {
-			end = timeline.Chapters[i+1].At
-		}
-		fmt.Fprintf(&out, "[CHAPTER]\nTIMEBASE=1/1000\nSTART=%d\nEND=%d\ntitle=%s\n",
-			int(chapter.At*1000), int(end*1000), strings.NewReplacer("=", "\\=", ";", "\\;", "#", "\\#", "\\", "\\\\").Replace(chapter.Title))
-	}
-	return out.String()
-}
-
 // movieBackground is the lavfi source mpv plays under everything: the
 // palette's background colour, for seconds.
 func movieBackground(palette theme.Palette, seconds float64) string {
 	return fmt.Sprintf("av://lavfi:color=c=0x%s:s=%dx%d:r=30:d=%.1f",
 		strings.TrimPrefix(palette.Background, "#"), movieWidth, movieHeight, seconds+0.5)
-}
-
-// printOtakaseLogo prints the logo in the terminal, in the accent colour.
-func printOtakaseLogo(palette theme.Palette) {
-	r, g, b := hexRGB(palette.Accent)
-	fmt.Println()
-	for _, row := range otakaseLogo() {
-		fmt.Printf("  \033[38;2;%d;%d;%dm%s\033[0m\n", r, g, b, row)
-	}
-	fmt.Println()
-}
-
-// printMovieStory is the film for a terminal without mpv to show it in.
-func printMovieStory(facts movieFacts, rng *rand.Rand) {
-	for _, card := range movieStatCards(facts, rng) {
-		fmt.Printf("  %s: %s %s\n    %s\n", card.Label, formatStatsCount(card.Value), card.Unit, card.Quip)
-	}
-	fmt.Println()
-	for _, line := range moviePoem(facts, rng) {
-		indent := "  "
-		if line.Voice == 1 {
-			indent = "    "
-		}
-		fmt.Println(indent + line.Text)
-	}
-	fmt.Println()
-	for _, badge := range movieAchievements(facts, rng) {
-		fmt.Printf("  * %s: %s\n", badge.Name, badge.Detail)
-	}
-	fmt.Println()
-	title, episode, teaser := movieNextTime(facts, rng)
-	fmt.Printf("  Next time: %s, %s. %s\n\n", title, episode, teaser)
 }
 
 // mixColor is "#rrggbb" a part of the way from a to b.

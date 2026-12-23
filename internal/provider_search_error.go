@@ -2,8 +2,6 @@ package internal
 
 import (
 	"errors"
-	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/thexykril/otakase/internal/providerhost"
@@ -88,50 +86,4 @@ func (f providerFailure) reason() string {
 		message = message[:120] + "..."
 	}
 	return message
-}
-
-// newProviderSearchError builds the message shown when no provider had the show.
-func newProviderSearchError(query string, failures []providerFailure) error {
-	grouped := make(map[failureKind][]providerFailure, 4)
-	for _, failure := range failures {
-		kind := failure.kind()
-		grouped[kind] = append(grouped[kind], failure)
-	}
-
-	var b strings.Builder
-	fmt.Fprintf(&b, "no provider had %q", query)
-
-	// A clean miss everywhere is a different problem from every host being down,
-	// so lead with whichever explanation actually applies.
-	switch {
-	case len(grouped[failureNoResults]) == len(failures):
-		b.WriteString(" — every provider answered, none carries it. Try searching by another name.")
-		return fmt.Errorf("%s", b.String())
-	case len(grouped[failureUnreachable]) == len(failures):
-		b.WriteString(" — no provider could be reached. Check your connection, or the hosts may be down.")
-	}
-
-	b.WriteString("\n")
-	for _, kind := range []failureKind{failureUnreachable, failureOther, failureNoResults, failureDisabled} {
-		entries := grouped[kind]
-		if len(entries) == 0 {
-			continue
-		}
-		sort.Slice(entries, func(i, j int) bool { return entries[i].provider < entries[j].provider })
-
-		if kind == failureNoResults {
-			// These all say the same thing, so name them on one line.
-			names := make([]string, 0, len(entries))
-			for _, entry := range entries {
-				names = append(names, entry.provider)
-			}
-			fmt.Fprintf(&b, "  %s: no results\n", strings.Join(names, ", "))
-			continue
-		}
-		for _, entry := range entries {
-			fmt.Fprintf(&b, "  %s: %s\n", entry.provider, entry.reason())
-		}
-	}
-
-	return fmt.Errorf("%s", strings.TrimRight(b.String(), "\n"))
 }
