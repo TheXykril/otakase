@@ -16,180 +16,81 @@ bool reachedEpisodeEnd(Duration position, Duration duration) {
 bool copyLengthPlausible(Duration duration, int expectedSeconds) =>
     expectedSeconds <= 0 || duration.inSeconds * 2 >= expectedSeconds;
 
-/// Keeps viewing evidence separate from the playhead used to resume.
-class EpisodeViewing {
-  int _through = 0, _last = 0, _length = 0, _sampleAt = 0;
-  int? _target, _skipEnd;
-  int _manualSkipped = 0, _pendingManualSkip = 0;
-  bool _tailSeek = false, _playedAfterTailSeek = false;
-  final _clock = Stopwatch()..start();
-
-  /// Starts counting once the copy's length is known. A [checkpoint] saved
-  /// for this copy carries on its viewing; without one, playback that
-  /// resumed at [from] counts as followed up to there: the spot was reached
-  /// by watching, here or on another device, so finishing the episode from
-  /// it still marks it watched.
-  void start(
-    Duration duration,
-    List<int>? checkpoint, {
-    Duration from = Duration.zero,
-  }) {
-    final length = duration.inMilliseconds;
-    if (length <= 0 || _length != 0) return;
-    _length = length;
-    if (checkpoint != null &&
-        checkpoint.length >= 2 &&
-        (checkpoint[0] - length).abs() <= 1000) {
-      _through = checkpoint[1].clamp(0, length);
-      if (checkpoint.length == 3) {
-        _manualSkipped = checkpoint[2].clamp(0, 30000);
-      }
-    }
-    _through = math.max(_through, from.inMilliseconds.clamp(0, length));
-  }
-
-  /// Whether playback was followed without big jumps up to [position], with
-  /// [slack] of leeway for small gaps.
-  bool watchedUpTo(
-    Duration position, {
-    Duration slack = const Duration(minutes: 2),
-  }) =>
-      _length > 0 && _through + slack.inMilliseconds >= position.inMilliseconds;
-
-  List<int>? get checkpoint => _length == 0
-      ? null
-      : [_length, _through, if (_manualSkipped > 0) _manualSkipped];
-
-  void sample(Duration position, {required bool playing, double rate = 1}) {
-    if (_length == 0) return;
-    final at = position.inMilliseconds;
-    final now = _clock.elapsedMilliseconds;
-    if (_target case final target?) {
-      if ((at - target).abs() <= 1500) {
-        if (_skipEnd case final end?) {
-          _through = math.max(_through, end);
-          _manualSkipped += _pendingManualSkip;
-        }
-      } else if (now - _sampleAt < 3000) {
-        return;
-      } else {
-        _tailSeek = false;
-      }
-      _target = null;
-      _skipEnd = null;
-      _pendingManualSkip = 0;
-    } else {
-      final delta = at - _last;
-      final allowance = ((now - _sampleAt) * rate + 1500).clamp(1500, 5000);
-      if (playing && delta > 0 && delta <= allowance) {
-        if (_last <= _through + 1000) _through = math.max(_through, at);
-        if (_tailSeek) _playedAfterTailSeek = true;
-      } else if (delta < -1000 || delta > allowance) {
-        _tailSeek = false;
-        _playedAfterTailSeek = false;
-      }
-    }
-    _last = at;
-    _sampleAt = now;
-  }
-
-  void seek(Duration from, Duration to, {SkipSpan? span}) {
-    final start = from.inMilliseconds;
-    final end = to.inMilliseconds;
-    final continuedTail = _playedAfterTailSeek;
-    _target = end;
-    _skipEnd = null;
-    _pendingManualSkip = 0;
-    _sampleAt = _clock.elapsedMilliseconds;
-    _tailSeek = false;
-    _playedAfterTailSeek = false;
-    if (_length == 0 || end <= start) return;
-    if (span != null) {
-      if (span.contains(start / 1000) &&
-          _through + 1000 >= (span.start * 1000).round()) {
-        _skipEnd = end;
-      }
-    } else if (start <= _through + 1000 &&
-        end - start <= 15000 &&
-        _manualSkipped + end - start <= 30000 &&
-        end < _length) {
-      // A few ordinary seek steps should not discard a full viewing session.
-      _skipEnd = end;
-      _pendingManualSkip = end - start;
-    } else if ((start <= _through + 1000 || continuedTail) &&
-        _length - start <= math.min(120000, _length ~/ 4) &&
-        end < _length) {
-      _tailSeek = true;
+/// The ending credits playback is in at [position]: a marked ending that
+/// starts in the last quarter, else null.
+SkipSpan? creditsAt(
+  Duration position,
+  Duration duration,
+  List<SkipSpan> spans,
+) {
+  if (duration <= Duration.zero) return null;
+  final at = position.inMilliseconds;
+  for (final span in spans) {
+    final start = (span.start * 1000).round();
+    if (span.type == 'ed' &&
+        start >= duration.inMilliseconds * .75 &&
+        at >= start) {
+      return span;
     }
   }
+  return null;
+}
 
-  void externalSeek(Duration from, Duration to) {
-    if (_target == null) seek(from, to);
+/// Whether playback is in ending credits with nothing after them.
+bool finalCredits(Duration position, Duration duration, List<SkipSpan> spans) {
+  final span = creditsAt(position, duration, spans);
+  return span != null &&
+      reachedEpisodeEnd(
+        Duration(milliseconds: (span.end * 1000).round()),
+        duration,
+      );
+}
+
+/// Whether leaving at [position] counts as watched: going [toNext] always
+/// does, otherwise playback has to be past [percent] or in the ending
+/// credits. How the viewer got there does not matter, so skipping ahead
+/// counts like watching. With [nearEnd] (films and series) the percentage
+/// only counts within ten minutes of the end: 85% of a long film leaves a
+/// good part of it.
+bool leavingCounts(
+  Duration position,
+  Duration duration,
+  List<SkipSpan> spans, {
+  required int percent,
+  bool toNext = false,
+  bool nearEnd = false,
+}) {
+  if (position <= Duration.zero || duration <= Duration.zero) return false;
+  if (toNext) return true;
+  final early = nearEnd && (duration - position).inSeconds >= 600;
+  if (!early &&
+      percent > 0 &&
+      percent <= 100 &&
+      position.inMilliseconds * 100 >= duration.inMilliseconds * percent) {
+    return true;
   }
+  return creditsAt(position, duration, spans) != null;
+}
 
-  bool credits(Duration position, Duration duration, List<SkipSpan> spans) {
-    if (duration <= Duration.zero) return false;
-    final at = position.inMilliseconds;
-    return spans.any((span) {
-      final start = (span.start * 1000).round();
-      return span.type == 'ed' &&
-          start >= duration.inMilliseconds * .75 &&
-          at >= start &&
-          _through + 1000 >= start &&
-          reachedEpisodeEnd(
-            Duration(milliseconds: (span.end * 1000).round()),
-            duration,
-          );
-    });
-  }
+/// How long playback has run since it last jumped. Something that happens
+/// on its own while playing waits for this, so passing over a spot while
+/// looking for another does not set it off.
+class SeekSettle {
+  Duration _last = Duration.zero, _landed = Duration.zero;
 
-  /// Leaving at [position] counts the episode as watched: playback was
-  /// followed without big jumps either to [percent] of the episode or into
-  /// ending credits that start in its last quarter, even when a preview or
-  /// a post-credit scene follows them.
-  bool leftWatched(
-    Duration position,
-    Duration duration,
-    List<SkipSpan> spans, {
-    required int percent,
-  }) {
-    if (_length == 0 || duration <= Duration.zero) return false;
-    final at = position.inMilliseconds;
-    final length = duration.inMilliseconds;
-    if (percent > 0 &&
-        percent <= 100 &&
-        at * 100 >= length * percent &&
-        watchedUpTo(position)) {
-      return true;
+  /// The viewer jumped to [to].
+  void seek(Duration to) => _landed = to;
+
+  /// Playback is at [position]; a jump the player did not ask for, such as
+  /// one made on a cast device, counts as one too.
+  void sample(Duration position) {
+    if ((position - _last).abs() > const Duration(seconds: 5)) {
+      _landed = position;
     }
-    return spans.any((span) {
-      final start = (span.start * 1000).round();
-      return span.type == 'ed' &&
-          start >= length * .75 &&
-          at >= start &&
-          _through + 1000 >= start;
-    });
+    _last = position;
   }
 
-  /// Some players emit EOF before reporting the landing position of a skip.
-  bool endingSkip(Duration position, Duration duration, List<SkipSpan> spans) {
-    final end = _skipEnd;
-    return end != null &&
-        reachedEpisodeEnd(Duration(milliseconds: end), duration) &&
-        credits(
-          position,
-          duration,
-          spans.where((span) => (span.end * 1000).round() == end).toList(),
-        );
-  }
-
-  bool ended(Duration position, Duration duration, List<SkipSpan> spans) =>
-      endingSkip(position, duration, spans) ||
-      reachedEpisodeEnd(position, duration) &&
-          (_through >=
-                  duration.inMilliseconds - math.min(6000, _length ~/ 20) ||
-              _playedAfterTailSeek ||
-              credits(position, duration, spans));
+  bool playedFor(Duration time) => _last - _landed >= time;
 }
 
 /// A one-shot timeout rearmed whenever the player advances.

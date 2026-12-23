@@ -9,12 +9,18 @@ Without an account, watched episodes and resume positions stay on the device.
 
 ## When an episode counts as watched
 
-Leaving early saves your place. An episode counts as watched when it plays
-to the end, or when you leave or go to the next one after watching it to the
-point set under **Settings → Playback → Count as watched at** (85% by
-default) or into its ending. Jumping far ahead does not count. An episode you
-resume on another device still counts once you watch the rest. A scene after
-the credits still plays if the ending marker stops before it.
+Leaving early saves your place. An anime episode, a series episode or a film
+counts as watched when:
+
+- it reaches the end,
+- you leave it past the point set under **Settings → Playback → Count as
+  watched at** (85% by default) or during its ending,
+- you go to the next episode, from anywhere in the one you leave.
+
+Skipping counts the same as watching, so jumping ahead never loses your
+progress. A film or series episode also has to be within ten minutes of its
+end for the percentage to count. A scene after the credits still plays if the
+ending marker stops before it.
 
 If you watch episodes out of order, Otakase keeps the individual episodes
 and resume points on your device. AniList and MyAnimeList advance once you

@@ -8,13 +8,13 @@ import 'widget_test.dart' as fixture;
 const show = Anime(id: 7, title: 'Show', episodes: 12, duration: 24);
 const length = Duration(minutes: 24);
 
-EpisodeSpot spot(int episode, int seconds, {bool inCredits = false}) =>
+EpisodeSpot spot(int episode, int seconds, {bool counts = false}) =>
     EpisodeSpot(
       anime: show,
       episode: episode,
       at: Duration(seconds: seconds),
       length: length,
-      inCredits: inCredits,
+      counts: counts,
     );
 
 PlayRequest film({List<String>? scrobbles, List<(int, int, bool)>? saves}) =>
@@ -42,7 +42,7 @@ void main() {
   test('credits on leaving and a completed save mark the episode', () async {
     final services = await fixture.services();
     final progress = PlayerProgress(services);
-    await progress.saveEpisode(spot(2, 1400, inCredits: true));
+    await progress.saveEpisode(spot(2, 1400, counts: true));
     expect(services.store.entry(show)!.watched, [2]);
     await progress.saveEpisode(spot(3, 0), completed: true);
     expect(services.store.entry(show)!.watched, containsAll([2, 3]));

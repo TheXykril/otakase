@@ -195,12 +195,7 @@ class AccountSync extends ChangeNotifier {
         final list = _history(profile)
           ..sort((a, b) => b.updated.compareTo(a.updated));
         return {
-          for (final e in list.take(resumeShows))
-            e.anime.key: {
-              ...e.toJson(),
-              // Spots of other episodes stay on the device that watched.
-              'viewing': const {},
-            },
+          for (final e in list.take(resumeShows)) e.anime.key: e.toJson(),
         };
     }
     return {};

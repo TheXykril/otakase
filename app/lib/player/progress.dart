@@ -16,21 +16,17 @@ class EpisodeSpot {
     required this.episode,
     required this.at,
     required this.length,
-    this.inCredits = false,
-    this.viewingKey,
-    this.viewingCheckpoint,
+    this.counts = false,
   });
 
   final Anime anime;
   final int episode;
   final Duration at, length;
 
-  /// The viewer is leaving a copy that played properly after following it
-  /// to the watched percentage or into its ending credits, which counts the
-  /// episode as watched.
-  final bool inCredits;
-  final String? viewingKey;
-  final List<int>? viewingCheckpoint;
+  /// The viewer is leaving a copy that played properly for the next episode,
+  /// or past the watched percentage or in its ending credits. Each counts
+  /// the episode as watched, however they got there.
+  final bool counts;
 }
 
 /// Keeps the player's watch progress: the spot in the history, the
@@ -112,7 +108,7 @@ class PlayerProgress {
   }) async {
     if (!completed && spot.at == Duration.zero) return;
     final watched =
-        completed || this.completed.contains(spot.episode) || spot.inCredits;
+        completed || this.completed.contains(spot.episode) || spot.counts;
     final newlyWatched = watched && this.completed.add(spot.episode);
     final persist = services.store.progress(
       spot.anime,
@@ -120,8 +116,6 @@ class PlayerProgress {
       spot.at.inSeconds,
       spot.length.inSeconds,
       completed: watched,
-      viewingKey: spot.viewingKey,
-      viewingCheckpoint: spot.viewingCheckpoint,
       quiet: quiet && !watched,
     );
     if (newlyWatched) {

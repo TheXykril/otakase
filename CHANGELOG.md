@@ -30,6 +30,11 @@
 
 ### Fixed
 
+- **Skipping counts as watched.** Jump ahead to the end, or go to the next
+  episode from anywhere, and the episode or film counts as watched, here and
+  on AniList, MyAnimeList and Trakt. Before, a skipped episode was left
+  unwatched and the trackers stayed behind it. Leaving early without going
+  to the next episode still keeps your place.
 - **The phone remote's volume goes to the level you pick.** On some TVs,
   mostly with sound going to a sound bar or receiver, picking 30 from 50
   only moved the volume one step (to 48 or so). The TV now steps the rest

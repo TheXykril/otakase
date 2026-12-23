@@ -3,37 +3,26 @@ import 'package:otakase/data/downloads.dart';
 import 'package:otakase/data/episode_completion.dart';
 
 void main() {
-  test('a title followed from its start is watched up to the playhead', () {
-    final viewing = EpisodeViewing()
-      ..start(const Duration(minutes: 100), [100 * 60000, 0]);
-    for (var s = 0; s <= 20; s++) {
-      viewing.sample(Duration(seconds: s), playing: true);
-    }
-    expect(viewing.watchedUpTo(const Duration(seconds: 20)), isTrue);
+  const film = Duration(minutes: 120);
+  bool leave(int minute, {bool toNext = false}) => leavingCounts(
+    Duration(minutes: minute),
+    film,
+    const [],
+    percent: 85,
+    toNext: toNext,
+    nearEnd: true,
+  );
+
+  test('a film left near its end is watched, skipped there or not', () {
+    // 85% is minute 102, with 18 minutes still to go.
+    expect(leave(105), isFalse);
+    expect(leave(111), isTrue);
   });
 
-  test('a jump to the end is not watched', () {
-    final viewing = EpisodeViewing()
-      ..start(const Duration(minutes: 100), [100 * 60000, 0]);
-    viewing.sample(Duration.zero, playing: true);
-    viewing.seek(Duration.zero, const Duration(minutes: 95));
-    viewing.sample(const Duration(minutes: 95), playing: true);
-    expect(viewing.watchedUpTo(const Duration(minutes: 95)), isFalse);
-    expect(
-      viewing.ended(
-        const Duration(minutes: 100),
-        const Duration(minutes: 100),
-        const [],
-      ),
-      isFalse,
-    );
-  });
-
-  test('a resumed spot counts as watched up to it', () {
-    final viewing = EpisodeViewing()
-      ..start(const Duration(minutes: 100), [100 * 60000, 60 * 60000]);
-    expect(viewing.watchedUpTo(const Duration(minutes: 60)), isTrue);
-    expect(viewing.watchedUpTo(const Duration(minutes: 90)), isFalse);
+  test('a series episode left for the next one is watched', () {
+    expect(leave(30), isFalse);
+    expect(leave(30, toNext: true), isTrue);
+    expect(leave(0, toNext: true), isFalse);
   });
 
   test('a placeholder clip is far shorter than the episode', () {

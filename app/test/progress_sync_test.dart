@@ -19,77 +19,43 @@ import 'profiles_test.dart' show manager;
 Duration seconds(int value) => Duration(seconds: value);
 const show = Anime(id: 42, malId: 24, title: 'Story', episodes: 12);
 
-/// Plays from [from] to [to] in one-second steps.
-void play(EpisodeViewing viewing, int from, int to) {
-  for (var t = from; t <= to; t++) {
-    viewing.sample(seconds(t), playing: true);
-  }
-}
-
 void main() {
   final runtime = seconds(1440);
 
   group('watched episodes', () {
-    test('an episode resumed from another device counts once finished', () {
-      // Before: no checkpoint for this copy, so nothing after the resume
-      // spot counted and the episode never finished.
-      final without = EpisodeViewing()..start(runtime, null);
-      play(without, 600, 1439);
-      expect(without.ended(seconds(1439), runtime, []), isFalse);
-
-      final resumed = EpisodeViewing()
-        ..start(runtime, null, from: seconds(600));
-      play(resumed, 600, 1439);
-      expect(resumed.ended(seconds(1439), runtime, []), isTrue);
-    });
-
-    test('a saved checkpoint is never lowered by the resume spot', () {
-      final viewing = EpisodeViewing()
-        ..start(runtime, [1440000, 900000], from: seconds(300));
-      expect(viewing.checkpoint, [1440000, 900000]);
-    });
+    bool leave(
+      int at, {
+      List<SkipSpan> spans = const [],
+      int percent = 85,
+      bool toNext = false,
+    }) => leavingCounts(
+      seconds(at),
+      runtime,
+      spans,
+      percent: percent,
+      toNext: toNext,
+    );
 
     test('leaving after the watched percentage counts', () {
-      final viewing = EpisodeViewing()..start(runtime, null);
-      play(viewing, 0, 1230);
-      expect(
-        viewing.leftWatched(seconds(1230), runtime, [], percent: 85),
-        isTrue,
-      );
-      expect(
-        viewing.leftWatched(seconds(1100), runtime, [], percent: 85),
-        isFalse,
-      );
-      expect(
-        viewing.leftWatched(seconds(1230), runtime, [], percent: 90),
-        isFalse,
-      );
+      expect(leave(1230), isTrue);
+      expect(leave(1100), isFalse);
+      expect(leave(1230, percent: 90), isFalse);
     });
 
-    test('a jump to the end does not count as watched', () {
-      final viewing = EpisodeViewing()..start(runtime, null);
-      play(viewing, 0, 600);
-      viewing.seek(seconds(600), seconds(1300));
-      play(viewing, 1300, 1310);
-      expect(
-        viewing.leftWatched(seconds(1310), runtime, [], percent: 85),
-        isFalse,
-      );
+    test('going to the next episode counts from anywhere', () {
+      expect(leave(200), isFalse);
+      expect(leave(200, toNext: true), isTrue);
+      // Nothing played yet, as when the copy never started.
+      expect(leave(0, toNext: true), isFalse);
     });
 
     test('leaving in the ending counts even with a scene after it', () {
       const ed = SkipSpan('ed', 1200, 1290);
-      final viewing = EpisodeViewing()..start(runtime, null);
-      play(viewing, 0, 1205);
       // 1205 s is under 85%, but the ending has started.
-      expect(
-        viewing.leftWatched(seconds(1205), runtime, [ed], percent: 85),
-        isTrue,
-      );
-      expect(
-        viewing.leftWatched(seconds(1190), runtime, [ed], percent: 85),
-        isFalse,
-      );
+      expect(leave(1205, spans: [ed]), isTrue);
+      expect(leave(1190, spans: [ed]), isFalse);
+      // An ending marked early in the episode is a wrong mark.
+      expect(leave(700, spans: [const SkipSpan('ed', 600, 690)]), isFalse);
     });
   });
 

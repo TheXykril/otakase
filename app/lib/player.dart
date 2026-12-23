@@ -225,8 +225,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   late final Json Function() statusHandler;
   Timer? discordMeter;
   int savedResume = 0;
-  var viewing = EpisodeViewing();
-  String? viewingKey;
+  var settle = SeekSettle();
   bool scrubbing = false;
   PlaybackSource? source;
   RequestScope scope = RequestScope();
@@ -740,8 +739,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         : null;
     playbackPosition = Duration.zero;
     seekRequest = null;
-    viewing = EpisodeViewing();
-    viewingKey = null;
+    settle = SeekSettle();
     setState(() {
       busy = true;
       error = '';
@@ -1334,40 +1332,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (asked != null && p > asked + const Duration(seconds: 5)) {
       seekRequest = null;
     }
-    final currentSource = source;
-    if (currentSource != null && isTitle) {
-      final key =
-          'title:${request!.title}:${request!.subtitle}:${currentSource.provider}';
-      if (viewingKey != key) {
-        viewingKey = key;
-        viewing = EpisodeViewing();
-      }
-      viewing.start(duration, [
-        duration.inMilliseconds,
-        startedAt.inMilliseconds,
-      ]);
-    } else if (currentSource != null) {
-      final key =
-          '$episode:${currentSource.provider}:${currentSource.showId}:${currentSource.mode}:$copy';
-      if (viewingKey != key) {
-        viewingKey = key;
-        viewing = EpisodeViewing();
-      }
-      if (viewing.checkpoint == null) {
-        // A spot resumed from another device or another copy has no
-        // checkpoint here; it was reached by watching all the same.
-        viewing.start(
-          duration,
-          widget.services.store.entry(anime)?.viewing[key],
-          from: startedAt,
-        );
-      }
-    }
-    viewing.sample(
-      p,
-      playing: casting ? castStatus?.state == 'playing' : player.state.playing,
-      rate: casting ? 1 : player.state.rate,
-    );
+    settle.sample(p);
     if (p != playbackPosition) {
       playbackPosition = p;
       watchForStall();
@@ -1420,24 +1385,32 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
   }
 
-  /// Marks a film or series episode watched once the viewer followed it to
-  /// the percentage in the settings, within ten minutes of the end. One
-  /// skipped to the end is not watched.
+  /// Marks a film or series episode watched once it plays past the
+  /// percentage in the settings, within ten minutes of the end, whether the
+  /// viewer watched or skipped to there.
   void titleWatched(Duration p) {
     final total = duration.inSeconds;
     if (watchProgress.markedWatched ||
         !copyLengthOk ||
         total <= 0 ||
-        p.inSeconds * 100 <
-            total * widget.services.store.integer('PercentageToMarkComplete') ||
+        p.inSeconds * 100 < total * watchedPercent ||
         total - p.inSeconds >= 600 ||
-        !viewing.watchedUpTo(p)) {
+        !settle.playedFor(const Duration(seconds: 10))) {
       return;
     }
     watchProgress.markedWatched = true;
     unawaited(save(completed: true));
     sendStop();
   }
+
+  int get watchedPercent =>
+      widget.services.store.integer('PercentageToMarkComplete');
+
+  /// Whether playback stopped at the end: it played there, or the viewer
+  /// skipped there and the player ended before reporting where it landed.
+  bool get atEnd =>
+      reachedEpisodeEnd(playbackPosition, duration) ||
+      reachedEpisodeEnd(seekRequest ?? Duration.zero, duration);
 
   /// Whether this copy is about as long as the title usually runs; a short
   /// placeholder clip played to its end is no watched episode.
@@ -1451,9 +1424,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   void playbackEnded() {
     if (!mounted || profileStopped || busy || finished) return;
-    if (!copyLengthOk ||
-        !reachedEpisodeEnd(playbackPosition, duration) &&
-            !viewing.endingSkip(playbackPosition, duration, spans)) {
+    if (!copyLengthOk || !atEnd) {
       if (casting) {
         unawaited(save());
         scrobble('pause');
@@ -1476,31 +1447,22 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     finished = true;
     playRequested = false;
     stall.cancel();
-    final watched =
-        watchProgress.markedWatched ||
-        viewing.ended(playbackPosition, duration, spans);
     if (isTitle) {
-      unawaited(titleEnded(watched));
+      unawaited(titleEnded());
       return;
     }
-    unawaited(save(completed: watched));
+    unawaited(save(completed: true));
     if (playQueue()) return;
-    if (watched && lastOne) {
+    if (lastOne) {
       unawaited(showEnding());
-    } else if (watched) {
+    } else {
       offerNext();
     }
   }
 
-  /// A film or series episode reached its end: one followed to the end is
-  /// watched and the next episode is offered; one skipped to the end keeps
-  /// its spot and the player closes.
-  Future<void> titleEnded(bool watched) async {
-    if (!watched) {
-      if (playQueue()) return;
-      if (mounted) unawaited(Navigator.maybePop(context));
-      return;
-    }
+  /// A film or series episode reached its end, played or skipped to: it is
+  /// watched and the next episode is offered.
+  Future<void> titleEnded() async {
     if (!watchProgress.markedWatched) {
       watchProgress.markedWatched = true;
       await save(completed: true);
@@ -1610,31 +1572,56 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   /// Saves where playback is. A quiet save keeps the spot in memory only;
-  /// any other save writes the history and tells the app.
+  /// any other save writes the history and tells the app. When [leaving],
+  /// what is left may count as watched, [toNext] when it is left for the
+  /// episode after it (see [leavingCounts]).
   Future<void> save({
     bool completed = false,
     bool leaving = false,
+    bool toNext = false,
     bool quiet = false,
   }) async {
     if (profileStopped) return;
-    await saveSpot(completed: completed, leaving: leaving, quiet: quiet);
+    await saveSpot(
+      completed: completed,
+      leaving: leaving,
+      toNext: toNext,
+      quiet: quiet,
+    );
     if (!quiet && !isTitle) await watchProgress.flushHistory();
   }
 
   Future<void> saveSpot({
     required bool completed,
     required bool leaving,
+    required bool toNext,
     required bool quiet,
   }) async {
     if (busy || duration <= Duration.zero) return;
     final at = playbackPosition;
+    final counts =
+        leaving &&
+        !retrying &&
+        error.isEmpty &&
+        copyLengthOk &&
+        leavingCounts(
+          at,
+          duration,
+          spans,
+          percent: watchedPercent,
+          toNext: toNext,
+          nearEnd: isTitle,
+        );
     if (isTitle) {
-      return watchProgress.saveTitle(
+      if (counts) watchProgress.markedWatched = true;
+      final saved = watchProgress.saveTitle(
         request!,
         at,
         duration,
         completed: completed,
       );
+      if (counts) sendStop();
+      return saved;
     }
     await watchProgress.saveEpisode(
       EpisodeSpot(
@@ -1642,21 +1629,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         episode: episode,
         at: at,
         length: duration,
-        inCredits:
-            leaving &&
-            !retrying &&
-            error.isEmpty &&
-            copyLengthOk &&
-            viewing.leftWatched(
-              at,
-              duration,
-              spans,
-              percent: widget.services.store.integer(
-                'PercentageToMarkComplete',
-              ),
-            ),
-        viewingKey: viewingKey,
-        viewingCheckpoint: viewing.checkpoint,
+        counts: counts,
       ),
       completed: completed,
       quiet: quiet,
@@ -1774,10 +1747,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             .skipped(key, (span.end - from).round()),
       );
     }
-    return seekTo(
-      Duration(milliseconds: (span.end * 1000).round()),
-      span: span,
-    );
+    return seekTo(Duration(milliseconds: (span.end * 1000).round()));
   }
 
   /// Where this show's or film's watch stats are kept; null for a file.
@@ -1788,9 +1758,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   /// Moves playback here or on the cast device.
-  Future<void> seekTo(Duration target, {SkipSpan? span}) async {
+  Future<void> seekTo(Duration target) async {
     seekRequest = target;
-    viewing.seek(playbackPosition, target, span: span);
+    settle.seek(target);
     if (!casting) {
       await player.seek(target);
       watchForStall();
@@ -2081,7 +2051,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       case 'episode':
         if (busy) break;
         if (isTitle) {
-          await switchTitle(request!.pick?.call(number(args['episode'])));
+          final picked = number(args['episode']);
+          await switchTitle(
+            request!.pick?.call(picked),
+            toNext: picked == request!.number + 1,
+          );
         } else {
           await pickEpisode(number(args['episode']));
         }
@@ -2112,7 +2086,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         final value = '${args['value']}';
         if (!busy && qualityChoices.contains(value)) await applyQuality(value);
       case 'stop':
-        await save();
+        await save(leaving: true);
         if (!busy) scrobble('pause');
         await watchProgress.flush();
         if (casting) await stopCast(resumeHere: false);
@@ -2168,11 +2142,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   };
 
   /// Leaves this film or series episode for [target], keeping the spot of
-  /// the one left. Nothing happens without a target.
-  Future<void> switchTitle(PlayRequest? target) async {
+  /// the one left, or counting it as watched when [target] is the one
+  /// after it ([toNext]). Nothing happens without a target.
+  Future<void> switchTitle(PlayRequest? target, {bool toNext = false}) async {
     if (target == null || !isTitle) return;
     upcoming.stop();
-    await save(leaving: true);
+    await save(leaving: true, toNext: toNext);
     if (!busy) scrobble('pause');
     if (!mounted || profileStopped) return;
     setState(upcoming.hide);
@@ -2180,12 +2155,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     await open();
   }
 
+  /// The anime episode after this one.
+  int get episodeAfter =>
+      episodes.where((e) => e > episode).firstOrNull ?? episode + 1;
+
   Future<void> pickEpisode(int target) async {
     if (isTitle) return;
     if (target < 1 || anime.airedEpisodes > 0 && target > anime.airedEpisodes) {
       return;
     }
-    await save(leaving: true);
+    await save(leaving: true, toNext: target == episodeAfter);
     await watchProgress.flush();
     if (!mounted || profileStopped) return;
     savedResume = 0;
@@ -2200,11 +2179,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (!canNext) return;
     upcoming.stop();
     if (isTitle) {
-      await switchTitle(upNext ?? request!.next?.call());
+      await switchTitle(upNext ?? request!.next?.call(), toNext: true);
       return;
     }
-    await save(leaving: true);
-    var target = episodes.where((e) => e > episode).firstOrNull ?? episode + 1;
+    await save(leaving: true, toNext: true);
+    var target = episodeAfter;
     if (automatic && finished && widget.services.store.flag('SkipFiller')) {
       // A bounded lookup avoids runaway requests when metadata is incomplete.
       for (var i = 0; i < 12 && target <= anime.airedEpisodes; i++) {
@@ -3098,9 +3077,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     cast.dispose();
     if (!profileStopped) {
       final close = request?.onClose;
+      // Saved first: a title left near its end is done, not paused.
+      final saved = save(leaving: true);
       if (!busy) scrobble('pause');
       unawaited(
-        save(leaving: true).then((_) async {
+        saved.then((_) async {
           await watchProgress.flush();
           await close?.call();
         }),
@@ -3517,9 +3498,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         casting ||
         !lastOne ||
         !copyLengthOk ||
-        !viewing.credits(p, duration, spans)) {
+        !finalCredits(p, duration, spans)) {
       return false;
     }
+    // Just skipped to: wait a moment, in case the viewer is passing by.
+    if (!settle.playedFor(const Duration(seconds: 3))) return true;
     endStamped = true;
     unawaited(startCredits());
     return true;

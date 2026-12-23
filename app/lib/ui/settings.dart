@@ -549,10 +549,10 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         row(
           'PercentageToMarkComplete',
-          'An episode or movie you stop after this point counts as watched, '
-              'as does an anime episode you leave during its ending. The '
-              'default is 85%, and your Otakase account carries your choice '
-              'to every device.',
+          'An episode or movie you leave after this point counts as '
+              'watched, even if you skipped there. Leaving during the ending '
+              'or going to the next episode counts too. The default is 85%, '
+              'and your Otakase account carries your choice to every device.',
           value: '${store.integer('PercentageToMarkComplete')}%',
           onTap: () => numberChoice('PercentageToMarkComplete', [
             70,
