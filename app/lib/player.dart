@@ -3182,6 +3182,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// the whole app down.
   Future<void> closePlayer() async {
     if (Host.android) {
+      // Without a window to keep, a picture size that arrives while a video
+      // is still starting cannot bring the output back after this.
+      await bounded(property('force-window', 'no'));
       await bounded(player.stop());
       await bounded(property('vo', 'null'));
     }
