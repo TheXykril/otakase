@@ -137,6 +137,7 @@ func discoverKodi(ctx context.Context) ([]Device, error) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
+		defer carryOn("cast discovery")
 		found, err := kodiBrowse(ctx)
 		if err != nil {
 			mu.Lock()
@@ -154,6 +155,7 @@ func discoverKodi(ctx context.Context) ([]Device, error) {
 		wg.Add(1)
 		go func(host string) {
 			defer wg.Done()
+			defer carryOn("cast discovery")
 			device, err := probeKodiHost(ctx, host, settings)
 			if err != nil {
 				Log(fmt.Sprintf("cast: Kodi at %s did not answer: %v", host, err))

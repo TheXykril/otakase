@@ -120,6 +120,7 @@ func discoverAll(ctx context.Context, from []backend) ([]Device, error) {
 		wg.Add(1)
 		go func(i int, b backend) {
 			defer wg.Done()
+			defer carryOn("cast discovery")
 			found[i], errs[i] = b.discover(ctx)
 		}(i, b)
 	}

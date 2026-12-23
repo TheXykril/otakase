@@ -68,7 +68,7 @@ class CoreClient {
     final json = jsonEncode({'version': 1, ...input});
     final id = isDesktop
         ? await DesktopCore.instance.start(json)
-        : await channel.invokeMethod<int>('start', json);
+        : await _start(json, scope);
     if (id == null) {
       throw const CoreFailure('invalid_handle', 'No request handle.');
     }
@@ -98,6 +98,28 @@ class CoreClient {
       return (response['data'] as Map).cast<String, dynamic>();
     } finally {
       scope?.handles.remove(id);
+    }
+  }
+
+  /// How long a request waits for a place when the core is full.
+  static const busyWait = Duration(seconds: 15);
+
+  /// Starts a request on the phone or TV. The core holds a limited number
+  /// at once and refuses the next one; a slow device with several lookups
+  /// open would fail to play for that alone, so it waits for a place.
+  static Future<int?> _start(String json, RequestScope? scope) async {
+    final waited = Stopwatch()..start();
+    while (true) {
+      try {
+        return await channel.invokeMethod<int>('start', json);
+      } on PlatformException catch (e) {
+        if (e.code != 'busy') rethrow;
+        if (waited.elapsed >= busyWait) {
+          throw const CoreFailure('busy', 'The app is busy. Try again.');
+        }
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      scope?.check();
     }
   }
 

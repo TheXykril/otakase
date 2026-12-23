@@ -52,6 +52,24 @@
   twentieth of the length, around five minutes in a film.
 - **Connection problems no longer push the phone remote's controls down.**
   They show as one small line at the top; tap it to read all of it.
+- **More films and shows play on the TV.** The TV app could lose its list of
+  trusted certificates until it was restarted, so copies that played on the
+  phone failed. It is now made again when needed. Resting on titles no longer
+  keeps the app too busy to start one, and slow Wi-Fi gets more time.
+- **A copy that does not work is left sooner.** The player tries it once
+  more, then goes to the next one, instead of waiting out up to a minute.
+  Slow subtitles no longer count against a copy that plays.
+- **The Android app uses less memory.** Android closes apps that hold too
+  much. The app now keeps fewer pictures and pages in memory, less of the
+  video already watched, and hands memory back when the phone runs low. A
+  copied crash report now says whether the app was on screen and how much
+  memory it used.
+- **Changing the audio no longer cuts off the copy it changes to.**
+- **Fewer app crashes on Android.** Fixed ways the app could close on its
+  own: starting or ending a download, casting or remote notification, long
+  background work on Android 15 and later, leaving the player, connecting a
+  controller or changing a display setting while playing, and odd answers
+  from devices on your network while looking for TVs.
 - **Crash reports say more on Android 12 and later.** When the player or the
   screen drawing closes the app, Diagnostics, Copy report now includes what
   failed and where, instead of only "native crash".

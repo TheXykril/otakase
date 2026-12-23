@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/core.dart';
@@ -59,6 +61,27 @@ class AvailabilityCore extends CoreClient {
         return {'shows': catalog};
     }
     return {};
+  }
+}
+
+/// Answers yes, but only once [open] completes.
+class SlowCore extends AvailabilityCore {
+  final open = Completer<void>();
+  final asked = <int>[];
+  final scopes = <RequestScope>[];
+
+  @override
+  Future<Json> request(
+    Json input, {
+    void Function(int)? onHandle,
+    RequestScope? scope,
+    Duration timeout = const Duration(seconds: 40),
+  }) async {
+    if (input['operation'] != 'available') return super.request(input);
+    asked.add(input['anilist_id'] as int);
+    scopes.add(scope!);
+    await open.future;
+    return {'available': true};
   }
 }
 
@@ -192,6 +215,41 @@ void main() {
     expect(known.of(frieren), Playable.yes);
     now = now.add(const Duration(days: 30));
     expect(known.of(frieren), Playable.unknown);
+  });
+
+  test('a few checks run at once, the newest first', () async {
+    final store = await freshStore();
+    final core = SlowCore();
+    final known = availability(store, core);
+    for (var i = 1; i <= 12; i++) {
+      unawaited(known.check(Anime(id: i, title: 'Show $i')));
+    }
+    await pumpEventQueue();
+    expect(core.asked, [1, 2]);
+    core.open.complete();
+    await pumpEventQueue();
+    // The cards passed first are no longer asked about.
+    expect(core.asked, [1, 2, 12, 11, 10, 9, 8, 7]);
+  });
+
+  test('nothing is asked while a player is open', () async {
+    final store = await freshStore();
+    final core = SlowCore();
+    final known = availability(store, core);
+    unawaited(known.check(frieren));
+    await pumpEventQueue();
+    expect(core.asked, [frieren.id]);
+    known.playerOpened();
+    expect(core.scopes.single.cancelled, isTrue);
+    await known.check(obscure);
+    core.open.complete();
+    await pumpEventQueue();
+    expect(core.asked, [frieren.id]);
+    expect(known.of(frieren), Playable.unknown);
+
+    known.playerClosed();
+    await known.check(obscure);
+    expect(known.of(obscure), Playable.yes);
   });
 
   test('playback teaches it: a play is a yes', () async {

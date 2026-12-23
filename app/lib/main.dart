@@ -13,6 +13,7 @@ import 'data/account_center.dart';
 import 'data/auth.dart';
 import 'data/discord.dart' show appVersion;
 import 'data/tv_remote.dart' show localDeviceName;
+import 'data/memory.dart';
 import 'data/profiles.dart';
 import 'desktop/desktop_core.dart';
 import 'desktop/launcher.dart';
@@ -77,6 +78,7 @@ Future<void> main([List<String> args = const []]) async {
   final core = CoreClient();
   final androidTV = !isDesktop && await core.isTV();
   Host.tv = androidTV;
+  if (Host.android) limitImageMemory(tv: androidTV);
   if (androidTV) {
     // Material's own focus colours follow the highlight mode, which starts
     // as touch until a key arrives.

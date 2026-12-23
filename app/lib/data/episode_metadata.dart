@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'memory.dart';
 import 'models.dart';
 
 int episodeNumber(Json episode) {
@@ -92,17 +93,20 @@ class EpisodeMetadata {
     ]);
     if (sources.every((s) => s == null)) {
       final previous = _cache[key]?.rows ?? <Json>[];
-      _cache[key] = (
+      remember(_cache, key, (
         expires: now().add(const Duration(minutes: 1)),
         rows: previous,
-      );
+      ), max: 40);
       return previous;
     }
     var rows = <Json>[];
     for (final source in sources.reversed) {
       rows = mergeEpisodeMetadata(source ?? [], rows);
     }
-    _cache[key] = (expires: now().add(const Duration(hours: 6)), rows: rows);
+    remember(_cache, key, (
+      expires: now().add(const Duration(hours: 6)),
+      rows: rows,
+    ), max: 40);
     return rows;
   }
 

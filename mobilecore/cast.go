@@ -312,8 +312,20 @@ func (k *caster) start(c *Core, in castRequest) (any, error) {
 	s.duration = in.Duration
 	s.lastOK = time.Now()
 	s.mu.Unlock()
-	go s.begin(c, load)
+	go func() {
+		defer s.guardLoad(load)
+		s.begin(c, load)
+	}()
 	return map[string]any{"device": device.Name}, nil
+}
+
+// guardLoad is guard for the work of one load: it also ends the load with an
+// error, so the app does not wait for it.
+func (s *castSession) guardLoad(load int) {
+	if r := recover(); r != nil {
+		notePanic("cast", r)
+		s.fail(load, errors.New("something went wrong, try again"))
+	}
 }
 
 func (s *castSession) stale(load int) bool {
@@ -579,7 +591,10 @@ func (s *castSession) playFFmpeg(c *Core, load int, req castRequest, start float
 		return nil
 	}
 	if req.Duration <= 0 {
-		go s.probeDuration(load, ffmpeg, req)
+		go func() {
+			defer guard("cast")
+			s.probeDuration(load, ffmpeg, req)
+		}()
 	}
 	if err := s.player.PlayMedia(cast.Media{URL: playURL(s.device, server.URL(strconv.Itoa(gen)+"/"+cast.PlaylistName)), ContentType: contentTypeFor(s.device), Title: req.Title}); err != nil {
 		return err
@@ -961,7 +976,10 @@ func (k *caster) control(in castRequest) (any, error) {
 			s.mu.Unlock()
 		}
 	case "seek":
-		go s.seek(max(in.Value, 0))
+		go func() {
+			defer guard("cast")
+			s.seek(max(in.Value, 0))
+		}()
 	}
 	if err != nil {
 		return nil, err

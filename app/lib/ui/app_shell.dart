@@ -283,6 +283,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   bool get findsTV => !widget.isTV && !isDesktop;
   Timer? tvLookup;
 
+  /// Android is short of memory: hand back what is not in use, so it need
+  /// not close the app. Flutter drops its own pictures at the same time.
+  @override
+  void didHaveMemoryPressure() {
+    if (!Host.android) return;
+    widget.services.core.request({'operation': 'free_memory'}).ignore();
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {

@@ -42,6 +42,7 @@ import 'ui/mpv.dart';
 import 'host.dart';
 import 'data/watch_stats.dart';
 import 'player/cast.dart';
+import 'player/copy_load.dart';
 import 'player/ending.dart';
 import 'ui/end_screen.dart';
 import 'ui/movies_pages.dart' show TitlePage;
@@ -101,6 +102,10 @@ class PlayerPage extends StatefulWidget {
 }
 
 class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
+  /// The player opened last. One that closes slowly must not end the feed
+  /// of the copy the next one already plays.
+  static _PlayerPageState? latest;
+
   late final Player player;
   late final VideoController video;
   late int episode;
@@ -314,6 +319,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    latest = this;
+    widget.services.availability.playerOpened();
     FullBleed.enter();
     WidgetsBinding.instance.addObserver(this);
     request = widget.request;
@@ -328,6 +335,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     widget.services.playerCommand = commandHandler;
     statusHandler = remoteStatus;
     widget.services.playerStatus = statusHandler;
+    // Pictures of the pages below make room for the video.
+    if (Host.android) PaintingBinding.instance.imageCache.clear();
     player = Player(
       configuration: const PlayerConfiguration(
         libass: true,
@@ -568,6 +577,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     // Keep what was already watched to a bounded amount: a long film on a
     // computer otherwise grew the player's memory for its whole length.
     if (isDesktop) await property('demuxer-max-back-bytes', '20MiB');
+    for (final e in androidPlayback.entries) {
+      if (Host.android) await property(e.key, e.value);
+    }
     final tls = await tlsOptions(
       // A desktop player keeps its system's own certificate checks.
       bundled: Host.android
@@ -683,14 +695,22 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     loadingTimer?.cancel();
     stall.cancel();
     // Cut the copy's feed too: a decoder left running on it kept a TV at
-    // full CPU and held up the next show.
-    unawaited(widget.services.core.stopPlayback().catchError((Object _) {}));
+    // full CPU and held up the next show. The source's next stream may
+    // come through the same feed, so then it is left open.
+    final sameSource = copy + 1 < (source?.streams.length ?? 0);
+    if (searching || startTimeouts > 0 || !sameSource) {
+      unawaited(widget.services.core.stopPlayback().catchError((Object _) {}));
+    }
     unawaited(player.stop().catchError((Object _) {}));
     startTimeouts++;
     // A hardware decoder that never delivers a frame (seen on Android TV)
     // is the likely hold-up, so this player decodes in software from now
     // on.
-    if (!searching && Host.android && !softwareDecoding) {
+    // One that had its length was past that: it waited on subtitles.
+    if (!searching &&
+        Host.android &&
+        !softwareDecoding &&
+        player.state.duration == Duration.zero) {
       softwareDecoding = true;
       unawaited(
         property('hwdec', 'no').timeout(stepLimit).catchError((Object _) {}),
@@ -797,9 +817,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       await bounded(clearSubtitleFiles());
       if (!mounted || g != generation) return;
       if (isTitle && (mirror == null || source == null)) {
-        await bounded(widget.services.core.stopPlayback());
         final picked = pendingMedia;
         pendingMedia = null;
+        // A copy already found may play through a feed the core opened for
+        // it, which this would close.
+        if (picked == null) await bounded(widget.services.core.stopPlayback());
         final found =
             picked ??
             await request!.open(failedSources, requestScope, (s) {
@@ -821,9 +843,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           if (!mounted || g != generation) return;
         }
       } else if (mirror == null || onlyProvider != null) {
-        await bounded(widget.services.core.stopPlayback());
         final picked = onlyProvider == null ? pendingSource : null;
         pendingSource = null;
+        if (picked == null) await bounded(widget.services.core.stopPlayback());
         source =
             picked ??
             await widget.services.resolver.resolve(
@@ -962,6 +984,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       unawaited(loadSkips(g));
       unawaited(findOtherAudio());
       if (!quiet) showControls();
+    } on CopyRefused {
+      if (!mounted || g != generation) return;
+      startTimer?.cancel();
+      // A brief network drop refuses a good copy too: once more, then on.
+      if (!reopening) {
+        keepTracks = keep;
+        await open(mirror: copy, resumeFrom: resumePoint, reopening: true);
+      } else {
+        await tryAnotherCopy(automatic: true, resumeFrom: resumePoint);
+      }
     } on CoreFailure catch (e) {
       if (e.code == 'cancelled') return;
       if (mounted && g == generation) {
@@ -1020,18 +1052,22 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final url = stream.url.startsWith('http')
         ? stream.url
         : Uri.file(stream.url.replaceFirst('file://', '')).toString();
-    await player.open(Media(url, httpHeaders: headers), play: false);
-    requestScope.check();
-    if (player.state.duration == Duration.zero) {
-      try {
-        await player.stream.duration
-            .firstWhere((d) => d > Duration.zero)
-            .timeout(Duration(seconds: isTitle ? 25 : 20));
-      } on TimeoutException {
-        // Live streams may never report a duration.
-      }
+    final loaded = CopyLoad(
+      player.stream.duration,
+      player.stream.error,
+      limit: Duration(seconds: isTitle ? 25 : 20),
+    );
+    final bool opened;
+    try {
+      await player.open(Media(url, httpHeaders: headers), play: false);
+      requestScope.check();
+      opened = player.state.duration > Duration.zero || await loaded.done;
+    } finally {
+      loaded.close();
     }
     requestScope.check();
+    // The copy opened, so what is left (its subtitles) has its own time.
+    if (opened && !stream.torrent) watchStart(g, copyLimit, searching: false);
     if (skipEpisodeSubtitles) {
       subSelected = true;
       await player.setSubtitleTrack(SubtitleTrack.no());
@@ -1237,6 +1273,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       source?.mode == 'sub' &&
                       !isTitle
                   ? const Duration(seconds: 6)
+                  // A slow subtitle host must not hold a film back until
+                  // the start limit gives the whole copy up.
+                  : !manual && busy && isTitle
+                  ? const Duration(seconds: 12)
                   : Duration(seconds: Host.android ? 23 : 15),
             )
           : await localSubtitle(link);
@@ -3103,12 +3143,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     surface.dispose();
     playFocus.dispose();
     skipFocus.dispose();
+    final availability = widget.services.availability;
+    final core = widget.services.core;
     unawaited(
-      player.dispose().then((_) async {
-        await clearSubtitleFiles();
-        if (!profileStopped) await widget.services.core.stopPlayback();
-      }),
+      closePlayer()
+          .then((_) async {
+            await clearSubtitleFiles();
+            if (!profileStopped && identical(latest, this)) {
+              await core.stopPlayback();
+            }
+          })
+          .whenComplete(() {
+            if (identical(latest, this)) latest = null;
+          }),
     );
+    availability.playerClosed();
     unawaited(
       SystemChrome.setEnabledSystemUIMode(
         SystemUiMode.manual,
@@ -3118,6 +3167,18 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (!widget.isTV) ScreenOrientation.restore();
     FullBleed.leave();
     super.dispose();
+  }
+
+  /// Closes the player. On Android its picture is let go first: the
+  /// player library frees the surface while the video output still draws
+  /// into it and only ends that output five seconds later, which can take
+  /// the whole app down.
+  Future<void> closePlayer() async {
+    if (Host.android) {
+      await bounded(player.stop());
+      await bounded(property('vo', 'null'));
+    }
+    await player.dispose();
   }
 
   Future<void> stopForProfileSwitch() async {

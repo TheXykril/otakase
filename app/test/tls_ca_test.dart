@@ -62,4 +62,40 @@ void main() {
     expect('BEGIN CERTIFICATE'.allMatches(text), hasLength(1));
     await tmp.delete(recursive: true);
   });
+
+  test('a file Android cleared from the cache is made again', () async {
+    final tmp = await Directory.systemTemp.createTemp('ca');
+    final system = await Directory('${tmp.path}/system').create();
+    await File('${system.path}/a.0').writeAsString(cert);
+    Future<Map<String, String>> options() => tlsOptions(
+      dirs: [system.path],
+      cache: tmp,
+      bundled: () async => cert.replaceAll('MIIB', 'MIID'),
+    );
+    final file = File((await options())['tls-ca-file']!);
+    await file.delete();
+    expect((await options())['tls-ca-file'], file.path);
+    expect(await file.readAsString(), contains('MIID'));
+    await tmp.delete(recursive: true);
+  });
+
+  test('roots the core could not give are asked for again', () async {
+    final tmp = await Directory.systemTemp.createTemp('ca');
+    final system = await Directory('${tmp.path}/system').create();
+    await File('${system.path}/a.0').writeAsString(cert);
+    var asked = 0;
+    Future<Map<String, String>> options() => tlsOptions(
+      dirs: [system.path],
+      cache: tmp,
+      bundled: () async => ++asked == 1
+          ? throw Exception('busy')
+          : cert.replaceAll('MIIB', 'MIID'),
+    );
+    await options();
+    final path = (await options())['tls-ca-file']!;
+    expect(await File(path).readAsString(), contains('MIID'));
+    await options();
+    expect(asked, 2, reason: 'a whole file is used again');
+    await tmp.delete(recursive: true);
+  });
 }

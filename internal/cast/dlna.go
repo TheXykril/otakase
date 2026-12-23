@@ -81,6 +81,7 @@ func discoverDLNA(ctx context.Context) ([]Device, error) {
 		wg.Add(1)
 		go func(location string) {
 			defer wg.Done()
+			defer carryOn("cast discovery")
 			desc, err := fetchRendererDescription(ctx, location)
 			if err != nil {
 				Log(fmt.Sprintf("cast: skipping the renderer at %s: %v", location, err))

@@ -93,6 +93,12 @@ class WorkService : Service() {
             .build()
     }
 
+    /// Android 15 ends this kind of work after six hours a day and closes the
+    /// whole app when the service is still up a few seconds later.
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopSelf()
+    }
+
     override fun onDestroy() {
         cpu?.let { if (it.isHeld) it.release() }
         cpu = null
@@ -107,9 +113,12 @@ class WorkService : Service() {
         private const val extraText = "text"
 
         fun start(context: Context, text: String) {
-            val intent = Intent(context, WorkService::class.java).putExtra(extraText, text)
-            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent)
-            else context.startService(intent)
+            // Not startForegroundService: with it Android closes the whole app
+            // when the work ends before the service got to show its
+            // notification, as a download that fails at once or a cast the
+            // device refuses does. The app is on screen when work starts, so
+            // a plain start is allowed; onStartCommand goes to the foreground.
+            context.startService(Intent(context, WorkService::class.java).putExtra(extraText, text))
         }
 
         fun stop(context: Context) {

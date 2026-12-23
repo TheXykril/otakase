@@ -55,7 +55,7 @@ object CrashReports {
                     exits += mapOf(
                         "reason" to reason,
                         "at" to info.timestamp,
-                        "description" to info.description,
+                        "description" to listOfNotNull(info.description, state(info)).joinToString("\n"),
                         "trace" to trace(info),
                     )
                     if (exits.size >= 5) break
@@ -87,6 +87,23 @@ object CrashReports {
         ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "used too much"
         ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "failed to start"
         else -> null
+    }
+
+    /**
+     * Whether the app was on screen, and its memory when Android last looked.
+     * Android closes apps in the background as a matter of course; only one
+     * closed on screen points at the app.
+     */
+    @TargetApi(30)
+    private fun state(info: ApplicationExitInfo): String {
+        val where = when {
+            info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND -> "on screen"
+            info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE -> "working in the background"
+            info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE -> "partly on screen"
+            else -> "in the background"
+        }
+        val memory = if (info.rss > 0) ", using ${info.rss / 1024} MB" else ""
+        return "Closed while $where (${info.importance})$memory"
     }
 
     /** A frozen app's thread dump, or what a native crash's record says (Android 12 on). */

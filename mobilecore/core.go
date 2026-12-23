@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/thexykril/otakase/internal/cast"
 	"github.com/thexykril/otakase/internal/dnsfallback"
 	"github.com/thexykril/otakase/internal/providerhost"
 	"github.com/thexykril/otakase/internal/providers"
@@ -144,10 +145,12 @@ type stream struct {
 // text or upstream errors (which sometimes contain signed URLs) reach logs.
 func NewCore() *Core {
 	hooksOnce.Do(func() {
+		limitMemory()
 		useDeviceRoots()
 		// Sources and the hosts their videos come from are looked up past
 		// a network's DNS block.
 		dnsfallback.Install(http.DefaultTransport)
+		cast.Panicked = notePanic
 		providerhost.HTTPClient = func() *http.Client { return &http.Client{Timeout: requestTimeout} }
 		providerhost.Log = func(string) {}
 		providerhost.Out = func(string) {}
@@ -346,6 +349,10 @@ func (c *Core) execute(ctx context.Context, input string) string {
 		}
 		r := dnsfallback.Default()
 		return encode(response{Version: 1, Data: map[string]any{"enabled": r.Enabled(), "blocked_hosts": r.BlockedHosts()}})
+	}
+	if req.Operation == "free_memory" {
+		freeMemory()
+		return encode(response{Version: 1, Data: map[string]bool{"freed": true}})
 	}
 	if req.Operation == "crash_report" {
 		return encode(response{Version: 1, Data: readCrashReport(req.Clear)})

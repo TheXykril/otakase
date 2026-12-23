@@ -23,8 +23,17 @@ final _pem = RegExp(
 
 Future<Map<String, String>>? _options;
 
-/// mpv properties that point certificate checks at the device's CAs, built
-/// once per run. Empty when no certificates could be read.
+/// Whether the file was built without the roots [tlsOptions] was asked to
+/// add, because the core did not answer.
+bool _incomplete = false;
+
+/// mpv properties that point certificate checks at the device's CAs. Empty
+/// when no certificates could be read.
+///
+/// The file is built once and used again while it is whole: Android clears
+/// the cache folder when storage runs low (a TV often has little), and the
+/// core may have been too busy to give its roots. Kept as they were, either
+/// would leave the player unable to load any stream until a restart.
 ///
 /// [bundled] gives the roots shipped with the app as PEM; empty or failing
 /// leaves the device's alone.
@@ -33,10 +42,24 @@ Future<Map<String, String>> tlsOptions({
   Directory? cache,
   Future<String> Function()? bundled,
   bool trustInDart = false,
-}) => _options ??= kIsWeb
-    // The browser plays the stream itself and has its own certificates.
-    ? Future.value(const {})
-    : _build(dirs, cache ?? Directory.systemTemp, bundled, trustInDart);
+}) async {
+  // The browser plays the stream itself and has its own certificates.
+  if (kIsWeb) return const {};
+  final known = _options;
+  if (known != null) {
+    final options = await known;
+    final path = options['tls-ca-file'];
+    final whole = path != null && !_incomplete && await File(path).exists();
+    // Another caller may have started a new build meanwhile.
+    if (whole || !identical(_options, known)) return await _options!;
+  }
+  return await (_options = _build(
+    dirs,
+    cache ?? Directory.systemTemp,
+    bundled,
+    trustInDart,
+  ));
+}
 
 Future<Map<String, String>> _build(
   List<String> dirs,
@@ -45,6 +68,7 @@ Future<Map<String, String>> _build(
   bool trustInDart,
 ) async {
   final certs = <String>{};
+  _incomplete = bundled != null;
   for (final path in dirs) {
     try {
       final dir = Directory(path);
@@ -68,6 +92,7 @@ Future<Map<String, String>> _build(
       final pem = await bundled();
       final roots = _pem.allMatches(pem).map((m) => m[0]!).toList();
       certs.addAll(roots);
+      if (roots.isNotEmpty) _incomplete = false;
       if (trustInDart && roots.isNotEmpty) {
         // Quality lists and other fetches made in Dart check the same way.
         try {
@@ -93,4 +118,7 @@ Future<Map<String, String>> _build(
 }
 
 /// Forget the cached options. Tests only.
-void resetTlsOptions() => _options = null;
+void resetTlsOptions() {
+  _options = null;
+  _incomplete = false;
+}

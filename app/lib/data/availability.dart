@@ -76,6 +76,17 @@ class Availability extends ChangeNotifier {
   /// Normalized names seen on a source's catalog → day number last seen.
   final Map<String, int> _names = {};
   final Map<String, Future<void>> _asking = {};
+
+  /// Checks waiting for their turn, and the ones running. A check asks
+  /// every source in turn and can take minutes on slow ones; a remote
+  /// moving along a row starts one per card, which used to fill the core
+  /// and made sources refuse the device.
+  final List<_Check> _waiting = [];
+  final Set<_Check> _running = {};
+  static const maxRunning = 2, maxWaiting = 6;
+
+  /// Players open now. Nothing is asked while one is.
+  int _players = 0;
   bool _queued = false, _disposed = false;
   bool _catalogRunning = false;
 
@@ -213,6 +224,65 @@ class Availability extends ChangeNotifier {
     if (added) _changed();
   }
 
+  /// A player opened: checks stop, so finding and playing a copy has the
+  /// connection, the core and the sources' patience to itself.
+  void playerOpened() {
+    _players++;
+    for (final check in [..._waiting, ..._running]) {
+      check.drop();
+    }
+    _waiting.clear();
+  }
+
+  void playerClosed() {
+    if (_players > 0) _players--;
+    _next();
+  }
+
+  /// Runs [ask] when there is room, the newest first: it is the card the
+  /// viewer is on. Dropped checks leave the title unknown.
+  Future<void> _ask(
+    String key,
+    Future<bool?> Function(RequestScope scope) ask,
+  ) {
+    if (_disposed || _players > 0) return Future.value();
+    return _asking[key] ??= () {
+      final check = _Check(key, ask);
+      _waiting.add(check);
+      if (_waiting.length > maxWaiting) _waiting.removeAt(0).drop();
+      _next();
+      return check.done.future.whenComplete(() {
+        _asking.remove(key);
+      });
+    }();
+  }
+
+  void _next() {
+    while (!_disposed &&
+        _players == 0 &&
+        _waiting.isNotEmpty &&
+        _running.length < maxRunning) {
+      final check = _waiting.removeLast();
+      _running.add(check);
+      unawaited(_run(check));
+    }
+  }
+
+  Future<void> _run(_Check check) async {
+    try {
+      final ok = await check.ask(check.scope);
+      if (ok != null && !check.scope.cancelled && !_disposed) {
+        remember(check.key, ok);
+      }
+    } catch (_) {
+      // Unknown stays unknown.
+    } finally {
+      _running.remove(check);
+      check.finish();
+      _next();
+    }
+  }
+
   /// Asks the sources about one anime, unless it is known already. For a
   /// title the viewer opened or rests on.
   Future<void> check(Anime anime) {
@@ -221,32 +291,14 @@ class Availability extends ChangeNotifier {
       return title == null ? Future.value() : checkTitle(title);
     }
     if (of(anime) != Playable.unknown) return Future.value();
-    return _asking[anime.key] ??= () async {
-      try {
-        final ok = await resolver.available(anime, RequestScope());
-        if (ok != null) remember(anime.key, ok);
-      } catch (_) {
-        // Unknown stays unknown.
-      } finally {
-        _asking.remove(anime.key);
-      }
-    }();
+    return _ask(anime.key, (scope) => resolver.available(anime, scope));
   }
 
   /// [check] for a film or series.
   Future<void> checkTitle(MediaTitle title) {
     final key = cardKey(title);
     if (upcomingTitle(title) || _answer(key) != null) return Future.value();
-    return _asking[key] ??= () async {
-      try {
-        final ok = await movies.available(title, RequestScope());
-        if (ok != null) remember(key, ok);
-      } catch (_) {
-        // Unknown stays unknown.
-      } finally {
-        _asking.remove(key);
-      }
-    }();
+    return _ask(key, (scope) => movies.available(title, scope));
   }
 
   /// Reads the catalog pages, at most once in [catalogEvery], one page at a
@@ -294,8 +346,30 @@ class Availability extends ChangeNotifier {
   void dispose() {
     if (_queued) _write();
     _disposed = true;
+    for (final check in [..._waiting, ..._running]) {
+      check.drop();
+    }
+    _waiting.clear();
     if (identical(active, this)) active = null;
     super.dispose();
+  }
+}
+
+/// One title waiting to be asked about, or being asked.
+class _Check {
+  _Check(this.key, this.ask);
+  final String key;
+  final Future<bool?> Function(RequestScope scope) ask;
+  final scope = RequestScope();
+  final done = Completer<void>();
+
+  void finish() {
+    if (!done.isCompleted) done.complete();
+  }
+
+  void drop() {
+    scope.cancel();
+    finish();
   }
 }
 

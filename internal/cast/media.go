@@ -80,6 +80,7 @@ func (p *kodiPlayer) PlayMedia(m Media) error {
 // addSubtitles waits for Kodi to start the stream, then loads the subtitles.
 // An older Kodi without Player.AddSubtitle plays on without them.
 func (p *kodiPlayer) addSubtitles(address string) {
+	defer carryOn("cast subtitles")
 	for range 30 {
 		id, err := p.videoPlayer()
 		if err == nil && id >= 0 {

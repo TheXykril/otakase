@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 
 import 'package:http/http.dart' as http;
 
+import 'memory.dart';
 import 'models.dart';
 import 'oauth_config.dart';
 import 'episode_metadata.dart';
@@ -112,7 +113,7 @@ class Catalog {
       );
     }
     final data = (body['data'] as Map).cast<String, dynamic>();
-    _cache[key] = (expires: now().add(ttl), data: data);
+    remember(_cache, key, (expires: now().add(ttl), data: data));
     return data;
   }
 

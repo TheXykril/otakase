@@ -812,6 +812,7 @@ type progressivePiece struct {
 // the stream is done, failed or no longer wanted.
 func (r *Relay) fetchProgressive(ctx context.Context, src *relaySource, media *mediaPlaylist, next int, ready chan<- progressivePiece) {
 	defer close(ready)
+	defer carryOn("cast relay")
 	keys := map[string][]byte{}
 	sent := int64(-1)
 	put := func(p progressivePiece) bool {
