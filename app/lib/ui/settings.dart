@@ -128,6 +128,9 @@ String settingValue(AppStore store, String key) {
   return settingValueNames[key]?[raw] ?? raw;
 }
 
+/// TVs show no notifications. Computers draw settings with isTV on.
+bool notificationSettingsShown(bool isTV) => isDesktop || !isTV && Host.android;
+
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
     super.key,
@@ -700,8 +703,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ],
       ]),
-      // Computers draw settings with isTV on.
-      if (isDesktop || !widget.isTV && Host.android)
+      if (notificationSettingsShown(widget.isTV))
         group('Notifications', LucideIcons.bell, [
           toggle(
             'EpisodeAlerts',

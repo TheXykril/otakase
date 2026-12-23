@@ -319,6 +319,13 @@ List<(String, List<MoreDestination>)> moreDestinations(
           subtitle: contentLabels[store.text('Content')] ?? '',
           section: 'Display',
         ),
+        if (notificationSettingsShown(isTV))
+          const MoreDestination(
+            'Notifications',
+            LucideIcons.bell,
+            subtitle: 'New episodes, news & versions',
+            section: 'Notifications',
+          ),
       ],
     ),
     (

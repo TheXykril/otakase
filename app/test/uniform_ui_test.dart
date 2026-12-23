@@ -89,6 +89,28 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('notification settings open from More, not on a TV', (
+    tester,
+  ) async {
+    desktop();
+    await fixture.launch(tester, tv: true);
+    await tester.tap(find.byKey(const Key('nav-More')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('more-Notifications')));
+    await tester.pumpAndSettle();
+    expect(find.text('New episode alerts'), findsOneWidget);
+    expect(find.text('News and new versions'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    debugDesktopOverride = null;
+    await fixture.launch(tester, tv: true);
+    await tester.tap(find.byKey(const Key('nav-More')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('more-Display')), findsOneWidget);
+    expect(find.byKey(const ValueKey('more-Notifications')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('settings read in plain words', (tester) async {
     await fixture.launch(tester);
     final services = tester.widget<HomePage>(find.byType(HomePage)).services;
