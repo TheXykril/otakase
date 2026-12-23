@@ -17,6 +17,7 @@ import 'package:otakase/data/store.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/community_extras_page.dart';
 import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/settings.dart' show DiagnosticsHub;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_test.dart' show MemoryTokens, json;
@@ -33,6 +34,18 @@ class LogCore extends CoreClient {
     'crash_report' => {'recovered': 'search: panic: index out of range'},
     _ => <String, dynamic>{},
   };
+}
+
+class CrashedCore extends LogCore {
+  @override
+  Future<Json> request(
+    Json input, {
+    void Function(int)? onHandle,
+    RequestScope? scope,
+    Duration timeout = const Duration(seconds: 40),
+  }) async => input['operation'] == 'crash_report'
+      ? {'fatal': 'fatal error: concurrent map writes'}
+      : super.request(input);
 }
 
 void main() {
@@ -212,6 +225,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent!['log'], '');
     expect(sent!['details'], '');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a crash in Diagnostics is reported, not copied', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    addTearDown(tester.view.reset);
+    Json? sent;
+    final client = MockClient((r) async {
+      if (!r.url.path.endsWith('/report')) return json({});
+      sent = (jsonDecode(r.body) as Map).cast<String, dynamic>();
+      return json({'number': 7});
+    });
+    final services = AppServices(
+      catalog: Catalog(client: client),
+      store: AppStore(await SharedPreferences.getInstance()),
+      core: CrashedCore(),
+      auth: AuthService(storage: MemoryTokens(), client: client),
+    );
+    addTearDown(services.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: DiagnosticsHub(services: services, isTV: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Copy report'), findsNothing);
+    await tester.ensureVisible(find.text('Report it'));
+    await tester.tap(find.text('Report it'));
+    await tester.pumpAndSettle();
+    expect(find.text('The app closed: core error'), findsOneWidget);
+    await tester.tap(find.widgetWithText(AppButton, 'Send report'));
+    await tester.pumpAndSettle();
+    expect(sent!['crash'], true);
+    expect(sent!['log'], contains('concurrent map writes'));
     await tester.pumpWidget(const SizedBox());
   });
 }

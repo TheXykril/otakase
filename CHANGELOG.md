@@ -36,7 +36,9 @@
 - **Reports that get problems fixed.** Report a problem now sends your words
   and the app's own log straight to the team. No account or Discord needed.
   Logins, names and addresses are taken out first, and only the team can
-  read it. After a crash the app offers to report it once.
+  read it. After a crash the app offers to report it once, and the Crashes
+  section in Diagnostics has Report it. Copy report is gone, since a sent
+  report says far more, and so is the Discord button beside it.
 - **The app keeps a log.** What it played, which sources it tried and why
   something failed is kept on your device, small and without private data,
   and leaves it only in a report you send.
@@ -89,8 +91,8 @@
 - **The Android app uses less memory.** Android closes apps that hold too
   much. The app now keeps fewer pictures and pages in memory, less of the
   video already watched, and hands memory back when the phone runs low. A
-  copied crash report now says whether the app was on screen and how much
-  memory it used.
+  crash report now says whether the app was on screen and how much memory
+  it used.
 - **Changing the audio no longer cuts off the copy it changes to.**
 - **Fewer app crashes on Android.** Fixed ways the app could close on its
   own: starting or ending a download, casting or remote notification, long
@@ -98,8 +100,8 @@
   controller or changing a display setting while playing, and odd answers
   from devices on your network while looking for TVs.
 - **Crash reports say more on Android 12 and later.** When the player or the
-  screen drawing closes the app, Diagnostics, Copy report now includes what
-  failed and where, instead of only "native crash".
+  screen drawing closes the app, the report now includes what failed and
+  where, instead of only "native crash".
 
 ## 26.6.0 - 2026-12-07
 

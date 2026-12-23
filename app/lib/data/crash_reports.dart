@@ -12,7 +12,7 @@ class CrashEntry {
   final String reason;
   final DateTime? at;
 
-  /// The report itself, for copying into a bug report. Can be empty.
+  /// The report itself, sent along with a problem report. Can be empty.
   final String text;
 }
 
@@ -110,7 +110,7 @@ class CrashReports {
     }
   }
 
-  /// Everything as plain text, to paste into a bug report.
+  /// Everything as plain text, for the log of a problem report.
   String get text {
     final out = StringBuffer();
     for (final e in entries) {

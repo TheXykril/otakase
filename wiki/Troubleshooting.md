@@ -26,19 +26,17 @@ passes on its own, so try again a little later. **Diagnostics** (in More or
 Settings, under **Help & app**) shows what went wrong.
 
 On a playback error, choose **Report playback problem**. The report fills in
-what you were watching and shows optional app details, source, position and
-the error for review. **Attach app details** controls whether those details
-are included. **Send report** posts to support through your linked Discord
-profile; **Copy report** also works without Discord. Nothing is sent until
-you choose Send report.
+what you were watching. **Send the app log too** controls whether the source,
+position, error and app log go along. Nothing is sent until you choose
+**Send report**, and it needs no account.
 
 ## The app closes by itself
 
 After the app closes on an error, **Diagnostics** shows a **Crashes**
 section with when it happened and why (an error, out of memory, or the app
-froze). Choose **Copy report** and paste it into a bug report or the
-Discord support channel; it holds no account details. **Clear** forgets
-the saved reports.
+froze). Choose **Report it** to send it to the team with the app log; logins,
+names and addresses are taken out first. **Clear** forgets the saved
+reports.
 
 ## A source works on one network but not another
 

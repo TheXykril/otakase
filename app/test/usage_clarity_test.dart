@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:otakase/data/auth.dart';
+import 'package:otakase/data/catalog.dart';
 import 'package:otakase/core.dart';
 import 'package:otakase/data/store.dart';
 import 'package:otakase/services.dart';
@@ -19,6 +20,7 @@ import 'package:otakase/ui/components.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_test.dart' show MemoryTokens, account, json;
+import 'problem_report_test.dart' show LogCore;
 import 'widget_test.dart' as fixture;
 
 void main() {
@@ -178,28 +180,25 @@ void main() {
   testWidgets(
     'playback report opens prefilled for review without sending, and details can be excluded',
     (tester) async {
+      const channel = MethodChannel('otakase/device');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (_) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final sent = <Json>[];
+      final client = MockClient((r) async {
+        if (!r.url.path.endsWith('/report')) return json({});
+        sent.add((jsonDecode(r.body) as Map).cast<String, dynamic>());
+        // Refused, so the same page can send again without the details.
+        return json({'error': 'Try again later.'}, 502);
+      });
       final services = AppServices(
-        catalog: fixture.TestCatalog(),
+        catalog: Catalog(client: client),
         store: AppStore(await SharedPreferences.getInstance()),
-        core: CoreClient(),
-        auth: AuthService(
-          storage: MemoryTokens(),
-          client: MockClient((_) async => json({})),
-        ),
+        core: LogCore(),
+        auth: AuthService(storage: MemoryTokens(), client: client),
       );
       addTearDown(services.close);
-      String? copied;
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-            if (call.method == 'Clipboard.setData') {
-              copied = (call.arguments as Map)['text'] as String;
-            }
-            return null;
-          });
-      addTearDown(
-        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(SystemChannels.platform, null),
-      );
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData.dark(),
@@ -241,27 +240,24 @@ void main() {
         isNotNull,
         reason: 'Sending needs no account or Discord',
       );
-      await tester.scrollUntilVisible(
-        find.text('Copy report'),
-        100,
-        scrollable: reportScroll,
-      );
-      await tester.tap(find.text('Copy report'));
+      expect(find.text('Copy report'), findsNothing);
+      await tester.tap(find.text('Send report'));
       await tester.pumpAndSettle();
-      expect(copied, contains('Position: 32 seconds'));
+      expect(sent.last['details'], contains('Position: 32 seconds'));
       await tester.ensureVisible(find.byType(SwitchListTile));
       await tester.tap(find.byType(SwitchListTile));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Copy report'),
-        100,
-        scrollable: reportScroll,
-      );
-      await tester.tap(find.text('Copy report'));
+      await tester.ensureVisible(find.text('Send report'));
+      await tester.tap(find.text('Send report'));
       await tester.pumpAndSettle();
-      expect(copied, contains('Episode 3'));
-      expect(copied, isNot(contains('Subtitle host unavailable')));
-      expect(copied, isNot(contains('Otakase app')));
+      expect(sent, hasLength(2));
+      expect(sent.last['text'], contains('Episode 3'));
+      expect(sent.last['details'], '');
+      expect(sent.last['log'], '');
+      expect(
+        jsonEncode(sent.last),
+        isNot(contains('Subtitle host unavailable')),
+      );
       await tester.pumpWidget(const SizedBox());
     },
   );

@@ -1,11 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../data/app_log.dart';
 import '../data/community_extras.dart';
-import '../data/discord.dart';
 import '../data/problem_report.dart';
 import '../data/models.dart';
 import '../services.dart';
@@ -78,12 +76,6 @@ class _ReportPageState extends State<ReportPage> {
 
   String get diagnostics =>
       reportDiagnostics(widget.services.store, extra: widget.playbackDetails);
-
-  String get reportText => [
-    title.text,
-    body.text,
-    if (details) diagnostics,
-  ].where((part) => part.isNotEmpty).join('\n\n');
 
   @override
   void dispose() {
@@ -195,37 +187,6 @@ class _ReportPageState extends State<ReportPage> {
         padding: const EdgeInsets.only(top: 16),
         child: Text(message, style: uiStyle(context, color: accentText)),
       ),
-    const SizedBox(height: 24),
-    Text(
-      'Want an answer? Copy the report and ask in the support forum on '
-      'Discord.',
-      style: uiStyle(context, color: muted),
-    ),
-    const SizedBox(height: 12),
-    Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      children: [
-        AppButton(
-          label: 'Copy report',
-          isTV: widget.isTV,
-          onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: reportText));
-            if (mounted) {
-              setState(
-                () => message = 'Report copied without the log. You can paste it into support.',
-              );
-            }
-          },
-        ),
-        AppButton(
-          label: 'Open the Discord',
-          isTV: widget.isTV,
-          onPressed: () =>
-              widget.services.auth.launch(Uri.parse(discordInviteUrl)),
-        ),
-      ],
-    ),
   ]);
 }
 

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../data/app_log.dart';
 import '../core.dart';
@@ -11,6 +10,7 @@ import '../services.dart';
 import '../data/crash_reports.dart';
 import '../data/movies.dart';
 import '../data/store.dart';
+import 'community_extras_page.dart';
 import 'components.dart';
 import 'device_status.dart';
 import 'app_updates.dart';
@@ -900,16 +900,20 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
     }
   }
 
-  Future<void> copyCrashes() async {
-    await Clipboard.setData(ClipboardData(text: crashes.text));
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        placeNote(
-          context,
-          const SnackBar(content: Text('Crash report copied')),
+  /// Opens the report form; the crash details go along with the app log.
+  Future<void> reportCrash() async {
+    final last = crashes.entries.isEmpty ? null : crashes.entries.first;
+    await Navigator.push(
+      context,
+      OtakaseRoute<void>(
+        builder: (_) => ReportPage(
+          services: widget.services,
+          isTV: widget.isTV,
+          initialTitle: last == null ? '' : 'The app closed: ${last.reason}',
+          crash: last != null,
         ),
-      );
-    }
+      ),
+    );
   }
 
   Future<void> clearCrashes() async {
@@ -917,7 +921,7 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
     if (mounted) setState(() => crashes = const CrashReports());
   }
 
-  /// When the app last closed on an error, and buttons to copy or forget it.
+  /// When the app last closed on an error, and buttons to report or forget it.
   List<Widget> crashSection(BuildContext context) {
     final last = crashes.entries.isEmpty ? null : crashes.entries.first;
     final when = last?.at;
@@ -930,7 +934,7 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
             ? 'The app has not closed on an error. Some errors were caught and skipped.'
             : 'Last closed on an error${when == null ? '' : ' on ${MaterialLocalizations.of(context).formatShortDate(when)} at ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(when))}'} (${last.reason}). '
                   '${crashes.entries.length > 1 ? '${crashes.entries.length} reports saved. ' : ''}'
-                  'Copy the report and send it in a bug report.',
+                  'Report it to help get it fixed.',
         key: const Key('crash-note'),
         style: uiStyle(context, color: muted),
       ),
@@ -940,9 +944,9 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
         runSpacing: 12,
         children: [
           AppButton(
-            label: 'Copy report',
+            label: 'Report it',
             variant: ButtonVariant.secondary,
-            onPressed: copyCrashes,
+            onPressed: reportCrash,
             isTV: widget.isTV,
           ),
           AppButton(
