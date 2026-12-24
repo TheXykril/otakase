@@ -86,15 +86,23 @@ bool leavingCounts(
 /// looking for another does not set it off.
 class SeekSettle {
   Duration _last = Duration.zero, _landed = Duration.zero;
+  Duration _ran = Duration.zero;
 
-  /// The viewer jumped to [to].
-  void seek(Duration to) => _landed = to;
+  /// Whether this copy ran by itself at all. One that only stood at the
+  /// resume spot, or fell from there to its end, did not.
+  bool get ran => _ran >= const Duration(seconds: 1);
+
+  /// Playback was moved to [to].
+  void seek(Duration to) => _last = _landed = to;
 
   /// Playback is at [position]; a jump the player did not ask for, such as
   /// one made on a cast device, counts as one too.
   void sample(Duration position) {
-    if ((position - _last).abs() > const Duration(seconds: 5)) {
+    final moved = position - _last;
+    if (moved.abs() > const Duration(seconds: 5)) {
       _landed = position;
+    } else if (moved > Duration.zero) {
+      _ran += moved;
     }
     _last = position;
   }

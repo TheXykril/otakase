@@ -18,7 +18,8 @@ counts as watched when:
 - you go to the next episode, from anywhere in the one you leave.
 
 Skipping counts the same as watching, so jumping ahead never loses your
-progress. A film or series episode also has to be within ten minutes of its
+progress. A video that never started playing counts for nothing, whatever you
+press. A film or series episode also has to be within ten minutes of its
 end for the percentage to count. A scene after the credits still plays if the
 ending marker stops before it.
 

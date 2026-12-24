@@ -57,6 +57,30 @@ void main() {
     expect(settle.playedFor(seconds(3)), isFalse);
   });
 
+  test('standing at the resume spot or falling to the end is not playing', () {
+    final settle = SeekSettle();
+    settle.seek(seconds(3));
+    settle.sample(seconds(3));
+    expect(settle.ran, isFalse);
+    settle.seek(seconds(600));
+    settle.sample(seconds(600));
+    settle.sample(seconds(1440));
+    expect(settle.ran, isFalse);
+    // Small skips on a copy that stands still are no playing either.
+    for (var t = 100; t <= 125; t += 5) {
+      settle.seek(seconds(t));
+      settle.sample(seconds(t));
+    }
+    expect(settle.ran, isFalse);
+
+    settle.sample(seconds(126));
+    expect(settle.ran, isTrue);
+    // It played, wherever it is moved to next.
+    settle.seek(seconds(1440));
+    settle.sample(seconds(1440));
+    expect(settle.ran, isTrue);
+  });
+
   test('lookup combines a pair or falls back to the best partial source', () {
     const op = SkipSpan('op', 30, 90);
     const ed = SkipSpan('ed', 1290, 1437, source: 'theintrodb');

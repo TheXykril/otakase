@@ -23,6 +23,38 @@ void main() {
     expect(droppedToStart(const Duration(minutes: 13), at, null), isFalse);
   });
 
+  test('a jump to the end nobody asked for is a copy with nothing to send', () {
+    const length = Duration(minutes: 24), at = Duration(minutes: 12);
+    // What the player reports when a host refuses the video at the resume
+    // spot, or after a skip.
+    expect(droppedToEnd(length, at, length, null), isTrue);
+    expect(
+      droppedToEnd(length, at, length, const Duration(minutes: 13)),
+      isTrue,
+    );
+    // The viewer skipped to the end.
+    expect(droppedToEnd(length, at, length, length), isFalse);
+    expect(
+      droppedToEnd(
+        length,
+        at,
+        length,
+        const Duration(minutes: 23, seconds: 50),
+      ),
+      isFalse,
+    );
+    // Played there, or anywhere else.
+    expect(
+      droppedToEnd(length, length - const Duration(seconds: 2), length, null),
+      isFalse,
+    );
+    expect(
+      droppedToEnd(const Duration(minutes: 20), at, length, null),
+      isFalse,
+    );
+    expect(droppedToEnd(at, Duration.zero, Duration.zero, null), isFalse);
+  });
+
   test('the audio playing before a reconnect is found again', () {
     expect(realTrackId('auto'), isFalse);
     expect(realTrackId('no'), isFalse);

@@ -173,6 +173,10 @@
   on AniList, MyAnimeList and Trakt. Before, a skipped episode was left
   unwatched and the trackers stayed behind it. Leaving early without going
   to the next episode still keeps your place.
+- **A video that never played is not marked watched.** When a source sent
+  nothing from the spot you left off or skipped to, the player took that for
+  the end: it marked the episode or film watched, here and on your trackers,
+  and could close by itself. Now it keeps your place and tries another copy.
 - **The phone remote's volume goes to the level you pick.** On some TVs,
   mostly with sound going to a sound bar or receiver, picking 30 from 50
   only moved the volume one step (to 48 or so). The TV now steps the rest

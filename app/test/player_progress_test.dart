@@ -50,8 +50,10 @@ void main() {
     // Seeking back in a watched episode keeps it watched.
     await progress.saveEpisode(spot(3, 60));
     expect(services.store.entry(show)!.watched, contains(3));
+    progress.played = true;
     progress.reset();
     expect(progress.completed, isEmpty);
+    expect(progress.played, isFalse);
   });
 
   test('a title saves through its request and keeps an unmoved spot', () async {

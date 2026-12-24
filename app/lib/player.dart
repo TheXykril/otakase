@@ -942,6 +942,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         // A device that refused it leaves the episode on this screen.
         if (casting) {
           playbackPosition = Duration(seconds: savedResume);
+          settle.seek(playbackPosition);
           startedAt = playbackPosition;
           started = true;
           setState(() => busy = false);
@@ -1016,6 +1017,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 : 0);
         // Near the end the title starts over rather than ending at once.
         savedResume = resume > 0 && resume < length - 30 ? resume : 0;
+      } else {
+        // So does an episode, and one past the end of a shorter copy.
+        final length = player.state.duration.inSeconds;
+        final last = resumeFrom == null ? length - 30 : length;
+        if (length > 0 && savedResume >= last) savedResume = 0;
       }
       if (savedResume > 0 &&
           (resumeFrom != null ||
@@ -1023,6 +1029,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               widget.services.store.flag('ResumePlayback'))) {
         await player.seek(Duration(seconds: savedResume));
         playbackPosition = Duration(seconds: savedResume);
+        settle.seek(playbackPosition);
       }
       startedAt = Duration(seconds: savedResume);
       if (!mounted || g != generation) return;
@@ -1426,17 +1433,26 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
     // A dropping stream reports zero: keep the real spot for the reconnect.
     if (!casting && droppedToStart(p, playbackPosition, seekRequest)) return;
+    if (!casting && droppedToEnd(p, playbackPosition, duration, seekRequest)) {
+      appLog(
+        'player',
+        'nothing to play at ${playbackPosition.inSeconds} s, jump to the end ignored',
+      );
+      return;
+    }
     final asked = seekRequest;
     if (asked != null && p > asked + const Duration(seconds: 5)) {
       seekRequest = null;
     }
     settle.sample(p);
+    if (settle.ran) watchProgress.played = true;
     if (p != playbackPosition) {
       playbackPosition = p;
       watchForStall();
     }
     if (!playedFromSource &&
         !casting &&
+        settle.ran &&
         p > startedAt + const Duration(seconds: 3)) {
       playedFromSource = true;
       noteSourceHealth('Working');
@@ -1513,9 +1529,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   /// Whether playback stopped at the end: it played there, or the viewer
   /// skipped there and the player ended before reporting where it landed.
+  /// A copy that never played has no end.
   bool get atEnd =>
-      reachedEpisodeEnd(playbackPosition, duration) ||
-      reachedEpisodeEnd(seekRequest ?? Duration.zero, duration);
+      watchProgress.played &&
+      (reachedEpisodeEnd(playbackPosition, duration) ||
+          reachedEpisodeEnd(seekRequest ?? Duration.zero, duration));
 
   /// Whether this copy is about as long as the title usually runs; a short
   /// placeholder clip played to its end is no watched episode.
@@ -1709,13 +1727,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final at = playbackPosition;
     final counts =
         leaving &&
+        watchProgress.played &&
         copyLengthOk &&
         leavingCounts(
           at,
           duration,
           spans,
           percent: watchedPercent,
-          toNext: toNext,
+          // Going on from a copy that failed says nothing about this one.
+          toNext: toNext && error.isEmpty,
           nearEnd: isTitle,
         );
     if (isTitle) {
@@ -2302,6 +2322,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     savedResume = 0;
     upcoming.cancelled = false;
     episode = target;
+    watchProgress.played = false;
     skipEpisodeSubtitles = false;
     failedSources.clear();
     await open();
@@ -2344,6 +2365,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     savedResume = 0;
     upcoming.cancelled = false;
     episode = target;
+    watchProgress.played = false;
     skipEpisodeSubtitles = false;
     failedSources.clear();
     await open();

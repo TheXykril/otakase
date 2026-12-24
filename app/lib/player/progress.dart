@@ -43,6 +43,11 @@ class PlayerProgress {
   /// Sends resume points and finished episodes to the signed-in trackers.
   final ResumePusher pusher;
 
+  /// Whether what is open now has played at all, in any copy. Until it has,
+  /// nothing counts it as watched: not its end, not the spot it was left at
+  /// and not going to the next one.
+  bool played = false;
+
   /// Episodes marked watched while this player was open.
   final completed = <int>{};
 
@@ -70,6 +75,7 @@ class PlayerProgress {
 
   /// A new title starts: nothing of the last one's state carries over.
   void reset() {
+    played = false;
     markedWatched = false;
     stopSent = false;
     statsCounted = false;
