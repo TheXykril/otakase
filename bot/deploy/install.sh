@@ -12,7 +12,7 @@ BRANCH=${BRANCH:-main}
 [ "$(id -u)" = 0 ] || { echo "run with sudo" >&2; exit 1; }
 
 apt-get update -qq
-apt-get install -y -qq git curl ca-certificates ffmpeg fonts-dejavu-core >/dev/null
+apt-get install -y -qq git curl ca-certificates >/dev/null
 
 # A 1 GB swap file keeps the build from running out of memory on small VMs.
 if ! swapon --show | grep -q /swapfile; then

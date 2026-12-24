@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.32.10
+
+- Updating no longer stops with "An unknown error occurred while trying to build the image" when git trips over its own clean-up ("shallow file has changed since we read it"). The build downloads only the source it needs, about 0.5 MB instead of about 70.
+- A download that fails or stalls during an update is tried again, up to six times.
+- ffmpeg and its fonts are no longer installed; only the watch room used them. That leaves out about 130 MB.
+
 ## 1.32.9
 
 - `/watch` removed. The watch room it opened went in 1.32.0, so it only opened the games. Use `/games`.
