@@ -63,7 +63,7 @@ Future<void> expectReadable(WidgetTester tester) async {
     final text = e.renderObject! as RenderParagraph;
     TextStyle? style;
     text.text.visitChildren((span) {
-      style = span.style;
+      style = (text.text.style ?? const TextStyle()).merge(span.style);
       return style?.color == null;
     });
     final color = style?.color;
@@ -328,7 +328,7 @@ void main() {
             ),
       );
       await settle(tester);
-      expect(find.text('MOVIE').hitTestable(), findsOneWidget);
+      expect(find.text(film.title).hitTestable(), findsWidgets);
       await expectReadable(tester);
       await tester.pumpWidget(const SizedBox());
     });

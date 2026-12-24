@@ -1452,22 +1452,17 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         widget.services.root = selected;
         shownTabs = tabs;
       }
-      final moviesOnly = shellContent == ContentMode.movies;
       final pages = <Widget>[
-        if (moviesOnly)
-          MoviesHome(services: widget.services, isTV: widget.isTV)
-        else
-          HomePage(
-            services: widget.services,
-            isTV: widget.isTV,
-            active: selected == 0 && rootIsCurrent,
-            topInset: widget.isTV ? tvHeaderExtent(context) : 0,
-            onOpen: open,
-            onResume: resume,
-            onSearch: () => choose(1),
-            onAccounts: () =>
-                openAccounts(context, widget.services, widget.isTV),
-          ),
+        HomePage(
+          services: widget.services,
+          isTV: widget.isTV,
+          active: selected == 0 && rootIsCurrent,
+          topInset: widget.isTV ? tvHeaderExtent(context) : 0,
+          onOpen: open,
+          onResume: resume,
+          onSearch: () => choose(1),
+          onAccounts: () => openAccounts(context, widget.services, widget.isTV),
+        ),
         SearchPage(
           key: searchPage,
           services: widget.services,

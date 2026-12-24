@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import '../data/app_log.dart';
 import '../core.dart';
 import '../data/downloads.dart';
+import '../data/episode_metadata.dart';
 import '../data/models.dart';
 import '../data/trakt.dart';
-import '../desktop/desktop_core.dart';
 import '../services.dart';
 import 'components.dart';
 import 'device_status.dart';
@@ -216,13 +216,14 @@ class DownloadsPage extends StatelessWidget {
     'done' => _size(d.bytes),
     'failed' => downloadErrorText(d.error),
     'cancelled' => 'Cancelled',
+    'queued' => 'Waiting',
     _ => [
       if (d.progress > 0) '${(d.progress * 100).round()}%' else 'Downloading',
-      if (d.partsTotal <= 0 && d.total > 0 && d.bytes > 0)
-        '${_size(d.bytes)} of ${_size(d.total)}'
+      if (d.partsTotal <= 0 && d.total > 0)
+        'of ${_size(d.total)}'
       else if (d.bytes > 0)
-        _size(d.bytes),
-    ].join(' · '),
+        '· ${_size(d.bytes)}',
+    ].join(' '),
   };
 
   void play(BuildContext context, DownloadItem d) => Navigator.push(
@@ -246,7 +247,10 @@ class DownloadsPage extends StatelessWidget {
         icon: const Icon(LucideIcons.arrowLeft),
       ),
       title: const Text('Downloads'),
-      actions: isDesktop ? const [TopBarEnd(), SizedBox(width: 16)] : null,
+      actions: [
+        TopBarEnd(isTV: isTV),
+        const SizedBox(width: 16),
+      ],
     ),
     body: ListenableBuilder(
       listenable: services.downloads,
@@ -261,104 +265,188 @@ class DownloadsPage extends StatelessWidget {
             ),
           );
         }
-        return ListView.separated(
+        return ListView(
           padding: EdgeInsets.fromLTRB(
-            isTV ? 48 : 16,
-            8,
-            isTV ? 48 : 16,
+            isTV ? 48 : 20,
+            isTV ? 8 : 24,
+            isTV ? 48 : 20,
             contentBottom(context),
           ),
-          itemCount: items.length,
-          separatorBuilder: (_, _) => const Divider(height: 1),
-          itemBuilder: (context, i) {
-            final d = items[i];
-            return Row(
-              children: [
-                Expanded(
-                  child: FocusBox(
-                    key: ValueKey('download-${d.id}'),
-                    isTV: isTV,
-                    radius: KageRadius.tile,
-                    padding: const EdgeInsets.all(10),
-                    button: d.done,
-                    onPressed: d.done ? () => play(context, d) : null,
-                    child: Row(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(KageRadius.thumb),
-                          child: CoverImage(d.poster, width: 46, height: 69),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                d.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: uiStyle(
-                                  context,
-                                  weight: FontWeight.w600,
-                                ),
-                              ),
-                              if (d.label.isNotEmpty)
-                                Text(
-                                  d.label,
-                                  style: uiStyle(context, size: 15, color: fg),
-                                ),
-                              const SizedBox(height: 4),
-                              Text(
-                                status(d),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: uiStyle(
-                                  context,
-                                  size: 15,
-                                  color: d.state == 'failed' ? warn : muted,
-                                ),
-                              ),
-                              if (d.running) ...[
-                                const SizedBox(height: 6),
-                                LinearProgressIndicator(
-                                  value: d.progress > 0 ? d.progress : null,
-                                  color: shu,
-                                  backgroundColor: line,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        if (d.done)
-                          const Icon(LucideIcons.play, color: accentText),
-                      ],
-                    ),
-                  ),
+          children: [
+            Align(
+              alignment: Alignment.topLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1100),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const PageHeading('On this device', '蔵'),
+                    for (final group in _groups(items)) ...show(context, group),
+                  ],
                 ),
-                if ((d.state == 'failed' || d.state == 'cancelled') &&
-                    canRetryDownload(d))
-                  IconButton(
-                    tooltip: 'Retry',
-                    onPressed: () => retryDownload(context, services, d),
-                    icon: const Icon(LucideIcons.refreshCw, color: accentText),
-                  ),
-                IconButton(
-                  tooltip: d.running ? 'Cancel' : 'Delete',
-                  onPressed: () => d.running
-                      ? services.downloads.remove(d)
-                      : _confirmDelete(context, d),
-                  icon: Icon(
-                    d.running ? LucideIcons.x : LucideIcons.trash2,
-                    color: muted,
-                  ),
-                ),
-              ],
-            );
-          },
+              ),
+            ),
+          ],
         );
       },
     ),
   );
+
+  /// One film, or a show with everything saved from it.
+  List<Widget> show(BuildContext context, List<DownloadItem> group) {
+    final film = _alone(group.first);
+    final total = group.fold(0, (n, d) => n + (d.done ? d.bytes : 0));
+    return [
+      SizedBox(height: isTV ? 28 : 24),
+      if (!film)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Wrap(
+            spacing: 14,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SectionLabel(group.first.title),
+              if (group.length > 1 && total > 0)
+                Text(
+                  _size(total),
+                  style: uiStyle(context, size: 15, color: muted),
+                ),
+            ],
+          ),
+        ),
+      for (final d in group) row(context, d, film ? d.title : d.label),
+    ];
+  }
+
+  Widget row(BuildContext context, DownloadItem d, String name) {
+    final width = isTV ? 200.0 : 112.0;
+    return Row(
+      children: [
+        Expanded(
+          child: FrameOutdent(
+            child: FocusBox(
+              key: ValueKey('download-${d.id}'),
+              isTV: isTV,
+              radius: KageRadius.tile,
+              button: d.done,
+              onPressed: d.done ? () => play(context, d) : null,
+              child: Row(
+                children: [
+                  still(d, width),
+                  SizedBox(width: isTV ? 20 : 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: uiStyle(
+                            context,
+                            weight: FontWeight.w600,
+                            color: fgBright,
+                            height: 1.3,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          status(d),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: uiStyle(
+                            context,
+                            size: 15,
+                            color: d.state == 'failed'
+                                ? warn
+                                : d.state == 'running'
+                                ? sealGold
+                                : muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (d.done) ...[
+                    const SizedBox(width: 10),
+                    WatchedStamp(size: isTV ? 40 : 32, label: 'Downloaded'),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+        if ((d.state == 'failed' || d.state == 'cancelled') &&
+            canRetryDownload(d))
+          IconButton(
+            tooltip: 'Retry $name',
+            onPressed: () => retryDownload(context, services, d),
+            icon: const Icon(LucideIcons.refreshCw, color: accentText),
+          ),
+        IconButton(
+          tooltip: d.running ? 'Cancel $name' : 'Delete $name',
+          onPressed: () => d.running
+              ? services.downloads.remove(d)
+              : _confirmDelete(context, d),
+          icon: Icon(
+            d.running ? LucideIcons.x : LucideIcons.trash2,
+            color: muted,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The episode's own picture where it was saved with one, dark until the
+  /// file is here.
+  Widget still(DownloadItem d, double width) {
+    final height = width * 9 / 16;
+    final episode = number(d.meta['episode']);
+    var picture = '';
+    if (d.meta['anime'] case final Map a) {
+      final anime = Anime.fromJson(a.cast<String, dynamic>());
+      final art = anime.episodeArt
+          .where((e) => episodeNumber(e) == episode)
+          .firstOrNull;
+      picture = art?['thumbnail'] as String? ?? '';
+      if (picture.isEmpty) picture = anime.banner;
+    } else if (d.meta['title'] case final Map t) {
+      picture = MediaTitle.fromJson(t.cast<String, dynamic>()).fanart;
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(KageRadius.thumb),
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (picture.isNotEmpty)
+              CoverImage(picture, width: width, height: height, banner: true)
+            else if (episode > 0)
+              EpisodeArtFallback(
+                d.poster,
+                episode,
+                width: width,
+                height: height,
+              )
+            else
+              CoverImage(d.poster, width: width, height: height),
+            if (d.done)
+              const Center(
+                child: Icon(
+                  LucideIcons.play,
+                  color: fgBright,
+                  shadows: [Shadow(color: scrim, blurRadius: 12)],
+                ),
+              )
+            else
+              const ColoredBox(color: bg60),
+          ],
+        ),
+      ),
+    );
+  }
 
   Future<void> _confirmDelete(BuildContext context, DownloadItem d) async {
     final yes = await showDialog<bool>(
@@ -521,6 +609,26 @@ PlayRequest? _downloaded(AppServices services, DownloadItem d, int step) {
   }
   return best == null ? null : downloadPlay(services, best);
 }
+
+/// The downloads by show, in the order their first one stands, and each
+/// show's episodes in theirs.
+List<List<DownloadItem>> _groups(List<DownloadItem> items) {
+  final groups = <String, List<DownloadItem>>{};
+  for (final d in items) {
+    final show = _alone(d) ? d.id : _downloadOrder(d)?.$1 ?? d.title;
+    groups.putIfAbsent(show, () => []).add(d);
+  }
+  return [
+    for (final group in groups.values)
+      group..sort(
+        (a, b) =>
+            (_downloadOrder(a)?.$2 ?? 0).compareTo(_downloadOrder(b)?.$2 ?? 0),
+      ),
+  ];
+}
+
+/// A film, which has a row of its own instead of a place in a show.
+bool _alone(DownloadItem d) => d.kind == 'movie' || d.label.isEmpty;
 
 /// Which show a download belongs to and its place in it, or null for a
 /// film or a download that doesn't know.

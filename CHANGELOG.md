@@ -29,6 +29,17 @@
   row to row. Your lists stand on one shelf like books: press a spine and jump
   to Planning, Paused or any other list. Next episodes shows the day and time
   in place of a countdown.
+- **A new page for anime, series and films.** Each one stands there as an open
+  book, its name down the spine. Episodes are big pictures side by side, and
+  the page opens at the one you watch next. Press the spine to change season.
+  Watched episodes carry a gold stamp. Everything else for an episode is
+  behind its three dots, a long press, or holding OK on a TV.
+- **More pages in the new look.** Manage profiles, Accounts, Discord, Watch
+  parties and Phone remote list things as books. Downloads shows a picture
+  for each film and episode and keeps a show's episodes together. Your score
+  is one big golden number.
+- **The same Home if you only watch films and series.** It has the tidy
+  shelves too.
 - **One Search for everything.** Anime, movies and series come in one list,
   and every filter works for all three. Search opens on 32 categories,
   each with its own kanji and a picture that changes weekly. The ones you
@@ -79,8 +90,8 @@
 - **New episode alerts pop up on computers.** They only showed as a line
   inside the app, and the switch for them was missing there. It is in
   Settings, Notifications.
-- **Mark a whole season watched.** The double check above a series' episode
-  list marks every episode of the season, on Trakt too.
+- **Mark a whole season watched.** Press the spine beside a series' episodes
+  and pick Mark season watched. Trakt gets it too.
 - **Score on your phone.** When a phone remote controls the TV and a show
   or film finishes, the score buttons show on the phone instead of the TV.
   The TV only says "Rate it on your phone". Pick a score or Not now; with

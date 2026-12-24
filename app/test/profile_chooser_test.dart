@@ -164,7 +164,11 @@ void main() {
     // A locked profile asks for its code first.
     await tester.tap(find.text('Edit profiles'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('manage-profile-3')));
+    await tester.tap(find.byKey(const ValueKey('manage-profile-3')));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('edit-profile-3')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('edit-profile-3')));
     await tester.pumpAndSettle();
     expect(find.text("Dad's code"), findsOneWidget);

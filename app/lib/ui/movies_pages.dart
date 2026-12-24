@@ -1,6 +1,6 @@
 import 'dart:async';
+import 'dart:math';
 
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -13,10 +13,8 @@ import '../data/search_filters.dart';
 import '../data/store.dart';
 import '../data/trakt.dart';
 import '../desktop/desktop_core.dart';
-import '../desktop/window_frame.dart';
 import '../services.dart';
 import 'components.dart';
-import 'device_status.dart';
 import 'downloads_page.dart';
 import 'play_on.dart';
 import 'remote_now_playing.dart';
@@ -25,7 +23,9 @@ import '../player.dart';
 import 'episode_controls.dart';
 import '../data/availability.dart';
 import 'more_page.dart' show openDetail;
+import 'open_book.dart';
 import 'rate_prompt.dart';
+import 'show_page.dart' show episodeName;
 import 'tour.dart';
 
 /// Poster rows and cards are drawn for anime; a film or series is shown in
@@ -232,275 +232,6 @@ final _shelves = Expando<MovieShelves>();
 MovieShelves shelvesOf(AppServices services) =>
     _shelves[services] ??= MovieShelves(services.trakt);
 
-class MoviesHome extends StatefulWidget {
-  const MoviesHome({super.key, required this.services, required this.isTV});
-  final AppServices services;
-  final bool isTV;
-
-  @override
-  State<MoviesHome> createState() => _MoviesHomeState();
-}
-
-class _MoviesHomeState extends State<MoviesHome> {
-  final cards = TitleCards();
-  late Future<Map<String, List<MediaTitle>>> shelves;
-  List<MediaTitle> picked = [];
-  List<String> genres = const [];
-  MovieService get movies => widget.services.movies;
-  late final AppLifecycleListener lifecycle = AppLifecycleListener(
-    onResume: () => unawaited(movies.syncIfStale()),
-  );
-
-  /// Picks up what other devices did while this page stays open.
-  late final Timer poll = Timer.periodic(
-    const Duration(minutes: 5),
-    (_) => unawaited(movies.syncIfStale(gap: const Duration(minutes: 4))),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    lifecycle;
-    poll;
-    shelves = shelvesOf(widget.services).load();
-    unawaited(widget.services.trakt.load().then((_) => movies.sync()));
-    unawaited(loadPicks());
-  }
-
-  @override
-  void didUpdateWidget(MoviesHome old) {
-    super.didUpdateWidget(old);
-    if (!listEquals(genres, widget.services.store.strings('Genres'))) {
-      unawaited(loadPicks());
-    }
-  }
-
-  Future<void> loadPicks() async {
-    genres = widget.services.store.strings('Genres');
-    try {
-      final found = await shelvesOf(widget.services).picks(genres);
-      if (mounted) setState(() => picked = found);
-    } catch (caught) {
-      logCaught('movies_pages', caught);
-      // The other rows say when Trakt cannot be reached.
-    }
-  }
-
-  @override
-  void dispose() {
-    lifecycle.dispose();
-    poll.cancel();
-    super.dispose();
-  }
-
-  void open(Anime a, Object _) {
-    final t = cards.title(a);
-    if (t != null) {
-      unawaited(openTitle(context, widget.services, t, widget.isTV));
-    }
-  }
-
-  Widget row(
-    String title,
-    List<MediaTitle> items, {
-    double? Function(Anime)? progress,
-    String? Function(Anime)? captions,
-    void Function(Anime)? onMenu,
-  }) => items.isEmpty
-      ? const SizedBox.shrink()
-      : Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: PosterRow(
-            title: title,
-            items: [for (final t in items) cards.card(t)],
-            isTV: widget.isTV,
-            onOpen: (a) => open(a, ''),
-            progress: progress,
-            captions: captions,
-            onMenu: onMenu,
-          ),
-        );
-
-  /// Offers to take a card off Continue watching.
-  Future<void> removeContinue(Anime card, MovieEntry? e) async {
-    if (e == null) return;
-    const remove = 'Remove from Continue watching';
-    final choice = await chooseValue(context, card.title, [
-      remove,
-      'Cancel',
-    ], selected: 'Cancel');
-    if (choice == remove) await movies.hideContinue(e);
-  }
-
-  @override
-  Widget build(BuildContext context) => PosterNavigation(
-    onOpen: open,
-    child: ListenableBuilder(
-      listenable: Listenable.merge([movies, widget.services.trakt]),
-      builder: (context, _) {
-        final continuing = movies.continuing;
-        final byCard = {for (final e in continuing) e.title.key: e};
-        final pad = widget.isTV ? 48.0 : 20.0;
-        return RefreshIndicator(
-          onRefresh: () async {
-            setState(() {
-              shelves = shelvesOf(widget.services).load(refresh: true);
-            });
-            await movies.sync(force: true);
-          },
-          child: ListView(
-            key: const PageStorageKey('movies-home'),
-            scrollCacheExtent: widget.services.store.flag('Tour')
-                ? tourExtent
-                : null,
-            // On TV and desktop the page starts under the floating top bar.
-            padding: EdgeInsets.only(
-              top: ScrollClearance.topOf(context),
-              bottom: contentBottom(context),
-            ),
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(pad, 12, pad, 8),
-                child: Row(
-                  children: [
-                    const Expanded(child: PageHeading('Movies & shows', '映')),
-                    // Downloads are for phones and computers; a TV streams.
-                    if (!widget.isTV || isDesktop)
-                      IconButton(
-                        key: const Key('movies-downloads'),
-                        tooltip: 'Downloads',
-                        onPressed: () => openDownloads(
-                          context,
-                          widget.services,
-                          widget.isTV,
-                        ),
-                        icon: const Icon(LucideIcons.download),
-                      ),
-                  ],
-                ),
-              ),
-              if (!widget.services.trakt.signedIn)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(pad, 0, pad, 16),
-                  child: FocusBox(
-                    key: const Key('movies-trakt'),
-                    isTV: widget.isTV,
-                    radius: KageRadius.tile,
-                    onPressed: () =>
-                        traktSignIn(context, widget.services, widget.isTV),
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: panel,
-                        border: Border.all(color: line),
-                        borderRadius: BorderRadius.circular(KageRadius.tile),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(LucideIcons.listVideo, color: accentText),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Text(
-                              'Sign in to Trakt to keep your watchlist and what you watched in sync.',
-                              style: uiStyle(context, size: 15, color: muted),
-                            ),
-                          ),
-                          Text(
-                            'Sign in',
-                            style: uiStyle(
-                              context,
-                              size: 15,
-                              color: accentText,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              row(
-                'Continue watching',
-                [for (final e in continuing) e.title],
-                onMenu: (a) {
-                  final t = cards.title(a);
-                  unawaited(
-                    removeContinue(a, t == null ? null : byCard[t.key]),
-                  );
-                },
-                progress: (a) {
-                  final t = cards.title(a);
-                  final e = t == null ? null : byCard[t.key];
-                  return e == null || e.progress <= 0 ? null : e.progress;
-                },
-                captions: (a) {
-                  final t = cards.title(a);
-                  final e = t == null ? null : byCard[t.key];
-                  return e != null && t!.isShow && e.episode > 0
-                      ? e.code
-                      : null;
-                },
-              ),
-              row('Your watchlist', movies.watchlist),
-              row(
-                'Picked for you',
-                widget.services.availability.visibleTitles(picked),
-              ),
-              FutureBuilder(
-                future: shelves,
-                builder: (context, snap) {
-                  if (snap.hasError) {
-                    return FailureView(
-                      message: 'Movies and shows could not be loaded.',
-                      isTV: widget.isTV,
-                      onRetry: () => setState(() {
-                        shelves = shelvesOf(widget.services)
-                            .load(refresh: true);
-                      }),
-                    );
-                  }
-                  if (!snap.hasData) {
-                    return const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 24),
-                      child: SkeletonList(rows: 4, height: 180),
-                    );
-                  }
-                  if (snap.data!.values.every((items) => items.isEmpty)) {
-                    return const EmptyState(
-                      message: 'No movies or shows to display right now.',
-                      action: Text('Check back later for new titles.'),
-                    );
-                  }
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (snap.connectionState == ConnectionState.waiting)
-                        const LinearProgressIndicator(color: shu)
-                      else if (shelvesOf(widget.services).partialFailure)
-                        FailureView(
-                          message: 'Some movie and show lists could not be loaded. Available titles are still shown.',
-                          onRetry: () => setState(() {
-                            shelves = shelvesOf(widget.services)
-                                .load(refresh: true);
-                          }),
-                          isTV: widget.isTV,
-                        ),
-                      for (final e in snap.data!.entries)
-                        row(
-                          e.key,
-                          widget.services.availability.visibleTitles(e.value),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    ),
-  );
-}
-
 /// A found stream as the player takes it.
 PlayableMedia playableOf(MoviePlayback p) {
   final headers = Map<String, String>.of(p.stream.headers);
@@ -663,6 +394,8 @@ class _TitlePageState extends State<TitlePage> {
   /// Episodes shown despite the spoiler setting, for this visit only.
   final revealed = <String>{};
   final episodeFocus = <String, FocusNode>{};
+  final jumpFocus = FocusNode(debugLabel: 'Go to episode');
+  final shelf = GlobalKey<EpisodeShelfState>();
   List<MediaTitle> related = [];
   final cards = TitleCards();
 
@@ -684,6 +417,7 @@ class _TitlePageState extends State<TitlePage> {
     for (final n in episodeFocus.values) {
       n.dispose();
     }
+    jumpFocus.dispose();
     super.dispose();
   }
 
@@ -826,20 +560,47 @@ class _TitlePageState extends State<TitlePage> {
   Future<void> download([TitleEpisode? episode]) =>
       downloadTitle(context, widget.services, title, episode: episode);
 
-  Widget meta(BuildContext context) => MetaText(
-    [
-      if (title.year > 0) '${title.year}',
-      if (title.isShow)
-        'Series'
-      else if (title.runtime > 0)
-        '${title.runtime} min',
-      if (title.certification.isNotEmpty) title.certification,
-      if (title.rating > 0) '★ ${title.rating.toStringAsFixed(1)}',
-      if (title.network.isNotEmpty) title.network,
-      ...title.genres.take(3).map(languageTitle),
-    ],
-    size: 15,
-    color: fg,
+  bool get wide => widget.isTV || isDesktop;
+
+  /// The episodes of the season on the shelf.
+  List<TitleEpisode> get shown => [
+    for (final e in episodes)
+      if (e.season == season) e,
+  ];
+
+  bool seen(TitleEpisode e) =>
+      movies.watched(title, season: e.season, episode: e.number);
+
+  /// The place on the shelf of the episode to carry on with.
+  int get startIndex {
+    final next = upNext;
+    return next == null
+        ? 0
+        : max(0, shown.indexWhere((e) => e.code == next.code));
+  }
+
+  /// Where a film stands, once it was started.
+  String get filmState {
+    if (title.isShow) return '';
+    if (movies.watched(title)) return 'Watched';
+    final entry = movies.entry(title);
+    if (entry == null || !entry.started) return '';
+    final left = entry.duration - entry.position;
+    return left > 0 ? '${lengthText(max(1, left ~/ 60))} left' : 'Started';
+  }
+
+  TitleAbout get about => TitleAbout(
+    overview: title.overview,
+    tagline: title.tagline,
+    lines: wide ? null : 3,
+    facts: {
+      'Genres': title.genres.map(languageTitle).join(', '),
+      'Network': title.network,
+      'Rated': title.certification,
+      'Length': title.runtime > 0
+          ? '${lengthText(title.runtime)}${title.isShow ? ' per episode' : ''}'
+          : '',
+    },
   );
 
   Widget actions(BuildContext context) {
@@ -876,6 +637,9 @@ class _TitlePageState extends State<TitlePage> {
           ? phoneActions(playLabel, next, unavailable, watched)
           : RemoteButtonRow(
               isTV: widget.isTV,
+              onDown: shown.isEmpty
+                  ? null
+                  : () => unawaited(goTo(shown[startIndex])),
               child: Wrap(
                 spacing: 12,
                 runSpacing: 8,
@@ -937,7 +701,7 @@ class _TitlePageState extends State<TitlePage> {
                       onPressed: () => movies.markWatched(title, !watched),
                     ),
                     // Downloads are for phones and computers; a TV streams.
-                    if (!widget.isTV || isDesktop)
+                    if (isDesktop)
                       AppButton(
                         key: const Key('title-download'),
                         label: 'Download',
@@ -946,6 +710,16 @@ class _TitlePageState extends State<TitlePage> {
                         onPressed: () => download(),
                       ),
                   ],
+                  if (shown.length > 12) jumpButton(),
+                  if (!about.isEmpty)
+                    AppButton(
+                      key: const Key('title-about'),
+                      label: 'About',
+                      icon: LucideIcons.info,
+                      isTV: widget.isTV,
+                      onPressed: () =>
+                          openDetail(context, about.page(), widget.isTV),
+                    ),
                 ],
               ),
             ),
@@ -1062,7 +836,7 @@ class _TitlePageState extends State<TitlePage> {
   bool hiddenEpisode(TitleEpisode e) =>
       widget.services.store.flag('HideEpisodeSpoilers') &&
       !revealed.contains(e.code) &&
-      !movies.watched(title, season: e.season, episode: e.number);
+      !seen(e);
 
   /// Where [e] was left, in seconds, 0 when it was not started.
   int resumeOf(TitleEpisode e) {
@@ -1114,7 +888,7 @@ class _TitlePageState extends State<TitlePage> {
         description: e.overview,
         duration: e.runtime > 0 ? e.runtime : title.runtime,
         position: resumeOf(e),
-        seen: movies.watched(title, season: e.season, episode: e.number),
+        seen: seen(e),
         hidden: hiddenEpisode(e),
         isTV: widget.isTV,
         artwork: episodeArt(e),
@@ -1122,6 +896,19 @@ class _TitlePageState extends State<TitlePage> {
           Navigator.pop(context);
           unawaited(play(e));
         },
+        onWatched: () async {
+          await movies.markWatched(
+            title,
+            !seen(e),
+            season: e.season,
+            episode: e.number,
+          );
+          if (context.mounted) update(() {});
+        },
+        // Downloads are for phones and computers; a TV streams.
+        onDownload: widget.isTV && !isDesktop
+            ? null
+            : () => unawaited(download(e)),
         onReveal: () {
           setState(() => revealed.add(e.code));
           update(() {});
@@ -1131,30 +918,39 @@ class _TitlePageState extends State<TitlePage> {
     widget.isTV,
   );
 
+  Widget jumpButton({bool iconOnly = false}) => AppButton(
+    key: const Key('title-episode-jump'),
+    focusNode: jumpFocus,
+    label: 'Go to episode',
+    icon: LucideIcons.hash,
+    iconOnly: iconOnly,
+    size: iconOnly ? ButtonSize.sm : ButtonSize.md,
+    isTV: widget.isTV,
+    onPressed: () => unawaited(jumpToEpisode()),
+  );
+
   /// Picks an episode of the season by number and moves to it.
-  Future<void> jumpToEpisode(List<TitleEpisode> shown) async {
-    if (shown.isEmpty) return;
-    final current = upNext?.season == season ? upNext!.number : 1;
+  Future<void> jumpToEpisode() async {
     final target = await chooseEpisode(
       context,
       total: shown.last.number,
-      current: current,
+      current: shown[startIndex].number,
       isTV: widget.isTV,
     );
-    if (target == null || !mounted) return;
+    if (!mounted) return;
     final e = shown.where((e) => e.number == target).firstOrNull;
-    if (e == null) return;
-    final node = focusFor(e);
-    node.requestFocus();
-    await WidgetsBinding.instance.endOfFrame;
-    if (node.context case final c? when c.mounted) {
-      await Scrollable.ensureVisible(c, alignment: .3);
-    }
+    e == null ? jumpFocus.requestFocus() : await goTo(e);
   }
 
-  /// Marks every episode in [shown] watched, after asking.
-  Future<void> markSeason(List<TitleEpisode> shown) async {
-    final of = shown.first.season;
+  /// Brings [e] onto the shelf and the remote to it.
+  Future<void> goTo(TitleEpisode e) async {
+    await shelf.currentState?.show(shown.indexOf(e));
+    if (mounted) focusFor(e).requestFocus();
+  }
+
+  /// Marks every episode of the season watched, after asking.
+  Future<void> markSeason() async {
+    final of = season, all = shown;
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
@@ -1179,401 +975,163 @@ class _TitlePageState extends State<TitlePage> {
       ),
     );
     if (ok != true) return;
-    await movies.markSeasonWatched(title, of, [
-      for (final e in shown) e.number,
-    ]);
+    await movies.markSeasonWatched(title, of, [for (final e in all) e.number]);
   }
 
-  Widget episodeList(BuildContext context) {
-    final seasons = episodes.map((e) => e.season).toSet().toList()..sort();
-    final shown = episodes.where((e) => e.season == season).toList();
-    final thumb = widget.isTV || isDesktop ? 160.0 : 112.0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: seasons.length > 1
-                    ? AppSegmented<int>(
-                        isTV: widget.isTV,
-                        keyOf: (s) => ValueKey('season-$s'),
-                        options: [for (final s in seasons) (s, 'Season $s')],
-                        selected: season,
-                        onChanged: (s) => setState(() => season = s),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-            ),
-            if (shown.length > 12)
-              AppButton(
-                key: const Key('title-episode-jump'),
-                label: 'Go to episode',
-                icon: LucideIcons.listOrdered,
-                isTV: widget.isTV,
-                onPressed: () => unawaited(jumpToEpisode(shown)),
-              ),
-            if (shown.any(
-              (e) =>
-                  !movies.watched(title, season: e.season, episode: e.number),
-            ))
-              IconButton(
-                key: const Key('title-season-watched'),
-                tooltip: 'Mark season watched',
-                onPressed: () => unawaited(markSeason(shown)),
-                icon: const Icon(
-                  LucideIcons.checkCheck,
-                  size: 20,
-                  color: muted,
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        for (final e in shown)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: CardMenu(
-                    onMenu: () => unawaited(episodeInfo(e)),
-                    child: FocusBox(
-                      key: ValueKey('episode-${e.code}'),
-                      focusNode: focusFor(e),
-                      isTV: widget.isTV,
-                      radius: KageRadius.tile,
-                      padding: const EdgeInsets.all(8),
-                      onPressed: () => play(e),
-                      onLongPress: () => unawaited(episodeInfo(e)),
-                      child: Row(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(KageRadius.sm),
-                            child: SizedBox(
-                              width: thumb,
-                              height: thumb * 9 / 16,
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  SpoilerArt(
-                                    hidden: hiddenEpisode(e),
-                                    child: episodeArt(e, width: thumb),
-                                  ),
-                                  if (movies.watched(
-                                    title,
-                                    season: e.season,
-                                    episode: e.number,
-                                  )) ...[
-                                    ColoredBox(
-                                      color: bgDeep.withValues(alpha: .55),
-                                    ),
-                                    const Center(child: WatchedStamp(size: 24)),
-                                  ],
-                                  if (resumeOf(e) > 0 &&
-                                      (movies.entry(title)?.duration ?? 0) > 0)
-                                    Positioned(
-                                      left: 0,
-                                      right: 0,
-                                      bottom: 0,
-                                      child: LinearProgressIndicator(
-                                        value:
-                                            (resumeOf(e) /
-                                                    movies
-                                                        .entry(title)!
-                                                        .duration)
-                                                .clamp(0, 1),
-                                        minHeight: 3,
-                                        color: shu,
-                                        backgroundColor: line,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  hiddenEpisode(e) || e.title.isEmpty
-                                      ? 'Episode ${e.number}'
-                                      : '${e.number}. ${e.title}',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: uiStyle(
-                                    context,
-                                    weight: FontWeight.w500,
-                                  ),
-                                ),
-                                Text(
-                                  [
-                                    if (airdate(e).isNotEmpty) airdate(e),
-                                    if (e.runtime > 0) '${e.runtime} min',
-                                    if (resumeOf(e) > 0)
-                                      'Resume at ${resumeOf(e) ~/ 60}m',
-                                  ].join(' · '),
-                                  style: uiStyle(
-                                    context,
-                                    size: 15,
-                                    color: muted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Episode details',
-                  onPressed: () => unawaited(episodeInfo(e)),
-                  icon: const Icon(LucideIcons.info, size: 20, color: muted),
-                ),
-                IconButton(
-                  tooltip:
-                      movies.watched(title, season: e.season, episode: e.number)
-                      ? 'Mark unwatched'
-                      : 'Mark watched',
-                  onPressed: () => movies.markWatched(
-                    title,
-                    !movies.watched(title, season: e.season, episode: e.number),
-                    season: e.season,
-                    episode: e.number,
-                  ),
-                  icon: const Icon(LucideIcons.check, size: 20, color: muted),
-                ),
-                if (!widget.isTV || isDesktop)
-                  IconButton(
-                    tooltip: 'Download ${e.code}',
-                    onPressed: () => download(e),
-                    icon: const Icon(
-                      LucideIcons.download,
-                      size: 20,
-                      color: muted,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-      ],
+  Widget still(TitleEpisode e, double width) {
+    final watched = seen(e), seconds = watched ? 0 : resumeOf(e);
+    final length = seconds > 0 ? movies.entry(title)!.duration : 0;
+    final minutes = e.runtime > 0 ? e.runtime : title.runtime;
+    return EpisodeStill(
+      key: ValueKey('episode-${e.code}'),
+      number: e.number,
+      name: hiddenEpisode(e) ? '' : episodeName(e.title, e.number),
+      state: watched
+          ? 'Watched'
+          : length > seconds
+          ? '${max(1, (length - seconds) ~/ 60)} min left'
+          : seconds > 0
+          ? 'Started'
+          : minutes > 0
+          ? lengthText(minutes)
+          : airdate(e),
+      width: width,
+      art: episodeArt(e, width: width),
+      isTV: widget.isTV,
+      focusNode: focusFor(e),
+      seen: watched,
+      resumed: seconds > 0,
+      current: started && e.code == upNext?.code,
+      hidden: hiddenEpisode(e),
+      onPlay: () => play(e),
+      onMore: () => unawaited(episodeInfo(e)),
     );
   }
 
-  /// Films or shows like this one, from Trakt.
-  Widget relatedRow() => related.isEmpty
-      ? const SizedBox.shrink()
-      : Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: PosterRow(
-            title: 'Related',
-            items: [
-              for (final t in widget.services.availability.visibleTitles(
-                related,
-              ))
-                cards.card(t),
-            ],
-            isTV: widget.isTV,
-            onOpen: (a) {
-              if (cards.title(a) case final t?) {
-                unawaited(openTitle(context, widget.services, t, widget.isTV));
-              }
-            },
-          ),
-        );
+  /// Whether any of it was watched.
+  bool get started =>
+      (movies.entry(title)?.started ?? false) || episodes.any(seen);
+
+  Widget episodeShelf() {
+    final all = shown;
+    final seasons = <int, int>{};
+    for (final e in episodes) {
+      seasons.update(e.season, (n) => n + 1, ifAbsent: () => 1);
+    }
+    final menu = seasons.length > 1 || !all.every(seen);
+    return EpisodeShelf(
+      key: shelf,
+      isTV: widget.isTV,
+      id: '${title.key}-$season',
+      count: all.length,
+      start: startIndex,
+      spineFocus: menu,
+      spine: (height) => SeasonSpine(
+        isTV: widget.isTV,
+        kanji: '$season',
+        name: 'Season',
+        height: height,
+        seasons: {
+          for (final s in seasons.keys.toList()..sort()) s: seasons[s]!,
+        },
+        season: season,
+        onSeason: (s) => setState(() => season = s),
+        onWatched: all.every(seen) ? null : () => unawaited(markSeason()),
+      ),
+      still: (i, width) => still(all[i], width),
+    );
+  }
 
   @override
-  Widget build(BuildContext context) {
-    final pad = widget.isTV ? 48.0 : (isDesktop ? 40.0 : 20.0);
-    final size = MediaQuery.sizeOf(context);
-    return Scaffold(
-      body: ListenableBuilder(
-        listenable: movies,
-        builder: (context, _) => ListView(
-          padding: EdgeInsets.only(bottom: contentBottom(context)),
-          children: [
-            SizedBox(
-              // Phones use the anime page's header height, so both detail
-              // pages start the same way.
-              height: widget.isTV || isDesktop
-                  ? (size.height * .55).clamp(260, 640)
-                  : 346 *
-                        MediaQuery.textScalerOf(context)
-                            .scale(1)
-                            .clamp(1.0, 3.0),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (title.fanart.isNotEmpty || title.poster.isNotEmpty)
-                    CoverImage(
-                      title.fanart.isNotEmpty ? title.fanart : title.poster,
-                      width: size.width,
-                      height: size.height * .55,
-                      banner: true,
-                    ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [bg60, bg20, bg],
-                        stops: [0, .45, 1],
-                      ),
-                    ),
-                  ),
-                  SafeArea(
-                    child: Align(
-                      alignment: Alignment.topLeft,
-                      // The window has no frame on a computer, so the top
-                      // edge moves it and holds its buttons, as on anime.
-                      child: WindowDragArea(
-                        child: Padding(
-                          padding: EdgeInsets.all(
-                            isDesktop ? 8 : (widget.isTV ? 24 : 8),
-                          ),
-                          child: Row(
-                            children: [
-                              IconButton(
-                                key: const Key('title-back'),
-                                tooltip: 'Back',
-                                onPressed: () => Navigator.pop(context),
-                                icon: const Icon(
-                                  LucideIcons.arrowLeft,
-                                  color: fgBright,
-                                ),
-                              ),
-                              const Spacer(),
-                              if (isDesktop) const TopBarEnd(),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    // The words read on bright art too, however many lines
-                    // the title takes.
-                    child: DecoratedBox(
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [bgClear, bg85],
-                          stops: [0, .3],
-                        ),
-                      ),
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(pad, 48, pad, 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              title.isShow ? 'SERIES' : 'MOVIE',
-                              style: mono.copyWith(
-                                letterSpacing: 3,
-                                color: accentText,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Heading(
-                              child: Text(
-                                title.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: display.copyWith(
-                                  fontSize: widget.isTV || isDesktop ? 48 : 32,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            meta(context),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+  Widget build(BuildContext context) => Scaffold(
+    body: ListenableBuilder(
+      listenable: movies,
+      builder: (context, _) {
+        final side = EdgeInsets.symmetric(horizontal: wide ? 48 : 20);
+        final all = shown;
+        return OpenBookPage(
+          services: widget.services,
+          isTV: widget.isTV,
+          backKey: const Key('title-back'),
+          title: title.title,
+          cover: title.poster,
+          banner: title.fanart,
+          overview: title.overview,
+          state: filmState,
+          facts: [
+            if (title.year > 0) '${title.year}',
+            if (title.isShow)
+              episodes.isEmpty ? 'Series' : '${episodes.length} episodes'
+            else if (title.runtime > 0)
+              lengthText(title.runtime),
+            if (title.certification.isNotEmpty) title.certification,
+            if (title.network.isNotEmpty) title.network,
+            if (title.rating > 0) '★ ${title.rating.toStringAsFixed(1)}',
+          ],
+          actions: actions(context),
+          sections: [
+            SizedBox(height: wide ? 24 : 16),
+            if (movies.lastError case final problem?)
+              Padding(
+                padding: side,
+                child: Text(
+                  problem,
+                  style: uiStyle(context, size: 15, color: warn),
+                ),
+              ),
+            if (title.isShow) ...[
+              EpisodesHeading(
+                isTV: widget.isTV,
+                count: all.isEmpty
+                    ? ''
+                    : '${all.where(seen).length} of ${all.length} watched',
+                tools: [
+                  if (!wide && all.length > 12) jumpButton(iconOnly: true),
                 ],
               ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(pad, 12, pad, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  actions(context),
-                  if (title.tagline.isNotEmpty) ...[
-                    const SizedBox(height: 20),
-                    Text(
-                      title.tagline,
-                      style: uiStyle(
-                        context,
-                        weight: FontWeight.w600,
-                        color: fgBright,
-                      ),
-                    ),
-                  ],
-                  if (title.overview.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 900),
-                      child: Synopsis(
-                        title.overview,
-                        lines: widget.isTV ? 3 : 2,
-                        isTV: widget.isTV,
-                      ),
-                    ),
-                  ],
-                  if (movies.lastError != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      movies.lastError!,
-                      style: uiStyle(context, size: 15, color: warn),
-                    ),
-                  ],
-                  if (title.isShow) ...[
-                    const SizedBox(height: 28),
-                    const SectionLabel('Episodes'),
-                    const SizedBox(height: 12),
-                    if (loadingEpisodes)
-                      const SkeletonList(rows: 4, height: 72)
-                    else if (episodeError.isNotEmpty)
-                      FailureView(
-                        message: episodeError,
-                        onRetry: () => load(preserveSeason: true),
-                        isTV: widget.isTV,
-                      )
-                    else if (episodes.isEmpty)
-                      const EmptyState(
-                        message: 'No episodes to display yet.',
-                        action: Text('Check back after an episode airs.'),
-                      )
-                    else
-                      episodeList(context),
-                  ],
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [relatedRow()],
-              ),
+              if (loadingEpisodes && episodes.isEmpty)
+                Padding(
+                  padding: side,
+                  child: const SkeletonList(rows: 2, height: 72),
+                )
+              else if (episodeError.isNotEmpty)
+                FailureView(
+                  message: episodeError,
+                  onRetry: () => load(preserveSeason: true),
+                  isTV: widget.isTV,
+                )
+              else if (all.isEmpty)
+                const EmptyState(
+                  message: 'No episodes to display yet.',
+                  action: Text('Check back after an episode airs.'),
+                )
+              else
+                episodeShelf(),
+            ],
+            if (!wide && !about.isEmpty) AboutSection(about),
+            // Films or shows like this one, from Trakt.
+            PosterRow(
+              title: 'More like this',
+              items: [
+                for (final t in widget.services.availability.visibleTitles(
+                  related,
+                ))
+                  cards.card(t),
+              ],
+              isTV: widget.isTV,
+              onOpen: (a) {
+                if (cards.title(a) case final t?) {
+                  unawaited(
+                    openTitle(context, widget.services, t, widget.isTV),
+                  );
+                }
+              },
             ),
           ],
-        ),
-      ),
-    );
-  }
+        );
+      },
+    ),
+  );
 }
 
 /// Shows a sign-in dialog until [done] tells how it went: true once signed

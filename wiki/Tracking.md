@@ -24,8 +24,9 @@ ending marker stops before it.
 
 Finishing an anime episode counts the ones before it too, so a missed episode
 never holds AniList and MyAnimeList back. If it counted too far, set the number
-yourself in the show's list editor. Series episodes are marked one by one. The
-double check above the episode list marks the whole season.
+yourself in the show's list editor. Series episodes are marked one by one. For
+a whole season, press the spine beside the episodes and pick **Mark season
+watched**.
 
 Otakase sends an update again if a tracker was offline. When a list loads,
 episodes this device watched since the tracker last changed are sent too.

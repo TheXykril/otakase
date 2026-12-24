@@ -26,6 +26,35 @@ class DiscordPage extends StatelessWidget {
   const DiscordPage({super.key, required this.services, required this.isTV});
   final AppServices services;
   final bool isTV;
+
+  Future<void> unlink(BuildContext context) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Unlink this profile?'),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Keep linked'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Unlink'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    final online = await services.discord.unlink();
+    if (context.mounted) {
+      communityMessage(
+        context,
+        online ? 'Discord unlinked.' : 'Local link removed. The bot was unreachable. Use /unlink-app in Discord to revoke it there.',
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([services.discord, services.store]),
@@ -43,34 +72,56 @@ class DiscordPage extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           children: [
             const PageHeading('Your community', '縁'),
-            const SizedBox(height: 20),
-            Text(
-              d.linked
-                  ? 'Linked as ${d.name}'
+            const SizedBox(height: 16),
+            BookTile(
+              isTV: isTV,
+              bandColor: discordFill,
+              edge: d.linked ? discordFill : lineStrong,
+              band: ExcludeSemantics(
+                child: Image.asset(
+                  'assets/brand/discord.png',
+                  width: 30,
+                  height: 30,
+                  filterQuality: FilterQuality.medium,
+                ),
+              ),
+              title: d.linked ? d.name : 'Not linked',
+              caption: d.linked
+                  ? 'Linked to this profile'
                   : d.revoked
                   ? 'This profile’s link was revoked. Link again to continue.'
                   : 'Link this profile with /link-app in the Otakase Discord.',
-              style: uiStyle(context),
-            ),
-            const SizedBox(height: 16),
-            if (!d.linked)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: FrameOutdent(
-                  child: AppButton(
-                    label: 'Link Discord',
-                    filled: true,
-                    autofocus: true,
-                    isTV: isTV,
-                    onPressed: () => showDialog<void>(
-                      context: context,
-                      builder: (_) =>
-                          DiscordLinkDialog(services: services, isTV: isTV),
-                    ),
+              children: [
+                const SizedBox(height: 12),
+                FrameOutdent(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: d.linked
+                        ? AppButton(
+                            label: 'Unlink Discord',
+                            size: ButtonSize.sm,
+                            isTV: isTV,
+                            onPressed: () => unlink(context),
+                          )
+                        : AppButton(
+                            label: 'Link Discord',
+                            filled: true,
+                            autofocus: true,
+                            isTV: isTV,
+                            onPressed: () => showDialog<void>(
+                              context: context,
+                              builder: (_) => DiscordLinkDialog(
+                                services: services,
+                                isTV: isTV,
+                              ),
+                            ),
+                          ),
                   ),
                 ),
-              )
-            else ...[
+              ],
+            ),
+            if (d.linked) ...[
+              const SizedBox(height: 16),
               PageSwitch(
                 title: 'Share what I’m watching',
                 subtitle:
@@ -88,41 +139,7 @@ class DiscordPage extends StatelessWidget {
                   v ? 'ask' : 'never',
                 ),
               ),
-              FrameOutdent(
-                child: AppButton(
-                  label: 'Unlink Discord',
-                  isTV: isTV,
-                  onPressed: () async {
-                    final yes = await showDialog<bool>(
-                      context: context,
-                      builder: (c) => AlertDialog(
-                        title: const Text('Unlink this profile?'),
-                        actions: [
-                          TextButton(
-                            autofocus: true,
-                            onPressed: () => Navigator.pop(c, false),
-                            child: const Text('Keep linked'),
-                          ),
-                          TextButton(
-                            onPressed: () => Navigator.pop(c, true),
-                            child: const Text('Unlink'),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (yes != true) return;
-                    final online = await d.unlink();
-                    if (context.mounted) {
-                      communityMessage(
-                        context,
-                        online ? 'Discord unlinked.' : 'Local link removed. The bot was unreachable. Use /unlink-app in Discord to revoke it there.',
-                      );
-                    }
-                  },
-                ),
-              ),
             ],
-            const SizedBox(height: 16),
             if (d.lastError != null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
@@ -131,11 +148,8 @@ class DiscordPage extends StatelessWidget {
                   style: uiStyle(context, color: muted, size: 15),
                 ),
               ),
-            const SizedBox(height: 20),
-            Text(
-              'From Discord',
-              style: uiStyle(context, size: 22, weight: FontWeight.w600),
-            ),
+            const SizedBox(height: 28),
+            const SectionLabel('From Discord', kanji: '報'),
             if (d.inbox.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
@@ -208,20 +222,23 @@ class DiscordPage extends StatelessWidget {
                       }
                     }
                   },
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item['title'] as String? ?? 'From Discord',
-                        style: uiStyle(context, weight: FontWeight.w600),
-                      ),
-                      if ((item['text'] as String? ?? '').isNotEmpty)
-                        Text(
-                          item['text'] as String,
-                          style: uiStyle(context, color: muted),
-                        ),
-                    ],
+                  radius: KageRadius.spine,
+                  frameGap: 2,
+                  child: BookTile(
+                    isTV: isTV,
+                    bandWidth: 52,
+                    band: Icon(
+                      (item['imdb'] as String? ?? '').isNotEmpty
+                          ? LucideIcons.clapperboard
+                          : number(item['anilist_id']) > 0
+                          ? LucideIcons.tv
+                          : LucideIcons.messageCircle,
+                      size: 22,
+                      color: accentText,
+                    ),
+                    title: item['title'] as String? ?? 'From Discord',
+                    caption: item['text'] as String?,
+                    lines: 4,
                   ),
                 ),
               ),

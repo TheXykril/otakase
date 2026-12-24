@@ -1132,8 +1132,17 @@ class RemoteFocusRowState extends State<RemoteFocusRow> {
 /// jumping to a far control of another row (a poster at the screen's edge
 /// further down, say), which the viewer may not even see.
 class RemoteButtonRow extends StatefulWidget {
-  const RemoteButtonRow({super.key, required this.isTV, required this.child});
+  const RemoteButtonRow({
+    super.key,
+    required this.isTV,
+    required this.child,
+    this.onDown,
+  });
   final bool isTV;
+
+  /// Where Down goes from the last line of buttons, when that is not the
+  /// nearest control below.
+  final VoidCallback? onDown;
   final Widget child;
   @override
   State<RemoteButtonRow> createState() => _RemoteButtonRowState();
@@ -1153,7 +1162,10 @@ class _RemoteButtonRowState extends State<RemoteButtonRow> {
       return KeyEventResult.ignored;
     }
     final right = event.logicalKey == LogicalKeyboardKey.arrowRight;
-    if (!right && event.logicalKey != LogicalKeyboardKey.arrowLeft) {
+    final down =
+        event.logicalKey == LogicalKeyboardKey.arrowDown &&
+        widget.onDown != null;
+    if (!right && !down && event.logicalKey != LogicalKeyboardKey.arrowLeft) {
       return KeyEventResult.ignored;
     }
     final current = FocusManager.instance.primaryFocus;
@@ -1161,6 +1173,13 @@ class _RemoteButtonRowState extends State<RemoteButtonRow> {
       return KeyEventResult.ignored;
     }
     final from = current.rect;
+    if (down) {
+      if (region.traversalDescendants.any((n) => n.rect.top >= from.bottom)) {
+        return KeyEventResult.ignored;
+      }
+      widget.onDown!();
+      return KeyEventResult.handled;
+    }
     final more = region.traversalDescendants.any((node) {
       final rect = node.rect;
       if (node == current || rect.isEmpty || !rect.isFinite) return false;
@@ -1982,51 +2001,44 @@ class FieldName extends StatelessWidget {
   );
 }
 
+/// The title at the top of a page, behind the same big red kanji as the
+/// rows of Home.
 class PageHeading extends StatelessWidget {
   const PageHeading(this.title, this.kanji, {super.key});
   final String title, kanji;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Row(
-      children: [
-        Expanded(
-          child: Heading(
-            child: Text(
-              title,
-              style: uiStyle(
-                context,
-                size: AppLayout.tvOf(context) ? 32 : 29,
-                weight: FontWeight.w700,
-                height: 1.2,
+  Widget build(BuildContext context) {
+    final wide = AppLayout.tvOf(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          KanjiMark(kanji, size: wide ? 48 : 38),
+          SizedBox(width: wide ? 16 : 14),
+          Expanded(
+            child: Heading(
+              child: Text(
+                title,
+                style: uiStyle(
+                  context,
+                  size: wide ? 32 : 29,
+                  weight: FontWeight.w700,
+                  height: 1.2,
+                ),
               ),
             ),
           ),
-        ),
-        ExcludeSemantics(
-          child: Text(
-            kanji,
-            // Decoration: large text goes to the words beside it.
-            textScaler: MediaQuery.textScalerOf(context)
-                .clamp(maxScaleFactor: 1.3),
-            style: TextStyle(
-              fontFamily: 'NotoSansJP',
-              fontWeight: FontWeight.w500,
-              fontSize: AppLayout.tvOf(context) ? 25 : 34,
-              color: accentText,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class SectionLabel extends StatelessWidget {
   const SectionLabel(this.title, {super.key, this.kanji});
   final String title;
 
-  /// A big red kanji before the title, on Home.
+  /// A big red kanji before the title.
   final String? kanji;
   @override
   Widget build(BuildContext context) {
@@ -2800,14 +2812,17 @@ class _SynopsisState extends State<Synopsis> {
   }
 }
 
-/// The watched mark on episode art: a small 済 stamp in Shu, the same on
-/// every screen.
+/// The watched mark on episode art: a 済 stamp in gold, the same on every
+/// screen.
 class WatchedStamp extends StatelessWidget {
-  const WatchedStamp({super.key, this.size = 26});
+  const WatchedStamp({super.key, this.size = 26, this.label = 'Watched'});
   final double size;
+
+  /// What it says to a screen reader, where it marks something else as done.
+  final String label;
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Watched',
+    label: label,
     excludeSemantics: true,
     child: Container(
       width: size,
@@ -2816,16 +2831,16 @@ class WatchedStamp extends StatelessWidget {
       decoration: BoxDecoration(
         color: bgDeep.withValues(alpha: .85),
         borderRadius: const BorderRadius.all(Radius.circular(KageRadius.xs)),
-        border: Border.all(color: shu, width: 1.5),
+        border: Border.all(color: sealGold, width: size * .05),
       ),
       child: Text(
         '済',
         style: TextStyle(
-          fontFamily: 'NotoSansJP',
-          fontSize: size * .58,
+          fontFamily: 'NotoSerifJP',
+          fontSize: size * .62,
           height: 1,
-          color: accentText,
-          fontWeight: FontWeight.w700,
+          color: sealGold,
+          fontWeight: FontWeight.w900,
         ),
       ),
     ),
@@ -3565,6 +3580,119 @@ class PageSwitch extends StatelessWidget {
       isTV: isTV,
       autofocus: autofocus,
       onTap: () => onChanged!(!value),
+    ),
+  );
+}
+
+/// A book lying on its side, as in "Who's watching?": what it is on the band
+/// at its spine, its title, and a thin line in its colour near the far edge.
+class BookTile extends StatelessWidget {
+  const BookTile({
+    super.key,
+    required this.band,
+    required this.title,
+    this.caption,
+    this.captionColor = muted,
+    this.lines = 3,
+    this.bandColor = panelRaised,
+    this.edge = lineStrong,
+    this.bandWidth = 64,
+    this.height = 64,
+    this.isTV = false,
+    this.trailing,
+    this.children = const [],
+  });
+
+  /// Shown in the middle of the band, or all of it for a picture as wide.
+  final Widget band;
+  final String title;
+  final String? caption;
+  final Color captionColor, bandColor, edge;
+
+  /// The most lines the caption takes; the title takes up to two of them.
+  final int lines;
+
+  /// The least it is tall; larger text and more words make a thicker book.
+  final double bandWidth, height;
+  final bool isTV;
+  final Widget? trailing;
+
+  /// More under the caption, such as buttons.
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    clipBehavior: Clip.antiAlias,
+    constraints: BoxConstraints(minHeight: height),
+    decoration: BoxDecoration(
+      color: panel,
+      borderRadius: BorderRadius.circular(KageRadius.spine),
+    ),
+    foregroundDecoration: BoxDecoration(
+      border: Border.all(color: line),
+      borderRadius: BorderRadius.circular(KageRadius.spine),
+    ),
+    child: IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: bandWidth,
+            child: ColoredBox(
+              color: bandColor,
+              child: Center(child: band),
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: isTV ? 20 : 14,
+                vertical: isTV && lines > 1 ? 14 : 8,
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: math.min(lines, 2),
+                    overflow: TextOverflow.ellipsis,
+                    style: uiStyle(
+                      context,
+                      size: 18,
+                      weight: FontWeight.w700,
+                      color: fgBright,
+                      height: 1.25,
+                    ),
+                  ),
+                  if (caption != null && caption!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      caption!,
+                      maxLines: lines,
+                      overflow: TextOverflow.ellipsis,
+                      style: uiStyle(
+                        context,
+                        size: 15,
+                        color: captionColor,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                  ...children,
+                ],
+              ),
+            ),
+          ),
+          if (trailing != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Center(child: trailing),
+            ),
+          ColoredBox(color: edge, child: const SizedBox(width: 3)),
+          const SizedBox(width: 9),
+        ],
+      ),
     ),
   );
 }

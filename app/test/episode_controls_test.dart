@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +11,7 @@ import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/episode_controls.dart';
 import 'package:otakase/ui/home_page.dart';
+import 'package:otakase/ui/open_book.dart';
 import 'package:otakase/ui/settings.dart';
 import 'package:otakase/ui/show_page.dart';
 
@@ -86,15 +89,9 @@ Future<void> openJump(WidgetTester tester) async {
 }
 
 Future<void> showCard(WidgetTester tester, int ep) async {
-  await tester.scrollUntilVisible(
-    find.byKey(ValueKey('episode-$ep')),
-    250,
-    scrollable: find
-        .descendant(
-          of: find.byType(ShowPage),
-          matching: find.byType(Scrollable),
-        )
-        .first,
+  await tester.ensureVisible(find.byType(EpisodeShelf));
+  unawaited(
+    tester.state<EpisodeShelfState>(find.byType(EpisodeShelf)).show(ep - 1),
   );
   await tester.pumpAndSettle();
 }
@@ -206,9 +203,7 @@ void main() {
       expect(app.store.entry(story), isNull);
     },
   );
-  testWidgets('desktop jump switches the 50-episode block without playing', (
-    tester,
-  ) async {
+  testWidgets('desktop jump moves the shelf without playing', (tester) async {
     final app = await openEpisodes(tester, tv: false, computer: true);
     await openJump(tester);
     for (final key in [
@@ -275,10 +270,8 @@ void main() {
           ).requestFocus();
           await tester.pumpAndSettle();
           expect(
-            tester
-                .widget<Text>(find.byKey(const Key('focused-episode-title')))
-                .data,
-            'Episode 4',
+            find.descendant(of: card, matching: find.text('Episode 4')),
+            findsOneWidget,
           );
           await tester.sendKeyEvent(LogicalKeyboardKey.info);
         } else {
@@ -327,14 +320,17 @@ void main() {
         ),
       ).requestFocus();
       await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<Text>(find.byKey(const Key('focused-episode-title')))
-            .data,
-        '3. A full episode title that keeps all of its words',
-      );
       await tester.sendKeyEvent(LogicalKeyboardKey.info);
       await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(EpisodeInfo),
+          matching: find.textContaining(
+            'A full episode title that keeps all of its words',
+          ),
+        ),
+        findsOneWidget,
+      );
       expect(
         find.textContaining('2026-11-01 · 24 min · Resume at 1m 30s'),
         findsOneWidget,

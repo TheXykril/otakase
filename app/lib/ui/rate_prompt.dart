@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core.dart';
 import '../data/models.dart';
@@ -210,76 +211,186 @@ class RateDialog extends StatefulWidget {
 }
 
 class _RateDialogState extends State<RateDialog> {
-  late int score = widget.initial;
+  late int score = widget.initial == 0 ? 7 : widget.initial;
+  final number = FocusNode(debugLabel: 'Score'),
+      save = FocusNode(debugLabel: 'Save score');
+
+  @override
+  void dispose() {
+    number.dispose();
+    save.dispose();
+    super.dispose();
+  }
+
+  void step(int by) => setState(() => score = (score + by).clamp(1, 10));
+
+  /// Left and Right change the score while the remote is on it.
+  KeyEventResult key(FocusNode _, KeyEvent event) {
+    if (!number.hasFocus ||
+        (event is! KeyDownEvent && event is! KeyRepeatEvent)) {
+      return KeyEventResult.ignored;
+    }
+    final by = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowLeft => -1,
+      LogicalKeyboardKey.arrowRight => 1,
+      _ => 0,
+    };
+    if (by == 0) return KeyEventResult.ignored;
+    step(by);
+    return KeyEventResult.handled;
+  }
+
+  Widget button(int by) => AppButton(
+    label: by < 0 ? 'Lower' : 'Higher',
+    icon: by < 0 ? LucideIcons.minus : LucideIcons.plus,
+    iconOnly: true,
+    isTV: widget.isTV,
+    onPressed: (by < 0 ? score > 1 : score < 10) ? () => step(by) : null,
+  );
 
   @override
   Widget build(BuildContext context) => AlertDialog(
     backgroundColor: panel,
     title: Text(
-      widget.finished ? 'You finished ${widget.name}' : 'Rate ${widget.name}',
+      widget.finished ? 'How was ${widget.name}?' : 'Rate ${widget.name}',
+      maxLines: 3,
+      overflow: TextOverflow.ellipsis,
     ),
     content: SizedBox(
-      width: 520,
+      width: widget.isTV ? 460 : 320,
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            widget.note == null ? 'How was it?' : 'How was it? ${widget.note}',
-            style: uiStyle(context, color: muted),
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
+          if (widget.note case final note?)
+            Text(note, style: uiStyle(context, color: muted)),
+          Row(
             children: [
-              for (var i = 1; i <= 10; i++)
-                FocusBox(
-                  isTV: widget.isTV,
-                  autofocus: i == (score == 0 ? 7 : score),
-                  radius: KageRadius.full,
-                  selected: i == score,
-                  semanticLabel: '$i of 10',
-                  onPressed: () => setState(() => score = i),
-                  child: Container(
-                    width: widget.isTV ? 52 : 40,
-                    height: widget.isTV ? 52 : 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: i <= score ? shu : panelRaised,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: i <= score ? shu : line),
-                    ),
-                    child: Text(
-                      '$i',
-                      style: uiStyle(
-                        context,
-                        weight: FontWeight.w600,
-                        color: i <= score ? bgDeep : fg,
-                      ),
-                    ),
+              Semantics(
+                container: true,
+                label: 'Score',
+                value: '$score of 10, ${scoreWords[score - 1]}',
+                increasedValue: '${(score + 1).clamp(1, 10)} of 10',
+                decreasedValue: '${(score - 1).clamp(1, 10)} of 10',
+                onIncrease: () => step(1),
+                onDecrease: () => step(-1),
+                excludeSemantics: true,
+                child: Focus(
+                  skipTraversal: true,
+                  canRequestFocus: false,
+                  onKeyEvent: key,
+                  child: FocusBox(
+                    key: const Key('score'),
+                    isTV: widget.isTV,
+                    focusNode: number,
+                    autofocus: widget.isTV,
+                    onPressed: save.requestFocus,
+                    child: ScoreNumber(score, height: widget.isTV ? 150 : 124),
                   ),
                 ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ExcludeSemantics(
+                      child: Text(
+                        scoreWords[score - 1],
+                        style: uiStyle(
+                          context,
+                          size: 24,
+                          weight: FontWeight.w700,
+                          color: fgBright,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    // The arrows of a remote and a keyboard do this from
+                    // the number itself.
+                    ExcludeFocus(
+                      excluding: widget.isTV,
+                      child: FrameOutdent(
+                        child: Row(children: [button(-1), button(1)]),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            score == 0 ? 'Pick a score' : '$score / 10',
-            style: uiStyle(context, weight: FontWeight.w600),
+          const SizedBox(height: 16),
+          FrameOutdent(
+            child: Row(
+              children: [
+                Expanded(
+                  child: AppButton(
+                    key: const Key('score-save'),
+                    label: 'Save',
+                    filled: true,
+                    isTV: widget.isTV,
+                    focusNode: save,
+                    onPressed: () => Navigator.pop(context, score),
+                  ),
+                ),
+                AppButton(
+                  key: const Key('score-skip'),
+                  label: widget.finished ? 'Skip' : 'Cancel',
+                  isTV: widget.isTV,
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
           ),
         ],
       ),
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Not now'),
+  );
+}
+
+/// What each score from 1 to 10 says.
+const scoreWords = [
+  'Appalling',
+  'Horrible',
+  'Very bad',
+  'Bad',
+  'Average',
+  'Fine',
+  'Good',
+  'Very good',
+  'Great',
+  'Masterpiece',
+];
+
+/// A score as a big golden number.
+class ScoreNumber extends StatelessWidget {
+  const ScoreNumber(this.score, {super.key, required this.height});
+  final int score;
+  final double height;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    // Room for both digits of 10, so nothing moves on the way there.
+    width: height * .92,
+    height: height,
+    child: Center(
+      child: ShaderMask(
+        blendMode: BlendMode.srcIn,
+        shaderCallback: (box) => const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [sealGlint, sealGold],
+          stops: [.15, .85],
+        ).createShader(box),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            '$score',
+            textScaler: TextScaler.noScaling,
+            style: display.copyWith(fontSize: height * .8, height: 1),
+          ),
+        ),
       ),
-      TextButton(
-        onPressed: score == 0 ? null : () => Navigator.pop(context, score),
-        child: const Text('Save score'),
-      ),
-    ],
+    ),
   );
 }
 

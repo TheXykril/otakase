@@ -477,7 +477,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Living room · Paired'));
+      expect(find.text('Paired'), findsOneWidget);
+      await tester.tap(find.text('Living room'));
       await tester.pumpAndSettle();
       expect(find.byType(RemoteNowPlaying), findsOneWidget);
       expect(find.text('Hidden title'), findsNothing);

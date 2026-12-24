@@ -21,6 +21,7 @@ import 'dart:convert';
 
 import 'auth_test.dart' show MemoryTokens;
 import 'tv_focus_test.dart' show key, navigation;
+import 'tv_navigation_audit_test.dart' show focusedWithin;
 import 'tv_reachability_test.dart' show describe, focusedOn, unreachable;
 import 'widget_test.dart' as fixture;
 import 'movies_test.dart' show MovieCore;
@@ -434,23 +435,32 @@ void titlePageTests() {
     );
     await tester.pumpAndSettle();
     expect(onTopPage(), isTrue, reason: 'Focus starts behind the page');
-    // Down walks the play button, the season, every episode and then the
-    // related titles at the bottom, where it stops.
-    final seen = <String>[];
-    FocusNode? last;
-    for (var i = 0; i < 30; i++) {
-      final now = FocusManager.instance.primaryFocus!;
-      if (now == last) break;
-      last = now;
-      seen.add(describe(now));
+    // Down goes from the play button to the first episode, Right walks the
+    // season, and Down again ends on the related titles.
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    for (var e = 1; e <= 10; e++) {
+      expect(
+        focusedWithin(find.byKey(ValueKey('episode-S1E$e'))),
+        isTrue,
+        reason:
+            'Episode $e, not ${describe(FocusManager.instance.primaryFocus!)}',
+      );
+      await key(tester, LogicalKeyboardKey.arrowRight);
+    }
+    final spine = find.byKey(const Key('season-spine'));
+    for (var i = 0; i < 12 && !focusedWithin(spine); i++) {
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+    }
+    expect(focusedWithin(spine), isTrue);
+    await key(tester, LogicalKeyboardKey.select);
+    expect(find.byKey(const ValueKey('season-2')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(focusedWithin(spine), isTrue);
+    for (var i = 0; i < 4 && !focusedWithin(find.byType(PosterCard)); i++) {
       await key(tester, LogicalKeyboardKey.arrowDown);
     }
-    expect(seen.where((s) => s.startsWith('S1E')), hasLength(10));
-    expect(seen.last, isNot(startsWith('S1E')));
-    for (var i = 0; i < 30 && !focusedOn('Season 1'); i++) {
-      await key(tester, LogicalKeyboardKey.arrowUp);
-    }
-    expect(focusedOn('Season 1'), isTrue);
+    expect(focusedWithin(find.byType(PosterCard)), isTrue);
     await tester.pumpWidget(const SizedBox());
   });
 }

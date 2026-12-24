@@ -270,6 +270,11 @@ void main() {
   ) async {
     await launchAudit(tester);
     await moreRow(tester, 'Profiles');
+    final manage = find.byKey(const ValueKey('manage-profile-2'));
+    for (var i = 0; i < 24 && !focusedWithin(manage); i++) {
+      await key(tester, LogicalKeyboardKey.arrowDown);
+    }
+    await key(tester, LogicalKeyboardKey.select);
     final edit = find.byKey(const ValueKey('edit-profile-2'));
     for (var i = 0; i < 24 && !focusedWithin(edit); i++) {
       await key(tester, LogicalKeyboardKey.arrowDown);

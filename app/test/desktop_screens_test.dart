@@ -292,10 +292,15 @@ void main() {
               ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('episode-range-next')));
+        await tester.tap(find.byKey(const Key('episode-jump')));
         await tester.pumpAndSettle();
-        expect(find.text('51–100'), findsOneWidget);
-        expect(find.byKey(const Key('episode-range-3')), findsNothing);
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit6);
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit0);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('episode-jump-confirm')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('episode-60')), findsOneWidget);
+        expect(find.byKey(const Key('episode-1')), findsNothing);
       } else if (screen == 'show') {
         unawaited(
           tester

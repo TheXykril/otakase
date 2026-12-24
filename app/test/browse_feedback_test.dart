@@ -17,6 +17,7 @@ import 'package:otakase/ui/catalog_pages.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/home_page.dart';
 import 'package:otakase/ui/movies_pages.dart';
+import 'package:otakase/ui/open_book.dart';
 import 'package:otakase/ui/search_page.dart';
 import 'package:otakase/ui/show_page.dart';
 
@@ -96,6 +97,18 @@ Future<AppServices> mount(
   });
   return app;
 }
+
+/// Home of a profile that shows movies and shows only.
+Widget moviesHome(AppServices app) => Material(
+  child: HomePage(
+    services: app,
+    isTV: false,
+    onOpen: (_) {},
+    onResume: (_) {},
+    onSearch: () {},
+    onAccounts: () {},
+  ),
+);
 
 Widget search(
   AppServices app, {
@@ -624,7 +637,8 @@ void main() {
       await mount(
         tester,
         catalog,
-        (app) => MoviesHome(services: app, isTV: false),
+        moviesHome,
+        prepare: (app) => app.store.set('Content', 'movies'),
       );
       await tester.pumpAndSettle();
       expect(
@@ -644,7 +658,8 @@ void main() {
       await mount(
         tester,
         catalog,
-        (app) => MoviesHome(services: app, isTV: false),
+        moviesHome,
+        prepare: (app) => app.store.set('Content', 'movies'),
       );
       await tester.pumpAndSettle();
       expect(find.byType(FailureView), findsOneWidget);
@@ -798,10 +813,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<AppSegment>(find.byKey(const Key('season-2'))).selected,
-        isTrue,
-      );
+      expect(tester.widget<SeasonSpine>(find.byType(SeasonSpine)).season, 2);
       expect(
         tester.widget<AppButton>(find.byKey(const Key('title-play'))).onPressed,
         isNotNull,
@@ -917,7 +929,8 @@ void main() {
       await mount(
         tester,
         catalog,
-        (app) => MoviesHome(services: app, isTV: false),
+        moviesHome,
+        prepare: (app) => app.store.set('Content', 'movies'),
       );
       await tester.pumpAndSettle();
       expect(find.text('Available movie'), findsWidgets);

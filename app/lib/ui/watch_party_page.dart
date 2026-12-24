@@ -111,6 +111,52 @@ class _PartyOverlayState extends State<PartyOverlay> {
       );
 }
 
+/// When a party is, on the band of its book: the day over the hour, or that
+/// it is on.
+class _When extends StatelessWidget {
+  const _When({required this.party, required this.now});
+  final PlannedParty party;
+  final DateTime now;
+  @override
+  Widget build(BuildContext context) {
+    final wide = AppLayout.tvOf(context);
+    final start = party.start;
+    final words = party.live
+        ? const ['On', 'now']
+        : start == null
+        ? const ['', '?']
+        : partyStartLabel(start, now).split(RegExp(r' (?=\S+$)'));
+    final ink = party.live ? bgDeep : fgBright;
+    return Padding(
+      padding: const EdgeInsets.all(6),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (words.first.isNotEmpty)
+              Text(
+                words.first.toUpperCase(),
+                style: mono.copyWith(
+                  fontSize: wide ? 18 : 13,
+                  color: party.live ? ink : muted,
+                ),
+              ),
+            Text(
+              party.live ? words.last.toUpperCase() : words.last,
+              style: mono.copyWith(
+                fontSize: wide ? 28 : 21,
+                fontWeight: FontWeight.w700,
+                color: ink,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Community → Watch parties: the planned list, joining by link, and the
 /// party this app is in.
 class WatchPartiesPage extends StatefulWidget {
@@ -212,40 +258,27 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
     final planned = parties?.where((p) => p.id == id).firstOrNull;
     return Padding(
       padding: const EdgeInsets.only(bottom: 24),
-      child: Container(
+      child: BookTile(
         key: const Key('party-invite'),
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: panel,
-          borderRadius: BorderRadius.circular(KageRadius.tile),
-          border: Border.all(color: line),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              planned?.title ?? 'Join this watch party?',
-              style: uiStyle(context, weight: FontWeight.w600),
+        isTV: widget.isTV,
+        band: const Icon(LucideIcons.users, color: accentText),
+        edge: shu,
+        title: planned?.title ?? 'Join this watch party?',
+        caption: party.active
+            ? 'You leave the party you are in now.'
+            : 'Your player follows the host’s.',
+        children: [
+          const SizedBox(height: 12),
+          FrameOutdent(
+            child: AppButton(
+              label: joining ? 'Joining…' : 'Join',
+              filled: true,
+              isTV: widget.isTV,
+              autofocus: true,
+              onPressed: joining ? null : () => join(id),
             ),
-            Text(
-              party.active
-                  ? 'You leave the party you are in now.'
-                  : 'Your player follows the host’s.',
-              style: uiStyle(context, color: muted, size: 15),
-            ),
-            const SizedBox(height: 10),
-            FrameOutdent(
-              child: AppButton(
-                label: joining ? 'Joining…' : 'Join',
-                filled: true,
-                isTV: widget.isTV,
-                autofocus: true,
-                onPressed: joining ? null : () => join(id),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -278,52 +311,58 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
               if (widget.invite case final id? when id != party.id)
                 invited(context, id),
               if (party.active) ...[
-                SectionLabel(
-                  party.hosting ? 'Hosting ${party.show}' : 'In ${party.show}',
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  party.hosting
+                BookTile(
+                  isTV: widget.isTV,
+                  bandColor: shu,
+                  edge: shu,
+                  band: const Icon(LucideIcons.users, color: bgDeep, size: 28),
+                  title: party.hosting
+                      ? 'Hosting ${party.show}'
+                      : 'In ${party.show}',
+                  caption: party.hosting
                       ? '${party.watching} watching along. Everyone follows your player.'
                       : 'Your player follows the host’s.',
-                  style: uiStyle(context, color: muted),
-                ),
-                if (party.joinUrl != null) ...[
-                  const SizedBox(height: 8),
-                  SelectableText(
-                    party.joinUrl!,
-                    style: uiStyle(context, color: accentText),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                FrameOutdent(
-                  child: Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      if (party.joinUrl != null)
-                        AppButton(
-                          label: 'Copy invite link',
-                          isTV: widget.isTV,
-                          onPressed: () async {
-                            await Clipboard.setData(
-                              ClipboardData(text: party.joinUrl!),
-                            );
-                            if (context.mounted) {
-                              communityMessage(context, 'Link copied.');
-                            }
-                          },
-                        ),
-                      AppButton(
-                        label: party.watchWithMe && party.hosting
-                            ? 'End the party'
-                            : 'Leave the party',
-                        isTV: widget.isTV,
-                        autofocus: true,
-                        onPressed: () => party.leave(),
+                  children: [
+                    if (party.joinUrl != null) ...[
+                      const SizedBox(height: 8),
+                      SelectableText(
+                        party.joinUrl!,
+                        style: uiStyle(context, size: 15, color: accentText),
                       ),
                     ],
-                  ),
+                    const SizedBox(height: 12),
+                    FrameOutdent(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (party.joinUrl != null)
+                            AppButton(
+                              label: 'Copy invite link',
+                              size: ButtonSize.sm,
+                              isTV: widget.isTV,
+                              onPressed: () async {
+                                await Clipboard.setData(
+                                  ClipboardData(text: party.joinUrl!),
+                                );
+                                if (context.mounted) {
+                                  communityMessage(context, 'Link copied.');
+                                }
+                              },
+                            ),
+                          AppButton(
+                            label: party.watchWithMe && party.hosting
+                                ? 'End the party'
+                                : 'Leave the party',
+                            size: ButtonSize.sm,
+                            isTV: widget.isTV,
+                            autofocus: true,
+                            onPressed: () => party.leave(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 24),
               ],
@@ -360,11 +399,13 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
               const SizedBox(height: 24),
               Row(
                 children: [
-                  const Expanded(child: SectionLabel('Planned in the Discord')),
+                  const Expanded(
+                    child: SectionLabel('Planned in the Discord', kanji: '暦'),
+                  ),
                   IconButton(
                     tooltip: 'Refresh',
                     onPressed: load,
-                    icon: const Icon(Icons.refresh),
+                    icon: const Icon(LucideIcons.refreshCw),
                   ),
                 ],
               ),
@@ -388,78 +429,72 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
                 ),
               for (final p in parties ?? const <PlannedParty>[])
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: panel,
-                      borderRadius: BorderRadius.circular(KageRadius.tile),
-                      border: Border.all(color: line),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          p.title,
-                          style: uiStyle(context, weight: FontWeight.w600),
-                        ),
-                        Text(
-                          [
-                            if (p.live)
-                              'on now'
-                            else if (p.start != null)
-                              partyStartLabel(p.start!, now),
-                            '${p.going} going',
-                            if (p.sync) 'synced',
-                            if (p.host.isNotEmpty) 'host ${p.host}',
-                            if (p.rsvp) 'you’re in',
-                          ].join(' · '),
-                          style: uiStyle(context, color: muted, size: 15),
-                        ),
-                        const SizedBox(height: 10),
-                        FrameOutdent(
-                          child: Wrap(
-                            spacing: 12,
-                            runSpacing: 8,
-                            children: [
+                  padding: const EdgeInsets.only(top: 10),
+                  child: BookTile(
+                    isTV: widget.isTV,
+                    bandWidth: widget.isTV ? 112 : 84,
+                    bandColor: p.live ? shu : panelRaised,
+                    edge: p.live
+                        ? shu
+                        : p.rsvp
+                        ? sealGold
+                        : lineStrong,
+                    band: _When(party: p, now: now),
+                    title: p.title,
+                    caption: [
+                      '${p.going} going',
+                      if (p.host.isNotEmpty) 'host ${p.host}',
+                      if (p.sync) 'synced',
+                      if (p.rsvp) 'you’re in',
+                    ].join(' · '),
+                    children: [
+                      const SizedBox(height: 12),
+                      FrameOutdent(
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            if (p.sync)
                               AppButton(
-                                label: p.rsvp ? 'Not going' : 'I’m in',
+                                label: p.live ? 'Join now' : 'Join early',
+                                // One red button: the party that is on.
+                                filled: p.live,
+                                size: ButtonSize.sm,
                                 isTV: widget.isTV,
-                                onPressed: () => answer(p, !p.rsvp),
+                                onPressed: party.id == p.id
+                                    ? null
+                                    : () => join(p.id),
                               ),
-                              if (p.sync)
-                                AppButton(
-                                  label: p.live ? 'Join now' : 'Join early',
-                                  filled: true,
-                                  isTV: widget.isTV,
-                                  onPressed: party.id == p.id
-                                      ? null
-                                      : () => join(p.id),
-                                ),
-                              if (p.eventUrl.startsWith('https://discord.com/'))
-                                AppButton(
-                                  label: 'Open in Discord',
-                                  isTV: widget.isTV,
-                                  onPressed: () async {
-                                    try {
-                                      await widget.services.auth.launch(
-                                        Uri.parse(p.eventUrl),
+                            AppButton(
+                              label: p.rsvp ? 'Not going' : 'I’m in',
+                              size: ButtonSize.sm,
+                              isTV: widget.isTV,
+                              onPressed: () => answer(p, !p.rsvp),
+                            ),
+                            if (p.eventUrl.startsWith('https://discord.com/'))
+                              AppButton(
+                                label: 'Open in Discord',
+                                size: ButtonSize.sm,
+                                isTV: widget.isTV,
+                                onPressed: () async {
+                                  try {
+                                    await widget.services.auth.launch(
+                                      Uri.parse(p.eventUrl),
+                                    );
+                                  } catch (e) {
+                                    if (context.mounted) {
+                                      communityMessage(
+                                        context,
+                                        errorMessage(e),
                                       );
-                                    } catch (e) {
-                                      if (context.mounted) {
-                                        communityMessage(
-                                          context,
-                                          errorMessage(e),
-                                        );
-                                      }
                                     }
-                                  },
-                                ),
-                            ],
-                          ),
+                                  }
+                                },
+                              ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               if (party.lastError != null)

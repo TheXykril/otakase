@@ -230,10 +230,16 @@ class _HomePageState extends State<HomePage> {
     },
   );
 
-  /// Whether films and series share Home with anime on this profile.
+  /// Whether this profile's Home has films and series, and whether it has
+  /// anime.
   bool get showsTitles =>
-      contentModeOf(widget.services.store) == ContentMode.both;
+      contentModeOf(widget.services.store) != ContentMode.anime;
+  bool get showsAnime =>
+      contentModeOf(widget.services.store) != ContentMode.movies;
   bool titlesSynced = false;
+
+  /// What the profile showed when Home was last built.
+  ContentMode? content;
 
   /// Which pick the banner shows. It only moves when the viewer swipes or
   /// picks a dot: a resume card that changes on its own is easy to mis-tap.
@@ -252,6 +258,7 @@ class _HomePageState extends State<HomePage> {
   void storeChanged() => storeVersion++;
 
   Continuation continuationNow() {
+    if (!showsAnime) return const Continuation([], []);
     final key = (identity, snapshotsVersion, storeVersion, minute);
     if (key == continuationKey && continuationCache != null) {
       return continuationCache!;
@@ -355,6 +362,7 @@ class _HomePageState extends State<HomePage> {
             .catchError((Object _) {}),
       );
     }
+    if (!showsAnime) return;
     try {
       // Home never shows 18+ titles, whatever the account allows.
       final data = await widget.services.catalog.home(adult: false);
@@ -418,8 +426,9 @@ class _HomePageState extends State<HomePage> {
   List<Anime> trending() {
     final cards = titleCardsOf(widget.services);
     final anime = [
-      for (final a in featured?.trending ?? const <Anime>[])
-        if (!a.isAdult) a,
+      if (showsAnime)
+        for (final a in featured?.trending ?? const <Anime>[])
+          if (!a.isAdult) a,
     ];
     final films = [
       if (showsTitles)
@@ -507,10 +516,14 @@ class _HomePageState extends State<HomePage> {
       snapshotsVersion++;
       focused = null;
     }
+    if (content != contentModeOf(store)) {
+      if (content != null) featureRequested = titlesSynced = false;
+      content = contentModeOf(store);
+    }
     final continuation = continuationNow();
     // Films and series join Continue watching and the banner, and the Trakt
     // watchlist joins the Planning list.
-    final titles = showsTitles;
+    final titles = showsTitles, anime = showsAnime;
     if (titles && !titlesSynced) {
       titlesSynced = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -567,11 +580,13 @@ class _HomePageState extends State<HomePage> {
     }
 
     final resume = continuing.firstOrNull;
-    final configured = ['AniList', 'MAL'].where(s.auth.signedIn).toList();
+    final configured = [
+      if (anime) ...['AniList', 'MAL'].where(s.auth.signedIn),
+    ];
     // Desktop and TV share one composition: a big hero, then wide Continue
     // watching cards. The phone keeps its banner and smaller cards.
     final wide = isDesktop || widget.isTV;
-    if (configured.isNotEmpty && !featureRequested) {
+    if ((isDesktop || configured.isNotEmpty) && !featureRequested) {
       featureRequested = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(loadFeatured());
@@ -590,7 +605,10 @@ class _HomePageState extends State<HomePage> {
     final shelf = isDesktop || !widget.isTV
         ? continuing.where((e) => e.anime.key != pick?.anime.key).toList()
         : continuing;
-    final watchlist = titles && s.trakt.signedIn ? s.movies.watchlist : null;
+    final watchlist =
+        titles && (s.trakt.signedIn || !anime && s.movies.watchlist.isNotEmpty)
+        ? s.movies.watchlist
+        : null;
     // Without AniList or MAL, shows added to the list on this device wait
     // on the same shelf.
     final planned = [
@@ -599,7 +617,7 @@ class _HomePageState extends State<HomePage> {
           ShelfTitle(cards.card(t)),
     ];
     final onDevice = [
-      if (configured.isEmpty)
+      if (anime && configured.isEmpty)
         for (final a in store.localList('PLANNING')) ShelfTitle(a),
     ];
     final tvFocus = widget.isTV && focused != null && !focused!.anime.isAdult;
@@ -830,7 +848,8 @@ class _HomePageState extends State<HomePage> {
             DiscoveryHome(
               key: discovery,
               services: s,
-              titles: titles,
+              content: content!,
+              known: known,
               isTV: widget.isTV,
               hasResume: stage != null,
               showIntro: !isDesktop,

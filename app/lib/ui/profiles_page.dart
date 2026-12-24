@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../core.dart';
 import '../data/profiles.dart';
+import '../desktop/desktop_core.dart';
 import 'components.dart';
 import 'profile_chooser.dart';
 import 'profile_lock.dart';
@@ -81,6 +82,11 @@ class ProfilesPage extends StatefulWidget {
 
 class _ProfilesPageState extends State<ProfilesPage> {
   String? error;
+
+  /// The book whose pages show: what can be done with that profile.
+  late String? open = widget.manager.activeId;
+  bool get tv => widget.manager.isTV;
+
   Future<void> action(Future<void> Function() run) async {
     if (error != null) setState(() => error = null);
     try {
@@ -188,11 +194,12 @@ class _ProfilesPageState extends State<ProfilesPage> {
         ),
         children: [
           if (error != null) Text(error!, style: uiStyle(context, color: warn)),
-          if (widget.switcher)
+          if (widget.switcher) ...[
             FrameOutdent(
               child: AppButton(
                 label: 'Switch profile',
-                isTV: widget.manager.isTV,
+                icon: LucideIcons.users,
+                isTV: tv,
                 autofocus: true,
                 onPressed: () => Navigator.push(
                   context,
@@ -205,103 +212,151 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 ),
               ),
             ),
+            const SizedBox(height: 20),
+          ],
+          for (final p in widget.manager.profiles)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _book(p),
+            ),
+          _addBook(),
+          const SizedBox(height: 20),
           PageSwitch(
             title: 'Ask on start',
             subtitle:
                 'Show the profile picker when more than one profile exists.',
-            isTV: widget.manager.isTV,
-            autofocus: !widget.switcher,
+            isTV: tv,
             value: widget.manager.askOnStart,
             onChanged: widget.manager.setAskOnStart,
-          ),
-          for (final p in widget.manager.profiles)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      ProfileAvatar(p, size: 48),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          '${p.name}${p.id == widget.manager.activeId ? ' · Current' : ''}',
-                          style: uiStyle(
-                            context,
-                            size: 21,
-                            weight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  FrameOutdent(
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        AppButton(
-                          key: ValueKey('edit-profile-${p.id}'),
-                          label: 'Edit',
-                          isTV: widget.manager.isTV,
-                          onPressed: () => action(() => edit(p)),
-                        ),
-                        AppButton(
-                          key: ValueKey('lock-profile-${p.id}'),
-                          label: p.locked ? 'Change code' : 'Set code',
-                          isTV: widget.manager.isTV,
-                          onPressed: () => action(() => setLock(p)),
-                        ),
-                        if (p.locked)
-                          AppButton(
-                            label: 'Remove code',
-                            isTV: widget.manager.isTV,
-                            onPressed: () => action(() => removeLock(p)),
-                          ),
-                        if (widget.manager.profiles.length > 1)
-                          AppButton(
-                            key: ValueKey('delete-profile-${p.id}'),
-                            label: 'Delete',
-                            isTV: widget.manager.isTV,
-                            onPressed: () => action(() => remove(p)),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (p.locked)
-                    PageSwitch(
-                      key: ValueKey('ask-profile-${p.id}'),
-                      title: 'Ask for code on this ${deviceWord(context)}',
-                      subtitle:
-                          'Only this ${deviceWord(context)} changes. Your '
-                          'other devices keep their own choice.',
-                      isTV: widget.manager.isTV,
-                      value: widget.manager.asks(p),
-                      onChanged: (value) => action(() => setAsks(p, value)),
-                    ),
-                  const Divider(height: 24),
-                ],
-              ),
-            ),
-          FrameOutdent(
-            child: AppButton(
-              label: 'Add profile',
-              isTV: widget.manager.isTV,
-              onPressed: widget.manager.profiles.length < maxProfiles
-                  ? () => action(widget.manager.addForSetup)
-                  : null,
-            ),
-          ),
-          Text(
-            '${widget.manager.profiles.length} of $maxProfiles profiles',
-            style: uiStyle(context, size: 15, color: muted),
           ),
         ],
       ),
     ),
   );
+
+  /// A profile as a lying book. Pressing it opens its pages below.
+  Widget _book(Profile p) {
+    final opened = p.id == open;
+    final size = tv && !isDesktop ? 84.0 : 72.0;
+    final caption = [
+      if (p.id == widget.manager.activeId) 'Current',
+      if (p.locked) 'Locked with a code',
+    ].join(' · ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FocusBox(
+          key: ValueKey('manage-profile-${p.id}'),
+          isTV: tv,
+          autofocus: !widget.switcher && p.id == widget.manager.activeId,
+          radius: KageRadius.spine,
+          frameGap: 2,
+          semanticLabel: [p.name, if (caption.isNotEmpty) caption].join('\n'),
+          semanticHint: opened ? 'Close' : 'Show what can be changed',
+          onPressed: () => setState(() => open = opened ? null : p.id),
+          child: BookTile(
+            isTV: tv,
+            height: size,
+            bandWidth: size,
+            band: ProfileMark(p, size: size),
+            bandColor: Color(p.color),
+            edge: Color(p.color),
+            title: p.name,
+            caption: caption,
+            trailing: Icon(
+              opened ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+              color: muted,
+            ),
+          ),
+        ),
+        if (opened)
+          Container(
+            margin: EdgeInsets.only(left: size - 3, right: 12),
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            decoration: BoxDecoration(
+              color: panel,
+              border: Border(left: BorderSide(color: Color(p.color), width: 3)),
+              borderRadius: const BorderRadius.only(
+                bottomRight: Radius.circular(KageRadius.thumb),
+              ),
+            ),
+            child: Column(children: _pages(p)),
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _pages(Profile p) => [
+    AppRow(
+      key: ValueKey('edit-profile-${p.id}'),
+      icon: LucideIcons.pencil,
+      title: 'Edit',
+      subtitle: 'Name, kanji and colour',
+      isTV: tv,
+      onTap: () => action(() => edit(p)),
+    ),
+    AppRow(
+      key: ValueKey('lock-profile-${p.id}'),
+      icon: LucideIcons.lock,
+      title: p.locked ? 'Change code' : 'Set code',
+      isTV: tv,
+      onTap: () => action(() => setLock(p)),
+    ),
+    if (p.locked) ...[
+      AppRow(
+        icon: LucideIcons.lockOpen,
+        title: 'Remove code',
+        isTV: tv,
+        onTap: () => action(() => removeLock(p)),
+      ),
+      AppRow(
+        key: ValueKey('ask-profile-${p.id}'),
+        icon: LucideIcons.keyRound,
+        title: 'Ask for code on this ${deviceWord(context)}',
+        subtitle:
+            'Only this ${deviceWord(context)} changes. Your '
+            'other devices keep their own choice.',
+        isTV: tv,
+        toggle: widget.manager.asks(p),
+        onTap: () => action(() => setAsks(p, !widget.manager.asks(p))),
+      ),
+    ],
+    if (widget.manager.profiles.length > 1)
+      AppRow(
+        key: ValueKey('delete-profile-${p.id}'),
+        icon: LucideIcons.trash2,
+        title: 'Delete',
+        danger: true,
+        isTV: tv,
+        onTap: () => action(() => remove(p)),
+      ),
+  ];
+
+  /// The gap on the shelf for one more book.
+  Widget _addBook() {
+    final count = widget.manager.profiles.length;
+    final room = count < maxProfiles;
+    final size = tv && !isDesktop ? 84.0 : 72.0;
+    return FocusBox(
+      key: const Key('add-profile'),
+      isTV: tv,
+      radius: KageRadius.spine,
+      frameGap: 2,
+      onPressed: room ? () => action(widget.manager.addForSetup) : null,
+      child: BookTile(
+        isTV: tv,
+        height: size,
+        bandWidth: size,
+        band: Icon(
+          LucideIcons.plus,
+          size: 28,
+          color: room ? accentText : disabled,
+        ),
+        title: 'Add profile',
+        caption: '$count of $maxProfiles profiles',
+      ),
+    );
+  }
 }
 
 typedef _ProfileEdit = ({String name, int color, String mark, bool picture});

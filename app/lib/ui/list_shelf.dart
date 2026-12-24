@@ -6,6 +6,7 @@ import 'package:flutter/semantics.dart' show OrdinalSortKey;
 
 import '../data/models.dart';
 import '../desktop/desktop_core.dart';
+import 'book_spine.dart';
 import 'components.dart';
 
 /// One title on a list.
@@ -31,6 +32,9 @@ class ShelfList {
     'COMPLETED': ('Completed', '済'),
     'DROPPED': ('Dropped', '棄'),
   };
+
+  /// The letters of the longest name.
+  static final longest = names.values.map((n) => n.$1.length).reduce(math.max);
   String get name => names[status]!.$1;
   String get kanji => names[status]!.$2;
 }
@@ -137,50 +141,35 @@ class _ListShelfState extends State<ListShelf> {
     final lists = widget.lists;
     if (lists.length < 2) return jump(list);
     final screen = MediaQuery.sizeOf(context);
-    final overlay =
-        Overlay.of(context).context.findRenderObject()! as RenderBox;
-    Rect place() {
-      final box =
-          spines[lists[list].status]!.currentContext!.findRenderObject()!
-              as RenderBox;
-      return box.localToGlobal(Offset.zero, ancestor: overlay) & box.size;
-    }
-
+    Rect place() => placeOf(context, spines[lists[list].status]!);
     final width = widget.isTV ? 300.0 : 236.0;
     // Too far right for the menu to fit beside it: bring the list over.
     if (place().right + gap + width > screen.width - 8) await jump(list);
     if (!mounted) return;
-    final from = place();
-    final left = from.right + gap;
     final rowHeight = math.max(
       widget.isTV ? 44.0 : 48.0,
       (coverHeight - 16) / 4,
     );
     setState(() => opened = list);
-    final picked = await showMenu<int>(
-      context: context,
-      requestFocus: true,
-      color: panel,
-      constraints: BoxConstraints.tightFor(width: width),
-      position: RelativeRect.fromLTRB(
-        left,
-        from.top,
-        overlay.size.width - left - width,
-        0,
-      ),
-      shape: RoundedRectangleBorder(
-        side: const BorderSide(color: lineStrong),
-        borderRadius: BorderRadius.circular(KageRadius.menu),
-      ),
-      items: [
+    final picked = await openSpineMenu<int>(
+      context,
+      [
         for (final (i, l) in lists.indexed)
           PopupMenuItem(
             value: i,
             height: rowHeight,
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: _MenuRow(l, selected: i == list),
+            child: SpineMenuRow(
+              kanji: l.kanji,
+              name: l.name,
+              count: l.titles.length,
+              selected: i == list,
+            ),
           ),
       ],
+      from: place(),
+      gap: gap,
+      width: width,
     );
     if (!mounted) return;
     setState(() => opened = null);
@@ -223,7 +212,7 @@ class _ListShelfState extends State<ListShelf> {
       // As tall as a cover with its title, so the name has room.
       final spineHeight =
           height + 12 + (widget.isTV ? 56 : 62) * text.clamp(1, 1.3);
-      spineWidth = spineHeight * .225;
+      spineWidth = BookSpine.widthOf(spineHeight);
       measure(cover);
       placeOnce();
       // On a phone the last list can come up to the left edge too, however
@@ -293,8 +282,10 @@ class _ListShelfState extends State<ListShelf> {
                                   ? 'Choose a list'
                                   : null,
                               onPressed: () => unawaited(openMenu(i)),
-                              child: _Spine(
-                                l,
+                              child: BookSpine(
+                                kanji: l.kanji,
+                                name: l.name,
+                                letters: ShelfList.longest,
                                 height: spineHeight,
                                 menu: widget.lists.length > 1,
                                 current: i == here,
@@ -436,144 +427,4 @@ class _RightOf extends CustomClipper<Rect> {
       Rect.fromLTRB(left, -40, size.width + 40, size.height + 40);
   @override
   bool shouldReclip(_RightOf old) => old.left != left;
-}
-
-/// A list's name down the spine of a book, letters upright. Everything on it
-/// is sized by the spine.
-class _Spine extends StatelessWidget {
-  const _Spine(
-    this.list, {
-    required this.height,
-    required this.menu,
-    required this.current,
-    required this.open,
-  });
-  final ShelfList list;
-  final double height;
-
-  /// The list you are in reads brighter than the others.
-  final bool current;
-
-  /// Whether pressing it opens a menu, and whether that is open.
-  final bool menu, open;
-
-  /// The longest name sets the size of the letters on every spine.
-  static final _longest = ShelfList.names.values
-      .map((n) => n.$1.length)
-      .reduce(math.max);
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.only(top: height * .03, bottom: height * .015),
-    decoration: BoxDecoration(
-      color: open ? selectedPanel : panel,
-      border: Border.all(color: open ? lineStrong : line),
-      borderRadius: BorderRadius.circular(KageRadius.poster),
-    ),
-    child: Column(
-      children: [
-        MediaQuery.withNoTextScaling(
-          child: KanjiMark(list.kanji, size: height * .115),
-        ),
-        SizedBox(height: height * .03),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final step = box.maxHeight / _longest;
-              return Column(
-                children: [
-                  for (final letter in list.name.toUpperCase().characters)
-                    SizedBox(
-                      height: step,
-                      child: Center(
-                        child: Text(
-                          letter,
-                          textScaler: TextScaler.noScaling,
-                          // Every letter here is about as wide as the next,
-                          // so none looks thin in the column.
-                          style: TextStyle(
-                            fontFamily: 'RedHatMono',
-                            fontWeight: FontWeight.w700,
-                            fontSize: step / 1.22,
-                            height: 1,
-                            color: current ? fgBright : muted,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-        ),
-        SizedBox(height: height * .02),
-        if (menu)
-          Icon(
-            LucideIcons.chevronDown,
-            size: height * .07,
-            color: open ? accentText : muted,
-          ),
-      ],
-    ),
-  );
-}
-
-class _MenuRow extends StatefulWidget {
-  const _MenuRow(this.list, {required this.selected});
-  final ShelfList list;
-  final bool selected;
-  @override
-  State<_MenuRow> createState() => _MenuRowState();
-}
-
-class _MenuRowState extends State<_MenuRow> {
-  @override
-  void initState() {
-    super.initState();
-    if (!widget.selected) return;
-    // The remote starts on the list you are in.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) Focus.of(context).requestFocus();
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 40),
-    padding: const EdgeInsets.symmetric(horizontal: 10),
-    decoration: BoxDecoration(
-      color: widget.selected ? selectedPanel : null,
-      borderRadius: BorderRadius.circular(KageRadius.md),
-    ),
-    child: Row(
-      children: [
-        KanjiMark(
-          widget.list.kanji,
-          size: 24,
-          color: widget.selected ? shu : muted,
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            widget.list.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: uiStyle(
-              context,
-              weight: widget.selected ? FontWeight.w600 : FontWeight.w500,
-              color: widget.selected ? fgBright : fg,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          '${widget.list.titles.length}',
-          style: mono.copyWith(
-            fontSize: uiStyle(context, size: 15).fontSize,
-            color: muted,
-          ),
-        ),
-      ],
-    ),
-  );
 }

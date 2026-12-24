@@ -255,6 +255,8 @@ class EpisodeInfo extends StatelessWidget {
     required this.onReveal,
     this.description = '',
     this.heading = '',
+    this.onDownload,
+    this.onWatched,
   });
   final int episode, duration, position;
   final String title, airdate, description;
@@ -264,6 +266,9 @@ class EpisodeInfo extends StatelessWidget {
   final bool seen, hidden, isTV;
   final Widget artwork;
   final VoidCallback onPlay, onReveal;
+
+  /// Downloads it, and marks it watched or not; null leaves the button out.
+  final VoidCallback? onDownload, onWatched;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -335,6 +340,30 @@ class EpisodeInfo extends StatelessWidget {
             onPressed: onPlay,
           ),
         ),
+        if (onWatched != null) ...[
+          const SizedBox(height: 12),
+          FrameOutdent(
+            child: AppButton(
+              key: const Key('episode-watched'),
+              label: seen ? 'Mark unwatched' : 'Mark watched',
+              icon: seen ? LucideIcons.circleCheck : LucideIcons.circle,
+              isTV: isTV,
+              onPressed: onWatched,
+            ),
+          ),
+        ],
+        if (onDownload != null) ...[
+          const SizedBox(height: 12),
+          FrameOutdent(
+            child: AppButton(
+              key: const Key('episode-download'),
+              label: 'Download',
+              icon: LucideIcons.download,
+              isTV: isTV,
+              onPressed: onDownload,
+            ),
+          ),
+        ],
       ],
     ),
   );

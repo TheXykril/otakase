@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 
 import '../data/app_log.dart';
 import '../core.dart';
+import '../data/catalog.dart' show CatalogFailure;
 import '../data/models.dart';
+import '../data/movies.dart' show ContentMode;
 import '../data/trakt.dart' show MediaTitle;
 import '../services.dart';
 import 'components.dart';
-import 'movies_pages.dart' show shelvesOf, titleCardsOf;
+import 'movies_pages.dart' show shelvesOf, titleCardsOf, traktSignIn;
 import 'taste.dart';
 
 class DiscoveryHome extends StatefulWidget {
@@ -23,13 +25,19 @@ class DiscoveryHome extends StatefulWidget {
     required this.onAccounts,
     this.topInset = 0,
     this.showIntro = true,
-    this.titles = false,
+    this.content = ContentMode.anime,
+    this.known = const {},
   });
   final AppServices services;
   final bool isTV, hasResume;
 
-  /// Also browse films and series, for a profile that shows both.
-  final bool titles;
+  /// What the profile shows.
+  final ContentMode content;
+  bool get titles => content != ContentMode.anime;
+  bool get anime => content != ContentMode.movies;
+
+  /// Keys of what Home has further up.
+  final Set<String> known;
 
   /// False on desktop, where the home hero already features a show.
   final bool showIntro;
@@ -61,6 +69,9 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
       if (mounted) setState(() => titleRows = rows);
     } catch (caught) {
       logCaught('discovery_home', caught);
+      if (!widget.anime) {
+        throw const CatalogFailure('Movies and shows could not be loaded.');
+      }
       // Anime still shows; the film rows come back on the next refresh.
     }
   }
@@ -68,11 +79,11 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
   @override
   void didUpdateWidget(DiscoveryHome oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.titles && !oldWidget.titles) unawaited(loadTitles());
+    if (widget.content != oldWidget.content) unawaited(load());
   }
 
   Future<void> load({bool refresh = false}) async {
-    unawaited(loadTitles(refresh: refresh));
+    if (widget.anime) unawaited(loadTitles(refresh: refresh));
     unawaited(
       pickedForYou(widget.services).then((found) {
         if (mounted) setState(() => picked = found);
@@ -84,6 +95,7 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
       error = null;
     });
     try {
+      if (!widget.anime) return await loadTitles(refresh: refresh);
       if (refresh) widget.services.catalog.clear();
       // Home never shows 18+ titles, whatever the account allows.
       final result = await widget.services.catalog.home(adult: false);
@@ -101,23 +113,32 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
   List<Anime> shown(List<Anime> items) =>
       widget.services.availability.visible(items);
 
-  /// A row of films or series from Trakt, opened like anime cards.
-  Widget titleRow(String name, String kanji) {
-    final items = widget.titles ? titleRows[name] ?? const [] : const [];
+  /// The cards of a list of films or series from Trakt.
+  List<Anime> titleCards(String name) {
     final cards = titleCardsOf(widget.services);
-    return PosterRow(
-      title: name,
-      kanji: kanji,
-      items: shown([for (final t in items) cards.card(t)]),
-      isTV: widget.isTV,
-      onOpen: widget.onOpen,
-    );
+    return [
+      if (widget.titles)
+        for (final t in titleRows[name] ?? const <MediaTitle>[]) cards.card(t),
+    ];
   }
+
+  /// A row of them, opened like anime cards.
+  Widget titleRow(String name, String kanji) => PosterRow(
+    title: name,
+    kanji: kanji,
+    items: shown(titleCards(name)),
+    isTV: widget.isTV,
+    onOpen: widget.onOpen,
+  );
 
   @override
   Widget build(BuildContext context) {
+    final anime = widget.anime;
+    final data = anime ? this.data : null;
     bool visible(Anime a) => !a.isAdult;
-    final trending = data?.trending.where(visible).toList() ?? <Anime>[];
+    final trending = anime
+        ? data?.trending.where(visible).toList() ?? <Anime>[]
+        : dealt([titleCards('Trending movies'), titleCards('Trending shows')]);
     final seasonal = data?.season.where(visible).toList() ?? <Anime>[];
     final recent = <String, Airing>{};
     for (final airing in data?.recent ?? <Airing>[]) {
@@ -135,6 +156,7 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
         featured != null &&
         !widget.hasResume &&
         MediaQuery.sizeOf(context).height < 720;
+    final trakt = widget.services.trakt.signedIn;
     final welcome = Padding(
       padding: EdgeInsets.fromLTRB(side, widget.hasResume ? 28 : 12, side, 12),
       child: Column(
@@ -142,12 +164,13 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
         children: [
           const PageHeading('Find your next story', '探'),
           const SizedBox(height: 8),
-          Text(
-            widget.titles
-                ? 'Browse anime, movies and shows, or link AniList, MAL or Trakt to see your lists and sync progress.'
-                : 'Browse anime, or link AniList or MAL to see your lists and sync progress.',
-            style: uiStyle(context, color: muted),
-          ),
+          Text(switch (widget.content) {
+            ContentMode.both => 'Browse anime, movies and shows, or link AniList, MAL or Trakt to see your lists and sync progress.',
+            ContentMode.anime => 'Browse anime, or link AniList or MAL to see your lists and sync progress.',
+            ContentMode.movies when trakt =>
+              'Browse movies and shows, or search for one you know.',
+            ContentMode.movies => 'Browse movies and shows, or sign in to Trakt to keep your watchlist and progress in sync.',
+          }, style: uiStyle(context, color: muted)),
           const SizedBox(height: 12),
           FrameOutdent(
             child: Wrap(
@@ -161,11 +184,20 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
                   autofocus: !widget.hasResume,
                   onPressed: widget.onSearch,
                 ),
-                AppButton(
-                  label: 'Accounts',
-                  isTV: widget.isTV,
-                  onPressed: widget.onAccounts,
-                ),
+                if (anime)
+                  AppButton(
+                    label: 'Accounts',
+                    isTV: widget.isTV,
+                    onPressed: widget.onAccounts,
+                  )
+                else if (!trakt)
+                  AppButton(
+                    key: const Key('movies-trakt'),
+                    label: 'Sign in to Trakt',
+                    isTV: widget.isTV,
+                    onPressed: () =>
+                        traktSignIn(context, widget.services, widget.isTV),
+                  ),
               ],
             ),
           ),
@@ -176,6 +208,10 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
         ? _FeaturedAnime(
             anime: featured,
             isTV: widget.isTV,
+            action: switch (titleCardsOf(widget.services).title(featured)) {
+              final t? => t.isShow ? 'View series' : 'View movie',
+              _ => 'View anime',
+            },
             showArtwork: !widget.isTV,
             onOpen: () => widget.onOpen(featured),
           )
@@ -190,7 +226,7 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
           welcome,
         ] else ...[
           welcome,
-          if (busy && data == null)
+          if (busy && trending.isEmpty)
             Padding(
               padding: EdgeInsets.symmetric(horizontal: side),
               child: const SkeletonBlock(height: 292),
@@ -202,7 +238,8 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (!widget.showIntro)
+        // Signed in with something to resume, films need no welcome.
+        if (!widget.showIntro || !anime && trakt && widget.hasResume)
           const SizedBox.shrink()
         else if (widget.isTV && !widget.hasResume)
           TVHomeHero(
@@ -218,7 +255,27 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
             onRetry: () => load(refresh: true),
             isTV: widget.isTV,
           ),
-        if (!busy && error == null && featured == null && recent.isEmpty)
+        if (!anime &&
+            error == null &&
+            shelvesOf(widget.services).partialFailure)
+          FailureView(
+            message: 'Some movie and show lists could not be loaded. Available titles are still shown.',
+            onRetry: () => load(refresh: true),
+            isTV: widget.isTV,
+          ),
+        if (!anime &&
+            !busy &&
+            error == null &&
+            titleRows.values.every((r) => r.isEmpty))
+          const EmptyState(
+            message: 'No movies or shows to display right now.',
+            action: Text('Check back later for new titles.'),
+          ),
+        if (anime &&
+            !busy &&
+            error == null &&
+            featured == null &&
+            recent.isEmpty)
           Padding(
             padding: EdgeInsets.symmetric(horizontal: side, vertical: 20),
             child: Text(
@@ -228,19 +285,27 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
           ),
         PickedRow(
           items: shown(picked),
-          known: {for (final a in trending) a.key},
+          known: {...widget.known, for (final a in trending) a.key},
           isTV: widget.isTV,
           onOpen: widget.onOpen,
         ),
         PosterRow(
           title: 'Trending',
           kanji: '熱',
-          items: shown(trending),
+          ranked: !anime && widget.showIntro,
+          items: anime
+              ? shown(trending)
+              : shown(trending)
+                    .where((a) => !widget.known.contains(a.key))
+                    .take(10)
+                    .toList(),
           isTV: widget.isTV,
           onOpen: widget.onOpen,
         ),
-        titleRow('Trending movies', '映'),
-        titleRow('Trending shows', '劇'),
+        if (anime) ...[
+          titleRow('Trending movies', '映'),
+          titleRow('Trending shows', '劇'),
+        ],
         PosterRow(
           title: 'Popular this season',
           kanji: '季',
@@ -250,6 +315,7 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
         ),
         titleRow('Popular movies', '映'),
         titleRow('Popular shows', '劇'),
+        if (!anime) titleRow('Most watched this week', '観'),
         PosterRow(
           title: 'Recently aired',
           kanji: '新',
@@ -268,9 +334,11 @@ class _FeaturedAnime extends StatelessWidget {
     required this.anime,
     required this.isTV,
     required this.onOpen,
+    required this.action,
     this.showArtwork = true,
   });
   final Anime anime;
+  final String action;
   final bool isTV, showArtwork;
   final VoidCallback onOpen;
 
@@ -336,7 +404,7 @@ class _FeaturedAnime extends StatelessWidget {
                       FrameOutdent(
                         child: AppButton(
                           key: const Key('discovery-open'),
-                          label: 'View anime',
+                          label: action,
                           filled: true,
                           isTV: isTV,
                           onPressed: onOpen,

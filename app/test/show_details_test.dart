@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,7 @@ import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/home_page.dart';
+import 'package:otakase/ui/open_book.dart';
 import 'package:otakase/ui/progress_thread.dart';
 import 'package:otakase/ui/show_page.dart';
 
@@ -18,6 +21,7 @@ const story = Anime(
   id: 1,
   title: 'Story',
   episodes: 8,
+  duration: 24,
   episodeArt: [
     {
       'episode': 3,
@@ -84,138 +88,93 @@ Future<void> openShow(
 }
 
 void main() {
-  testWidgets('TV episodes are the computer cards, in a remote grid', (
-    tester,
-  ) async {
-    await openShow(tester, tv: true, resumed: true);
-    expect(find.byKey(const Key('tv-episode-grid')), findsOneWidget);
-    final fourth = find.byKey(const ValueKey('episode-4'));
-    await tester.ensureVisible(fourth);
-    await tester.pumpAndSettle();
-    expect(
-      find.descendant(of: fourth, matching: find.textContaining('min left')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('episode-2')),
-        matching: find.text('Watched'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is CustomPaint && w.painter is EpisodeThreadPainter,
-      ),
-      findsNothing,
-    );
-    Focus.of(
-      tester.element(
-        find.descendant(of: fourth, matching: find.byType(ClipRRect)).first,
-      ),
-    ).requestFocus();
-    await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await tester.pumpAndSettle();
-    final eighth = find.byKey(const ValueKey('episode-8'));
-    expect(
-      Focus.of(
-        tester.element(
-          find.descendant(of: eighth, matching: find.byType(ClipRRect)).first,
-        ),
-      ).hasFocus,
-      isTrue,
-    );
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-  });
+  EpisodeStill still(WidgetTester tester, int ep) =>
+      tester.widget(find.byKey(ValueKey('episode-$ep')));
 
-  // TV shows episodes as cards; the thread is the phone's episode list.
-  for (final tv in [false]) {
+  bool focused(WidgetTester tester, int ep) => Focus.of(
+    tester.element(
+      find
+          .descendant(
+            of: find.byKey(ValueKey('episode-$ep')),
+            matching: find.byType(ClipRRect),
+          )
+          .first,
+    ),
+  ).hasFocus;
+
+  for (final tv in [false, true]) {
     testWidgets(
-      'thread node follows the real remote resume episode on ${tv ? 'TV' : 'phone'}',
+      'the shelf opens at the real remote resume episode on ${tv ? 'TV' : 'phone'}',
       (tester) async {
         await openShow(tester, tv: tv, resumed: true);
-        await tester.scrollUntilVisible(
-          find.byKey(const ValueKey('episode-4')),
-          150,
-          scrollable: find.byType(Scrollable).last,
+        final fourth = find.byKey(const ValueKey('episode-4'));
+        await tester.ensureVisible(find.byType(EpisodeShelf));
+        await tester.pumpAndSettle();
+        expect(fourth.hitTestable(), findsOneWidget);
+        final left = find.descendant(
+          of: fourth,
+          matching: find.textContaining('min left'),
+        );
+        expect(tester.widget<Text>(left).style!.color, sealGold);
+        expect(still(tester, 4).current, isTrue);
+        expect(still(tester, 4).resumed, isTrue);
+        expect(still(tester, 5).current, isFalse);
+        expect(still(tester, 5).resumed, isFalse);
+        unawaited(
+          tester.state<EpisodeShelfState>(find.byType(EpisodeShelf)).show(1),
         );
         await tester.pumpAndSettle();
-        final row = find.byKey(const ValueKey('episode-4'));
-        final node = find.byKey(const ValueKey('episode-thread-node-4'));
-        expect(node, findsOneWidget);
-        expect(
-          find.byKey(const ValueKey('episode-thread-node-2')),
-          findsNothing,
-        );
-        expect(find.descendant(of: row, matching: node), findsOneWidget);
-        expect(tester.getSize(node), const Size(7, 7));
-        expect(tester.getRect(row).contains(tester.getCenter(node)), isTrue);
-        final painter = tester
-            .widgetList<CustomPaint>(
-              find.descendant(of: row, matching: find.byType(CustomPaint)),
-            )
-            .map((w) => w.painter)
-            .whereType<EpisodeThreadPainter>()
-            .single;
-        expect(painter.current, 4);
-        expect(painter.episode, 4);
-        final next = find.byKey(const ValueKey('episode-5'));
-        await tester.ensureVisible(next);
-        await tester.pumpAndSettle();
-        expect(
-          tester
-              .widgetList<CustomPaint>(
-                find.descendant(of: next, matching: find.byType(CustomPaint)),
-              )
-              .any((w) => w.painter is EpisodeThreadPainter),
-          isFalse,
-        );
-        Focus.of(
-          tester.element(
-            find.descendant(of: row, matching: find.text('Episode 4')),
-          ),
-        ).requestFocus();
-        await tester.pumpAndSettle();
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-        await tester.pumpAndSettle();
-        expect(
-          Focus.of(
-            tester.element(
-              find.descendant(of: next, matching: find.text('Episode 5')),
-            ),
-          ).hasFocus,
-          isTrue,
-        );
+        final second = find.byKey(const ValueKey('episode-2'));
+        for (final mark in ['Watched', '済']) {
+          expect(
+            find.descendant(of: second, matching: find.text(mark)),
+            findsOneWidget,
+          );
+        }
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       },
     );
   }
 
-  testWidgets('unstarted show has no red episode line or node', (tester) async {
+  testWidgets('TV remote goes from Play to the episode to resume', (
+    tester,
+  ) async {
+    await openShow(tester, tv: true, resumed: true);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(focused(tester, 4), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(focused(tester, 5), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(focused(tester, 5), isFalse);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('unstarted show marks no episode as current', (tester) async {
     await openShow(tester);
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('episode-3')),
-      150,
-      scrollable: find.byType(Scrollable).last,
+    await tester.ensureVisible(find.byType(EpisodeShelf));
+    await tester.pumpAndSettle();
+    expect(still(tester, 1).current, isFalse);
+    expect(find.text('済'), findsNothing);
+    unawaited(
+      tester.state<EpisodeShelfState>(find.byType(EpisodeShelf)).show(2),
     );
     await tester.pumpAndSettle();
+    final third = find.byKey(const ValueKey('episode-3'));
+    expect(still(tester, 3).resumed, isFalse);
     expect(
-      find.byWidgetPredicate(
-        (w) => w is CustomPaint && w.painter is EpisodeThreadPainter,
+      find.descendant(
+        of: third,
+        matching: find.text('An actual episode title'),
       ),
-      findsNothing,
-    );
-    expect(find.byKey(const ValueKey('episode-thread-node-1')), findsNothing);
-    final row = find.byKey(const ValueKey('episode-3'));
-    expect(
-      find.descendant(of: row, matching: find.text('An actual episode title')),
       findsOneWidget,
     );
     final image = tester.widget<CoverImage>(
-      find.descendant(of: row, matching: find.byType(CoverImage)),
+      find.descendant(of: third, matching: find.byType(CoverImage)),
     );
     expect(image.url, 'episode-3.jpg');
     expect(

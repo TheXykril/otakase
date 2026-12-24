@@ -407,57 +407,18 @@ class LyingBook extends StatelessWidget {
       height,
       MediaQuery.textScalerOf(context).scale(44) + 16,
     );
-    return Container(
+    return BookTile(
       height: tall,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: panel,
-        borderRadius: BorderRadius.circular(KageRadius.spine),
-      ),
-      foregroundDecoration: BoxDecoration(
-        border: Border.all(color: line),
-        borderRadius: BorderRadius.circular(KageRadius.spine),
-      ),
-      child: Row(
-        children: [
-          ProfileMark(profile, size: tall),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    profile.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: uiStyle(
-                      context,
-                      size: 19,
-                      weight: FontWeight.w700,
-                      color: fgBright,
-                      height: 1.25,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  _Caption(sealed: sealed, last: last, color: muted),
-                ],
-              ),
-            ),
-          ),
-          if (sealed)
-            Padding(
-              padding: const EdgeInsets.only(right: 14),
-              child: PaperSeal(width: tall * .42, height: tall * .68),
-            ),
-          ColoredBox(
-            color: Color(profile.color),
-            child: SizedBox(width: 3, height: tall),
-          ),
-          const SizedBox(width: 9),
-        ],
-      ),
+      bandWidth: tall,
+      band: ProfileMark(profile, size: tall),
+      bandColor: Color(profile.color),
+      edge: Color(profile.color),
+      title: profile.name,
+      caption: sealed ? 'Locked' : last?.title ?? 'Nothing watched yet',
+      lines: 1,
+      trailing: sealed
+          ? PaperSeal(width: tall * .42, height: tall * .68)
+          : null,
     );
   }
 }
@@ -467,29 +428,17 @@ class _Caption extends StatelessWidget {
   const _Caption({
     required this.sealed,
     required this.last,
-    this.color = fg,
-    this.weight = FontWeight.w400,
-    this.lines = 1,
-    this.size = 15,
+    required this.size,
   });
   final bool sealed;
   final LastWatched? last;
-  final Color color;
-  final FontWeight weight;
-  final int lines;
   final double size;
   @override
   Widget build(BuildContext context) => Text(
     sealed ? 'Locked' : last?.title ?? 'Nothing watched yet',
-    maxLines: lines,
+    maxLines: 2,
     overflow: TextOverflow.ellipsis,
-    style: uiStyle(
-      context,
-      size: size,
-      color: color,
-      weight: weight,
-      height: 1.3,
-    ),
+    style: uiStyle(context, size: size, weight: FontWeight.w600, height: 1.3),
   );
 }
 
@@ -562,13 +511,7 @@ class _CoverWords extends StatelessWidget {
           style: wholeWords(context, profile.name, name, width),
         ),
         SizedBox(height: phone ? 7 : 12),
-        _Caption(
-          sealed: sealed,
-          last: last,
-          weight: FontWeight.w600,
-          lines: 2,
-          size: phone ? 16 : 23,
-        ),
+        _Caption(sealed: sealed, last: last, size: phone ? 16 : 23),
         if (progress.isNotEmpty) ...[
           SizedBox(height: phone ? 4 : 8),
           Text(

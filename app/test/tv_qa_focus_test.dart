@@ -113,9 +113,7 @@ void main() {
     expect(border.top.color.a, greaterThan(0));
   });
 
-  testWidgets('TV movies Home starts below the top bar, no Downloads', (
-    tester,
-  ) async {
+  testWidgets('TV movies Home starts below the top bar', (tester) async {
     await fixture.launch(tester, tv: true);
     await tester.pumpWidget(const SizedBox());
     final services = await movieServices();
@@ -123,11 +121,10 @@ void main() {
     services.store.set('Content', 'movies');
     await tester.pumpWidget(OtakaseApp(services: services, isTV: true));
     await tester.pumpAndSettle();
-    final heading = find.text('Movies & shows');
+    final heading = find.text('Find your next story');
     expect(heading, findsOneWidget);
     final bar = tester.getRect(find.byKey(const Key('tv-header-scrim')));
     expect(tester.getRect(heading).top, greaterThanOrEqualTo(bar.bottom));
-    expect(find.byKey(const Key('movies-downloads')), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -164,10 +161,15 @@ void main() {
       reason: '$trail',
     );
     // Screen readers see which card the remote is on, with the line under it.
+    final name = card.context!
+        .findAncestorWidgetOfExactType<PosterCard>()!
+        .anime
+        .title;
+    expect(name, startsWith('Related '));
     expect(
-      tester.getSemantics(find.bySemanticsLabel(RegExp('^Related 2\n'))),
+      tester.getSemantics(find.bySemanticsLabel(RegExp('^$name\n'))),
       isSemantics(
-        label: 'Related 2\nMOVIE · 2020',
+        label: '$name\nMOVIE · 2020',
         isButton: true,
         isFocused: true,
         hasTapAction: true,

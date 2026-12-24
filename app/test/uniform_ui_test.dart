@@ -71,9 +71,10 @@ void main() {
       MaterialApp(home: AccountsPage(services: services, isTV: false)),
     );
     await tester.pumpAndSettle();
-    expect(find.text('AniList'), findsOneWidget);
-    expect(find.text('MAL'), findsOneWidget);
-    expect(find.text('Trakt'), findsOneWidget);
+    expect(
+      tester.widgetList<BookTile>(find.byType(BookTile)).map((t) => t.title),
+      ['AniList', 'MAL', 'Trakt'],
+    );
     expect(find.text('Sign in to Trakt'), findsOneWidget);
     await tester.pumpWidget(
       MaterialApp(

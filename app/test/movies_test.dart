@@ -17,6 +17,7 @@ import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/app_shell.dart';
 import 'package:otakase/ui/home_page.dart';
+import 'package:otakase/ui/list_shelf.dart';
 import 'package:otakase/ui/movies_pages.dart';
 import 'package:otakase/ui/search_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1117,7 +1118,6 @@ void main() {
       final services = await launchWith(tester, 'both');
       expect(rootTabs, ['Home', 'Search', 'More']);
       expect(find.byKey(const ValueKey('nav-Movies')), findsNothing);
-      expect(find.byType(MoviesHome), findsNothing);
       // The guest home browses films and series too; no watchlist row
       // without Trakt.
       expect(find.text('Trending movies', skipOffstage: false), findsOneWidget);
@@ -1248,8 +1248,7 @@ void main() {
     testWidgets('movies only puts films on Home and Search', (tester) async {
       await launchWith(tester, 'movies');
       expect(rootTabs, ['Home', 'Search', 'More']);
-      expect(find.text('Trending movies'), findsOneWidget);
-      expect(find.byType(HomePage), findsNothing);
+      expect(find.text('Trending'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('nav-Search')));
       await tester.pumpAndSettle();
       expect(find.text('Search titles'), findsOneWidget);
@@ -1302,10 +1301,48 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('movies only has the same Home, without anime', (tester) async {
+      final services = await launchWith(tester, 'movies');
+      expect(find.byType(HomePage), findsOneWidget);
+      expect(find.text('Find your next story'), findsOneWidget);
+      expect(find.byKey(const Key('movies-trakt')), findsOneWidget);
+      expect(find.textContaining('nime'), findsNothing);
+      expect(
+        find.text('Popular this season', skipOffstage: false),
+        findsNothing,
+      );
+      // An episode of an anime watched before stays off it.
+      await services.store.progress(
+        const Anime(id: 5, title: 'Cowboy Bebop'),
+        3,
+        300,
+        1440,
+      );
+      const film = MediaTitle(
+        kind: 'movie',
+        trakt: 102156,
+        title: 'Interstellar',
+        year: 2014,
+      );
+      const planned = MediaTitle(kind: 'movie', trakt: 7, title: 'Arrival');
+      await services.movies.setWatchlist(planned, true);
+      await services.movies.progress(film, 600, 6000);
+      await tester.pumpAndSettle();
+      final card = find.byKey(const Key('resume-card'));
+      expect(
+        find.descendant(of: card, matching: find.text('Interstellar')),
+        findsOneWidget,
+      );
+      expect(find.text('Cowboy Bebop', skipOffstage: false), findsNothing);
+      expect(find.byType(ListShelf, skipOffstage: false), findsOneWidget);
+      expect(find.text('Arrival', skipOffstage: false), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      shellContent = ContentMode.anime;
+    });
+
     testWidgets('anime only keeps the anime tabs', (tester) async {
       await launchWith(tester, 'anime');
       expect(rootTabs, ['Home', 'Search', 'More']);
-      expect(find.byType(MoviesHome), findsNothing);
       expect(
         find.byKey(const Key('home-title-watchlist'), skipOffstage: false),
         findsNothing,

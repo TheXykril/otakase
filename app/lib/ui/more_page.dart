@@ -665,6 +665,12 @@ class _AccountsPageState extends State<AccountsPage> {
     super.dispose();
   }
 
+  /// The letters and colour on a tracker's band.
+  static const marks = {
+    'AniList': ('AL', aniListFill),
+    'MAL': ('MAL', malFill),
+  };
+
   Future<void> logout(String service) async {
     await widget.services.auth.logout(service);
     if (!mounted || !widget.isTV) return;
@@ -714,58 +720,53 @@ class _AccountsPageState extends State<AccountsPage> {
     }
   }
 
-  /// One tracker: icon, name and status on one line, its buttons small
-  /// underneath, a hairline below. Same shape for AniList, MAL and Trakt.
+  /// One tracker as a lying book in its own colour, with its name, status
+  /// and buttons. Same shape for AniList, MAL and Trakt; the book is dark
+  /// until the tracker is signed in.
   Widget tracker({
     required String name,
-    required IconData icon,
+    required String mark,
+    required Color colour,
+    required bool connected,
     required String status,
     bool alert = false,
     String? detail,
     required List<Widget> buttons,
   }) {
     final tv = widget.isTV && !isDesktop;
-    return Container(
+    return Padding(
       key: ValueKey('tracker-$name'),
-      padding: EdgeInsets.symmetric(vertical: tv ? 16 : 12),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: hairline)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Icon(icon, size: tv ? 24 : 20, color: muted),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: BookTile(
+        isTV: widget.isTV,
+        bandWidth: tv ? 84 : 64,
+        bandColor: connected ? colour : panelRaised,
+        edge: connected ? colour : lineStrong,
+        band: ExcludeSemantics(
+          child: Text(
+            mark,
+            textScaler: TextScaler.noScaling,
+            style: display.copyWith(
+              fontSize: (tv ? 30 : 24) - mark.length * 2,
+              color: connected ? trackerInk : muted,
+            ),
           ),
-          SizedBox(width: tv ? 16 : 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(name, style: uiStyle(context, weight: FontWeight.w600)),
-                const SizedBox(height: 2),
-                Text(
-                  status,
-                  style: uiStyle(
-                    context,
-                    size: 15,
-                    color: alert ? warn : muted,
-                  ),
-                ),
-                if (detail != null) ...[
-                  const SizedBox(height: 2),
-                  Text(detail, style: uiStyle(context, size: 15, color: warn)),
-                ],
-                const SizedBox(height: KageSpace.s3),
-                FrameOutdent(
-                  child: Wrap(
-                    spacing: KageSpace.s2,
-                    runSpacing: KageSpace.s2,
-                    children: buttons,
-                  ),
-                ),
-              ],
+        ),
+        title: name,
+        caption: status,
+        captionColor: alert ? warn : muted,
+        lines: 5,
+        children: [
+          if (detail != null) ...[
+            const SizedBox(height: 2),
+            Text(detail, style: uiStyle(context, size: 15, color: warn)),
+          ],
+          const SizedBox(height: KageSpace.s3),
+          FrameOutdent(
+            child: Wrap(
+              spacing: KageSpace.s2,
+              runSpacing: KageSpace.s2,
+              children: buttons,
             ),
           ),
         ],
@@ -780,7 +781,9 @@ class _AccountsPageState extends State<AccountsPage> {
         widget.services.movies.lastError != null || trakt.lastError != null;
     return tracker(
       name: 'Trakt',
-      icon: LucideIcons.clapperboard,
+      mark: 'T',
+      colour: traktFill,
+      connected: trakt.signedIn,
       status: trakt.signedIn
           ? [
               if (trakt.username.isNotEmpty) trakt.username,
@@ -847,7 +850,9 @@ class _AccountsPageState extends State<AccountsPage> {
                   case final Account account)
                 tracker(
                   name: service,
-                  icon: LucideIcons.listChecks,
+                  mark: marks[service]!.$1,
+                  colour: marks[service]!.$2,
+                  connected: true,
                   status: account.expired
                       ? '${account.username} · Login expired. Sign in again '
                             'to sync.'
@@ -880,7 +885,9 @@ class _AccountsPageState extends State<AccountsPage> {
               else
                 tracker(
                   name: service,
-                  icon: LucideIcons.listChecks,
+                  mark: marks[service]!.$1,
+                  colour: marks[service]!.$2,
+                  connected: false,
                   status:
                       'Not connected. Keeps your anime list, episode '
                       'progress and scores in sync with $service.',

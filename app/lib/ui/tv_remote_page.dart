@@ -245,6 +245,82 @@ class _TVRemotePageState extends State<TVRemotePage> {
     }
   }
 
+  /// The TV this phone controls now.
+  Widget connected(RemoteLink current) {
+    final colour = current.live ? ok : warn;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: BookTile(
+        band: Icon(LucideIcons.tv, size: 26, color: colour),
+        edge: colour,
+        title: current.tv.name,
+        children: [
+          Text(
+            remoteStateText(current),
+            key: const Key('tv-link-state'),
+            style: uiStyle(context, size: 15, color: colour),
+          ),
+          if (current.state == LinkState.lost && current.error != null)
+            Text(
+              current.error!,
+              key: const Key('tv-link-problem'),
+              style: uiStyle(context, size: 15, color: muted),
+            ),
+          if (current.status['has_player'] == true)
+            Text(
+              remoteVisible(widget.services, current.status)
+                  ? '${current.status['title'] ?? ''}'
+                  : 'Playing on TV',
+              style: uiStyle(context, size: 15, color: muted),
+            ),
+          const SizedBox(height: KageSpace.s2),
+          FrameOutdent(
+            child: AppButton(
+              key: const Key('tv-open-remote'),
+              label: 'Open remote',
+              filled: true,
+              isTV: false,
+              onPressed: openRemote,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Another TV or computer that was found or paired before.
+  Widget device(TVDevice tv) {
+    final paired = remote.isPaired(tv.id), own = mine.contains(tv.id);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: FrameOutdent(
+        child: FocusBox(
+          radius: KageRadius.spine,
+          // Paired, or on the same Otakase account: no Allow.
+          onPressed: () => paired || own ? connect(tv) : unawaited(pair(tv)),
+          child: BookTile(
+            band: Icon(
+              LucideIcons.tv,
+              size: 26,
+              color: paired || own ? fgBright : muted,
+            ),
+            title: tv.name,
+            caption: paired
+                ? 'Paired'
+                : own
+                ? 'Your account'
+                : 'Tap to pair',
+            trailing: const Icon(
+              LucideIcons.chevronRight,
+              size: 20,
+              color: muted,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     timer?.cancel();
@@ -347,7 +423,6 @@ class _TVRemotePageState extends State<TVRemotePage> {
                 child: Text(
                   awayLine(),
                   key: const Key('tv-away-line'),
-                  textAlign: TextAlign.center,
                   style: uiStyle(context, color: muted),
                 ),
               ),
@@ -385,110 +460,48 @@ class _TVRemotePageState extends State<TVRemotePage> {
                 },
               ),
             ] else ...[
-              // One primary action, the other beside it.
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  AppButton(
-                    label: busy ? 'Looking for TVs…' : 'Find TVs',
-                    filled: true,
-                    autofocus: true,
-                    isTV: false,
-                    onPressed: busy ? null : scan,
-                  ),
-                  AppButton(
-                    key: const Key('tv-enter-code'),
-                    label: 'Enter code',
-                    isTV: false,
-                    onPressed: busy ? null : enterCode,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              if (widget.services.relay.setupHint case final hint?)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    hint,
-                    key: const Key('tv-away-hint'),
-                    style: uiStyle(context, color: muted),
-                  ),
+              if (link case final current?)
+                ListenableBuilder(
+                  listenable: current,
+                  builder: (context, _) => connected(current),
                 ),
-              if (!busy && devices.isEmpty)
+              for (final tv in devices)
+                if (tv.id != link?.tv.id) device(tv),
+              if (!busy && devices.isEmpty && link == null)
                 Text(
                   'Open More > Phone remote on the TV or computer. Scan its QR code with the phone camera, tap Enter code, or find TVs again.',
                   style: uiStyle(context),
                 ),
-              for (final tv in devices)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: AppButton(
-                    label:
-                        '${tv.name}${remote.isPaired(tv.id)
-                            ? ' · Paired'
-                            : mine.contains(tv.id)
-                            ? ' · Your account'
-                            : ''}',
-                    isTV: false,
-                    onPressed: () async {
-                      // Paired, or on the same Otakase account: no Allow.
-                      if (remote.isPaired(tv.id) || mine.contains(tv.id)) {
-                        connect(tv);
-                      } else {
-                        await pair(tv);
-                      }
-                    },
-                  ),
+              const SizedBox(height: 12),
+              // One primary action, the other beside it.
+              FrameOutdent(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    AppButton(
+                      label: busy ? 'Looking for TVs…' : 'Find TVs',
+                      filled: devices.isEmpty && link == null,
+                      autofocus: true,
+                      isTV: false,
+                      onPressed: busy ? null : scan,
+                    ),
+                    AppButton(
+                      key: const Key('tv-enter-code'),
+                      label: 'Enter code',
+                      isTV: false,
+                      onPressed: busy ? null : enterCode,
+                    ),
+                  ],
                 ),
-              if (link case final current?)
-                ListenableBuilder(
-                  listenable: current,
-                  builder: (context, _) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 20),
-                      Text(
-                        current.tv.name,
-                        style: uiStyle(
-                          context,
-                          size: 24,
-                          weight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        remoteStateText(current),
-                        key: const Key('tv-link-state'),
-                        style: uiStyle(
-                          context,
-                          color: current.live ? ok : warn,
-                        ),
-                      ),
-                      if (current.state == LinkState.lost &&
-                          current.error != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            current.error!,
-                            key: const Key('tv-link-problem'),
-                            style: uiStyle(context, color: muted),
-                          ),
-                        ),
-                      if (current.status['has_player'] == true)
-                        Text(
-                          remoteVisible(widget.services, current.status)
-                              ? '${current.status['title'] ?? ''}'
-                              : 'Playing on TV',
-                          style: uiStyle(context, color: muted),
-                        ),
-                      const SizedBox(height: 16),
-                      AppButton(
-                        key: const Key('tv-open-remote'),
-                        label: 'Open remote',
-                        isTV: false,
-                        onPressed: openRemote,
-                      ),
-                    ],
+              ),
+              if (widget.services.relay.setupHint case final hint?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    hint,
+                    key: const Key('tv-away-hint'),
+                    style: uiStyle(context, color: muted),
                   ),
                 ),
             ],

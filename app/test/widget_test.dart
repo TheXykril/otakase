@@ -9,6 +9,7 @@ import 'package:otakase/data/store.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/open_book.dart';
 import 'package:otakase/ui/search_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -152,7 +153,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('show-play')), findsOneWidget);
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'Resume or Play');
-    expect(find.byKey(const Key('tv-episode-grid')), findsOneWidget);
+    expect(find.byType(EpisodeShelf), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('catalog-search')), findsOneWidget);
