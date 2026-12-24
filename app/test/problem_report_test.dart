@@ -219,7 +219,7 @@ void main() {
         home: ReportPage(services: services, isTV: false, initialTitle: 'Hm'),
       ),
     );
-    await tester.tap(find.byType(SwitchListTile));
+    await tester.tap(find.byType(PageSwitch));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(AppButton, 'Send report'));
     await tester.pumpAndSettle();

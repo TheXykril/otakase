@@ -151,26 +151,28 @@ class _DesktopHeroState extends State<DesktopHero> {
                               ),
                             ],
                             const SizedBox(height: 26),
-                            Row(
-                              children: [
-                                AppButton(
-                                  key: const Key('desktop-hero-play'),
-                                  label: pick.action,
-                                  icon: LucideIcons.play,
-                                  filled: true,
-                                  isTV: true,
-                                  autofocus: widget.remote,
-                                  onPressed: pick.onPlay,
-                                ),
-                                const SizedBox(width: 14),
-                                AppButton(
-                                  key: const Key('desktop-hero-details'),
-                                  label: 'Details',
-                                  icon: LucideIcons.info,
-                                  isTV: true,
-                                  onPressed: pick.onDetails,
-                                ),
-                              ],
+                            FrameOutdent(
+                              child: Row(
+                                children: [
+                                  AppButton(
+                                    key: const Key('desktop-hero-play'),
+                                    label: pick.action,
+                                    icon: LucideIcons.play,
+                                    filled: true,
+                                    isTV: true,
+                                    autofocus: widget.remote,
+                                    onPressed: pick.onPlay,
+                                  ),
+                                  const SizedBox(width: 14),
+                                  AppButton(
+                                    key: const Key('desktop-hero-details'),
+                                    label: 'Details',
+                                    icon: LucideIcons.info,
+                                    isTV: true,
+                                    onPressed: pick.onDetails,
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),

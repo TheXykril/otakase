@@ -244,8 +244,8 @@ void main() {
       await tester.tap(find.text('Send report'));
       await tester.pumpAndSettle();
       expect(sent.last['details'], contains('Position: 32 seconds'));
-      await tester.ensureVisible(find.byType(SwitchListTile));
-      await tester.tap(find.byType(SwitchListTile));
+      await tester.ensureVisible(find.byType(PageSwitch));
+      await tester.tap(find.byType(PageSwitch));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Send report'));
       await tester.tap(find.text('Send report'));

@@ -56,67 +56,70 @@ class DiscordPage extends StatelessWidget {
             if (!d.linked)
               Align(
                 alignment: Alignment.centerLeft,
-                child: AppButton(
-                  label: 'Link Discord',
-                  filled: true,
-                  autofocus: true,
-                  isTV: isTV,
-                  onPressed: () => showDialog<void>(
-                    context: context,
-                    builder: (_) =>
-                        DiscordLinkDialog(services: services, isTV: isTV),
+                child: FrameOutdent(
+                  child: AppButton(
+                    label: 'Link Discord',
+                    filled: true,
+                    autofocus: true,
+                    isTV: isTV,
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) =>
+                          DiscordLinkDialog(services: services, isTV: isTV),
+                    ),
                   ),
                 ),
               )
             else ...[
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Share what I’m watching'),
-                subtitle: const Text(
-                  'Off by default. Watch time is sent without title details.',
-                ),
+              PageSwitch(
+                title: 'Share what I’m watching',
+                subtitle:
+                    'Off by default. Watch time is sent without title details.',
+                isTV: isTV,
                 value: services.store.flag('DiscordShareWatching'),
                 onChanged: (v) => services.store.set('DiscordShareWatching', v),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Ask to share finished scores'),
+              PageSwitch(
+                title: 'Ask to share finished scores',
+                isTV: isTV,
                 value: services.store.text('DiscordShareRatings') != 'never',
                 onChanged: (v) => services.store.set(
                   'DiscordShareRatings',
                   v ? 'ask' : 'never',
                 ),
               ),
-              AppButton(
-                label: 'Unlink Discord',
-                isTV: isTV,
-                onPressed: () async {
-                  final yes = await showDialog<bool>(
-                    context: context,
-                    builder: (c) => AlertDialog(
-                      title: const Text('Unlink this profile?'),
-                      actions: [
-                        TextButton(
-                          autofocus: true,
-                          onPressed: () => Navigator.pop(c, false),
-                          child: const Text('Keep linked'),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(c, true),
-                          child: const Text('Unlink'),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (yes != true) return;
-                  final online = await d.unlink();
-                  if (context.mounted) {
-                    communityMessage(
-                      context,
-                      online ? 'Discord unlinked.' : 'Local link removed. The bot was unreachable. Use /unlink-app in Discord to revoke it there.',
+              FrameOutdent(
+                child: AppButton(
+                  label: 'Unlink Discord',
+                  isTV: isTV,
+                  onPressed: () async {
+                    final yes = await showDialog<bool>(
+                      context: context,
+                      builder: (c) => AlertDialog(
+                        title: const Text('Unlink this profile?'),
+                        actions: [
+                          TextButton(
+                            autofocus: true,
+                            onPressed: () => Navigator.pop(c, false),
+                            child: const Text('Keep linked'),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(c, true),
+                            child: const Text('Unlink'),
+                          ),
+                        ],
+                      ),
                     );
-                  }
-                },
+                    if (yes != true) return;
+                    final online = await d.unlink();
+                    if (context.mounted) {
+                      communityMessage(
+                        context,
+                        online ? 'Discord unlinked.' : 'Local link removed. The bot was unreachable. Use /unlink-app in Discord to revoke it there.',
+                      );
+                    }
+                  },
+                ),
               ),
             ],
             const SizedBox(height: 16),
@@ -423,14 +426,16 @@ class LinkDiscordFirst extends StatelessWidget {
         style: uiStyle(context, color: muted),
       ),
       const SizedBox(height: 12),
-      AppButton(
-        label: 'Link Discord',
-        filled: true,
-        autofocus: true,
-        isTV: isTV,
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (_) => DiscordLinkDialog(services: services, isTV: isTV),
+      FrameOutdent(
+        child: AppButton(
+          label: 'Link Discord',
+          filled: true,
+          autofocus: true,
+          isTV: isTV,
+          onPressed: () => showDialog<void>(
+            context: context,
+            builder: (_) => DiscordLinkDialog(services: services, isTV: isTV),
+          ),
         ),
       ),
     ],

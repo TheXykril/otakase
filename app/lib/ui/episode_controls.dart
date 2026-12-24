@@ -310,24 +310,28 @@ class EpisodeInfo extends StatelessWidget {
             style: uiStyle(context, color: muted),
           ),
           const SizedBox(height: 16),
-          AppButton(
-            label: 'Reveal this episode',
-            icon: LucideIcons.eye,
-            isTV: isTV,
-            autofocus: true,
-            onPressed: onReveal,
+          FrameOutdent(
+            child: AppButton(
+              label: 'Reveal this episode',
+              icon: LucideIcons.eye,
+              isTV: isTV,
+              autofocus: true,
+              onPressed: onReveal,
+            ),
           ),
           const SizedBox(height: 12),
         ],
-        AppButton(
-          label: position > 0
-              ? 'Resume episode $episode'
-              : 'Play episode $episode',
-          icon: LucideIcons.play,
-          filled: true,
-          isTV: isTV,
-          autofocus: !hidden,
-          onPressed: onPlay,
+        FrameOutdent(
+          child: AppButton(
+            label: position > 0
+                ? 'Resume episode $episode'
+                : 'Play episode $episode',
+            icon: LucideIcons.play,
+            filled: true,
+            isTV: isTV,
+            autofocus: !hidden,
+            onPressed: onPlay,
+          ),
         ),
       ],
     ),

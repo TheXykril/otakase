@@ -157,29 +157,30 @@ class _ReportPageState extends State<ReportPage> {
         decoration: const InputDecoration(labelText: 'More details (optional)'),
       ),
     ),
-    SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      title: const Text('Send the app log too'),
-      subtitle: const Text(
-        'What the app did lately, with the titles you opened and the '
-        'sources it tried. Logins, names and addresses are taken out. '
-        'Only the Otakase team can read it.',
-      ),
+    PageSwitch(
+      title: 'Send the app log too',
+      subtitle:
+          'What the app did lately, with the titles you opened and the '
+          'sources it tried. Logins, names and addresses are taken out. '
+          'Only the Otakase team can read it.',
+      isTV: widget.isTV,
       value: details,
       onChanged: sending || sent ? null : (v) => setState(() => details = v),
     ),
     const SizedBox(height: 12),
     Align(
       alignment: Alignment.centerLeft,
-      child: AppButton(
-        label: sending
-            ? 'Sending…'
-            : sent
-            ? 'Sent'
-            : 'Send report',
-        filled: true,
-        isTV: widget.isTV,
-        onPressed: sending || sent ? null : send,
+      child: FrameOutdent(
+        child: AppButton(
+          label: sending
+              ? 'Sending…'
+              : sent
+              ? 'Sent'
+              : 'Send report',
+          filled: true,
+          isTV: widget.isTV,
+          onPressed: sending || sent ? null : send,
+        ),
       ),
     ),
     if (message.isNotEmpty)
@@ -257,21 +258,24 @@ class CommunityExtrasSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ?club,
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              AppButton(
-                label: 'Report a problem',
-                isTV: isTV,
-                onPressed: () => Navigator.push(
-                  context,
-                  OtakaseRoute<void>(
-                    builder: (_) => ReportPage(services: services, isTV: isTV),
+          FrameOutdent(
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                AppButton(
+                  label: 'Report a problem',
+                  isTV: isTV,
+                  onPressed: () => Navigator.push(
+                    context,
+                    OtakaseRoute<void>(
+                      builder: (_) =>
+                          ReportPage(services: services, isTV: isTV),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       );

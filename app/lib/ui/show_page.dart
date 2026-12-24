@@ -493,9 +493,11 @@ class _ShowPageState extends State<ShowPage> {
                 ),
         ),
     ];
-    final controls = widget.isTV
-        ? Wrap(spacing: 12, runSpacing: 8, children: buttons)
-        : phoneActions(last, label, unavailable);
+    final controls = FrameOutdent(
+      child: widget.isTV
+          ? Wrap(spacing: 12, runSpacing: 8, children: buttons)
+          : phoneActions(last, label, unavailable),
+    );
     if (unavailable == null) return controls;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -968,7 +970,8 @@ class _ShowPageState extends State<ShowPage> {
                       ],
                       const SizedBox(height: 22),
                       Wrap(
-                        spacing: 12,
+                        // As far apart as the buttons look.
+                        spacing: 26,
                         runSpacing: 8,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [

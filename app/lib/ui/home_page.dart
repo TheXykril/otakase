@@ -167,31 +167,33 @@ class ResumeCard extends StatelessWidget {
                           style: titleStyle,
                         ),
                         const SizedBox(height: 12),
-                        Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 12,
-                          runSpacing: 4,
-                          children: [
-                            AppButton(
-                              key: const Key('home-resume'),
-                              label:
-                                  action ??
-                                  (entry.position > 0 ? 'Resume' : 'Play'),
-                              icon: LucideIcons.play,
-                              filled: true,
-                              autofocus: true,
-                              onPressed: onResume,
-                            ),
-                            if (knownDuration && entry.position > 0)
-                              Container(
-                                color: bgDeep.withValues(alpha: .95),
-                                padding: const EdgeInsets.all(4),
-                                child: Text(
-                                  '${((entry.duration - entry.position).clamp(0, entry.duration) / 60).ceil()} min left',
-                                  style: uiStyle(context, size: 15),
-                                ),
+                        FrameOutdent(
+                          child: Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 12,
+                            runSpacing: 4,
+                            children: [
+                              AppButton(
+                                key: const Key('home-resume'),
+                                label:
+                                    action ??
+                                    (entry.position > 0 ? 'Resume' : 'Play'),
+                                icon: LucideIcons.play,
+                                filled: true,
+                                autofocus: true,
+                                onPressed: onResume,
                               ),
-                          ],
+                              if (knownDuration && entry.position > 0)
+                                Container(
+                                  color: bgDeep.withValues(alpha: .95),
+                                  padding: const EdgeInsets.all(4),
+                                  child: Text(
+                                    '${((entry.duration - entry.position).clamp(0, entry.duration) / 60).ceil()} min left',
+                                    style: uiStyle(context, size: 15),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -1238,12 +1240,7 @@ class _AccountBlockState extends State<AccountBlock> {
             LayoutBuilder(
               builder: (context, box) {
                 final cardWidth = isDesktop
-                    ? fittedCardWidth(
-                        box.maxWidth,
-                        200,
-                        padding: side - 7,
-                        gap: 26,
-                      )
+                    ? fittedCardWidth(box.maxWidth, 200, padding: side, gap: 26)
                     : widget.isTV
                     ? 143.0
                     : 132.0;
@@ -1274,14 +1271,14 @@ class _AccountBlockState extends State<AccountBlock> {
       itemCount: shown.length,
       itemWidth: cardWidth,
       spacing: widget.isTV ? 26 : 12,
-      padding: side - 7,
+      padding: side,
       onUp: trigger.requestFocus,
       child: ListView.separated(
         key: PageStorageKey('$listKey-$category'),
         controller: scroll,
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
-        padding: EdgeInsets.fromLTRB(side - 7, 15, side, 8),
+        padding: EdgeInsets.fromLTRB(side, 15, side, 8),
         itemCount: shown.length,
         findItemIndexCallback: (key) {
           final index = shown.indexWhere(

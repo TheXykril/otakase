@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show BoxParentData, RenderShiftedBox;
 
 import '../desktop/desktop_core.dart';
 import '../host.dart';
@@ -388,6 +389,64 @@ bool tightActions(BuildContext context) =>
 /// each whole size over the normal one.
 double roomForText(BuildContext context, double step) =>
     math.max(0, MediaQuery.textScalerOf(context).scale(1) - 1) * step;
+
+/// Lets the room a control keeps for its focus ring hang outside its place, so
+/// the control's own edge lines up with the text above it.
+class FrameOutdent extends SingleChildRenderObjectWidget {
+  const FrameOutdent({super.key, this.by = 7, required Widget super.child});
+
+  /// The ring's width and gap: 2 and 5 on a button.
+  final double by;
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderFrameOutdent(by);
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderFrameOutdent).by = by;
+}
+
+class _RenderFrameOutdent extends RenderShiftedBox {
+  _RenderFrameOutdent(this._by) : super(null);
+  double _by;
+  set by(double value) {
+    if (value == _by) return;
+    _by = value;
+    markNeedsLayout();
+  }
+
+  BoxConstraints wider(BoxConstraints box) => box.copyWith(
+    minWidth: box.minWidth > 0 ? box.minWidth + _by * 2 : 0,
+    maxWidth: box.maxWidth + _by * 2,
+  );
+
+  Size narrower(BoxConstraints box, Size child) =>
+      box.constrain(Size(math.max(0, child.width - _by * 2), child.height));
+
+  @override
+  double computeMinIntrinsicWidth(double height) =>
+      math.max(0, super.computeMinIntrinsicWidth(height) - _by * 2);
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      math.max(0, super.computeMaxIntrinsicWidth(height) - _by * 2);
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      super.computeMinIntrinsicHeight(width + _by * 2);
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      super.computeMaxIntrinsicHeight(width + _by * 2);
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => narrower(
+    constraints,
+    child?.getDryLayout(wider(constraints)) ?? Size.zero,
+  );
+
+  @override
+  void performLayout() {
+    child!.layout(wider(constraints), parentUsesSize: true);
+    size = narrower(constraints, child!.size);
+    (child!.parentData! as BoxParentData).offset = Offset(-_by, 0);
+  }
+}
 
 class FocusBox extends StatefulWidget {
   const FocusBox({
@@ -2473,25 +2532,28 @@ class _SynopsisState extends State<Synopsis> {
               ),
             ),
             if (long)
-              FocusBox(
-                key: const Key('synopsis-more'),
-                isTV: widget.isTV,
-                radius: KageRadius.xs,
-                frameGap: 2,
-                onPressed: () => setState(() => open = !open),
-                // A 48 px touch target around the short word.
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: 1,
-                    child: Text(
-                      open ? 'Less' : 'More',
-                      style: uiStyle(
-                        context,
-                        size: 15,
-                        weight: FontWeight.w600,
-                        color: accentText,
+              FrameOutdent(
+                by: 4,
+                child: FocusBox(
+                  key: const Key('synopsis-more'),
+                  isTV: widget.isTV,
+                  radius: KageRadius.xs,
+                  frameGap: 2,
+                  onPressed: () => setState(() => open = !open),
+                  // A 48 px touch target around the short word.
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: 1,
+                      child: Text(
+                        open ? 'Less' : 'More',
+                        style: uiStyle(
+                          context,
+                          size: 15,
+                          weight: FontWeight.w600,
+                          color: accentText,
+                        ),
                       ),
                     ),
                   ),
@@ -2861,7 +2923,7 @@ class _PosterRowState extends State<PosterRow> {
           fittedCardWidth(
             box.maxWidth,
             widget.landscape ? 380 : 200,
-            padding: widget.isTV ? 41 : 13,
+            padding: widget.isTV ? 48 : 20,
             gap: widget.isTV ? 26 : 12,
           ),
         ),
@@ -2908,13 +2970,13 @@ class _PosterRowState extends State<PosterRow> {
               itemCount: widget.items.length,
               itemWidth: width,
               spacing: widget.isTV ? 26 : 12,
-              padding: widget.isTV ? 41 : 13,
+              padding: widget.isTV ? 48 : 20,
               child: ListView.separated(
                 controller: scroll,
                 key: PageStorageKey('row-${widget.title}'),
                 scrollDirection: Axis.horizontal,
                 padding: EdgeInsets.symmetric(
-                  horizontal: widget.isTV ? 41 : 13,
+                  horizontal: widget.isTV ? 48 : 20,
                   vertical: 8,
                 ),
                 clipBehavior: Clip.none,
@@ -3174,6 +3236,39 @@ class AppRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The Settings switch row on a page of text and fields: its words start where
+/// the page's own do. On a TV its focus ring keeps to that edge instead.
+class PageSwitch extends StatelessWidget {
+  const PageSwitch({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.value,
+    required this.onChanged,
+    required this.isTV,
+    this.autofocus = false,
+  });
+  final String title;
+  final String? subtitle;
+  final bool value, isTV, autofocus;
+
+  /// Null while the switch cannot be changed.
+  final ValueChanged<bool>? onChanged;
+  @override
+  Widget build(BuildContext context) => FrameOutdent(
+    by: isTV && !isDesktop ? 7 : 23,
+    child: AppRow(
+      title: title,
+      subtitle: subtitle,
+      toggle: value,
+      enabled: onChanged != null,
+      isTV: isTV,
+      autofocus: autofocus,
+      onTap: () => onChanged!(!value),
+    ),
+  );
 }
 
 /// A short mono heading over a group of rows, with a hairline to the edge.

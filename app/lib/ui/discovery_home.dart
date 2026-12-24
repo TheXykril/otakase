@@ -141,23 +141,25 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
             style: uiStyle(context, color: muted),
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 12,
-            runSpacing: 4,
-            children: [
-              AppButton(
-                label: widget.titles ? 'Search' : 'Search anime',
-                icon: LucideIcons.search,
-                isTV: widget.isTV,
-                autofocus: !widget.hasResume,
-                onPressed: widget.onSearch,
-              ),
-              AppButton(
-                label: 'Accounts',
-                isTV: widget.isTV,
-                onPressed: widget.onAccounts,
-              ),
-            ],
+          FrameOutdent(
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                AppButton(
+                  label: widget.titles ? 'Search' : 'Search anime',
+                  icon: LucideIcons.search,
+                  isTV: widget.isTV,
+                  autofocus: !widget.hasResume,
+                  onPressed: widget.onSearch,
+                ),
+                AppButton(
+                  label: 'Accounts',
+                  isTV: widget.isTV,
+                  onPressed: widget.onAccounts,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -312,12 +314,14 @@ class _FeaturedAnime extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      AppButton(
-                        key: const Key('discovery-open'),
-                        label: 'View anime',
-                        filled: true,
-                        isTV: isTV,
-                        onPressed: onOpen,
+                      FrameOutdent(
+                        child: AppButton(
+                          key: const Key('discovery-open'),
+                          label: 'View anime',
+                          filled: true,
+                          isTV: isTV,
+                          onPressed: onOpen,
+                        ),
                       ),
                     ],
                   ),

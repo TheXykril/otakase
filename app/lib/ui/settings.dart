@@ -906,23 +906,25 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
         style: uiStyle(context, color: muted),
       ),
       const SizedBox(height: 16),
-      Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        children: [
-          AppButton(
-            label: 'Report it',
-            variant: ButtonVariant.secondary,
-            onPressed: reportCrash,
-            isTV: widget.isTV,
-          ),
-          AppButton(
-            label: 'Clear',
-            variant: ButtonVariant.secondary,
-            onPressed: clearCrashes,
-            isTV: widget.isTV,
-          ),
-        ],
+      FrameOutdent(
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            AppButton(
+              label: 'Report it',
+              variant: ButtonVariant.secondary,
+              onPressed: reportCrash,
+              isTV: widget.isTV,
+            ),
+            AppButton(
+              label: 'Clear',
+              variant: ButtonVariant.secondary,
+              onPressed: clearCrashes,
+              isTV: widget.isTV,
+            ),
+          ],
+        ),
       ),
     ];
   }
@@ -1002,27 +1004,29 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
           const SizedBox(height: 24),
           // Both buttons sit above the source list, so a remote reaches
           // them without scrolling past every source.
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              AppButton(
-                label: checking ? 'Checking' : 'Check all',
-                onPressed: checking ? null : check,
-                isTV: widget.isTV,
-              ),
-              AppButton(
-                label: 'HLS / ASS probe',
-                variant: ButtonVariant.secondary,
-                onPressed: () => Navigator.push(
-                  context,
-                  OtakaseRoute<void>(
-                    builder: (_) => const DiagnosticsPage(probe: true),
-                  ),
+          FrameOutdent(
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                AppButton(
+                  label: checking ? 'Checking' : 'Check all',
+                  onPressed: checking ? null : check,
+                  isTV: widget.isTV,
                 ),
-                isTV: widget.isTV,
-              ),
-            ],
+                AppButton(
+                  label: 'HLS / ASS probe',
+                  variant: ButtonVariant.secondary,
+                  onPressed: () => Navigator.push(
+                    context,
+                    OtakaseRoute<void>(
+                      builder: (_) => const DiagnosticsPage(probe: true),
+                    ),
+                  ),
+                  isTV: widget.isTV,
+                ),
+              ],
+            ),
           ),
           if (!crashes.isEmpty) ...crashSection(context),
           if (hiddenHosts > 0) ...[

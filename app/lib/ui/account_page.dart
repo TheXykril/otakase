@@ -1049,10 +1049,10 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
             style: uiStyle(context, size: 15, color: muted),
           ),
           for (final part in SyncPart.values)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
+            PageSwitch(
               autofocus: widget.isTV && part == SyncPart.values.first,
-              title: Text(part.label),
+              title: part.label,
+              isTV: widget.isTV,
               value: switches.on(part),
               onChanged: (value) async {
                 final done = widget.run.sync.setPart(part, value);

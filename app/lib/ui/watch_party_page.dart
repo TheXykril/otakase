@@ -235,12 +235,14 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
               style: uiStyle(context, color: muted, size: 15),
             ),
             const SizedBox(height: 10),
-            AppButton(
-              label: joining ? 'Joining…' : 'Join',
-              filled: true,
-              isTV: widget.isTV,
-              autofocus: true,
-              onPressed: joining ? null : () => join(id),
+            FrameOutdent(
+              child: AppButton(
+                label: joining ? 'Joining…' : 'Join',
+                filled: true,
+                isTV: widget.isTV,
+                autofocus: true,
+                onPressed: joining ? null : () => join(id),
+              ),
             ),
           ],
         ),
@@ -294,41 +296,41 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
                   ),
                 ],
                 const SizedBox(height: 12),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    if (party.joinUrl != null)
+                FrameOutdent(
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      if (party.joinUrl != null)
+                        AppButton(
+                          label: 'Copy invite link',
+                          isTV: widget.isTV,
+                          onPressed: () async {
+                            await Clipboard.setData(
+                              ClipboardData(text: party.joinUrl!),
+                            );
+                            if (context.mounted) {
+                              communityMessage(context, 'Link copied.');
+                            }
+                          },
+                        ),
                       AppButton(
-                        label: 'Copy invite link',
+                        label: party.watchWithMe && party.hosting
+                            ? 'End the party'
+                            : 'Leave the party',
                         isTV: widget.isTV,
-                        onPressed: () async {
-                          await Clipboard.setData(
-                            ClipboardData(text: party.joinUrl!),
-                          );
-                          if (context.mounted) {
-                            communityMessage(context, 'Link copied.');
-                          }
-                        },
+                        autofocus: true,
+                        onPressed: () => party.leave(),
                       ),
-                    AppButton(
-                      label: party.watchWithMe && party.hosting
-                          ? 'End the party'
-                          : 'Leave the party',
-                      isTV: widget.isTV,
-                      autofocus: true,
-                      onPressed: () => party.leave(),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 24),
               ],
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Watch with me'),
-                subtitle: const Text(
-                  'While you watch, others in the Discord can join and follow your player. Ends 90 s after you stop.',
-                ),
+              PageSwitch(
+                title: 'Watch with me',
+                subtitle: 'While you watch, others in the Discord can join and follow your player. Ends 90 s after you stop.',
+                isTV: widget.isTV,
                 value: widget.services.store.flag('DiscordWatchWithMe'),
                 onChanged: (v) =>
                     widget.services.store.set('DiscordWatchWithMe', v),
@@ -415,44 +417,46 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
                           style: uiStyle(context, color: muted, size: 15),
                         ),
                         const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 8,
-                          children: [
-                            AppButton(
-                              label: p.rsvp ? 'Not going' : 'I’m in',
-                              isTV: widget.isTV,
-                              onPressed: () => answer(p, !p.rsvp),
-                            ),
-                            if (p.sync)
+                        FrameOutdent(
+                          child: Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            children: [
                               AppButton(
-                                label: p.live ? 'Join now' : 'Join early',
-                                filled: true,
+                                label: p.rsvp ? 'Not going' : 'I’m in',
                                 isTV: widget.isTV,
-                                onPressed: party.id == p.id
-                                    ? null
-                                    : () => join(p.id),
+                                onPressed: () => answer(p, !p.rsvp),
                               ),
-                            if (p.eventUrl.startsWith('https://discord.com/'))
-                              AppButton(
-                                label: 'Open in Discord',
-                                isTV: widget.isTV,
-                                onPressed: () async {
-                                  try {
-                                    await widget.services.auth.launch(
-                                      Uri.parse(p.eventUrl),
-                                    );
-                                  } catch (e) {
-                                    if (context.mounted) {
-                                      communityMessage(
-                                        context,
-                                        errorMessage(e),
+                              if (p.sync)
+                                AppButton(
+                                  label: p.live ? 'Join now' : 'Join early',
+                                  filled: true,
+                                  isTV: widget.isTV,
+                                  onPressed: party.id == p.id
+                                      ? null
+                                      : () => join(p.id),
+                                ),
+                              if (p.eventUrl.startsWith('https://discord.com/'))
+                                AppButton(
+                                  label: 'Open in Discord',
+                                  isTV: widget.isTV,
+                                  onPressed: () async {
+                                    try {
+                                      await widget.services.auth.launch(
+                                        Uri.parse(p.eventUrl),
                                       );
+                                    } catch (e) {
+                                      if (context.mounted) {
+                                        communityMessage(
+                                          context,
+                                          errorMessage(e),
+                                        );
+                                      }
                                     }
-                                  }
-                                },
-                              ),
-                          ],
+                                  },
+                                ),
+                            ],
+                          ),
                         ),
                       ],
                     ),

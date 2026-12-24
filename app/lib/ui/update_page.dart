@@ -246,44 +246,52 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
       ),
       const SizedBox(height: KageSpace.s4),
       if (phase == UpdatePhase.manual)
-        AppButton(
-          key: const Key('open-update-page'),
-          label: 'Open download page',
-          icon: LucideIcons.externalLink,
-          filled: true,
-          isTV: isTV,
-          autofocus: isTV,
-          onPressed: () => openInBrowser(DesktopUpdatePlatform.downloadPage),
+        FrameOutdent(
+          child: AppButton(
+            key: const Key('open-update-page'),
+            label: 'Open download page',
+            icon: LucideIcons.externalLink,
+            filled: true,
+            isTV: isTV,
+            autofocus: isTV,
+            onPressed: () => openInBrowser(DesktopUpdatePlatform.downloadPage),
+          ),
         )
       else if (phase == UpdatePhase.downloading ||
           phase == UpdatePhase.checking)
-        AppButton(
-          key: const Key('cancel-update'),
-          label: 'Cancel',
-          isTV: isTV,
-          autofocus: isTV,
-          onPressed: updates.cancel,
+        FrameOutdent(
+          child: AppButton(
+            key: const Key('cancel-update'),
+            label: 'Cancel',
+            isTV: isTV,
+            autofocus: isTV,
+            onPressed: updates.cancel,
+          ),
         )
       else if (!updates.busy && update != null)
-        AppButton(
-          key: const Key('install-update'),
-          label: updates.downloaded ? platform.installLabel : 'Update now',
-          icon: updates.downloaded
-              ? LucideIcons.packageCheck
-              : LucideIcons.download,
-          filled: true,
-          isTV: isTV,
-          autofocus: isTV,
-          onPressed: start,
+        FrameOutdent(
+          child: AppButton(
+            key: const Key('install-update'),
+            label: updates.downloaded ? platform.installLabel : 'Update now',
+            icon: updates.downloaded
+                ? LucideIcons.packageCheck
+                : LucideIcons.download,
+            filled: true,
+            isTV: isTV,
+            autofocus: isTV,
+            onPressed: start,
+          ),
         )
       else if (!updates.busy)
-        AppButton(
-          key: const Key('check-update'),
-          label: 'Check for updates',
-          icon: LucideIcons.refreshCw,
-          isTV: isTV,
-          autofocus: isTV,
-          onPressed: updates.check,
+        FrameOutdent(
+          child: AppButton(
+            key: const Key('check-update'),
+            label: 'Check for updates',
+            icon: LucideIcons.refreshCw,
+            isTV: isTV,
+            autofocus: isTV,
+            onPressed: updates.check,
+          ),
         ),
     ];
   }

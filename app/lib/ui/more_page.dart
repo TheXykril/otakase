@@ -768,10 +768,12 @@ class _AccountsPageState extends State<AccountsPage> {
                   Text(detail, style: uiStyle(context, size: 15, color: warn)),
                 ],
                 const SizedBox(height: KageSpace.s3),
-                Wrap(
-                  spacing: KageSpace.s2,
-                  runSpacing: KageSpace.s2,
-                  children: buttons,
+                FrameOutdent(
+                  child: Wrap(
+                    spacing: KageSpace.s2,
+                    runSpacing: KageSpace.s2,
+                    children: buttons,
+                  ),
                 ),
               ],
             ),

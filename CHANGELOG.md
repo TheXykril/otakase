@@ -57,6 +57,11 @@
 
 ### Fixed
 
+- **Buttons and covers line up with their titles.** Resume, Add to list and
+  other buttons started a few pixels to the right of the text above them, and
+  rows of covers a few to the left of their heading. The switches on the
+  Discord, Watch parties, Report a problem, Profiles and What syncs pages
+  look like the ones in Settings now.
 - **Home stays where you scrolled it on phones.** It could jump back up to
   the Resume button when something on it changed. On short screens it also
   opened a little scrolled down.

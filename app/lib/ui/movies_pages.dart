@@ -1097,78 +1097,80 @@ class _TitlePageState extends State<TitlePage> {
         : resume
         ? 'Resume'
         : 'Play';
-    final controls = !widget.isTV
-        ? phoneActions(playLabel, next, unavailable, watched)
-        : RemoteButtonRow(
-            isTV: widget.isTV,
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                AppButton(
-                  key: const Key('title-play'),
-                  disabledReason: unavailable,
-                  label: playLabel,
-                  icon: LucideIcons.play,
-                  filled: true,
-                  autofocus: true,
-                  isTV: widget.isTV,
-                  onPressed: title.isShow && next == null
-                      ? null
-                      : () => play(next),
-                ),
-                AppButton(
-                  key: const Key('title-watchlist'),
-                  label: movies.onWatchlist(title)
-                      ? 'On watchlist'
-                      : 'Watchlist',
-                  icon: movies.onWatchlist(title)
-                      ? LucideIcons.bookmarkCheck
-                      : LucideIcons.bookmarkPlus,
-                  isTV: widget.isTV,
-                  onPressed: () =>
-                      movies.setWatchlist(title, !movies.onWatchlist(title)),
-                ),
-                AppButton(
-                  key: const Key('title-rate'),
-                  label: movies.score(title) > 0
-                      ? 'Rated ${movies.score(title)}/10'
-                      : 'Rate',
-                  icon: LucideIcons.star,
-                  isTV: widget.isTV,
-                  onPressed: () => unawaited(
-                    askTitleRating(
-                      context,
-                      widget.services,
-                      title,
-                      widget.isTV,
-                      finished: false,
-                    ),
-                  ),
-                ),
-                if (!title.isShow) ...[
+    final controls = FrameOutdent(
+      child: !widget.isTV
+          ? phoneActions(playLabel, next, unavailable, watched)
+          : RemoteButtonRow(
+              isTV: widget.isTV,
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                children: [
                   AppButton(
-                    key: const Key('title-watched'),
-                    label: watched ? 'Watched' : 'Mark watched',
-                    icon: watched
-                        ? LucideIcons.circleCheck
-                        : LucideIcons.circle,
+                    key: const Key('title-play'),
+                    disabledReason: unavailable,
+                    label: playLabel,
+                    icon: LucideIcons.play,
+                    filled: true,
+                    autofocus: true,
                     isTV: widget.isTV,
-                    onPressed: () => movies.markWatched(title, !watched),
+                    onPressed: title.isShow && next == null
+                        ? null
+                        : () => play(next),
                   ),
-                  // Downloads are for phones and computers; a TV streams.
-                  if (!widget.isTV || isDesktop)
-                    AppButton(
-                      key: const Key('title-download'),
-                      label: 'Download',
-                      icon: LucideIcons.download,
-                      isTV: widget.isTV,
-                      onPressed: () => download(),
+                  AppButton(
+                    key: const Key('title-watchlist'),
+                    label: movies.onWatchlist(title)
+                        ? 'On watchlist'
+                        : 'Watchlist',
+                    icon: movies.onWatchlist(title)
+                        ? LucideIcons.bookmarkCheck
+                        : LucideIcons.bookmarkPlus,
+                    isTV: widget.isTV,
+                    onPressed: () =>
+                        movies.setWatchlist(title, !movies.onWatchlist(title)),
+                  ),
+                  AppButton(
+                    key: const Key('title-rate'),
+                    label: movies.score(title) > 0
+                        ? 'Rated ${movies.score(title)}/10'
+                        : 'Rate',
+                    icon: LucideIcons.star,
+                    isTV: widget.isTV,
+                    onPressed: () => unawaited(
+                      askTitleRating(
+                        context,
+                        widget.services,
+                        title,
+                        widget.isTV,
+                        finished: false,
+                      ),
                     ),
+                  ),
+                  if (!title.isShow) ...[
+                    AppButton(
+                      key: const Key('title-watched'),
+                      label: watched ? 'Watched' : 'Mark watched',
+                      icon: watched
+                          ? LucideIcons.circleCheck
+                          : LucideIcons.circle,
+                      isTV: widget.isTV,
+                      onPressed: () => movies.markWatched(title, !watched),
+                    ),
+                    // Downloads are for phones and computers; a TV streams.
+                    if (!widget.isTV || isDesktop)
+                      AppButton(
+                        key: const Key('title-download'),
+                        label: 'Download',
+                        icon: LucideIcons.download,
+                        isTV: widget.isTV,
+                        onPressed: () => download(),
+                      ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          );
+    );
     if (unavailable == null) return controls;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

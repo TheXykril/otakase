@@ -306,23 +306,25 @@ class _ProfilesPageState extends State<ProfilesPage> {
         ),
         children: [
           if (error != null) Text(error!, style: uiStyle(context, color: warn)),
-          AppButton(
-            label: 'Switch profile',
-            isTV: widget.manager.isTV,
-            autofocus: true,
-            onPressed: () => Navigator.push(
-              context,
-              OtakaseRoute<void>(
-                builder: (_) =>
-                    ProfilesChooser(manager: widget.manager, canGoBack: true),
+          FrameOutdent(
+            child: AppButton(
+              label: 'Switch profile',
+              isTV: widget.manager.isTV,
+              autofocus: true,
+              onPressed: () => Navigator.push(
+                context,
+                OtakaseRoute<void>(
+                  builder: (_) =>
+                      ProfilesChooser(manager: widget.manager, canGoBack: true),
+                ),
               ),
             ),
           ),
-          SwitchListTile(
-            title: const Text('Ask on start'),
-            subtitle: const Text(
-              'Show the profile picker when more than one profile exists.',
-            ),
+          PageSwitch(
+            title: 'Ask on start',
+            subtitle:
+                'Show the profile picker when more than one profile exists.',
+            isTV: widget.manager.isTV,
             value: widget.manager.askOnStart,
             onChanged: widget.manager.setAskOnStart,
           ),
@@ -349,47 +351,51 @@ class _ProfilesPageState extends State<ProfilesPage> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      AppButton(
-                        key: ValueKey('edit-profile-${p.id}'),
-                        label: 'Edit',
-                        isTV: widget.manager.isTV,
-                        onPressed: () => action(() => edit(p)),
-                      ),
-                      AppButton(
-                        key: ValueKey('lock-profile-${p.id}'),
-                        label: p.locked ? 'Change code' : 'Set code',
-                        isTV: widget.manager.isTV,
-                        onPressed: () => action(() => setLock(p)),
-                      ),
-                      if (p.locked)
+                  FrameOutdent(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
                         AppButton(
-                          label: 'Remove code',
+                          key: ValueKey('edit-profile-${p.id}'),
+                          label: 'Edit',
                           isTV: widget.manager.isTV,
-                          onPressed: () => action(() => removeLock(p)),
+                          onPressed: () => action(() => edit(p)),
                         ),
-                      if (widget.manager.profiles.length > 1)
                         AppButton(
-                          key: ValueKey('delete-profile-${p.id}'),
-                          label: 'Delete',
+                          key: ValueKey('lock-profile-${p.id}'),
+                          label: p.locked ? 'Change code' : 'Set code',
                           isTV: widget.manager.isTV,
-                          onPressed: () => action(() => remove(p)),
+                          onPressed: () => action(() => setLock(p)),
                         ),
-                    ],
+                        if (p.locked)
+                          AppButton(
+                            label: 'Remove code',
+                            isTV: widget.manager.isTV,
+                            onPressed: () => action(() => removeLock(p)),
+                          ),
+                        if (widget.manager.profiles.length > 1)
+                          AppButton(
+                            key: ValueKey('delete-profile-${p.id}'),
+                            label: 'Delete',
+                            isTV: widget.manager.isTV,
+                            onPressed: () => action(() => remove(p)),
+                          ),
+                      ],
+                    ),
                   ),
                   const Divider(height: 24),
                 ],
               ),
             ),
-          AppButton(
-            label: 'Add profile',
-            isTV: widget.manager.isTV,
-            onPressed: widget.manager.profiles.length < 6
-                ? () => action(() => edit(null))
-                : null,
+          FrameOutdent(
+            child: AppButton(
+              label: 'Add profile',
+              isTV: widget.manager.isTV,
+              onPressed: widget.manager.profiles.length < 6
+                  ? () => action(() => edit(null))
+                  : null,
+            ),
           ),
           Text(
             '${widget.manager.profiles.length} of 6 profiles',
