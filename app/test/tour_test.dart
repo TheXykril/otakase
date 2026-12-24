@@ -53,6 +53,56 @@ Future<void> openShow(WidgetTester tester, AppServices app) async {
 }
 
 void main() {
+  for (final side in NoteSide.values) {
+    testWidgets('a note and its pointer on the ${side.name} are one piece', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: PaperNote(
+              kanji: '続',
+              title: 'Title',
+              text: 'Text',
+              footer: const SizedBox(),
+              side: side,
+            ),
+          ),
+        ),
+      );
+      final paper = find
+          .descendant(
+            of: find.byType(PaperNote),
+            matching: find.byType(CustomPaint),
+          )
+          .first;
+      final size = tester.getSize(paper);
+      expect(
+        paper,
+        paints
+          ..shadow()
+          ..path(
+            color: sealPaper,
+            includes: [
+              // From the tip of the pointer into the paper.
+              for (var inward = 1.0; inward < 20; inward += .5)
+                switch (side) {
+                  NoteSide.top => Offset(size.width / 2, inward),
+                  NoteSide.bottom => Offset(
+                    size.width / 2,
+                    size.height - inward,
+                  ),
+                  NoteSide.right => Offset(
+                    size.width - inward,
+                    size.height / 2,
+                  ),
+                },
+            ],
+          ),
+      );
+    });
+  }
+
   readShows();
   setUpAll(loadArt);
 

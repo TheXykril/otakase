@@ -12,6 +12,7 @@ import 'package:otakase/data/store.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/first_start.dart';
+import 'package:otakase/ui/first_start_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'account_test.dart' show FakeServer, device;
@@ -148,6 +149,17 @@ Future<ProfileManager> showSetup(
   await tester.pumpWidget(
     frame(OtakaseApp(services: withShows(m), isTV: isTV)),
   );
+  // The logos on the sign-in buttons are real files, which load outside the
+  // test's clock.
+  final page = tester.element(find.byType(OtakaseApp));
+  await tester.runAsync(() async {
+    for (final provider in LoginProvider.values) {
+      await precacheImage(
+        AssetImage('assets/brand/${provider.name}.png'),
+        page,
+      );
+    }
+  });
   await tester.pumpAndSettle();
   return m;
 }

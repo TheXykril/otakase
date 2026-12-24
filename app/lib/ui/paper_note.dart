@@ -187,7 +187,8 @@ class _Paper extends CustomPainter {
     final shape = Path()..addRect(paper);
     final pointer =
         at ?? (side == NoteSide.right ? size.height : size.width) / 2;
-    // The pointer starts inside the paper, so no seam shows between them.
+    // The pointer starts inside the paper, so no seam shows between them. It
+    // runs clockwise like the paper, or where they overlap would be a hole.
     switch (side) {
       case NoteSide.top:
         shape.addPolygon([
@@ -197,9 +198,9 @@ class _Paper extends CustomPainter {
         ], true);
       case NoteSide.bottom:
         shape.addPolygon([
-          Offset(pointer - out, size.height - out - 1),
-          Offset(pointer, size.height),
           Offset(pointer + out, size.height - out - 1),
+          Offset(pointer, size.height),
+          Offset(pointer - out, size.height - out - 1),
         ], true);
       case NoteSide.right:
         shape.addPolygon([
