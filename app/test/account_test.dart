@@ -629,7 +629,7 @@ void main() {
       final prefsB = await SharedPreferences.getInstance();
       final b = await signedInDevice(server, tokensB, prefsB);
       final storeA = MemoryTokens()
-        ..values['account.AniList'] = '{"token":"t1"}';
+        ..values['account.AniList'] = '{"token":"token-one"}';
       final storeB = MemoryTokens();
       var arrived = 0;
       final vaultA = AccountVault(
@@ -651,7 +651,7 @@ void main() {
       addTearDown(vaultB.dispose);
       await vaultA.sync();
       expect(vaultA.hasKey, isTrue);
-      expect(server.blobs['1']!['ciphertext'], isNot(contains('t1')));
+      expect(server.blobs['1']!['ciphertext'], isNot(contains('token-one')));
       await vaultB.sync();
       expect(vaultB.hasKey, isFalse);
       expect(storeB.values, isEmpty);
@@ -660,7 +660,7 @@ void main() {
       expect(vaultA.waiting.single.check, await vaultB.ownCheck());
       await vaultA.approve(vaultA.waiting.single);
       await vaultB.sync();
-      expect(storeB.values['account.AniList'], '{"token":"t1"}');
+      expect(storeB.values['account.AniList'], '{"token":"token-one"}');
       expect(arrived, 1);
       // MAL hands out a new token on refresh: the device that refreshed
       // sends it, the other takes it.
