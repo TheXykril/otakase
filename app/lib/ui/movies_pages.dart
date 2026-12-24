@@ -63,11 +63,13 @@ TitleCards titleCardsOf(AppServices services) =>
 
 /// What a film or series card in a Continue watching row says under it.
 String titleCaption(MovieEntry e) {
-  if (e.title.isShow && e.episode > 0) return e.code;
   final left = e.duration > 0 && e.position > 0
-      ? ((e.duration - e.position) / 60).ceil()
-      : 0;
-  return left > 0 ? '$left min left' : 'Movie';
+      ? '${((e.duration - e.position) / 60).ceil()} min left'
+      : '';
+  if (e.title.isShow && e.episode > 0) {
+    return left.isEmpty ? e.code : '${e.code} · $left';
+  }
+  return left.isEmpty ? 'Movie' : 'Movie · $left';
 }
 
 /// The episode of a series to carry on with: the one stopped in, else the

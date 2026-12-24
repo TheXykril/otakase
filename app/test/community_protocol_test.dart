@@ -351,7 +351,19 @@ void main() {
     expect(c.continueWatching.map((e) => e.anime.id), [42]);
     expect(c.continueWatching.single.episode, 4);
     expect(c.continueWatching.single.position, 60);
-    expect(c.upNext.single.caption(date), 'Ep 9 · in 2 d 4 h');
+    expect(c.upNext.single.episode, 9);
+    expect(c.upNext.single.day(date), 'Wednesday');
+  });
+  test('Next episodes name the day the way people say it', () {
+    String day(DateTime at) =>
+        UpcomingEpisode(show, 1, at.millisecondsSinceEpoch ~/ 1000).day(date);
+    expect(day(DateTime(2027, 4, 12, 17, 59)), 'Today');
+    expect(day(DateTime(2027, 4, 12, 18)), 'Tonight');
+    // Under a day away, but no longer today.
+    expect(day(DateTime(2027, 4, 13, 1)), 'Tomorrow');
+    expect(day(DateTime(2027, 4, 18, 23)), 'Sunday');
+    // A week on, "Monday" would read as today.
+    expect(day(DateTime(2027, 4, 19, 9)), '19 Apr');
   });
   test(
     'Continue follows newest list state over old local completed progress',

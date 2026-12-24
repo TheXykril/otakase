@@ -185,8 +185,7 @@ void main() {
     await home.services.store.progress(fixture.anime, 5, 720, 1440);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('resume-card')), findsOneWidget);
-    expect(find.text('12 min left'), findsOneWidget);
-    expect(find.text('EP 05'), findsOneWidget);
+    expect(find.text('EP 05 · 12 MIN LEFT'), findsOneWidget);
     final bar = tester.widget<LinearProgressIndicator>(
       find.byType(LinearProgressIndicator).first,
     );
@@ -194,7 +193,7 @@ void main() {
     expect(bar.minHeight, 3);
     await home.services.store.progress(fixture.anime, 5, 720, 0);
     await tester.pumpAndSettle();
-    expect(find.text('12 min left'), findsNothing);
+    expect(find.text('EP 05'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.text('Resume'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());

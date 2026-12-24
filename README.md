@@ -35,7 +35,7 @@ Android TV, Windows, macOS and Linux.
 - Syncs progress, status, scores and resume position with AniList, MyAnimeList, or both
 - Skips openings, endings and filler episodes
 - Resumes where you left off, on any of your devices
-- Continue Watching, Up next with countdowns for airing shows, and a weekly Schedule
+- Continue watching, the day and time of your next episodes, and a weekly Schedule
 - Films and series next to your anime, synced with Trakt, if you turn them on
 - Up to eight profiles, each with its own accounts, history and settings
 - Android TV with full remote control, sign-in by QR code, and your phone as a remote

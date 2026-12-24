@@ -107,13 +107,21 @@ Future<AppServices> communityApp(
 void main() {
   for (final tv in [false, true]) {
     testWidgets(
-      'caught-up airing story appears in Up next on ${tv ? 'TV' : 'phone'}',
+      'caught-up airing story appears in Next episodes on ${tv ? 'TV' : 'phone'}',
       (tester) async {
         final s = await communityApp(tester, tv: tv);
-        await tester.ensureVisible(find.text('Up next'));
+        final row = find.byKey(const ValueKey('next-al:1'));
+        await tester.ensureVisible(row);
         await tester.pumpAndSettle();
-        expect(find.text('Up next'), findsOneWidget);
-        expect(find.textContaining('Ep 9 · in 2 d'), findsOneWidget);
+        expect(find.text('Next episodes'), findsOneWidget);
+        expect(
+          find.descendant(of: row, matching: find.text('Scheduled story')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: row, matching: find.text('Episode 9')),
+          findsOneWidget,
+        );
         expect(find.byType(ResumeCard), findsNothing);
         expect(s.store.history, isEmpty);
         await tester.pumpWidget(const SizedBox());

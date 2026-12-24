@@ -13,6 +13,7 @@ import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/home_page.dart';
 
 import 'auth_test.dart' show MemoryTokens, account;
+import 'list_shelf_test.dart' show menuEntry, spine;
 import 'widget_test.dart' as fixture;
 import 'phone_screens_test.dart' as screen;
 
@@ -48,7 +49,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets(
-    'account category has seven real groups and survives navigation',
+    'every list has a spine, and the picked one survives navigation',
     (tester) async {
       await fixture.launch(tester);
       await tester.pumpWidget(const SizedBox());
@@ -63,20 +64,24 @@ void main() {
                   'lists': [
                     {
                       'entries': [
-                        {
-                          'status': 'CURRENT',
-                          'progress': 3,
-                          'media': fixture.anime.toJson(),
-                        },
-                        {
-                          'status': 'PLANNING',
-                          'progress': 0,
-                          'media': const Anime(
-                            id: 2,
-                            title: 'Planned story',
-                            episodes: 12,
-                          ).toJson(),
-                        },
+                        for (final (i, (status, progress)) in const [
+                          ('CURRENT', 3),
+                          ('CURRENT', 12),
+                          ('REPEATING', 12),
+                          ('PLANNING', 0),
+                          ('PAUSED', 5),
+                          ('COMPLETED', 12),
+                          ('DROPPED', 2),
+                        ].indexed)
+                          {
+                            'status': status,
+                            'progress': progress,
+                            'media': Anime(
+                              id: i + 1,
+                              title: '$status story $progress',
+                              episodes: 12,
+                            ).toJson(),
+                          },
                       ],
                     },
                   ],
@@ -102,37 +107,50 @@ void main() {
       );
       await tester.pumpAndSettle();
       final home = tester.widget<HomePage>(find.byType(HomePage));
-      expect(find.text('AniList · viewer'), findsOneWidget);
-      await tester.tap(find.text('Watching'));
-      await tester.pumpAndSettle();
-      for (final label in [
-        'All titles',
-        'Watching',
-        'Planning',
-        'Completed',
-        'Paused',
-        'Dropped',
-        'Repeating',
-      ]) {
-        expect(find.text(label), findsWidgets);
+      // The one being watched is on the banner, not on the shelf as well.
+      expect(find.byKey(const Key('resume-card')), findsOneWidget);
+      Future<void> tapSpine(String name) async {
+        await tester.ensureVisible(spine(name));
+        await tester.pumpAndSettle();
+        await tester.tap(spine(name));
+        await tester.pumpAndSettle();
       }
-      await tester.tap(find.text('Planning'));
+
+      await tapSpine('Planning');
+      for (final label in [
+        'Planning',
+        'Watching',
+        'Paused',
+        'Completed',
+        'Dropped',
+      ]) {
+        expect(menuEntry(label), findsOneWidget);
+      }
+      expect(find.byType(PopupMenuItem<int>), findsNWidgets(5));
+      await tester.tap(menuEntry('Watching'));
+      await tester.pumpAndSettle();
+      for (final id in [2, 3]) {
+        expect(find.byKey(ValueKey('AniList-CURRENT-al:$id')), findsOneWidget);
+      }
+      expect(find.byKey(const ValueKey('AniList-CURRENT-al:1')), findsNothing);
+      await tapSpine('Watching');
+      await tester.tap(menuEntry('Dropped'));
       await tester.pumpAndSettle();
       expect(
-        find.byKey(const ValueKey('AniList-PLANNING-al:2')),
+        find.byKey(const ValueKey('AniList-DROPPED-al:7')),
         findsOneWidget,
       );
-      expect(home.services.store.text('ListCategory.AniList'), 'PLANNING');
+      expect(home.services.store.text('ListCategory.AniList'), 'DROPPED');
       await tester.tap(find.byKey(const Key('nav-More')));
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Planning'), findsOneWidget);
-      await tester.tap(find.text('Planning'));
-      await tester.pumpAndSettle();
+      expect(tester.getRect(spine('Dropped')).left, closeTo(20, 1));
+      await tapSpine('Dropped');
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Planning'), findsOneWidget);
+      expect(find.byType(PopupMenuItem<int>), findsNothing);
+      expect(spine('Dropped'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },

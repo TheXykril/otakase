@@ -95,11 +95,12 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
       widget.services.availability.visible(items);
 
   /// A row of films or series from Trakt, opened like anime cards.
-  Widget titleRow(String name) {
+  Widget titleRow(String name, String kanji) {
     final items = widget.titles ? titleRows[name] ?? const [] : const [];
     final cards = titleCardsOf(widget.services);
     return PosterRow(
       title: name,
+      kanji: kanji,
       items: shown([for (final t in items) cards.card(t)]),
       isTV: widget.isTV,
       onOpen: widget.onOpen,
@@ -220,22 +221,25 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
           ),
         PosterRow(
           title: 'Trending',
+          kanji: '熱',
           items: shown(trending),
           isTV: widget.isTV,
           onOpen: widget.onOpen,
         ),
-        titleRow('Trending movies'),
-        titleRow('Trending shows'),
+        titleRow('Trending movies', '映'),
+        titleRow('Trending shows', '劇'),
         PosterRow(
           title: 'Popular this season',
+          kanji: '季',
           items: shown(seasonal),
           isTV: widget.isTV,
           onOpen: widget.onOpen,
         ),
-        titleRow('Popular movies'),
-        titleRow('Popular shows'),
+        titleRow('Popular movies', '映'),
+        titleRow('Popular shows', '劇'),
         PosterRow(
           title: 'Recently aired',
+          kanji: '新',
           items: shown(recent.values.map((e) => e.anime).toList()),
           isTV: widget.isTV,
           onOpen: widget.onOpen,

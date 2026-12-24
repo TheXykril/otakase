@@ -54,10 +54,16 @@ flutter:
     - family: JetBrainsMono
       fonts:
         - asset: assets/fonts/JetBrainsMono.ttf
+    # Only the letters of the list names on Home's spines, in bold.
+    - family: RedHatMono
+      fonts:
+        - asset: assets/fonts/RedHatMono-Spines.ttf
+          weight: 700
+    # Only the kanji of Home's headings, lists and ranks.
     - family: NotoSerifJP
       fonts:
         - asset: assets/fonts/NotoSerifJP.ttf
-          weight: 700
+          weight: 900
     # Only 完, for the end screen's stamp.
     - family: NotoSerifJPStamp
       fonts:

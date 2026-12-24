@@ -8,16 +8,45 @@ class UpcomingEpisode {
   const UpcomingEpisode(this.anime, this.episode, this.airingAt);
   final Anime anime;
   final int episode, airingAt;
-  String caption(DateTime now) {
-    final seconds = max<int>(0, airingAt - now.millisecondsSinceEpoch ~/ 1000);
-    final hours = seconds ~/ 3600;
-    final time = hours >= 24
-        ? '${hours ~/ 24} d ${hours % 24} h'
-        : hours > 0
-        ? '$hours h ${seconds % 3600 ~/ 60} min'
-        : '${max<int>(1, (seconds / 60).ceil())} min';
-    return 'Ep $episode · in $time';
+
+  DateTime get airsAt => DateTime.fromMillisecondsSinceEpoch(airingAt * 1000);
+
+  /// The day it airs, as people say it: Tonight, Tomorrow, Monday, 24 Dec.
+  String day(DateTime now) {
+    final at = airsAt;
+    final days = DateTime.utc(
+      at.year,
+      at.month,
+      at.day,
+    ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+    return switch (days) {
+      <= 0 => at.hour < 18 ? 'Today' : 'Tonight',
+      1 => 'Tomorrow',
+      < 7 => const [
+        'Monday',
+        'Tuesday',
+        'Wednesday',
+        'Thursday',
+        'Friday',
+        'Saturday',
+        'Sunday',
+      ][at.weekday - 1],
+      _ =>
+        '${at.day} ${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][at.month - 1]}',
+    };
   }
+}
+
+/// Where you are in an episode: "Ep 03 · 17 min left".
+String episodeCaption(WatchEntry e) {
+  final episode = 'Ep ${e.episode.toString().padLeft(2, '0')}';
+  if (e.position <= 0) {
+    return e.anime.duration > 0
+        ? '$episode · ${e.anime.duration} min'
+        : episode;
+  }
+  final left = ((e.duration - e.position) / 60).ceil();
+  return e.duration > 0 && left > 0 ? '$episode · $left min left' : episode;
 }
 
 class Continuation {

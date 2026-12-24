@@ -555,7 +555,7 @@ class _FocusBoxState extends State<FocusBox>
     // With a mouse or a finger the page stays where the viewer scrolled it;
     // only a remote, arrow keys and Tab scroll the focused control into view.
     if ((isDesktop || !widget.isTV) && !FocusRings.show) return;
-    final row = context.findAncestorStateOfType<_RemoteFocusRowState>();
+    final row = context.findAncestorStateOfType<RemoteFocusRowState>();
     final item = context.getInheritedWidgetOfExactType<RemoteFocusItem>();
     if (row != null && item != null) {
       if (!await row.reveal(item.index) || !mounted || !focused) return;
@@ -868,6 +868,12 @@ class RemoteTraversalPolicy extends ReadingOrderTraversalPolicy {
               !node.ancestors.contains(currentNode),
         )
         .toList();
+    if (RemoteColumn._of(currentNode.context) case final column?) {
+      candidates.removeWhere((n) {
+        final other = RemoteColumn._of(n.context);
+        return other != null && other != column;
+      });
+    }
     // A list builds only what is near the screen, so the next control of a
     // long page may not exist yet. Scroll towards it instead of leaving the
     // page for a bar or a pinned button.
@@ -1001,22 +1007,29 @@ class RemoteFocusRow extends StatefulWidget {
     required this.child,
     required this.controller,
     required this.itemCount,
-    required this.itemWidth,
-    required this.spacing,
-    required this.padding,
-    this.onUp,
+    this.itemWidth = 0,
+    this.spacing = 0,
+    this.padding = 0,
+    this.place,
+    this.openEnd = false,
   });
   final bool isTV;
   final Widget child;
   final ScrollController controller;
   final int itemCount;
   final double itemWidth, spacing, padding;
-  final VoidCallback? onUp;
+
+  /// The part of the row that has to be on screen for an item, where items
+  /// are not all [itemWidth] wide.
+  final (double, double) Function(int index)? place;
+
+  /// Something stands right of the row: Right on the last card goes there.
+  final bool openEnd;
   @override
-  State<RemoteFocusRow> createState() => _RemoteFocusRowState();
+  State<RemoteFocusRow> createState() => RemoteFocusRowState();
 }
 
-class _RemoteFocusRowState extends State<RemoteFocusRow> {
+class RemoteFocusRowState extends State<RemoteFocusRow> {
   final region = FocusNode(canRequestFocus: false, debugLabel: 'Shelf');
   int? pendingIndex;
   int movement = 0;
@@ -1029,10 +1042,11 @@ class _RemoteFocusRowState extends State<RemoteFocusRow> {
   bool scrollTo(int index) {
     if (!widget.controller.hasClients) return false;
     final position = widget.controller.position;
-    final start = widget.padding + index * (widget.itemWidth + widget.spacing);
-    final end = start + widget.itemWidth;
-    final target = start < position.pixels + 7
-        ? start - 7
+    final first = widget.padding + index * (widget.itemWidth + widget.spacing);
+    final (start, end) =
+        widget.place?.call(index) ?? (first - 7, first + widget.itemWidth);
+    final target = start < position.pixels
+        ? start
         : end > position.pixels + position.viewportDimension - 7
         ? end - position.viewportDimension + 7
         : position.pixels;
@@ -1061,13 +1075,12 @@ class _RemoteFocusRowState extends State<RemoteFocusRow> {
       )
       .firstOrNull;
 
+  /// Moves the remote to an item that is on screen.
+  void focusItem(int index) => itemFocus(index)?.requestFocus();
+
   KeyEventResult key(FocusNode node, KeyEvent event) {
     if (!widget.isTV || (event is! KeyDownEvent && event is! KeyRepeatEvent)) {
       return KeyEventResult.ignored;
-    }
-    if (event.logicalKey == LogicalKeyboardKey.arrowUp && widget.onUp != null) {
-      widget.onUp!();
-      return KeyEventResult.handled;
     }
     final step = switch (event.logicalKey) {
       LogicalKeyboardKey.arrowLeft => -1,
@@ -1080,6 +1093,11 @@ class _RemoteFocusRowState extends State<RemoteFocusRow> {
     final item = current.context
         ?.getInheritedWidgetOfExactType<RemoteFocusItem>();
     if (item == null || widget.itemCount == 0) return KeyEventResult.ignored;
+    if (widget.openEnd &&
+        step > 0 &&
+        (pendingIndex ?? item.index) == widget.itemCount - 1) {
+      return KeyEventResult.ignored;
+    }
     final index = ((pendingIndex ?? item.index) + step).clamp(
       0,
       widget.itemCount - 1,
@@ -1159,6 +1177,25 @@ class _RemoteButtonRowState extends State<RemoteButtonRow> {
     onKeyEvent: key,
     child: widget.child,
   );
+}
+
+/// One of two columns side by side. Up and Down on a remote pass the other
+/// column by, however close its rows are. Tab finishes one before the next.
+class RemoteColumn extends StatelessWidget {
+  const RemoteColumn({super.key, required this.child});
+  final Widget child;
+  static Element? _of(BuildContext? context) {
+    Element? column;
+    context?.visitAncestorElements((element) {
+      if (element.widget is RemoteColumn) column = element;
+      return column == null;
+    });
+    return column;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      FocusTraversalGroup(policy: TVViewport.traversal, child: child);
 }
 
 class RemoteFocusItem extends InheritedWidget {
@@ -1923,16 +1960,60 @@ class PageHeading extends StatelessWidget {
 }
 
 class SectionLabel extends StatelessWidget {
-  const SectionLabel(this.title, {super.key});
+  const SectionLabel(this.title, {super.key, this.kanji});
   final String title;
+
+  /// A big red kanji before the title, on Home.
+  final String? kanji;
   @override
-  Widget build(BuildContext context) => Heading(
+  Widget build(BuildContext context) {
+    final wide = AppLayout.tvOf(context);
+    final words = Heading(
+      child: Text(
+        title,
+        style: uiStyle(
+          context,
+          size: wide ? (kanji == null ? 26 : 28) : 21,
+          weight: kanji == null ? FontWeight.w600 : FontWeight.w700,
+        ),
+      ),
+    );
+    if (kanji == null) return words;
+    return Row(
+      children: [
+        KanjiMark(kanji!, size: wide ? 44 : 32),
+        SizedBox(width: wide ? 16 : 12),
+        Expanded(child: words),
+      ],
+    );
+  }
+}
+
+/// A brush-heavy kanji used as a picture: silent for screen readers, and it
+/// leaves large text to the words beside it. Only the characters in
+/// NotoSerifJP.ttf are drawn this way.
+class KanjiMark extends StatelessWidget {
+  const KanjiMark(
+    this.kanji, {
+    super.key,
+    required this.size,
+    this.color = shu,
+  });
+  final String kanji;
+  final double size;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
     child: Text(
-      title,
-      style: uiStyle(
-        context,
-        size: AppLayout.tvOf(context) ? 26 : 21,
-        weight: FontWeight.w600,
+      kanji,
+      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
+      style: TextStyle(
+        fontFamily: 'NotoSerifJP',
+        fontFamilyFallback: const ['NotoSansJP'],
+        fontWeight: FontWeight.w900,
+        fontSize: size,
+        height: 1.1,
+        color: color,
       ),
     ),
   );
@@ -2740,9 +2821,13 @@ class PosterCard extends StatefulWidget {
     this.landscape = false,
     this.cropped = false,
     this.onMenu,
+    this.rank,
   });
   final Anime anime;
   final VoidCallback onOpen;
+
+  /// Its place in a ranked row, drawn on the cover as a kanji numeral.
+  final int? rank;
 
   /// More for this card: a long press, a right click, or the remote's
   /// Info or Menu key. Null when the card has nothing more.
@@ -2864,6 +2949,9 @@ class _PosterCardState extends State<PosterCard> {
                                   width: widget.width,
                                   height: widget.width * 1.5,
                                 ),
+                              if (widget.rank case final rank?
+                                  when rank <= kanjiNumerals.length)
+                                _RankMark(rank, size: widget.width * .3),
                               if (widget.progress != null &&
                                   widget.progress! > 0)
                                 Positioned(
@@ -2890,7 +2978,7 @@ class _PosterCardState extends State<PosterCard> {
                 onTap: open,
                 child: Text(
                   a.title,
-                  maxLines: widget.isTV ? 1 : 2,
+                  maxLines: widget.isTV || widget.landscape ? 1 : 2,
                   overflow: TextOverflow.ellipsis,
                   style: uiStyle(
                     context,
@@ -2903,10 +2991,17 @@ class _PosterCardState extends State<PosterCard> {
               ),
               const SizedBox(height: 5),
               Text(
-                caption,
-                maxLines: widget.isTV ? 1 : 2,
+                widget.landscape ? caption.toUpperCase() : caption,
+                maxLines:
+                    widget.isTV ||
+                        widget.landscape &&
+                            MediaQuery.textScalerOf(context).scale(1) <= 1
+                    ? 1
+                    : 2,
                 overflow: TextOverflow.ellipsis,
-                style: uiStyle(context, size: 15, color: muted),
+                style: widget.landscape
+                    ? mono.copyWith(fontSize: 15, color: muted)
+                    : uiStyle(context, size: 15, color: muted),
               ),
             ],
           ),
@@ -2914,6 +3009,31 @@ class _PosterCardState extends State<PosterCard> {
       ),
     );
   }
+}
+
+const kanjiNumerals = '一二三四五六七八九十';
+
+class _RankMark extends StatelessWidget {
+  const _RankMark(this.rank, {required this.size});
+  final int rank;
+  final double size;
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.center,
+        end: Alignment.bottomCenter,
+        colors: [bgDeepClear, bgDeep90],
+      ),
+    ),
+    child: Align(
+      alignment: Alignment.bottomLeft,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(size * .25, 0, 0, size * .15),
+        child: KanjiMark(kanjiNumerals[rank - 1], size: size, color: fgBright),
+      ),
+    ),
+  );
 }
 
 class _SplitFrame extends CustomPainter {
@@ -2980,8 +3100,16 @@ class PosterRow extends StatefulWidget {
     this.trailing,
     this.landscape = false,
     this.onMenu,
+    this.kanji,
+    this.ranked = false,
   });
   final String title;
+
+  /// Goes before the title; see [SectionLabel.kanji].
+  final String? kanji;
+
+  /// Numbers the covers in kanji, first to tenth.
+  final bool ranked;
   final List<Anime> items;
 
   /// More for one card, such as removing it from Continue watching.
@@ -3023,7 +3151,7 @@ class _PosterRowState extends State<PosterRow> {
     return row(
       context,
       widget.landscape
-          ? (widget.isTV ? 340.0 : 264.0)
+          ? (widget.isTV ? 340.0 : 218.0)
           : (widget.isTV ? 143.0 : 132.0),
     );
   }
@@ -3034,6 +3162,11 @@ class _PosterRowState extends State<PosterRow> {
         : isDesktop
         ? width * 194 / 143
         : (widget.isTV ? 194.0 : 184.0);
+    final text = MediaQuery.textScalerOf(context).scale(1);
+    // The caption under a wide card takes a second line once text is larger.
+    final captions =
+        text *
+        (widget.landscape ? (text > 1 ? 70 : 48) : (widget.isTV ? 108 : 120));
     return Padding(
       key: ValueKey('section-${widget.title}'),
       padding: const EdgeInsets.only(top: 28, bottom: 4),
@@ -3044,17 +3177,16 @@ class _PosterRowState extends State<PosterRow> {
             padding: EdgeInsets.symmetric(horizontal: widget.isTV ? 48 : 20),
             child: Row(
               children: [
-                Expanded(child: SectionLabel(widget.title)),
+                Expanded(
+                  child: SectionLabel(widget.title, kanji: widget.kanji),
+                ),
                 ?widget.trailing,
               ],
             ),
           ),
           const SizedBox(height: 14),
           SizedBox(
-            height:
-                artHeight +
-                (widget.isTV ? 108 : 120) *
-                    MediaQuery.textScalerOf(context).scale(1),
+            height: artHeight + (widget.landscape ? 28 + captions : captions),
             child: RemoteFocusRow(
               isTV: widget.isTV,
               controller: scroll,
@@ -3093,6 +3225,7 @@ class _PosterRowState extends State<PosterRow> {
                     cropped: !widget.landscape,
                     progress: widget.progress?.call(widget.items[i]),
                     caption: widget.captions?.call(widget.items[i]),
+                    rank: widget.ranked ? i + 1 : null,
                     onMenu: widget.onMenu == null
                         ? null
                         : () => widget.onMenu!(widget.items[i]),

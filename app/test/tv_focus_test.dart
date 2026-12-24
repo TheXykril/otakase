@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:otakase/data/auth.dart';
+import 'package:otakase/data/models.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
@@ -15,6 +16,8 @@ import 'package:otakase/ui/more_page.dart';
 import 'package:otakase/ui/show_page.dart';
 
 import 'auth_test.dart' show MemoryTokens, account;
+import 'list_shelf_test.dart' show spine;
+import 'tv_navigation_audit_test.dart' show focusedWithin;
 import 'widget_test.dart' as fixture;
 
 // Exercise the login dialog and real completion event without a LAN listener.
@@ -29,6 +32,13 @@ class LoginAuth extends AuthService {
   }) async => authorization = await super.begin(service);
 }
 
+const finished = Anime(
+  id: 2,
+  title: 'Finished story',
+  episodes: 12,
+  status: 'FINISHED',
+);
+
 http.Response listResponse() => http.Response(
   jsonEncode({
     'data': {
@@ -40,6 +50,11 @@ http.Response listResponse() => http.Response(
                 'status': 'CURRENT',
                 'progress': 3,
                 'media': fixture.anime.toJson(),
+              },
+              {
+                'status': 'COMPLETED',
+                'progress': 12,
+                'media': finished.toJson(),
               },
             ],
           },
@@ -107,12 +122,17 @@ void main() {
     );
     auth.accounts['AniList'] = account('AniList');
     await launch(tester, auth: auth);
-    // Start on a real poster, below the category picker and page controls.
-    await focusPoster(
-      tester,
-      find.byKey(ValueKey('AniList-CURRENT-${fixture.anime.key}')),
+    // Start on a real poster, below the banner and the shelf's own spine.
+    navigation(tester, 'Home').requestFocus();
+    for (var i = 0; i < 6 && !focusedWithin(spine('Completed')); i++) {
+      await key(tester, LogicalKeyboardKey.arrowDown);
+    }
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(
+      focusedWithin(find.byKey(const ValueKey('AniList-COMPLETED-al:2'))),
+      isTrue,
     );
-    for (var i = 0; i < 4 && !navigation(tester, 'Home').hasFocus; i++) {
+    for (var i = 0; i < 5 && !navigation(tester, 'Home').hasFocus; i++) {
       await key(tester, LogicalKeyboardKey.arrowUp);
     }
     expect(navigation(tester, 'Home').hasPrimaryFocus, isTrue);

@@ -10,6 +10,7 @@ import 'package:otakase/data/auth.dart';
 import 'package:otakase/ui/more_page.dart';
 
 import 'auth_test.dart' show MemoryTokens, account;
+import 'list_shelf_test.dart' show spine;
 import 'tv_focus_test.dart' show key, launch, listResponse, navigation;
 import 'tv_navigation_audit_test.dart' show focusedWithin, launchAudit, moreRow;
 import 'widget_test.dart' as fixture;
@@ -345,10 +346,11 @@ void main() {
     navigation(tester, 'Home').requestFocus();
     await tester.pump();
     await key(tester, LogicalKeyboardKey.arrowDown);
-    final poster = find.byKey(ValueKey('AniList-CURRENT-${fixture.anime.key}'));
-    for (var i = 0; i < 12 && !focusedWithin(poster); i++) {
+    final poster = find.byKey(const ValueKey('AniList-COMPLETED-al:2'));
+    for (var i = 0; i < 12 && !focusedWithin(spine('Completed')); i++) {
       await key(tester, LogicalKeyboardKey.arrowDown);
     }
+    await key(tester, LogicalKeyboardKey.arrowRight);
     expect(focusedWithin(poster), isTrue);
     await key(tester, LogicalKeyboardKey.select);
     expect(onTopPage(), isTrue);

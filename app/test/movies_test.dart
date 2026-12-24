@@ -1226,7 +1226,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(of: card, matching: find.text('MOVIE')),
+        find.descendant(of: card, matching: find.text('MOVIE · 90 MIN LEFT')),
         findsOneWidget,
       );
 
@@ -1245,7 +1245,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(of: card, matching: find.text('S1E2')),
+        find.descendant(of: card, matching: find.text('S1E2 · 40 MIN LEFT')),
         findsOneWidget,
       );
       await tester.ensureVisible(card);
@@ -1261,15 +1261,21 @@ void main() {
         skipOffstage: false,
       );
       expect(row, findsOneWidget);
-      expect(
-        find.descendant(
-          of: row,
-          matching: find.text('Interstellar', skipOffstage: false),
-          skipOffstage: false,
-        ),
-        findsWidgets,
-      );
-      expect(find.text('90 min left', skipOffstage: false), findsWidgets);
+      // What is on the banner is not in the row as well.
+      for (final (text, found) in [
+        ('Breaking Bad', findsOneWidget),
+        ('S1E2 · 40 MIN LEFT', findsOneWidget),
+        ('Interstellar', findsNothing),
+      ]) {
+        expect(
+          find.descendant(
+            of: row,
+            matching: find.text(text, skipOffstage: false),
+            skipOffstage: false,
+          ),
+          found,
+        );
+      }
 
       // Search finds films and series beside anime and opens their page.
       await tester.tap(find.byKey(const ValueKey('nav-Search')));
@@ -1289,11 +1295,13 @@ void main() {
       shellContent = ContentMode.anime;
     });
 
-    testWidgets('a film watchlist gets its own row on Home', (tester) async {
+    testWidgets('a film watchlist waits with the planned titles on Home', (
+      tester,
+    ) async {
       final services = await launchWith(tester, 'both', trakt: true);
       expect(
         find.text(
-          'Add movies and shows to your Trakt watchlist and they show up here.',
+          'Nothing here yet. Titles you plan to watch show up here.',
           skipOffstage: false,
         ),
         findsOneWidget,
@@ -1304,10 +1312,16 @@ void main() {
       services.movies.notifyListeners();
       await tester.pumpAndSettle();
       expect(
-        find.byKey(const Key('home-title-watchlist'), skipOffstage: false),
+        find.descendant(
+          of: find.byKey(
+            const ValueKey('section-Your list'),
+            skipOffstage: false,
+          ),
+          matching: find.text('Game of Thrones', skipOffstage: false),
+          skipOffstage: false,
+        ),
         findsOneWidget,
       );
-      expect(find.text('Game of Thrones', skipOffstage: false), findsWidgets);
       await tester.pumpWidget(const SizedBox());
       shellContent = ContentMode.anime;
     });

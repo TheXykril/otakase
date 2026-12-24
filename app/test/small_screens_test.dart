@@ -20,7 +20,7 @@ Future<void> show(
   setUpView(tester, size, desktop: desktop);
   tester.platformDispatcher.textScaleFactorTestValue = text;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  final app = await services(main);
+  final app = await services(main, signedIn: screen == 'lists');
   await tester.pumpWidget(art(OtakaseApp(services: app, isTV: desktop)));
   await settle(tester);
   await reach(tester, app, main, device, screen);
@@ -49,7 +49,7 @@ void main() {
     });
   }
 
-  for (final screen in ['home', 'show']) {
+  for (final screen in ['home', 'lists', 'show']) {
     testWidgets('computer $screen fits its smallest window at 1.5x text', (
       tester,
     ) async {

@@ -14,11 +14,18 @@ More, a computer has Settings.
 shows on and Trakt signed in, it also lists new episodes of the series you
 watch or have on your Trakt watchlist.
 
-## Continue watching
+## Home
 
-To remove a show from the row, long press its card (right click on a computer,
-the Info or Menu button on a TV remote). It comes back when you watch more of
-it.
+- **Continue watching**: what you are in the middle of. To remove a show, long
+  press its card (right click on a computer, the Info or Menu button on a TV
+  remote). It comes back when you watch more of it.
+- **Next episodes**: shows you have caught up with, and the day and time their
+  next episode airs where you are.
+- **Your lists**: all of them on one shelf, each behind a spine with its name,
+  like a book. Press a spine to pick another list, or scroll along the shelf.
+  It opens at the list you picked last. What stands higher up on Home is left
+  out of Watching.
+- **Trending**: what is popular now, without the shows you already have.
 
 ## Notifications
 

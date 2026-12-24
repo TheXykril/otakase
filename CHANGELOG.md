@@ -4,6 +4,11 @@
 
 ### Added
 
+- **A tidier Home.** Continue watching, Next episodes, your lists and Trending
+  each have their own shape and a big kanji, and shows no longer repeat from
+  row to row. Your lists stand on one shelf like books: press a spine and jump
+  to Planning, Paused or any other list. Next episodes shows the day and time
+  in place of a countdown.
 - **A new "Who's watching?" screen.** Every person is a book now. On TVs and
   computers the books stand on a shelf and the one you are on shows the cover
   of the last show they watched; on phones they lie in a stack. Everyone has

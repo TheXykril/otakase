@@ -10,7 +10,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:otakase/core.dart';
+import 'package:otakase/data/auth.dart';
 import 'package:otakase/data/models.dart';
 import 'package:otakase/data/store.dart';
 import 'package:otakase/desktop/desktop_core.dart';
@@ -19,6 +22,7 @@ import 'package:otakase/ui/components.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../demo/catalog.dart';
+import 'auth_test.dart' show MemoryTokens, account;
 
 export '../demo/catalog.dart' show resumeAt;
 
@@ -62,7 +66,9 @@ Future<void> fonts() async {
   }
 }
 
-Future<AppServices> services(Anime main) async {
+/// With [signedIn] the viewer also has an AniList list, with something on each
+/// part of Home.
+Future<AppServices> services(Anime main, {bool signedIn = false}) async {
   SharedPreferences.setMockInitialValues({});
   final store = AppStore(await SharedPreferences.getInstance());
   var n = 0;
@@ -71,13 +77,69 @@ Future<AppServices> services(Anime main) async {
     await store.progress(a, 1 + n, 200 + n * 180, 1440);
     sleep(const Duration(milliseconds: 5));
   }
-  // the main show last, so it leads Back to your story
+  // the main show last, so it leads Home
   sleep(const Duration(milliseconds: 20));
   await store.progress(main, resumeAt, 426, 1440);
   return AppServices(
     catalog: SiteCatalog(main),
     store: store,
     core: CoreClient(),
+    auth: signedIn
+        ? (AuthService(
+            storage: MemoryTokens(),
+            client: MockClient((_) async => _list()),
+          )..accounts['AniList'] = account('AniList'))
+        : null,
+  );
+}
+
+http.Response _list() {
+  final soon = DateTime.now().add(const Duration(days: 2));
+  var id = 9000;
+  final body = jsonEncode({
+    'data': {
+      'MediaListCollection': {
+        'lists': [
+          {
+            'entries': [
+              for (final (status, count) in [
+                ('CURRENT', 3),
+                ('PLANNING', 3),
+                ('PAUSED', 1),
+                ('COMPLETED', 12),
+                ('DROPPED', 1),
+              ])
+                for (var i = 0; i < count; i++)
+                  {
+                    'status': status,
+                    'progress': status == 'PLANNING' ? 0 : 12,
+                    'media': {
+                      ...shows[id % shows.length].toJson(),
+                      'id': id++,
+                      'idMal': 0,
+                      'episodes': 24,
+                      'status': status == 'CURRENT' && i < 2
+                          ? 'RELEASING'
+                          : 'FINISHED',
+                      // Seen as far as it aired, so the next one is awaited.
+                      'nextAiringEpisode': status == 'CURRENT'
+                          ? {
+                              'episode': 13,
+                              'airingAt': soon.millisecondsSinceEpoch ~/ 1000,
+                            }
+                          : null,
+                    },
+                  },
+            ],
+          },
+        ],
+      },
+    },
+  });
+  return http.Response(
+    body,
+    200,
+    headers: {'content-type': 'application/json; charset=utf-8'},
   );
 }
 

@@ -119,7 +119,7 @@ void main() {
     testWidgets('phone $screen is accessible at 1.3x text', (tester) async {
       phoneView(tester);
       final semantics = tester.ensureSemantics();
-      final app = await services(main);
+      final app = await services(main, signedIn: screen == 'lists');
       await tester.pumpWidget(art(OtakaseApp(services: app, isTV: false)));
       await settle(tester);
       await reach(tester, app, main, Device.phone, screen);
@@ -135,7 +135,7 @@ void main() {
       testWidgets('${device.name} $screen names every control', (tester) async {
         setUpView(tester, sizes[device]!, desktop: device == Device.desktop);
         final semantics = tester.ensureSemantics();
-        final app = await services(main);
+        final app = await services(main, signedIn: screen == 'lists');
         await tester.pumpWidget(art(OtakaseApp(services: app, isTV: true)));
         await settle(tester);
         await reach(tester, app, main, device, screen);

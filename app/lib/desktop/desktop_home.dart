@@ -17,28 +17,30 @@ class HeroPick {
     required this.onPlay,
     required this.onDetails,
     this.entry,
-    this.label,
+    this.onMenu,
   });
   final Anime anime;
   final String kicker, action;
   final VoidCallback onPlay, onDetails;
 
+  /// More for it, such as taking it off Continue watching.
+  final VoidCallback? onMenu;
+
   /// Where you left off, for a pick from Continue watching.
   final WatchEntry? entry;
-
-  /// The line above the title on the phone and TV banner, in place of the
-  /// episode number.
-  final String? label;
 }
 
-/// The big banner at the top of the desktop home: the show you are watching
-/// first, then trending picks. It changes only when the viewer picks a dot.
-class DesktopHero extends StatefulWidget {
+/// The big banner at the top of the desktop home: the shows you are watching,
+/// or trending ones when there are none. It changes only when the viewer
+/// picks a dot.
+class DesktopHero extends StatelessWidget {
   const DesktopHero({
     super.key,
     required this.picks,
     this.topInset = 0,
     this.remote = false,
+    this.index = 0,
+    this.onPick,
   });
   final List<HeroPick> picks;
   final double topInset;
@@ -46,29 +48,21 @@ class DesktopHero extends StatefulWidget {
   /// On a TV the first pick is what the remote last rested on, so there are
   /// no dots to pick from and the play button takes focus first.
   final bool remote;
-  @override
-  State<DesktopHero> createState() => _DesktopHeroState();
-}
 
-class _DesktopHeroState extends State<DesktopHero> {
-  int index = 0;
-
-  @override
-  void didUpdateWidget(DesktopHero old) {
-    super.didUpdateWidget(old);
-    if (index >= widget.picks.length) index = 0;
-  }
+  /// The pick that shows, and what its dots change.
+  final int index;
+  final ValueChanged<int>? onPick;
 
   @override
   Widget build(BuildContext context) {
-    if (widget.picks.isEmpty) return SizedBox(height: widget.topInset);
-    final pick = widget.picks[index];
+    if (picks.isEmpty) return SizedBox(height: topInset);
+    final pick = picks[index % picks.length];
     final a = pick.anime;
     // A TV screen is short in logical pixels, so its hero leaves room for a
     // full row of Continue watching below it. Larger text needs a taller one.
     final height =
         (MediaQuery.sizeOf(context).height * .6).clamp(
-          widget.remote ? 380.0 : 520.0,
+          remote ? 380.0 : 520.0,
           720.0,
         ) +
         roomForText(context, 260);
@@ -77,137 +71,137 @@ class _DesktopHeroState extends State<DesktopHero> {
       ...a.genres.take(3),
       a.studio,
     ];
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: SizedBox(
-        key: const Key('desktop-hero'),
-        height: height,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          // The Details button does the same for a screen reader.
-          excludeFromSemantics: true,
-          onTap: pick.onDetails,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              AnimatedSwitcher(
-                duration: KageMotion.hero,
-                child: KeyedSubtree(
-                  key: ValueKey(a.key),
-                  child: HeroArt(
-                    a,
-                    height: height,
-                    posterPadding: EdgeInsets.fromLTRB(
-                      0,
-                      widget.topInset + 12,
-                      desktopSide + 220,
-                      48,
+    return CardMenu(
+      onMenu: pick.onMenu,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: SizedBox(
+          key: const Key('desktop-hero'),
+          height: height,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            // The Details button does the same for a screen reader.
+            excludeFromSemantics: true,
+            onTap: pick.onDetails,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                AnimatedSwitcher(
+                  duration: KageMotion.hero,
+                  child: KeyedSubtree(
+                    key: ValueKey(a.key),
+                    child: HeroArt(
+                      a,
+                      height: height,
+                      posterPadding: EdgeInsets.fromLTRB(
+                        0,
+                        topInset + 12,
+                        desktopSide + 220,
+                        48,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Positioned(
-                left: desktopSide,
-                right: desktopSide,
-                top: widget.topInset,
-                bottom: 36,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 900),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              pick.kicker.toUpperCase(),
-                              style: mono.copyWith(
-                                fontSize: 17,
-                                color: accentText,
-                                letterSpacing: 3,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Heading(
-                              child: Text(
-                                a.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: display.copyWith(fontSize: 60),
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            MetaText(facts, size: 17, color: fg, maxLines: 1),
-                            if (a.description.isNotEmpty) ...[
-                              const SizedBox(height: 18),
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 760,
+                Positioned(
+                  left: desktopSide,
+                  right: desktopSide,
+                  top: topInset,
+                  bottom: 36,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 900),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                pick.kicker.toUpperCase(),
+                                style: mono.copyWith(
+                                  fontSize: 17,
+                                  color: accentText,
+                                  letterSpacing: 3,
                                 ),
+                              ),
+                              const SizedBox(height: 10),
+                              Heading(
                                 child: Text(
-                                  a.description,
+                                  a.title,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: uiStyle(context, color: muted),
+                                  style: display.copyWith(fontSize: 60),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              MetaText(facts, size: 17, color: fg, maxLines: 1),
+                              if (a.description.isNotEmpty) ...[
+                                const SizedBox(height: 18),
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 760,
+                                  ),
+                                  child: Text(
+                                    a.description,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: uiStyle(context, color: muted),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 26),
+                              FrameOutdent(
+                                child: Row(
+                                  children: [
+                                    AppButton(
+                                      key: const Key('desktop-hero-play'),
+                                      label: pick.action,
+                                      icon: LucideIcons.play,
+                                      filled: true,
+                                      isTV: true,
+                                      autofocus: remote,
+                                      onPressed: pick.onPlay,
+                                    ),
+                                    const SizedBox(width: 14),
+                                    AppButton(
+                                      key: const Key('desktop-hero-details'),
+                                      label: 'Details',
+                                      icon: LucideIcons.info,
+                                      isTV: true,
+                                      onPressed: pick.onDetails,
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
-                            const SizedBox(height: 26),
-                            FrameOutdent(
-                              child: Row(
-                                children: [
-                                  AppButton(
-                                    key: const Key('desktop-hero-play'),
-                                    label: pick.action,
-                                    icon: LucideIcons.play,
-                                    filled: true,
-                                    isTV: true,
-                                    autofocus: widget.remote,
-                                    onPressed: pick.onPlay,
-                                  ),
-                                  const SizedBox(width: 14),
-                                  AppButton(
-                                    key: const Key('desktop-hero-details'),
-                                    label: 'Details',
-                                    icon: LucideIcons.info,
-                                    isTV: true,
-                                    onPressed: pick.onDetails,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                    if (widget.picks.length > 1 && !widget.remote)
-                      Row(
-                        children: [
-                          for (var i = 0; i < widget.picks.length; i++)
-                            Semantics(
-                              container: true,
-                              button: true,
-                              selected: i == index,
-                              label: 'Pick ${i + 1} of ${widget.picks.length}',
-                              child: GestureDetector(
+                      if (picks.length > 1 && !remote && onPick != null)
+                        Row(
+                          children: [
+                            for (var i = 0; i < picks.length; i++)
+                              FocusBox(
                                 key: ValueKey('desktop-hero-dot-$i'),
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () => setState(() => index = i),
-                                child: MouseRegion(
-                                  cursor: SystemMouseCursors.click,
+                                isTV: true,
+                                radius: KageRadius.full,
+                                semanticLabel:
+                                    'Pick ${i + 1} of ${picks.length}',
+                                selected: i == index % picks.length,
+                                onPressed: () => onPick!(i),
+                                child: Padding(
+                                  // Room around the dot takes the click too.
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 10,
+                                  ),
                                   child: AnimatedContainer(
                                     duration: KageMotion.slow,
-                                    // Room above the dot takes the click too.
-                                    margin: const EdgeInsets.only(
-                                      left: 8,
-                                      top: 20,
-                                    ),
-                                    width: i == index ? 30 : 10,
+                                    width: i == index % picks.length ? 30 : 10,
                                     height: 10,
                                     decoration: BoxDecoration(
-                                      color: i == index
+                                      color: i == index % picks.length
                                           ? shu
                                           : fgBright.withValues(alpha: .3),
                                       borderRadius: BorderRadius.circular(
@@ -217,13 +211,13 @@ class _DesktopHeroState extends State<DesktopHero> {
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
-                      ),
-                  ],
+                          ],
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -231,19 +225,24 @@ class _DesktopHeroState extends State<DesktopHero> {
   }
 }
 
-/// Wide Continue watching cards that always fill the row: four across on a
-/// normal window, scrolling sideways when there are more.
+/// Wide Continue watching cards that always fill the row, scrolling sideways
+/// when there are more than fit.
 class DesktopContinueRow extends StatefulWidget {
   const DesktopContinueRow({
     super.key,
     required this.entries,
     required this.onResume,
-    this.label,
+    required this.label,
     this.onMenu,
     this.onFocused,
     this.minCard = 380,
+    this.beside = false,
   });
   final List<WatchEntry> entries;
+
+  /// Another column stands right of the row, so it ends without the page
+  /// margin and hides the cards that do not fit.
+  final bool beside;
 
   /// The narrowest a card may get before fewer fit across.
   final double minCard;
@@ -255,8 +254,21 @@ class DesktopContinueRow extends StatefulWidget {
   /// Right click or long press on a card: more for it.
   final ValueChanged<WatchEntry>? onMenu;
 
-  /// Replaces the episode line on a card, for films and series.
-  final String? Function(WatchEntry)? label;
+  /// Where you are in it, the line under a card's title.
+  final String Function(WatchEntry) label;
+
+  /// The same row with another column to its right. Its cards may be
+  /// narrower, as that column takes a card's worth of room.
+  DesktopContinueRow besideColumn() => DesktopContinueRow(
+    key: key,
+    entries: entries,
+    onResume: onResume,
+    label: label,
+    onMenu: onMenu,
+    onFocused: onFocused,
+    minCard: math.min(minCard, 300),
+    beside: true,
+  );
   @override
   State<DesktopContinueRow> createState() => _DesktopContinueRowState();
 }
@@ -273,6 +285,7 @@ class _DesktopContinueRowState extends State<DesktopContinueRow> {
   Widget build(BuildContext context) {
     if (widget.entries.isEmpty) return const SizedBox.shrink();
     const gap = 22.0;
+    final end = widget.beside ? 0.0 : desktopSide;
     return Padding(
       key: const ValueKey('section-Continue watching'),
       padding: const EdgeInsets.only(top: 12, bottom: 4),
@@ -281,7 +294,7 @@ class _DesktopContinueRowState extends State<DesktopContinueRow> {
         children: [
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: desktopSide),
-            child: _ShelfTitle('Continue watching', '続'),
+            child: SectionLabel('Continue watching', kanji: '続'),
           ),
           const SizedBox(height: 16),
           LayoutBuilder(
@@ -289,7 +302,7 @@ class _DesktopContinueRowState extends State<DesktopContinueRow> {
               // Fewer shows than fit stretch to fill the row instead of
               // leaving a gap at the end; never more than four across, and
               // one or two shows stay a third wide instead of a giant card.
-              final room = box.maxWidth - desktopSide * 2;
+              final room = box.maxWidth - desktopSide - end;
               final fits = ((room + gap) / (widget.minCard + gap))
                   .floor()
                   .clamp(1, 4);
@@ -299,34 +312,49 @@ class _DesktopContinueRowState extends State<DesktopContinueRow> {
               );
               final width = (room - gap * (count - 1)) / count;
               final art = width * 9 / 16;
-              return SizedBox(
-                height: art + 62,
-                child: ListView.separated(
+              final row = SizedBox(
+                height:
+                    art + 40 + 46 * MediaQuery.textScalerOf(context).scale(1),
+                child: RemoteFocusRow(
+                  isTV: true,
                   controller: scroll,
-                  key: const PageStorageKey('desktop-continue'),
-                  scrollDirection: Axis.horizontal,
-                  clipBehavior: Clip.none,
-                  padding: const EdgeInsets.symmetric(horizontal: desktopSide),
                   itemCount: widget.entries.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: gap),
-                  itemBuilder: (context, i) => _ContinueCard(
-                    key: ValueKey(
-                      'desktop-continue-${widget.entries[i].anime.key}',
+                  itemWidth: width,
+                  spacing: gap,
+                  padding: desktopSide,
+                  openEnd: widget.beside,
+                  child: ListView.separated(
+                    controller: scroll,
+                    key: const PageStorageKey('desktop-continue'),
+                    scrollDirection: Axis.horizontal,
+                    clipBehavior: Clip.none,
+                    padding: EdgeInsets.only(left: desktopSide, right: end),
+                    itemCount: widget.entries.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: gap),
+                    itemBuilder: (context, i) => RemoteFocusItem(
+                      index: i,
+                      child: _ContinueCard(
+                        key: ValueKey(
+                          'desktop-continue-${widget.entries[i].anime.key}',
+                        ),
+                        entry: widget.entries[i],
+                        label: widget.label(widget.entries[i]),
+                        width: width,
+                        onPressed: () => widget.onResume(widget.entries[i]),
+                        onFocused: widget.onFocused == null
+                            ? null
+                            : () => widget.onFocused!(widget.entries[i]),
+                        onMenu: widget.onMenu == null
+                            ? null
+                            : () => widget.onMenu!(widget.entries[i]),
+                      ),
                     ),
-                    entry: widget.entries[i],
-                    label: widget.label?.call(widget.entries[i]),
-                    width: width,
-                    first: i == 0,
-                    onPressed: () => widget.onResume(widget.entries[i]),
-                    onFocused: widget.onFocused == null
-                        ? null
-                        : () => widget.onFocused!(widget.entries[i]),
-                    onMenu: widget.onMenu == null
-                        ? null
-                        : () => widget.onMenu!(widget.entries[i]),
                   ),
                 ),
               );
+              return widget.beside
+                  ? ClipRect(clipper: const _RowEnd(), child: row)
+                  : row;
             },
           ),
         ],
@@ -335,21 +363,29 @@ class _DesktopContinueRowState extends State<DesktopContinueRow> {
   }
 }
 
+/// Cuts a row where the next column starts, leaving room for the focus frame.
+class _RowEnd extends CustomClipper<Rect> {
+  const _RowEnd();
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(-40, -40, size.width + 12, size.height + 40);
+  @override
+  bool shouldReclip(_RowEnd old) => false;
+}
+
 class _ContinueCard extends StatefulWidget {
   const _ContinueCard({
     super.key,
     required this.entry,
     required this.width,
-    required this.first,
     required this.onPressed,
     this.onFocused,
-    this.label,
+    required this.label,
     this.onMenu,
   });
   final WatchEntry entry;
-  final String? label;
+  final String label;
   final double width;
-  final bool first;
   final VoidCallback? onFocused;
   final VoidCallback onPressed;
   final VoidCallback? onMenu;
@@ -363,15 +399,9 @@ class _ContinueCardState extends State<_ContinueCard> {
   Widget build(BuildContext context) {
     final e = widget.entry, a = e.anime;
     final height = widget.width * 9 / 16;
-    final left = e.duration > 0
-        ? ((e.duration - e.position) / 60).ceil()
-        : a.duration;
     final progress = e.duration > 0
         ? (e.position / e.duration).clamp(0.0, 1.0)
         : 0.0;
-    final ep = e.episode.toString().padLeft(2, '0');
-    final where =
-        widget.label ?? 'EP $ep${left > 0 ? ' · $left min left' : ''}';
     return SizedBox(
       width: widget.width,
       child: Column(
@@ -380,7 +410,7 @@ class _ContinueCardState extends State<_ContinueCard> {
           CardMenu(
             onMenu: widget.onMenu,
             child: FocusBox(
-              semanticLabel: '${a.title}\n$where',
+              semanticLabel: '${a.title}\n${widget.label}',
               isTV: true,
               outsideFrame: true,
               lift: true,
@@ -410,30 +440,8 @@ class _ContinueCardState extends State<_ContinueCard> {
                           width: widget.width,
                           height: height,
                         ),
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [shadeClear, shade80],
-                            stops: [.45, 1],
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        left: 16,
-                        bottom: 16,
-                        child: Text(
-                          where,
-                          style: mono.copyWith(
-                            fontSize: 17,
-                            color: fgBright,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
                       AnimatedOpacity(
-                        opacity: hovered || widget.first ? 1 : 0,
+                        opacity: hovered ? 1 : 0,
                         duration: KageMotion.base,
                         child: Center(
                           child: Container(
@@ -469,50 +477,37 @@ class _ContinueCardState extends State<_ContinueCard> {
             ),
           ),
           const SizedBox(height: 12),
-          // The card's own name already has it.
+          // The card's own name already has both.
           ExcludeSemantics(
-            child: Text(
-              a.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: uiStyle(
-                context,
-                weight: FontWeight.w600,
-                color: hovered ? fgBright : fg,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  a.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: uiStyle(
+                    context,
+                    weight: FontWeight.w600,
+                    color: hovered ? fgBright : fg,
+                    height: 1.3,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  widget.label.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: mono.copyWith(
+                    fontSize: uiStyle(context, size: 15).fontSize,
+                    color: muted,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
       ),
     );
   }
-}
-
-class _ShelfTitle extends StatelessWidget {
-  const _ShelfTitle(this.title, this.kanji);
-  final String title, kanji;
-  @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.baseline,
-    textBaseline: TextBaseline.alphabetic,
-    children: [
-      Heading(
-        child: Text(
-          title,
-          style: uiStyle(context, size: 28, weight: FontWeight.w700),
-        ),
-      ),
-      const SizedBox(width: 12),
-      ExcludeSemantics(
-        child: Text(
-          kanji,
-          style: const TextStyle(
-            fontFamily: 'NotoSansJP',
-            fontSize: 24,
-            color: accentText,
-          ),
-        ),
-      ),
-    ],
-  );
 }

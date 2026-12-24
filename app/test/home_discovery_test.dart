@@ -10,16 +10,17 @@ import 'package:otakase/data/models.dart';
 import 'package:otakase/desktop/desktop_home.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
-import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/home_page.dart';
 import 'package:otakase/ui/show_page.dart';
 
 import 'auth_test.dart' show MemoryTokens, account, json;
-import 'tv_focus_test.dart' show focusPoster, key, navigation;
+import 'list_shelf_test.dart' show spine;
+import 'tv_focus_test.dart' show key, navigation;
 import 'tv_navigation_audit_test.dart' show focusedWithin;
 import 'widget_test.dart' as fixture;
 
 const seasonal = Anime(id: 2, title: 'Seasonal story', episodes: 12);
+const finished = Anime(id: 3, title: 'Finished story', episodes: 12);
 const restricted = Anime(id: 99, title: 'Restricted story', isAdult: true);
 
 class HomeCatalog extends fixture.TestCatalog {
@@ -199,7 +200,7 @@ void main() {
     await services.store.progress(fixture.anime, 5, 720, 1440);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('resume-card')), findsOneWidget);
-    expect(find.text('Back to your story'), findsOneWidget);
+    expect(find.text('EP 05 · 12 MIN LEFT'), findsOneWidget);
     expect(find.byKey(const Key('discovery-featured')), findsNothing);
     expect(find.byKey(const Key('home-refresh')), findsNothing);
     await tester.ensureVisible(find.text('Trending'));
@@ -308,7 +309,7 @@ void main() {
   });
 
   for (final service in ['AniList', 'MAL']) {
-    testWidgets('$service refreshes on Home return and changed category', (
+    testWidgets('$service refreshes on Home return and keeps the picked list', (
       tester,
     ) async {
       var requests = 0;
@@ -336,6 +337,11 @@ void main() {
                               'status': 'PLANNING',
                               'progress': 0,
                               'media': seasonal.toJson(),
+                            },
+                            {
+                              'status': 'COMPLETED',
+                              'progress': 12,
+                              'media': finished.toJson(),
                             },
                           ],
                         },
@@ -367,6 +373,17 @@ void main() {
                         'num_episodes_watched': 0,
                       },
                     },
+                    {
+                      'node': {
+                        'id': 3,
+                        'title': finished.title,
+                        'num_episodes': 12,
+                      },
+                      'list_status': {
+                        'status': 'completed',
+                        'num_episodes_watched': 12,
+                      },
+                    },
                   ],
                 });
         }),
@@ -391,23 +408,22 @@ void main() {
       await key(tester, LogicalKeyboardKey.arrowLeft);
       expect(requests, 2);
       expect(navigation(tester, 'Home').hasPrimaryFocus, isTrue);
-      final trigger = tester
-          .widgetList<FocusBox>(find.byType(FocusBox))
-          .singleWhere((w) => w.focusNode?.debugLabel == 'List category')
-          .focusNode!;
-      trigger.requestFocus();
-      await tester.pumpAndSettle();
+      for (var i = 0; i < 6 && !focusedWithin(spine('Planning')); i++) {
+        await key(tester, LogicalKeyboardKey.arrowDown);
+      }
+      expect(focusedWithin(spine('Planning')), isTrue);
       await key(tester, LogicalKeyboardKey.select);
       await key(tester, LogicalKeyboardKey.arrowDown);
       await key(tester, LogicalKeyboardKey.select);
       expect(requests, 3);
-      expect(trigger.hasPrimaryFocus, isTrue);
-      final chosen = service == 'MAL' ? 'plan_to_watch' : 'PLANNING';
+      expect(focusedWithin(spine('Completed')), isTrue);
+      final chosen = service == 'MAL' ? 'completed' : 'COMPLETED';
       expect(services.store.text('ListCategory.$service'), chosen);
       final poster = find.byKey(
-        ValueKey('$service-$chosen-${service == 'MAL' ? 'mal:2' : 'al:2'}'),
+        ValueKey('$service-COMPLETED-${service == 'MAL' ? 'mal:3' : 'al:3'}'),
       );
-      await focusPoster(tester, poster);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusedWithin(poster), isTrue);
       await key(tester, LogicalKeyboardKey.select);
       expect(find.byType(ShowPage), findsOneWidget);
       await tester.binding.handlePopRoute();

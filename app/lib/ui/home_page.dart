@@ -15,6 +15,8 @@ import '../desktop/desktop_core.dart';
 import '../desktop/desktop_home.dart';
 import 'components.dart';
 import 'discovery_home.dart';
+import 'list_shelf.dart';
+import 'next_episodes.dart';
 import '../data/trakt.dart' show MediaTitle;
 import 'movies_pages.dart' show shelvesOf, titleCardsOf, titleCaption;
 
@@ -32,6 +34,14 @@ List<WatchEntry> mergeRecent(List<WatchEntry> a, List<WatchEntry> b) {
   }
   return out;
 }
+
+/// Two lists as one, taking turns.
+List<T> _turns<T>(List<T> a, List<T> b) => [
+  for (var i = 0; i < math.max(a.length, b.length); i++) ...[
+    if (i < a.length) a[i],
+    if (i < b.length) b[i],
+  ],
+];
 
 class NativeTitle extends StatelessWidget {
   const NativeTitle(this.title, {super.key});
@@ -69,7 +79,6 @@ class ResumeCard extends StatelessWidget {
     required this.entry,
     required this.onResume,
     required this.onOpen,
-    this.label,
     this.kicker,
     this.action,
     this.onMenu,
@@ -79,12 +88,9 @@ class ResumeCard extends StatelessWidget {
   /// Long press, right click or the remote's Info key: more for it.
   final VoidCallback? onMenu;
 
-  /// Replace the corner note and the play button's name, for a trending
-  /// pick in the banner.
+  /// Replace the line above the title and the play button's name, for a
+  /// film, a series or a trending pick.
   final String? kicker, action;
-
-  /// Replaces the episode line, for a film or series.
-  final String? label;
   final VoidCallback onResume, onOpen;
   @override
   Widget build(BuildContext context) {
@@ -122,27 +128,6 @@ class ResumeCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   HeroArt(anime, height: height),
-                  // The page heading already says this is where you left off,
-                  // so a card you are partway through needs no corner note.
-                  if (kicker != null || entry.position == 0)
-                    Positioned(
-                      top: 13,
-                      left: 14,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        color: bgDeep.withValues(alpha: .95),
-                        child: Text(
-                          kicker ??
-                              (label == 'MOVIE'
-                                  ? 'Up next'
-                                  : 'Your next episode'),
-                          style: uiStyle(context, size: 15),
-                        ),
-                      ),
-                    ),
                   if (anime.nativeTitle.isNotEmpty)
                     Positioned(
                       right: 10,
@@ -158,8 +143,7 @@ class ResumeCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            label ??
-                                'EP ${entry.episode.toString().padLeft(2, '0')}',
+                            (kicker ?? episodeCaption(entry)).toUpperCase(),
                             style: mono.copyWith(fontSize: 15, color: fg),
                           ),
                           const SizedBox(height: 8),
@@ -171,31 +155,15 @@ class ResumeCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 12),
                           FrameOutdent(
-                            child: Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 12,
-                              runSpacing: 4,
-                              children: [
-                                AppButton(
-                                  key: const Key('home-resume'),
-                                  label:
-                                      action ??
-                                      (entry.position > 0 ? 'Resume' : 'Play'),
-                                  icon: LucideIcons.play,
-                                  filled: true,
-                                  autofocus: true,
-                                  onPressed: onResume,
-                                ),
-                                if (knownDuration && entry.position > 0)
-                                  Container(
-                                    color: bgDeep.withValues(alpha: .95),
-                                    padding: const EdgeInsets.all(4),
-                                    child: Text(
-                                      '${((entry.duration - entry.position).clamp(0, entry.duration) / 60).ceil()} min left',
-                                      style: uiStyle(context, size: 15),
-                                    ),
-                                  ),
-                              ],
+                            child: AppButton(
+                              key: const Key('home-resume'),
+                              label:
+                                  action ??
+                                  (entry.position > 0 ? 'Resume' : 'Play'),
+                              icon: LucideIcons.play,
+                              filled: true,
+                              autofocus: true,
+                              onPressed: onResume,
                             ),
                           ),
                         ],
@@ -273,9 +241,8 @@ class _HomePageState extends State<HomePage> {
       contentModeOf(widget.services.store) == ContentMode.both;
   bool titlesSynced = false;
 
-  /// Which pick the phone banner shows. It only moves when the
-  /// viewer swipes or picks a dot: a resume card that changes on its own is
-  /// easy to mis-tap.
+  /// Which pick the banner shows. It only moves when the viewer swipes or
+  /// picks a dot: a resume card that changes on its own is easy to mis-tap.
   int banner = 0;
   void moveBanner(int step) => setState(() => banner += step);
 
@@ -363,11 +330,11 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  /// Trending films and series for the desktop hero, alternating.
+  /// Trending films and series, alternating.
   List<MediaTitle> featuredTitles = [];
 
-  /// Whether trending picks were asked for. Phones and TVs only need them
-  /// once the banner shows something to resume.
+  /// Whether trending picks were asked for: always on computers, and once
+  /// signed in on phones and TVs.
   bool featureRequested = false;
 
   Future<void> loadFeatured() async {
@@ -380,18 +347,7 @@ class _HomePageState extends State<HomePage> {
               final films = rows['Trending movies'] ?? const <MediaTitle>[];
               final shows = rows['Trending shows'] ?? const <MediaTitle>[];
               if (mounted) {
-                setState(
-                  () => featuredTitles = [
-                    for (
-                      var i = 0;
-                      i < math.max(films.length, shows.length);
-                      i++
-                    ) ...[
-                      if (i < films.length) films[i],
-                      if (i < shows.length) shows[i],
-                    ],
-                  ],
-                );
+                setState(() => featuredTitles = _turns(films, shows));
               }
             })
             .catchError((Object _) {}),
@@ -407,84 +363,67 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  /// What the banner takes turns with: the shows you are watching, or
+  /// trending ones while there are none.
   List<HeroPick> heroPicks(
     List<WatchEntry> continuing,
     Map<String, MovieEntry> titleProgress,
+    ValueChanged<Anime> onMenu,
   ) {
-    final picks = <HeroPick>[];
-    final cards = titleCardsOf(widget.services);
-    for (final e in continuing.take(2)) {
-      if (titleProgress[e.anime.key] case final t?) {
-        final started = t.started;
-        final what = t.title.isShow && t.episode > 0 ? ' ${t.code}' : '';
-        picks.add(
-          HeroPick(
-            entry: e,
-            label: t.title.isShow && t.episode > 0 ? t.code : 'MOVIE',
-            anime: e.anime,
-            kicker: 'Continue · ${titleCaption(t)}',
-            action: started ? 'Resume$what' : 'Play$what',
-            onPlay: () => widget.onResume(e),
-            onDetails: () => widget.onOpen(e.anime),
-          ),
-        );
-        continue;
-      }
-      final left = e.duration > 0 ? ((e.duration - e.position) / 60).ceil() : 0;
-      picks.add(
-        HeroPick(
-          entry: e,
-          anime: e.anime,
-          kicker:
-              'Continue · Ep ${e.episode}${left > 0 && e.position > 0 ? ' · $left min left' : ''}',
-          action: e.position > 0
-              ? 'Resume episode ${e.episode}'
-              : 'Play episode ${e.episode}',
-          onPlay: () => widget.onResume(e),
-          onDetails: () => widget.onOpen(e.anime),
-        ),
-      );
-    }
-    final seen = picks.map((p) => p.anime.key).toSet();
-    final anime = [
-      for (final (i, a) in (featured?.trending ?? const <Anime>[]).indexed)
-        if (!a.isAdult && !seen.contains(a.key)) (i + 1, a),
-    ];
-    final films = [
-      if (showsTitles)
-        for (final t in featuredTitles)
-          if (!seen.contains(cards.card(t).key)) t,
-    ];
-    // Trending anime and films take turns after what you are watching.
-    for (var i = 0; picks.length < 5; i++) {
-      if (i >= anime.length && i >= films.length) break;
-      if (i < anime.length) {
-        final (rank, a) = anime[i];
-        picks.add(
+    if (continuing.isEmpty) {
+      return [
+        for (final a in trending().take(5))
           HeroPick(
             anime: a,
-            kicker: 'Trending #$rank',
-            action: 'Play episode 1',
+            kicker: switch (titleCardsOf(widget.services).title(a)) {
+              final t? => t.isShow ? 'Trending series' : 'Trending movie',
+              _ => 'Trending anime',
+            },
+            action: titleCardsOf(widget.services).title(a)?.isShow == false
+                ? 'Play movie'
+                : 'Play episode 1',
             onPlay: () => widget.onResume(WatchEntry(anime: a)),
             onDetails: () => widget.onOpen(a),
           ),
-        );
-      }
-      if (i < films.length && picks.length < 5) {
-        final t = films[i], card = cards.card(t);
-        picks.add(
-          HeroPick(
-            anime: card,
-            label: t.isShow ? 'SERIES' : 'MOVIE',
-            kicker: t.isShow ? 'Trending series' : 'Trending movie',
-            action: t.isShow ? 'Play episode 1' : 'Play movie',
-            onPlay: () => widget.onResume(WatchEntry(anime: card)),
-            onDetails: () => widget.onOpen(card),
-          ),
-        );
-      }
+      ];
     }
-    return picks;
+    return [
+      for (final e in continuing.take(3))
+        HeroPick(
+          entry: e,
+          anime: e.anime,
+          kicker: switch (titleProgress[e.anime.key]) {
+            final t? => titleCaption(t),
+            _ => episodeCaption(e),
+          },
+          action: switch (titleProgress[e.anime.key]) {
+            final t? =>
+              '${t.started ? 'Resume' : 'Play'}'
+                  '${t.title.isShow && t.episode > 0 ? ' ${t.code}' : ''}',
+            _ =>
+              e.position > 0
+                  ? 'Resume episode ${e.episode}'
+                  : 'Play episode ${e.episode}',
+          },
+          onPlay: () => widget.onResume(e),
+          onDetails: () => widget.onOpen(e.anime),
+          onMenu: () => onMenu(e.anime),
+        ),
+    ];
+  }
+
+  /// Trending anime, films and series, taking turns.
+  List<Anime> trending() {
+    final cards = titleCardsOf(widget.services);
+    final anime = [
+      for (final a in featured?.trending ?? const <Anime>[])
+        if (!a.isAdult) a,
+    ];
+    final films = [
+      if (showsTitles)
+        for (final t in featuredTitles) cards.card(t),
+    ];
+    return widget.services.availability.visible(_turns(anime, films));
   }
 
   Future<void> refresh({bool forceSync = false}) async {
@@ -539,7 +478,7 @@ class _HomePageState extends State<HomePage> {
       HeroPick(
         entry: e,
         anime: e.anime,
-        kicker: 'On your list · Ep ${e.episode}',
+        kicker: 'On your list · ${episodeCaption(e)}',
         action: 'Play episode ${e.episode}',
         onPlay: () => widget.onResume(e),
         onDetails: () => widget.onOpen(e.anime),
@@ -567,8 +506,8 @@ class _HomePageState extends State<HomePage> {
       focused = null;
     }
     final continuation = continuationNow();
-    // Films and series join Continue watching, the big resume card and the
-    // desktop hero, and the Trakt watchlist gets a row.
+    // Films and series join Continue watching and the banner, and the Trakt
+    // watchlist joins the Planning list.
     final titles = showsTitles;
     if (titles && !titlesSynced) {
       titlesSynced = true;
@@ -626,45 +565,75 @@ class _HomePageState extends State<HomePage> {
     }
 
     final resume = continuing.firstOrNull;
+    final configured = ['AniList', 'MAL'].where(s.auth.signedIn).toList();
     // Desktop and TV share one composition: a big hero, then wide Continue
-    // watching cards. The phone keeps its banner and poster shelf.
+    // watching cards. The phone keeps its banner and smaller cards.
     final wide = isDesktop || widget.isTV;
-    final shelf = wide ? continuing : continuing.skip(1).toList();
-    final watchlist = titles && s.trakt.signedIn ? s.movies.watchlist : null;
-    String? titleLabel(WatchEntry e) => switch (titleProgress[e.anime.key]) {
-      final t? => t.title.isShow && t.episode > 0 ? t.code : 'MOVIE',
-      _ => null,
-    };
-    // The phone banner takes turns like the hero on TVs and computers: what
-    // you are watching, then trending picks. It only shows once there is
-    // something to resume.
-    if (resume != null && !featureRequested) {
+    if (configured.isNotEmpty && !featureRequested) {
       featureRequested = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(loadFeatured());
       });
     }
-    final picks = resume == null
+    final picks = resume == null && !isDesktop
         ? const <HeroPick>[]
-        : heroPicks(continuing, titleProgress);
+        : heroPicks(
+            continuing,
+            titleProgress,
+            (a) => unawaited(removeContinue(a)),
+          );
     final pick = picks.isEmpty ? null : picks[banner % picks.length];
+    // The show on the banner is not in the row below it too. A TV's banner
+    // follows the remote along the row, so there the row keeps them all.
+    final shelf = isDesktop || !widget.isTV
+        ? continuing.where((e) => e.anime.key != pick?.anime.key).toList()
+        : continuing;
+    final watchlist = titles && s.trakt.signedIn ? s.movies.watchlist : null;
+    // Without AniList or MAL, shows added to the list on this device wait
+    // on the same shelf.
+    final planned = [
+      for (final t in watchlist ?? const <MediaTitle>[])
+        if (!titleProgress.containsKey(cards.card(t).key))
+          ShelfTitle(cards.card(t)),
+    ];
+    final onDevice = [
+      if (configured.isEmpty)
+        for (final a in store.localList('PLANNING')) ShelfTitle(a),
+    ];
     final tvFocus = widget.isTV && focused != null && !focused!.anime.isAdult;
-    final stage = tvFocus
-        ? focused
-        : pick == null
-        ? null
-        : pick.entry ?? WatchEntry(anime: pick.anime);
-    Widget bannerCard(WatchEntry stage) {
+    final stage = tvFocus ? focused : pick?.entry;
+    // Trending shows what is new to you: nothing from the rows above it.
+    final known = <String>{
+      for (final e in continuing) e.anime.key,
+      for (final e in snapshots.values.expand((e) => e)) ...[
+        e.anime.key,
+        if (e.anime.malId > 0) 'mal:${e.anime.malId}',
+      ],
+      for (final t in watchlist ?? const <MediaTitle>[]) cards.card(t).key,
+      for (final p in picks) p.anime.key,
+    };
+    final trendingNow = configured.isEmpty
+        ? const <Anime>[]
+        : trending()
+              .where(
+                (a) =>
+                    !known.contains(a.key) && !known.contains('mal:${a.malId}'),
+              )
+              .take(10)
+              .toList();
+    String caption(WatchEntry e) => switch (titleProgress[e.anime.key]) {
+      final t? => titleCaption(t),
+      _ => episodeCaption(e),
+    };
+    Widget bannerCard(HeroPick pick) {
+      final entry = pick.entry!;
       final card = ResumeCard(
-        entry: stage,
-        label: pick?.label ?? titleLabel(stage),
-        kicker: pick == null || pick.entry != null ? null : pick.kicker,
-        action: pick == null || pick.entry != null ? null : pick.action,
-        onResume: pick?.onPlay ?? () => widget.onResume(stage),
-        onOpen: pick?.onDetails ?? () => widget.onOpen(stage.anime),
-        onMenu: pick == null || pick.entry != null
-            ? () => unawaited(removeContinue(stage.anime))
-            : null,
+        entry: entry,
+        kicker: pick.kicker,
+        action: titleProgress.containsKey(entry.anime.key) ? pick.action : null,
+        onResume: pick.onPlay,
+        onOpen: pick.onDetails,
+        onMenu: pick.onMenu,
       );
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -721,7 +690,6 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-    final configured = ['AniList', 'MAL'].where(s.auth.signedIn).toList();
     final combined = s.auth.signedIn('AniList') && s.auth.signedIn('MAL');
     final lists = combined ? ['AniList'] : configured;
     return RefreshIndicator(
@@ -731,50 +699,70 @@ class _HomePageState extends State<HomePage> {
         key: const PageStorageKey('home-scroll'),
         padding: EdgeInsets.only(bottom: contentBottom(context)),
         children: [
-          if (wide)
-            Builder(
-              builder: (context) {
-                final all = heroPicks(continuing, titleProgress);
-                if (isDesktop) {
-                  return DesktopHero(picks: all, topInset: widget.topInset);
-                }
-                // The TV hero shows what the remote rests on, or what you
-                // are watching; a guest with nothing yet gets the discovery
-                // intro below instead.
-                final shown = tvFocus
-                    ? [focusPick(focused!, all)]
-                    : resume == null
-                    ? const <HeroPick>[]
-                    : all;
-                if (shown.isEmpty && configured.isEmpty) {
-                  return const SizedBox.shrink();
-                }
-                return DesktopHero(
-                  key: const Key('tv-home-hero'),
-                  picks: shown,
-                  topInset: widget.topInset,
-                  remote: true,
-                );
-              },
+          if (isDesktop)
+            DesktopHero(
+              picks: picks,
+              topInset: widget.topInset,
+              index: banner,
+              onPick: (i) => setState(() => banner = i),
+            )
+          // The TV hero shows what the remote rests on, or what you are
+          // watching; a guest with nothing yet gets the discovery intro
+          // below instead.
+          else if (widget.isTV &&
+              (tvFocus || resume != null || configured.isNotEmpty))
+            DesktopHero(
+              key: const Key('tv-home-hero'),
+              picks: tvFocus ? [focusPick(focused!, picks)] : picks,
+              topInset: widget.topInset,
+              remote: true,
+            ),
+          if (!wide && pick != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: bannerCard(pick),
             ),
           if (wide)
-            DesktopContinueRow(
-              entries: shelf,
-              onResume: widget.onResume,
-              onMenu: (e) => unawaited(removeContinue(e.anime)),
-              onFocused: widget.isTV && !isDesktop ? focusWatch : null,
-              minCard: isDesktop ? 380 : 260,
-              label: (e) => switch (titleProgress[e.anime.key]) {
-                final t? => titleCaption(t),
-                _ => null,
-              },
-            ),
-          if (!widget.isTV && (stage != null || configured.isNotEmpty))
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 12, 20, 16),
-              child: PageHeading('Back to your story', '続'),
-            ),
-          if (!widget.isTV && stage != null) bannerCard(stage),
+            _ContinueAndNext(
+              continuing: DesktopContinueRow(
+                entries: shelf,
+                onResume: widget.onResume,
+                onMenu: (e) => unawaited(removeContinue(e.anime)),
+                onFocused: isDesktop ? null : focusWatch,
+                label: caption,
+                minCard: isDesktop ? 380 : 260,
+              ),
+              upNext: continuation.upNext,
+              onOpen: widget.onOpen,
+            )
+          else ...[
+            if (shelf.isNotEmpty)
+              PosterRow(
+                title: 'Continue watching',
+                kanji: '続',
+                landscape: true,
+                items: shelf.map((e) => e.anime).toList(),
+                isTV: false,
+                onOpen: widget.onOpen,
+                onMenu: (a) => unawaited(removeContinue(a)),
+                progress: (a) {
+                  final h = shelf.firstWhere((e) => e.anime.key == a.key);
+                  return h.duration > 0 && h.position > 0
+                      ? h.position / h.duration
+                      : null;
+                },
+                captions: (a) =>
+                    caption(shelf.firstWhere((e) => e.anime.key == a.key)),
+              ),
+            if (continuation.upNext.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 28, 20, 4),
+                child: NextEpisodes(
+                  episodes: continuation.upNext,
+                  onOpen: widget.onOpen,
+                ),
+              ),
+          ],
           for (final service in lists)
             AccountBlock(
               key: blocks.putIfAbsent(
@@ -785,9 +773,15 @@ class _HomePageState extends State<HomePage> {
               combineTrackers: combined,
               services: s,
               isTV: widget.isTV,
+              known: snapshots[combined ? 'Combined' : service] ?? const [],
+              planned: planned,
+              above: {
+                for (final e in continuing) e.anime.key,
+                for (final e in continuation.upNext) e.anime.key,
+              },
               onOpen: widget.onOpen,
+              onSearch: widget.onSearch,
               onFocused: focusEntry,
-              onCategoryChanged: scheduleRefresh,
               onLoaded: (entries) {
                 if (mounted) {
                   setState(() {
@@ -798,80 +792,29 @@ class _HomePageState extends State<HomePage> {
               },
               autofocus: stage == null && service == lists.first,
             ),
-          if (!wide && shelf.isNotEmpty)
-            PosterRow(
-              title: 'Continue watching',
-              items: shelf.map((e) => e.anime).toList(),
+          if (configured.isEmpty && (watchlist != null || onDevice.isNotEmpty))
+            _ListSection(
               isTV: widget.isTV,
-              onOpen: widget.onOpen,
-              onMenu: (a) => unawaited(removeContinue(a)),
-              progress: (a) {
-                if (titleProgress[a.key] case final t?) {
-                  return t.progress > 0 ? t.progress : null;
-                }
-                final h = shelf.firstWhere((e) => e.anime.key == a.key);
-                return h.duration > 0 ? h.position / h.duration : null;
-              },
-              captions: (a) => switch (titleProgress[a.key]) {
-                final t? => titleCaption(t),
-                _ =>
-                  'Episode ${shelf.firstWhere((e) => e.anime.key == a.key).episode}',
-              },
-            ),
-          if (continuation.upNext.isNotEmpty)
-            PosterRow(
-              title: 'Up next',
-              items: continuation.upNext.map((e) => e.anime).toList(),
-              isTV: widget.isTV,
-              onOpen: widget.onOpen,
-              captions: (a) => continuation.upNext
-                  .firstWhere((e) => e.anime.key == a.key)
-                  .caption(DateTime.now()),
-            ),
-          if (watchlist != null && watchlist.isEmpty)
-            Padding(
-              key: const Key('home-title-watchlist'),
-              padding: EdgeInsets.fromLTRB(
-                widget.isTV ? 48 : 20,
-                28,
-                widget.isTV ? 48 : 20,
-                4,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SectionLabel('Movies & shows watchlist'),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Add movies and shows to your Trakt watchlist and they show up here.',
-                    style: uiStyle(context, color: muted),
-                  ),
+              child: _shelfOrHint(
+                context,
+                id: 'device',
+                lists: [
+                  if (onDevice.isNotEmpty || planned.isNotEmpty)
+                    ShelfList('PLANNING', _turns(onDevice, planned)),
                 ],
+                isTV: widget.isTV,
+                onOpen: widget.onOpen,
               ),
-            )
-          else if (watchlist != null)
-            PosterRow(
-              key: const Key('home-title-watchlist'),
-              title: 'Movies & shows watchlist',
-              items: [for (final t in watchlist) cards.card(t)],
-              isTV: widget.isTV,
-              onOpen: widget.onOpen,
-              captions: (a) => switch (cards.title(a)) {
-                final t? when t.isShow => 'Series',
-                final t? when t.year > 0 => '${t.year}',
-                _ => 'Movie',
-              },
             ),
-          // Without AniList or MAL, shows added to the list on this
-          // device wait here.
-          if (configured.isEmpty && store.localList('PLANNING').isNotEmpty)
-            PosterRow(
-              key: const Key('home-local-planning'),
-              title: 'Plan to watch',
-              items: store.localList('PLANNING'),
-              isTV: widget.isTV,
-              onOpen: widget.onOpen,
-            ),
+          PosterRow(
+            title: 'Trending',
+            kanji: '熱',
+            // Numbers would lie below a banner that already took the top ones.
+            ranked: resume != null || !isDesktop,
+            items: trendingNow,
+            isTV: widget.isTV,
+            onOpen: widget.onOpen,
+          ),
           if (configured.isEmpty)
             DiscoveryHome(
               key: discovery,
@@ -891,6 +834,59 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
+/// Continue watching with the next episodes beside it, or below it where the
+/// window is too narrow for both.
+class _ContinueAndNext extends StatelessWidget {
+  const _ContinueAndNext({
+    required this.continuing,
+    required this.upNext,
+    required this.onOpen,
+  });
+  final DesktopContinueRow continuing;
+  final List<UpcomingEpisode> upNext;
+  final ValueChanged<Anime> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    if (upNext.isEmpty) return continuing;
+    final next = NextEpisodes(episodes: upNext, onOpen: onOpen);
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (continuing.entries.isEmpty || box.maxWidth < 1250) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              continuing,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  desktopSide,
+                  12,
+                  desktopSide,
+                  4,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: next,
+                ),
+              ),
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: RemoteColumn(child: continuing.besideColumn())),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(36, 12, desktopSide, 4),
+              child: SizedBox(width: 460, child: RemoteColumn(child: next)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class AccountBlock extends StatefulWidget {
   const AccountBlock({
     super.key,
@@ -898,48 +894,50 @@ class AccountBlock extends StatefulWidget {
     required this.services,
     required this.isTV,
     required this.onOpen,
+    required this.onSearch,
+    this.known = const [],
+    this.planned = const [],
+    this.above = const {},
     this.onFocused,
     this.onLoaded,
-    this.onCategoryChanged,
     this.autofocus = false,
     this.combineTrackers = false,
   });
   final String service;
   final AppServices services;
   final bool isTV, autofocus, combineTrackers;
+
+  /// The list as it last loaded, to show until it has loaded again.
+  final List<ListEntry> known;
+
+  /// Films and series planned on Trakt, for the Planning list.
+  final List<ShelfTitle> planned;
+
+  /// Shows that Home already has further up. They stay off the shelf.
+  final Set<String> above;
   final void Function(Anime) onOpen;
+  final VoidCallback onSearch;
   final void Function(ListEntry)? onFocused;
   final void Function(List<ListEntry>)? onLoaded;
-  final VoidCallback? onCategoryChanged;
   @override
   State<AccountBlock> createState() => _AccountBlockState();
 }
 
 class _AccountBlockState extends State<AccountBlock> {
-  List<ListEntry> entries = [];
-  String category = 'CURRENT', stamp = '';
+  late List<ListEntry> entries = widget.known;
+  String stamp = '';
   bool busy = true;
   String? error;
   List<String> notLoaded = [];
   int generation = 0;
-  final trigger = FocusNode(debugLabel: 'List category');
-  final scroll = ScrollController();
-  final triggerKey = GlobalKey();
   String get username =>
       widget.services.auth.account(widget.service)?.username ?? '';
-  Map<String, String> get categories =>
-      widget.service == 'MAL' ? malStatuses : anilistStatuses;
   String get listKey => widget.combineTrackers ? 'Combined' : widget.service;
-  String get label => widget.combineTrackers ? 'AniList + MAL' : widget.service;
   String get signature =>
       '${widget.services.auth.account(widget.service)?.token}:${widget.combineTrackers ? widget.services.auth.account('MAL')?.token : ''}:$username:${widget.services.store.flag('AdultContent')}:${widget.services.tracking.revision}';
   @override
   void initState() {
     super.initState();
-    category = widget.services.store.text('ListCategory.$listKey');
-    if (!categories.containsKey(category)) {
-      category = categories.keys.elementAt(1);
-    }
     unawaited(load());
   }
 
@@ -947,13 +945,6 @@ class _AccountBlockState extends State<AccountBlock> {
   void didUpdateWidget(AccountBlock old) {
     super.didUpdateWidget(old);
     if (stamp != signature) unawaited(load());
-  }
-
-  @override
-  void dispose() {
-    trigger.dispose();
-    scroll.dispose();
-    super.dispose();
   }
 
   Future<void> load({bool forceSync = false}) async {
@@ -1006,251 +997,25 @@ class _AccountBlockState extends State<AccountBlock> {
     }
   }
 
-  Future<void> pick(BuildContext anchor) async {
-    final box =
-        (triggerKey.currentContext ?? anchor).findRenderObject()! as RenderBox;
-    final overlay =
-        Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final rect = box.localToGlobal(Offset.zero, ancestor: overlay) & box.size;
-    final selected = await showMenu<String>(
-      context: context,
-      requestFocus: true,
-      initialValue: category,
-      color: panel,
-      constraints: BoxConstraints(
-        minWidth: widget.isTV ? 286 : 260,
-        maxWidth: widget.isTV ? 286 : 260,
-        maxHeight:
-            MediaQuery.sizeOf(context).height -
-            MediaQuery.paddingOf(context).vertical -
-            32,
-      ),
-      position: RelativeRect.fromRect(rect, Offset.zero & overlay.size),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(KageRadius.menu),
-      ),
-      items: categories.entries
-          .map(
-            (e) => PopupMenuItem<String>(
-              value: e.key,
-              height: widget.isTV ? 56 : 48,
-              child: _CategoryInitialFocus(
-                selected: category == e.key,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        e.value,
-                        style: uiStyle(
-                          context,
-                          weight: category == e.key
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${entries.where((v) => e.key == 'ALL' || v.status == e.key).length}',
-                      style: mono.copyWith(fontSize: widget.isTV ? 20 : 15),
-                    ),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: 19,
-                      child: category == e.key
-                          ? const Icon(
-                              LucideIcons.check,
-                              color: accentText,
-                              size: 19,
-                            )
-                          : null,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          )
-          .toList(),
-    );
-    if (selected != null && selected != category && mounted) {
-      setState(() => category = selected);
-      unawaited(widget.services.store.set('ListCategory.$listKey', selected));
-      widget.onCategoryChanged?.call();
-    }
-    if (mounted) trigger.requestFocus();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final shown = entries
-        .where((e) => category == 'ALL' || e.status == category)
-        .toList();
-    final side = widget.isTV ? 48.0 : 20.0;
-    return Padding(
-      padding: const EdgeInsets.only(top: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: side),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SectionLabel('Your list'),
-                Text(
-                  '$label · $username',
-                  style: uiStyle(context, size: 15, color: muted),
-                ),
-                for (final service in notLoaded)
-                  TextButton(
-                    key: ValueKey('retry-$service'),
-                    onPressed: busy ? null : load,
-                    child: Text(
-                      '$service not loaded, retry',
-                      style: uiStyle(context, size: 15, color: muted),
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: widget.isTV ? 232 : double.infinity,
-                  child: Builder(
-                    builder: (anchor) => FocusBox(
-                      key: triggerKey,
-                      focusNode: trigger,
-                      autofocus: widget.autofocus,
-                      isTV: widget.isTV,
-                      onPressed: () => pick(anchor),
-                      radius: KageRadius.input,
-                      child: Container(
-                        constraints: BoxConstraints(
-                          minHeight: widget.isTV ? 48 : 44,
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 13),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: line),
-                          borderRadius: BorderRadius.circular(KageRadius.input),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(width: 3, height: 19, color: shu),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                categories[category]!,
-                                style: uiStyle(
-                                  context,
-                                  weight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              '${shown.length}',
-                              style: mono.copyWith(
-                                fontSize: widget.isTV ? 20 : 15,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            const Icon(LucideIcons.chevronDown, size: 20),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (busy && entries.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(20),
-              child: SkeletonBlock(height: 184),
-            ),
-          if (error != null)
-            FailureView(message: error!, onRetry: load, isTV: widget.isTV),
-          if (!busy && error == null && notLoaded.length < 2 && shown.isEmpty)
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: side, vertical: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'No ${categories[category]!.toLowerCase()} titles.',
-                    style: uiStyle(context, color: muted),
-                  ),
-                  TextButton(
-                    onPressed: () => pick(context),
-                    child: const Text('Choose category'),
-                  ),
-                ],
-              ),
-            ),
-          if (shown.isNotEmpty)
-            LayoutBuilder(
-              builder: (context, box) {
-                final cardWidth = isDesktop
-                    ? fittedCardWidth(box.maxWidth, 200, padding: side, gap: 26)
-                    : widget.isTV
-                    ? 143.0
-                    : 132.0;
-                return shelf(context, shown, cardWidth, side);
-              },
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget shelf(
-    BuildContext context,
-    List<ListEntry> shown,
-    double cardWidth,
-    double side,
-  ) => SizedBox(
-    height:
-        (isDesktop
-            ? cardWidth * 194 / 143
-            : widget.isTV
-            ? 194
-            : 184) +
-        126 * MediaQuery.textScalerOf(context).scale(1),
-    child: RemoteFocusRow(
-      isTV: widget.isTV,
-      controller: scroll,
-      itemCount: shown.length,
-      itemWidth: cardWidth,
-      spacing: widget.isTV ? 26 : 12,
-      padding: side,
-      onUp: trigger.requestFocus,
-      child: ListView.separated(
-        key: PageStorageKey('$listKey-$category'),
-        controller: scroll,
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
-        padding: EdgeInsets.fromLTRB(side, 15, side, 8),
-        itemCount: shown.length,
-        findItemIndexCallback: (key) {
-          final index = shown.indexWhere(
-            (entry) => ValueKey('shelf-${entry.anime.key}') == key,
-          );
-          return index < 0 ? null : index;
-        },
-        separatorBuilder: (_, i) => SizedBox(width: widget.isTV ? 26 : 12),
-        itemBuilder: (_, i) {
-          final e = shown[i];
-          return RemoteFocusItem(
-            key: ValueKey('shelf-${e.anime.key}'),
-            index: i,
-            child: PosterCard(
-              key: ValueKey('$listKey-$category-${e.anime.key}'),
-              anime: e.anime,
-              cropped: true,
-              width: cardWidth,
-              isTV: widget.isTV,
-              onOpen: () => widget.onOpen(e.anime),
-              onFocused: () {
-                widget.onFocused?.call(e);
-              },
-              caption: e.progress <= 0
-                  ? 'Not started'
+  List<ShelfList> lists() {
+    final titles = <String, List<ShelfTitle>>{};
+    for (final raw in entries) {
+      final e = normalizeTrackerEntry(raw);
+      final watching = e.status == 'CURRENT' || e.status == 'REPEATING';
+      if (watching && widget.above.contains(e.anime.key)) continue;
+      final status = watching ? 'CURRENT' : e.status;
+      titles
+          .putIfAbsent(status, () => [])
+          .add(
+            ShelfTitle(
+              e.anime,
+              // Every planned title is at nothing and every finished one is
+              // full, so those say what they are instead.
+              caption:
+                  e.progress <= 0 ||
+                      status == 'PLANNING' ||
+                      status == 'COMPLETED'
+                  ? null
                   : e.anime.episodes > 0
                   ? '${e.progress}/${e.anime.episodes}'
                   : '${e.progress} watched',
@@ -1258,35 +1023,140 @@ class _AccountBlockState extends State<AccountBlock> {
                 widget.services.store.entry(e.anime),
                 watched: e.progress,
               ),
+              onFocused: () => widget.onFocused?.call(raw),
             ),
           );
-        },
-      ),
-    ),
-  );
-}
-
-class _CategoryInitialFocus extends StatefulWidget {
-  const _CategoryInitialFocus({required this.selected, required this.child});
-  final bool selected;
-  final Widget child;
-  @override
-  State<_CategoryInitialFocus> createState() => _CategoryInitialFocusState();
-}
-
-class _CategoryInitialFocusState extends State<_CategoryInitialFocus> {
-  @override
-  void initState() {
-    super.initState();
-    if (widget.selected) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) Focus.of(context).requestFocus();
-      });
     }
+    titles['PLANNING'] = _turns(titles['PLANNING'] ?? [], widget.planned);
+    return [
+      for (final status in ShelfList.names.keys)
+        if (titles[status] case final t? when t.isNotEmpty)
+          ShelfList(status, t),
+    ];
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    final store = widget.services.store;
+    return _ListSection(
+      isTV: widget.isTV,
+      notes: [
+        for (final service in notLoaded)
+          TextButton(
+            key: ValueKey('retry-$service'),
+            onPressed: busy ? null : load,
+            child: Text(
+              '$service not loaded, retry',
+              style: uiStyle(context, size: 15, color: muted),
+            ),
+          ),
+      ],
+      child: busy && entries.isEmpty
+          ? const Padding(
+              padding: EdgeInsets.all(20),
+              child: SkeletonBlock(height: 184),
+            )
+          : error != null
+          ? FailureView(message: error!, onRetry: load, isTV: widget.isTV)
+          : _shelfOrHint(
+              context,
+              id: listKey,
+              lists: lists(),
+              isTV: widget.isTV,
+              onOpen: widget.onOpen,
+              onSearch: widget.onSearch,
+              autofocus: widget.autofocus,
+              start: anilistStatus(store.text('ListCategory.$listKey')),
+              // Saved in the tracker's own words, as other devices expect.
+              onPicked: (status) => unawaited(
+                store.set(
+                  'ListCategory.$listKey',
+                  widget.service == 'MAL' ? malStatus(status) : status,
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+/// The shelf, or what to do while there is nothing on it.
+Widget _shelfOrHint(
+  BuildContext context, {
+  required String id,
+  required List<ShelfList> lists,
+  required bool isTV,
+  required ValueChanged<Anime> onOpen,
+  bool autofocus = false,
+  String start = '',
+  ValueChanged<String>? onPicked,
+  VoidCallback? onSearch,
+}) => lists.isEmpty
+    ? Padding(
+        padding: EdgeInsets.fromLTRB(isTV ? 48 : 20, 8, isTV ? 48 : 20, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Nothing here yet. Titles you plan to watch show up here.',
+              style: uiStyle(context, color: muted),
+            ),
+            if (onSearch != null) ...[
+              const SizedBox(height: 16),
+              FrameOutdent(
+                child: AppButton(
+                  key: const Key('list-search'),
+                  label: 'Search',
+                  icon: LucideIcons.search,
+                  isTV: isTV,
+                  autofocus: autofocus,
+                  onPressed: onSearch,
+                ),
+              ),
+            ],
+          ],
+        ),
+      )
+    : ListShelf(
+        id: id,
+        lists: lists,
+        isTV: isTV,
+        onOpen: onOpen,
+        autofocus: autofocus,
+        start: start,
+        onPicked: onPicked,
+      );
+
+/// The heading of your lists, and what stands under it.
+class _ListSection extends StatelessWidget {
+  const _ListSection({
+    required this.isTV,
+    required this.child,
+    this.notes = const [],
+  });
+  final bool isTV;
+  final List<Widget> notes;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Padding(
+    key: const ValueKey('section-Your list'),
+    padding: const EdgeInsets.only(top: 28),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: isTV ? 48 : 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionLabel('Your list', kanji: '録'),
+              ...notes,
+            ],
+          ),
+        ),
+        child,
+      ],
+    ),
+  );
 }
 
 /// How far into the episode in progress the viewer is, or null when nothing is

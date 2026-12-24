@@ -47,17 +47,17 @@ Five wrong codes pause attempts for 30 seconds. Existing data moves into Profile
 
 Sign in through More > Accounts to sync AniList or MyAnimeList progress, status, scores and
 resume positions. With both signed in, Home combines your lists and updates both trackers.
-Shared titles use the most recently updated entry and one category picker. Background list
+Shared titles use the most recently updated entry and stand on one shelf. Background list
 sync runs at most every 30 minutes, or after a pull-to-refresh. Home reloads automatically
-when you return from another page or change a list category. The selected category and focus
-stay in place. There is no refresh button. Manage the sync switch and status
-through More > Accounts. AniList-private entries stay off MAL. On TV, scan the QR with your phone
+when you return from another page. The list you were in and focus stay in place. There is no
+refresh button. Manage the sync switch and status through More > Accounts. AniList-private
+entries stay off MAL. On TV, scan the QR with your phone
 and keep both devices on the same home network. Log out of each account separately in Accounts.
 
 Watched episodes and resume positions stay on this device until you sign in. The 18+
 preference follows your AniList setting.
 
-Caught-up airing shows move from Continue to Up next, with the next episode’s countdown.
+Caught-up airing shows move from Continue watching to Next episodes, with the day and time.
 More > Discord links each profile with the bot’s `/link-app` command. It receives queued
 shows and remote commands, reports source health, and sends watch time. Sharing title
 details is off by default. Finished scores ask before sharing. On TV,

@@ -23,6 +23,8 @@ import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/device_status.dart';
+import 'package:otakase/ui/list_shelf.dart';
+import 'package:otakase/ui/next_episodes.dart';
 import 'package:otakase/ui/phone_player.dart';
 import 'package:otakase/ui/show_page.dart';
 
@@ -38,7 +40,16 @@ const sizes = {
 };
 
 /// Screens reached from the app shell, by how to get there.
-const screens = ['home', 'search', 'more', 'settings', 'accounts', 'show'];
+/// "lists" is Home of a viewer who has signed in, down at their list.
+const screens = [
+  'home',
+  'lists',
+  'search',
+  'more',
+  'settings',
+  'accounts',
+  'show',
+];
 
 final masks = ValueNotifier<List<Rect>>(const []);
 
@@ -79,6 +90,9 @@ Future<void> capture(WidgetTester tester, Device device, String name) async {
   masks.value = [
     for (final e in find.byType(DeviceStatus).hitTestable().evaluate())
       tester.getRect(find.byWidget(e.widget)).shift(-root).inflate(2),
+    // Its days are counted from today.
+    for (final e in find.byType(NextEpisodes).evaluate())
+      tester.getRect(find.byWidget(e.widget)).shift(-root),
   ];
   await tester.pump();
   expect(tester.takeException(), isNull);
@@ -112,6 +126,21 @@ Future<void> reach(
 ) async {
   final tv = device != Device.phone;
   switch (screen) {
+    case 'lists':
+      await tester.scrollUntilVisible(
+        find.byType(ListShelf),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const PageStorageKey('home-scroll')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await Scrollable.ensureVisible(
+        tester.element(find.byType(ListShelf)),
+        alignment: .5,
+      );
     case 'search':
       await open(tester, const ValueKey('nav-Search'));
     case 'more':
@@ -220,7 +249,7 @@ void main() {
     for (final screen in screens) {
       testWidgets('${device.name} $screen', skip: skip, (tester) async {
         view(tester);
-        final app = await services(main);
+        final app = await services(main, signedIn: screen == 'lists');
         await tester.pumpWidget(
           framed(OtakaseApp(services: app, isTV: device != Device.phone)),
         );

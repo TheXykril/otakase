@@ -12,6 +12,9 @@ import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/home_page.dart';
 
 import 'auth_test.dart' show MemoryTokens, account, json;
+import 'list_shelf_test.dart' show menuEntry, spine;
+import 'tv_focus_test.dart' show key;
+import 'tv_navigation_audit_test.dart' show focusedWithin;
 import 'widget_test.dart' as fixture;
 
 String watchedCaption(int n) =>
@@ -91,63 +94,46 @@ void main() {
         final services = await launchCombined(tester, tv: tv);
         expect(find.byType(AccountBlock), findsOneWidget);
         expect(find.text('Your list'), findsOneWidget);
-        expect(find.text('AniList + MAL · viewer'), findsOneWidget);
-        final picker = find
-            .byType(FocusBox)
-            .evaluate()
-            .map((e) => e.widget)
-            .cast<FocusBox>()
-            .singleWhere((w) => w.focusNode?.debugLabel == 'List category');
-        picker.focusNode!.requestFocus();
-        await tester.pump();
-        await tester.sendKeyEvent(LogicalKeyboardKey.select);
-        await tester.pumpAndSettle();
-        expect(find.text('On hold'), findsNothing);
-        for (final status in [
-          'All titles',
-          'Planning',
-          'Completed',
-          'Paused',
-          'Dropped',
-          'Repeating',
-        ]) {
-          expect(find.text(status), findsOneWidget);
-        }
+        expect(
+          find.byKey(const ValueKey('Combined-PLANNING-mal:25')),
+          findsOneWidget,
+        );
+        final paused = find.byKey(
+          ValueKey('Combined-PAUSED-${fixture.anime.key}'),
+        );
+        expect(paused, findsOneWidget);
+        expect(
+          find.descendant(of: paused, matching: find.text('MAL title')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: paused, matching: find.text(watchedCaption(5))),
+          findsOneWidget,
+        );
         if (tv) {
-          await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-          await tester.sendKeyEvent(LogicalKeyboardKey.select);
+          for (var i = 0; i < 6 && !focusedWithin(spine('Planning')); i++) {
+            await key(tester, LogicalKeyboardKey.arrowDown);
+          }
+          expect(focusedWithin(spine('Planning')), isTrue);
+          await key(tester, LogicalKeyboardKey.select);
         } else {
-          await tester.tap(find.text('All titles'));
+          await tester.ensureVisible(spine('Planning'));
+          await tester.pumpAndSettle();
+          await tester.tap(spine('Planning'));
+          await tester.pumpAndSettle();
         }
-        await tester.pumpAndSettle();
-        expect(
-          find.byKey(ValueKey('Combined-ALL-${fixture.anime.key}')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey('Combined-ALL-mal:25')),
-          findsOneWidget,
-        );
-        expect(find.text(watchedCaption(5)), findsOneWidget);
-        expect(
-          find.descendant(
-            of: find.byKey(ValueKey('Combined-ALL-${fixture.anime.key}')),
-            matching: find.text('MAL title'),
-          ),
-          findsOneWidget,
-        );
-        await tester.tap(find.text('All titles'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Paused'));
-        await tester.pumpAndSettle();
-        expect(
-          find.byKey(ValueKey('Combined-PAUSED-${fixture.anime.key}')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey('Combined-PAUSED-mal:25')),
-          findsNothing,
-        );
+        // Lists with nothing on them stay out of the menu.
+        expect(find.byType(PopupMenuItem<int>), findsNWidgets(2));
+        expect(menuEntry('Planning'), findsOneWidget);
+        expect(find.text('On hold'), findsNothing);
+        if (tv) {
+          await key(tester, LogicalKeyboardKey.arrowDown);
+          await key(tester, LogicalKeyboardKey.select);
+          expect(focusedWithin(spine('Paused')), isTrue);
+        } else {
+          await tester.tap(menuEntry('Paused'));
+          await tester.pumpAndSettle();
+        }
         expect(services.store.text('ListCategory.Combined'), 'PAUSED');
         await tester.tap(find.byKey(const Key('nav-More')));
         await tester.pumpAndSettle();
@@ -164,7 +150,7 @@ void main() {
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
         }
-        expect(find.text('Paused'), findsOneWidget);
+        expect(spine('Paused'), findsOneWidget);
         expect(find.byType(AccountBlock), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
@@ -177,29 +163,27 @@ void main() {
   ) async {
     var unavailable = true;
     await launchCombined(tester, tv: true, malUnavailable: () => unavailable);
-    expect(find.byType(AccountBlock), findsOneWidget);
-    expect(find.text('AniList + MAL · viewer'), findsOneWidget);
-    expect(find.text('MAL not loaded, retry'), findsOneWidget);
+    expect(find.byType(AccountBlock, skipOffstage: false), findsOneWidget);
+    final retry = find.text('MAL not loaded, retry', skipOffstage: false);
+    expect(retry, findsOneWidget);
     expect(
-      find.byKey(ValueKey('Combined-CURRENT-${fixture.anime.key}')),
+      find.byKey(ValueKey('desktop-continue-${fixture.anime.key}')),
       findsOneWidget,
     );
-    expect(find.text(watchedCaption(3)), findsOneWidget);
     unavailable = false;
-    Focus.of(tester.element(find.text('MAL not loaded, retry'))).requestFocus();
+    Focus.of(tester.element(retry)).requestFocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
-    expect(find.text('MAL not loaded, retry'), findsNothing);
-    await tester.tap(find.text('Watching'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('All titles'));
-    await tester.pumpAndSettle();
+    expect(retry, findsNothing);
     expect(
-      find.byKey(ValueKey('Combined-ALL-${fixture.anime.key}')),
+      find.byKey(ValueKey('Combined-PAUSED-${fixture.anime.key}')),
       findsOneWidget,
     );
-    expect(find.byKey(const ValueKey('Combined-ALL-mal:25')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('Combined-PLANNING-mal:25')),
+      findsOneWidget,
+    );
     expect(find.text(watchedCaption(5)), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
@@ -212,24 +196,26 @@ void main() {
       await services.auth.logout(remaining == 'AniList' ? 'MAL' : 'AniList');
       await tester.pumpAndSettle();
       expect(find.byType(AccountBlock), findsOneWidget);
-      expect(find.text('$remaining · viewer'), findsOneWidget);
-      expect(find.text('AniList + MAL · viewer'), findsNothing);
       if (remaining == 'AniList') {
+        final card = find.byKey(const Key('resume-card'));
         expect(
-          find.byKey(ValueKey('AniList-CURRENT-${fixture.anime.key}')),
+          find.descendant(of: card, matching: find.text(fixture.anime.title)),
           findsOneWidget,
         );
-        expect(find.text(watchedCaption(3)), findsOneWidget);
+        expect(
+          find.descendant(of: card, matching: find.text('EP 04 · 24 MIN')),
+          findsOneWidget,
+        );
+        expect(spine('Paused'), findsNothing);
       } else {
-        await tester.tap(find.text('Watching'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('On hold'));
-        await tester.pumpAndSettle();
+        final paused = find.byKey(
+          ValueKey('MAL-PAUSED-mal:${fixture.anime.malId}'),
+        );
+        expect(paused, findsOneWidget);
         expect(
-          find.byKey(ValueKey('MAL-on_hold-mal:${fixture.anime.malId}')),
+          find.descendant(of: paused, matching: find.text('5 watched')),
           findsOneWidget,
         );
-        expect(find.text('5 watched'), findsOneWidget);
       }
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
