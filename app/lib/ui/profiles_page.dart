@@ -466,27 +466,24 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                   isTV: widget.isTV,
                   onPressed: () => setState(() => color = profileColors[i]),
                   radius: KageRadius.full,
-                  child: Semantics(
-                    button: true,
-                    selected: color == profileColors[i],
-                    label: 'Profile colour ${i + 1}',
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Color(profileColors[i]),
-                        border: Border.all(
-                          color: color == profileColors[i]
-                              ? fgBright
-                              : Colors.transparent,
-                          width: 3,
-                        ),
+                  selected: color == profileColors[i],
+                  semanticLabel: 'Profile colour ${i + 1}',
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Color(profileColors[i]),
+                      border: Border.all(
+                        color: color == profileColors[i]
+                            ? fgBright
+                            : Colors.transparent,
+                        width: 3,
                       ),
-                      child: color == profileColors[i]
-                          ? const Icon(LucideIcons.check, color: bgDeep)
-                          : null,
                     ),
+                    child: color == profileColors[i]
+                        ? const Icon(LucideIcons.check, color: bgDeep)
+                        : null,
                   ),
                 ),
             ],
@@ -697,7 +694,16 @@ class _DirectionDialogState extends State<_DirectionDialog>
                     TextButton(
                       key: ValueKey('code-${e.key}'),
                       onPressed: wait > 0 || busy ? null : () => append(e.key),
-                      child: Text(e.value, style: uiStyle(context, size: 28)),
+                      child: Text(
+                        e.value,
+                        semanticsLabel: switch (e.key) {
+                          'U' => 'Up',
+                          'D' => 'Down',
+                          'L' => 'Left',
+                          _ => 'Right',
+                        },
+                        style: uiStyle(context, size: 28),
+                      ),
                     ),
                 ],
               ),

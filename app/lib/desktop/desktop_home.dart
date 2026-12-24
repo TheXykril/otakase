@@ -84,6 +84,8 @@ class _DesktopHeroState extends State<DesktopHero> {
         height: height,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
+          // The Details button does the same for a screen reader.
+          excludeFromSemantics: true,
           onTap: pick.onDetails,
           child: Stack(
             fit: StackFit.expand,
@@ -128,11 +130,13 @@ class _DesktopHeroState extends State<DesktopHero> {
                               ),
                             ),
                             const SizedBox(height: 10),
-                            Text(
-                              a.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: display.copyWith(fontSize: 60),
+                            Heading(
+                              child: Text(
+                                a.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: display.copyWith(fontSize: 60),
+                              ),
                             ),
                             const SizedBox(height: 14),
                             MetaText(facts, size: 17, color: fg, maxLines: 1),
@@ -182,22 +186,33 @@ class _DesktopHeroState extends State<DesktopHero> {
                       Row(
                         children: [
                           for (var i = 0; i < widget.picks.length; i++)
-                            GestureDetector(
-                              key: ValueKey('desktop-hero-dot-$i'),
-                              onTap: () => setState(() => index = i),
-                              child: MouseRegion(
-                                cursor: SystemMouseCursors.click,
-                                child: AnimatedContainer(
-                                  duration: KageMotion.slow,
-                                  margin: const EdgeInsets.only(left: 8),
-                                  width: i == index ? 30 : 10,
-                                  height: 10,
-                                  decoration: BoxDecoration(
-                                    color: i == index
-                                        ? shu
-                                        : fgBright.withValues(alpha: .3),
-                                    borderRadius: BorderRadius.circular(
-                                      KageRadius.full,
+                            Semantics(
+                              container: true,
+                              button: true,
+                              selected: i == index,
+                              label: 'Pick ${i + 1} of ${widget.picks.length}',
+                              child: GestureDetector(
+                                key: ValueKey('desktop-hero-dot-$i'),
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => setState(() => index = i),
+                                child: MouseRegion(
+                                  cursor: SystemMouseCursors.click,
+                                  child: AnimatedContainer(
+                                    duration: KageMotion.slow,
+                                    // Room above the dot takes the click too.
+                                    margin: const EdgeInsets.only(
+                                      left: 8,
+                                      top: 20,
+                                    ),
+                                    width: i == index ? 30 : 10,
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      color: i == index
+                                          ? shu
+                                          : fgBright.withValues(alpha: .3),
+                                      borderRadius: BorderRadius.circular(
+                                        KageRadius.full,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -355,6 +370,8 @@ class _ContinueCardState extends State<_ContinueCard> {
         ? (e.position / e.duration).clamp(0.0, 1.0)
         : 0.0;
     final ep = e.episode.toString().padLeft(2, '0');
+    final where =
+        widget.label ?? 'EP $ep${left > 0 ? ' · $left min left' : ''}';
     return SizedBox(
       width: widget.width,
       child: Column(
@@ -363,6 +380,7 @@ class _ContinueCardState extends State<_ContinueCard> {
           CardMenu(
             onMenu: widget.onMenu,
             child: FocusBox(
+              semanticLabel: '${a.title}\n$where',
               isTV: true,
               outsideFrame: true,
               lift: true,
@@ -406,8 +424,7 @@ class _ContinueCardState extends State<_ContinueCard> {
                         left: 16,
                         bottom: 16,
                         child: Text(
-                          widget.label ??
-                              'EP $ep${left > 0 ? ' · $left min left' : ''}',
+                          where,
                           style: mono.copyWith(
                             fontSize: 17,
                             color: fgBright,
@@ -452,14 +469,17 @@ class _ContinueCardState extends State<_ContinueCard> {
             ),
           ),
           const SizedBox(height: 12),
-          Text(
-            a.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: uiStyle(
-              context,
-              weight: FontWeight.w600,
-              color: hovered ? fgBright : fg,
+          // The card's own name already has it.
+          ExcludeSemantics(
+            child: Text(
+              a.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: uiStyle(
+                context,
+                weight: FontWeight.w600,
+                color: hovered ? fgBright : fg,
+              ),
             ),
           ),
         ],
@@ -476,7 +496,12 @@ class _ShelfTitle extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.baseline,
     textBaseline: TextBaseline.alphabetic,
     children: [
-      Text(title, style: uiStyle(context, size: 28, weight: FontWeight.w700)),
+      Heading(
+        child: Text(
+          title,
+          style: uiStyle(context, size: 28, weight: FontWeight.w700),
+        ),
+      ),
       const SizedBox(width: 12),
       ExcludeSemantics(
         child: Text(

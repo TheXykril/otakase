@@ -88,7 +88,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   );
   final scopes = List.generate(
     _maxTabs,
-    (i) => FocusScopeNode(debugLabel: 'Root $i'),
+    (i) => FocusScopeNode(
+      debugLabel: 'Root $i',
+      // On a computer Tab goes on from the page to the top bar.
+      traversalEdgeBehavior: isDesktop
+          ? TraversalEdgeBehavior.parentScope
+          : TraversalEdgeBehavior.closedLoop,
+    ),
   );
   List<String> shownTabs = const [];
   final searchField = FocusNode(debugLabel: 'Search field');
@@ -606,17 +612,22 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       focusFill: Colors.transparent,
       hoverColor: Colors.transparent,
       onHover: (value) => setState(() => bellHot = value),
-      onFocusChanged: (value) => setState(() => bellHot = value),
+      onFocusChanged: (_) => setState(() {}),
       onPressed: () => openPage('notices'),
       child: Container(
         constraints: const BoxConstraints(minHeight: 48, minWidth: 40),
         // In line with the tab names, which have their mark below.
         padding: const EdgeInsets.only(bottom: 10),
         alignment: Alignment.center,
-        child: NoticeBell(
-          notices: widget.services.notices,
-          size: 20,
-          color: bellHot ? shu : muted,
+        child: ListenableBuilder(
+          listenable: FocusRings.instance,
+          builder: (context, _) => NoticeBell(
+            notices: widget.services.notices,
+            size: 20,
+            color: bellHot || FocusRings.show && bellFocus.hasFocus
+                ? shu
+                : muted,
+          ),
         ),
       ),
     ),
@@ -1092,6 +1103,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final label = rootTabs[index];
     final active = index == selected;
     return Focus(
+      canRequestFocus: false,
       onKeyEvent: (_, event) {
         if (widget.isTV &&
             (event is KeyDownEvent || event is KeyRepeatEvent) &&
@@ -1154,6 +1166,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             widget.services.root = index;
           }
         }),
+        selected: active,
         onPressed: () => choose(index),
         child: Container(
           constraints: BoxConstraints(minHeight: widget.isTV ? 48 : 50),
@@ -1163,10 +1176,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               ? ListenableBuilder(
                   listenable: FocusRings.instance,
                   builder: (context, _) {
-                    final remote =
-                        FocusManager.instance.highlightMode ==
-                        FocusHighlightMode.traditional;
-                    final focused = remote && focusedNav == index;
+                    final focused = FocusRings.show && focusedNav == index;
                     // A focused or hovered tab turns Shu, which stands out
                     // from the open tab's white far more than a brighter
                     // white did; the open tab keeps the Shu mark. No glow,
@@ -1205,10 +1215,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     icon: _tabIcons[label] ?? LucideIcons.circle,
                     active: active,
                     marked: label == 'More' && updateShown != null,
-                    focused:
-                        focusedNav == index &&
-                        FocusManager.instance.highlightMode ==
-                            FocusHighlightMode.traditional,
+                    focused: FocusRings.show && focusedNav == index,
                   ),
                 ),
         ),

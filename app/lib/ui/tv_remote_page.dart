@@ -271,10 +271,7 @@ class _TVRemotePageState extends State<TVRemotePage> {
         body: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            PageHeading(
-              widget.isTV ? 'Your phone, your remote' : 'Your TV, from here',
-              '繋',
-            ),
+            PageHeading(widget.isTV ? 'Pair a phone' : 'Choose a TV', '繋'),
             const SizedBox(height: 20),
             Text(
               'Keep both devices on the same local network.',

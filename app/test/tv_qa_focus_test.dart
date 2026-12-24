@@ -163,11 +163,11 @@ void main() {
       findsOneWidget,
       reason: '$trail',
     );
-    // Screen readers see which card the remote is on.
+    // Screen readers see which card the remote is on, with the line under it.
     expect(
-      tester.getSemantics(find.bySemanticsLabel('Related 2')),
+      tester.getSemantics(find.bySemanticsLabel(RegExp('^Related 2\n'))),
       isSemantics(
-        label: 'Related 2',
+        label: 'Related 2\nMOVIE · 2020',
         isButton: true,
         isFocused: true,
         hasTapAction: true,

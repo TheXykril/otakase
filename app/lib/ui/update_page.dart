@@ -314,6 +314,7 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
         ? FocusBox(
             isTV: true,
             radius: KageRadius.tile,
+            button: false,
             onPressed: () {},
             child: SizedBox(width: double.infinity, child: body),
           )
@@ -379,46 +380,50 @@ class UpdateBanner extends StatelessWidget {
       side: const BorderSide(color: line),
     ),
     clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onOpen,
-      child: Padding(
-        padding: const EdgeInsets.all(KageSpace.s2),
-        child: Row(
-          children: [
-            const SizedBox(width: KageSpace.s1),
-            const OtakaseSeal(size: 36),
-            const SizedBox(width: KageSpace.s3),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Otakase ${update.name} is out',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: uiStyle(
-                      context,
-                      size: 15,
-                      weight: FontWeight.w600,
-                      color: fgBright,
+    child: Semantics(
+      container: true,
+      button: true,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(KageSpace.s2),
+          child: Row(
+            children: [
+              const SizedBox(width: KageSpace.s1),
+              const OtakaseSeal(size: 36),
+              const SizedBox(width: KageSpace.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Otakase ${update.name} is out',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: uiStyle(
+                        context,
+                        size: 15,
+                        weight: FontWeight.w600,
+                        color: fgBright,
+                      ),
                     ),
-                  ),
-                  Text(
-                    "See what's new and update",
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: uiStyle(context, size: 15, color: accentText),
-                  ),
-                ],
+                    Text(
+                      "See what's new and update",
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: uiStyle(context, size: 15, color: accentText),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            IconButton(
-              key: const Key('update-banner-close'),
-              tooltip: 'Not now',
-              icon: const Icon(LucideIcons.x, size: 20, color: muted),
-              onPressed: onClose,
-            ),
-          ],
+              IconButton(
+                key: const Key('update-banner-close'),
+                tooltip: 'Not now',
+                icon: const Icon(LucideIcons.x, size: 20, color: muted),
+                onPressed: onClose,
+              ),
+            ],
+          ),
         ),
       ),
     ),

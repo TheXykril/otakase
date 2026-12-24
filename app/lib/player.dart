@@ -1761,6 +1761,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           countdownSeconds == 0 &&
           marking == null &&
           !casting &&
+          // With a screen reader on they stay: finding a button by ear
+          // takes longer than this.
+          !MediaQuery.accessibleNavigationOf(context) &&
           player.state.playing) {
         setState(() => overlay = false);
         // Loading and error buttons stay on screen and keep the remote.
@@ -4006,35 +4009,40 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             fit: StackFit.expand,
             children: [
               endVideo(
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  // Phones seek 10 s with a double tap on either side; the
-                  // middle third stays a plain tap.
-                  onDoubleTapDown: isDesktop || widget.isTV
-                      ? null
-                      : (d) => doubleTapAt = d.localPosition.dx,
-                  onDoubleTap: isDesktop
-                      ? () => unawaited(toggleFullscreen())
-                      : widget.isTV
-                      ? null
-                      : doubleTapSeek,
-                  onTap: () {
-                    if (overlay) {
-                      setState(() => overlay = false);
-                      surface.requestFocus();
-                    } else {
-                      showControls();
-                    }
-                  },
-                  child: PlayerSurface(
-                    focusNode: surface,
-                    // The picture never takes taps itself, so a tap anywhere
-                    // on it reaches the detector above (on the web the video
-                    // is a page element that would otherwise keep them).
-                    child: IgnorePointer(
-                      child: Video(
-                        controller: video,
-                        controls: NoVideoControls,
+                Semantics(
+                  container: true,
+                  button: true,
+                  label: overlay ? 'Hide controls' : 'Show controls',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    // Phones seek 10 s with a double tap on either side; the
+                    // middle third stays a plain tap.
+                    onDoubleTapDown: isDesktop || widget.isTV
+                        ? null
+                        : (d) => doubleTapAt = d.localPosition.dx,
+                    onDoubleTap: isDesktop
+                        ? () => unawaited(toggleFullscreen())
+                        : widget.isTV
+                        ? null
+                        : doubleTapSeek,
+                    onTap: () {
+                      if (overlay) {
+                        setState(() => overlay = false);
+                        surface.requestFocus();
+                      } else {
+                        showControls();
+                      }
+                    },
+                    child: PlayerSurface(
+                      focusNode: surface,
+                      // The picture never takes taps itself, so a tap anywhere
+                      // on it reaches the detector above (on the web the video
+                      // is a page element that would otherwise keep them).
+                      child: IgnorePointer(
+                        child: Video(
+                          controller: video,
+                          controls: NoVideoControls,
+                        ),
                       ),
                     ),
                   ),

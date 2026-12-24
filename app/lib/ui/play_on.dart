@@ -296,9 +296,12 @@ class _PlayOnSheetState extends State<_PlayOnSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'Looking for cast devices',
-                      style: uiStyle(context, color: muted),
+                    // The line below says it to screen readers.
+                    ExcludeSemantics(
+                      child: Text(
+                        'Looking for cast devices',
+                        style: uiStyle(context, color: muted),
+                      ),
                     ),
                     const SizedBox(height: 10),
                     const WorkingLine(label: 'Looking for cast devices'),

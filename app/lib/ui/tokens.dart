@@ -50,7 +50,6 @@ const qrPaper = Color(0xffffffff);
 /// Black shades over video and art, by strength.
 const shadeClear = Color(0x00000000),
     shade40 = Color(0x66000000),
-    shade70 = Color(0xb3000000),
     shade80 = Color(0xcc000000);
 
 /// The page background fading into art: [bg] at a given opacity.
@@ -64,6 +63,7 @@ const bgClear = Color(0x000e0d0c),
 
 /// [bgDeep] and [panel] at a given opacity, for plates over video.
 const bgDeepClear = Color(0x00080707),
+    bgDeep70 = Color(0xb3080707),
     bgDeep80 = Color(0xcc080707),
     bgDeep90 = Color(0xe6080707),
     panel90 = Color(0xe6191614);

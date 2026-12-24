@@ -382,34 +382,38 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
       borderRadius: BorderRadius.circular(KageRadius.toast),
       side: const BorderSide(color: warn),
     ),
-    child: InkWell(
-      key: const Key('remote-problem'),
-      borderRadius: BorderRadius.circular(KageRadius.toast),
-      onTap: () => ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        placeNote(
-          context,
-          SnackBar(
-            content: Text(problem),
-            duration: const Duration(seconds: 6),
+    child: Semantics(
+      container: true,
+      button: true,
+      child: InkWell(
+        key: const Key('remote-problem'),
+        borderRadius: BorderRadius.circular(KageRadius.toast),
+        onTap: () => ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          placeNote(
+            context,
+            SnackBar(
+              content: Text(problem),
+              duration: const Duration(seconds: 6),
+            ),
           ),
         ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(LucideIcons.wifiOff, size: 16, color: warn),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                problem,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: uiStyle(context, size: 13, color: fgBright),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(LucideIcons.wifiOff, size: 16, color: warn),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  problem,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: uiStyle(context, size: 13, color: fgBright),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),

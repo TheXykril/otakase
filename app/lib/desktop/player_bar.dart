@@ -96,8 +96,10 @@ class DesktopPlayerBar extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  stops: [0, .18, .7, 1],
-                  colors: [shade70, shadeClear, shadeClear, shade80],
+                  // Dark over the whole title row, so it reads on a bright
+                  // picture too.
+                  stops: [0, .07, .2, .7, 1],
+                  colors: [shade80, shade80, shadeClear, shadeClear, shade80],
                 ),
               ),
             ),

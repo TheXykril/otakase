@@ -57,6 +57,16 @@
 
 ### Fixed
 
+- **Works with a screen reader.** Buttons, episodes, tabs, switches and the
+  timebar now say what they are and whether they are on. The icon buttons
+  for Play on could not be pressed that way at all. The player's controls
+  stay up while a screen reader is on.
+- **The player's text reads on bright scenes.** The title, episode and clock
+  faded into a white picture. The line above a film's title did too.
+- **Easier to tap and to reach by keyboard.** Filter and score buttons on
+  phones take a finger around their edge. On computers Tab stops once at
+  each tab, goes down the More list before its settings, and gets back to
+  the top bar.
 - **Buttons and covers line up with their titles.** Resume, Add to list and
   other buttons started a few pixels to the right of the text above them, and
   rows of covers a few to the left of their heading. The switches on the

@@ -152,10 +152,11 @@ class PhonePlayerControls extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [bgDeep80, bgDeepClear],
+              colors: [bgDeep80, bgDeep80, bgDeepClear],
+              stops: [0, .6, 1],
             ),
           ),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           child: Row(
             children: [
               const Spacer(),
@@ -177,10 +178,11 @@ class PhonePlayerControls extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [bgDeepClear, bgDeep],
+              colors: [bgDeepClear, bgDeep70, bgDeep],
+              stops: [0, .3, 1],
             ),
           ),
-          padding: const EdgeInsets.fromLTRB(48, 32, 48, 32),
+          padding: const EdgeInsets.fromLTRB(48, 64, 48, 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -260,14 +262,16 @@ class PhonePlayerControls extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [bgDeep, bgDeepClear],
+              colors: [bgDeep80, bgDeep80, bgDeepClear],
+              stops: [0, .6, 1],
             ),
           ),
           child: SafeArea(
             bottom: false,
             child: Padding(
-              // A slim bar keeps the picture in view.
-              padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+              // A slim bar keeps the picture in view. The shade reaches past
+              // it, so the text reads on a bright picture too.
+              padding: const EdgeInsets.fromLTRB(4, 4, 12, 24),
               child: Row(
                 children: [
                   IconButton(
@@ -341,7 +345,8 @@ class PhonePlayerControls extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [bgDeepClear, bgDeep],
+              colors: [bgDeepClear, bgDeep70, bgDeep],
+              stops: [0, .4, 1],
             ),
           ),
           child: SafeArea(
@@ -402,45 +407,40 @@ class _PlayerIconButtonState extends State<PlayerIconButton> {
     final a = widget.action, tv = widget.isTV;
     final enabled = a.onPressed != null;
     final size = tv ? 52.0 : 40.0;
-    return Semantics(
-      label: a.label,
-      button: true,
-      enabled: enabled,
-      child: Tooltip(
-        message: a.label,
-        triggerMode: TooltipTriggerMode.longPress,
-        child: FocusBox(
-          key: a.key,
-          isTV: tv,
-          radius: KageRadius.full,
-          onPressed: a.onPressed,
-          onFocusChanged: tv ? (f) => setState(() => focused = f) : null,
-          child: ExcludeSemantics(
-            child: SizedBox(
-              width: size,
-              height: size,
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  Icon(
-                    a.icon,
-                    color: enabled ? fgBright : disabled,
-                    size: tv ? 26 : 20,
-                  ),
-                  if (tv && focused)
-                    Positioned(
-                      top: size + 6,
-                      child: Text(
-                        a.label,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: uiStyle(context, color: fgBright, height: 1.2),
-                      ),
-                    ),
-                ],
+    return Tooltip(
+      message: a.label,
+      excludeFromSemantics: true,
+      triggerMode: TooltipTriggerMode.longPress,
+      child: FocusBox(
+        semanticLabel: a.label,
+        key: a.key,
+        isTV: tv,
+        radius: KageRadius.full,
+        onPressed: a.onPressed,
+        onFocusChanged: tv ? (f) => setState(() => focused = f) : null,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              Icon(
+                a.icon,
+                color: enabled ? fgBright : disabled,
+                size: tv ? 26 : 20,
               ),
-            ),
+              if (tv && focused)
+                Positioned(
+                  top: size + 6,
+                  child: Text(
+                    a.label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: uiStyle(context, color: fgBright, height: 1.2),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -465,34 +465,28 @@ class PlayerChip extends StatelessWidget {
   final bool isTV;
   final FocusNode? focusNode;
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: label,
-    button: true,
-    child: FocusBox(
-      isTV: isTV,
-      focusNode: focusNode,
-      radius: KageRadius.sm,
-      onPressed: onPressed,
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: isTV ? 18 : 14,
-          vertical: isTV ? 12 : 9,
-        ),
-        decoration: BoxDecoration(
-          color: panel90,
-          border: Border.all(color: line),
-          borderRadius: BorderRadius.circular(KageRadius.sm),
-        ),
-        child: ExcludeSemantics(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: isTV ? 22 : 18, color: fgBright),
-              const SizedBox(width: 8),
-              Text(label, style: uiStyle(context, color: fgBright)),
-            ],
-          ),
-        ),
+  Widget build(BuildContext context) => FocusBox(
+    isTV: isTV,
+    focusNode: focusNode,
+    radius: KageRadius.sm,
+    onPressed: onPressed,
+    child: Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: isTV ? 18 : 14,
+        vertical: isTV ? 12 : 9,
+      ),
+      decoration: BoxDecoration(
+        color: panel90,
+        border: Border.all(color: line),
+        borderRadius: BorderRadius.circular(KageRadius.sm),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: isTV ? 22 : 18, color: fgBright),
+          const SizedBox(width: 8),
+          Text(label, style: uiStyle(context, color: fgBright)),
+        ],
       ),
     ),
   );

@@ -154,7 +154,9 @@ class AccountSession extends ChangeNotifier {
     final refresh = tokens['refresh_token'] as String? ?? '';
     final access = tokens['access_token'] as String? ?? '';
     if (refresh.isEmpty || access.isEmpty) {
-      throw const AccountFailure('The account server answered oddly.');
+      throw const AccountFailure(
+        'The account server sent an unreadable answer. Try again.',
+      );
     }
     // Save the new refresh token before anything else: the old one is dead.
     await manager.tokens.write(_refreshKey, refresh);
@@ -361,7 +363,9 @@ class AccountManager extends ChangeNotifier {
       } catch (caught) {
         logCaught('account', caught);
         if (response.statusCode ~/ 100 == 2) {
-          throw const AccountFailure('The account server answered oddly.');
+          throw const AccountFailure(
+            'The account server sent an unreadable answer. Try again.',
+          );
         }
       }
       if (response.statusCode ~/ 100 != 2) {
@@ -530,7 +534,9 @@ class AccountManager extends ChangeNotifier {
     final info = (answer['account'] as Map? ?? {}).cast<String, dynamic>();
     final id = info['id'] as String? ?? '';
     if (id.isEmpty) {
-      throw const AccountFailure('The account server answered oddly.');
+      throw const AccountFailure(
+        'The account server sent an unreadable answer. Try again.',
+      );
     }
     if (keys case final MovableKeys k) await k.move(keyName, id);
     final existing = account(id);

@@ -293,11 +293,12 @@ class _TVViewportState extends State<TVViewport> {
     final all = controls(scope).toList();
     final visible = all.where((node) => node.rect.bottom > 0).toList();
     final pool = visible.isEmpty ? all : visible;
-    pool.sort((a, b) {
-      final row = a.rect.top.round().compareTo(b.rect.top.round());
-      return row != 0 ? row : a.rect.left.compareTo(b.rect.left);
-    });
-    pool.first.requestFocus();
+    final top = pool.reduce((a, b) => b.rect.top < a.rect.top ? b : a);
+    // The controls of one row can start a little higher or lower.
+    pool
+        .where((node) => node.rect.top < top.rect.center.dy)
+        .reduce((a, b) => b.rect.left < a.rect.left ? b : a)
+        .requestFocus();
   }
 
   @override
@@ -468,9 +469,26 @@ class FocusBox extends StatefulWidget {
     this.onFocusChanged,
     this.onLongPress,
     this.lift = false,
+    this.touchRoom = EdgeInsets.zero,
+    this.button = true,
+    this.semanticLabel,
+    this.semanticHint,
+    this.selected,
+    this.toggled,
   });
   final Widget child;
   final bool outsideFrame, showFocusBorder;
+
+  /// Transparent space around the control that takes a finger too, on phones.
+  /// The frame's own gap always does.
+  final EdgeInsets touchRoom;
+
+  /// For screen readers: false for a row that only shows something, what it
+  /// is called instead of the words inside it, what pressing it does, and
+  /// whether it is the chosen one of several or a switch that is on.
+  final bool button;
+  final String? semanticLabel, semanticHint;
+  final bool? selected, toggled;
 
   /// Cover art: on a computer it rises a little, with a deeper shadow and a
   /// touch of light, while the mouse is over it.
@@ -548,6 +566,28 @@ class _FocusBoxState extends State<FocusBox>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    // One node for screen readers, so its words never run together with
+    // the text around it.
+    return Semantics(
+      container: true,
+      button: widget.button && widget.toggled == null ? true : null,
+      enabled: widget.button ? widget.onPressed != null : null,
+      label: widget.semanticLabel,
+      hint: widget.semanticHint,
+      selected: widget.selected,
+      toggled: widget.toggled,
+      child: widget.isTV
+          ? box(context)
+          : GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onPressed,
+              excludeFromSemantics: true,
+              child: Padding(padding: widget.touchRoom, child: box(context)),
+            ),
+    );
+  }
+
+  Widget box(BuildContext context) {
     final visible = focused && FocusRings.show;
     final interaction = Material(
       color: Colors.transparent,
@@ -582,7 +622,12 @@ class _FocusBoxState extends State<FocusBox>
             scheduleReveal();
           }
         },
-        child: Padding(padding: widget.padding, child: widget.child),
+        child: Padding(
+          padding: widget.padding,
+          child: widget.semanticLabel == null
+              ? widget.child
+              : ExcludeSemantics(child: widget.child),
+        ),
       ),
     );
     if (widget.outsideFrame) {
@@ -1303,6 +1348,8 @@ class AppButton extends StatelessWidget {
       focusNode: focusNode,
       radius: KageRadius.button,
       onPressed: onPressed,
+      semanticLabel: iconOnly ? label : null,
+      semanticHint: off ? disabledReason : null,
       child: AnimatedContainer(
         duration: KageMotion.base,
         curve: KageMotion.enter,
@@ -1358,19 +1405,15 @@ class AppButton extends StatelessWidget {
     if (iconOnly) {
       return Tooltip(
         message: disabledReason ?? label,
-        child: Semantics(
-          label: label,
-          button: true,
-          enabled: onPressed != null,
-          excludeSemantics: true,
-          child: button,
-        ),
+        excludeFromSemantics: true,
+        child: button,
       );
     }
     if (onPressed != null || disabledReason == null) return button;
     return Tooltip(
       message: disabledReason!,
-      child: Semantics(enabled: false, hint: disabledReason, child: button),
+      excludeFromSemantics: true,
+      child: button,
     );
   }
 }
@@ -1471,19 +1514,23 @@ class _AppStepperState extends State<AppStepper> {
           title: Text(widget.label),
           content: RemoteTextInput(
             isTV: widget.isTV,
-            builder: (focus) => TextField(
-              key: const Key('stepper-input'),
-              focusNode: focus,
-              autofocus: true,
+            builder: (focus) => FieldName(
+              widget.label,
               controller: controller,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: InputDecoration(
-                hintText: top == null
-                    ? 'From ${widget.min}'
-                    : 'From ${widget.min} to $top',
+              child: TextField(
+                key: const Key('stepper-input'),
+                focusNode: focus,
+                autofocus: true,
+                controller: controller,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  hintText: top == null
+                      ? 'From ${widget.min}'
+                      : 'From ${widget.min} to $top',
+                ),
+                onSubmitted: (_) => done(),
               ),
-              onSubmitted: (_) => done(),
             ),
           ),
           actions: [
@@ -1547,6 +1594,8 @@ class _AppStepperState extends State<AppStepper> {
           isTV: widget.isTV,
           radius: KageRadius.input,
           onPressed: widget.enabled ? type : null,
+          semanticLabel: '${widget.label}, ${widget.text}',
+          semanticHint: 'Type a number',
           child: Tooltip(
             message: 'Type a number',
             child: Container(
@@ -1665,34 +1714,31 @@ class AppSegment extends StatelessWidget {
   final bool selected, isTV;
   final VoidCallback onPressed;
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context) => FocusBox(
+    isTV: isTV,
+    radius: KageRadius.segment,
+    onPressed: onPressed,
     selected: selected,
-    button: true,
-    child: FocusBox(
-      isTV: isTV,
-      radius: KageRadius.segment,
-      onPressed: onPressed,
-      child: AnimatedContainer(
-        duration: KageMotion.fast,
-        constraints: BoxConstraints(minHeight: (isTV ? 52 : 40) - 6),
-        padding: EdgeInsets.symmetric(horizontal: isTV ? 20 : 14),
-        decoration: BoxDecoration(
-          color: selected ? selectedPanel : Colors.transparent,
-          borderRadius: BorderRadius.circular(KageRadius.segment),
-        ),
-        child: Align(
-          widthFactor: 1,
-          heightFactor: 1,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              maxLines: 1,
-              style: uiStyle(
-                context,
-                color: selected ? fgBright : muted,
-                weight: selected ? FontWeight.w600 : FontWeight.w500,
-              ),
+    child: AnimatedContainer(
+      duration: KageMotion.fast,
+      constraints: BoxConstraints(minHeight: (isTV ? 52 : 40) - 6),
+      padding: EdgeInsets.symmetric(horizontal: isTV ? 20 : 14),
+      decoration: BoxDecoration(
+        color: selected ? selectedPanel : Colors.transparent,
+        borderRadius: BorderRadius.circular(KageRadius.segment),
+      ),
+      child: Align(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: uiStyle(
+              context,
+              color: selected ? fgBright : muted,
+              weight: selected ? FontWeight.w600 : FontWeight.w500,
             ),
           ),
         ),
@@ -1716,41 +1762,40 @@ class AppChip extends StatelessWidget {
   final bool selected, isTV, autofocus;
   final VoidCallback onPressed;
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context) => FocusBox(
+    isTV: isTV,
+    autofocus: autofocus,
+    onPressed: onPressed,
     selected: selected,
-    child: FocusBox(
-      isTV: isTV,
-      autofocus: autofocus,
-      onPressed: onPressed,
-      radius: KageRadius.chip,
-      outsideFrame: true,
-      child: AnimatedContainer(
-        duration: KageMotion.fast,
-        constraints: BoxConstraints(minHeight: isTV ? 48 : 36),
-        padding: EdgeInsets.symmetric(horizontal: isTV ? 16 : 12),
-        decoration: BoxDecoration(
-          color: selected ? selectedPanel : panelRaised,
-          borderRadius: BorderRadius.circular(KageRadius.chip),
-          border: Border.all(color: selected ? shu : line),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (selected) ...[
-              Icon(LucideIcons.check, size: isTV ? 18 : 14, color: fgBright),
-              const SizedBox(width: 6),
-            ],
-            Text(
-              label,
-              style: uiStyle(
-                context,
-                size: isTV ? 17 : 14,
-                color: selected ? fgBright : fg,
-                weight: selected ? FontWeight.w600 : FontWeight.w400,
-              ),
-            ),
+    radius: KageRadius.chip,
+    outsideFrame: true,
+    touchRoom: const EdgeInsets.symmetric(vertical: 4),
+    child: AnimatedContainer(
+      duration: KageMotion.fast,
+      constraints: BoxConstraints(minHeight: isTV ? 48 : 40),
+      padding: EdgeInsets.symmetric(horizontal: isTV ? 16 : 12),
+      decoration: BoxDecoration(
+        color: selected ? selectedPanel : panelRaised,
+        borderRadius: BorderRadius.circular(KageRadius.chip),
+        border: Border.all(color: selected ? shu : line),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (selected) ...[
+            Icon(LucideIcons.check, size: isTV ? 18 : 14, color: fgBright),
+            const SizedBox(width: 6),
           ],
-        ),
+          Text(
+            label,
+            style: uiStyle(
+              context,
+              size: isTV ? 17 : 14,
+              color: selected ? fgBright : fg,
+              weight: selected ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+        ],
       ),
     ),
   );
@@ -1806,6 +1851,37 @@ class AppBackButton extends StatelessWidget {
   );
 }
 
+/// The title of a page or a part of one: screen readers jump from one to the
+/// next.
+class Heading extends StatelessWidget {
+  const Heading({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(container: true, header: true, child: child);
+}
+
+/// Keeps a text field's name for screen readers: its hint, which was the
+/// name, is gone once something is typed.
+class FieldName extends StatelessWidget {
+  const FieldName(
+    this.name, {
+    super.key,
+    required this.controller,
+    required this.child,
+  });
+  final String name;
+  final TextEditingController controller;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    child: child,
+    builder: (context, child) =>
+        Semantics(label: controller.text.isEmpty ? null : name, child: child),
+  );
+}
+
 class PageHeading extends StatelessWidget {
   const PageHeading(this.title, this.kanji, {super.key});
   final String title, kanji;
@@ -1815,13 +1891,15 @@ class PageHeading extends StatelessWidget {
     child: Row(
       children: [
         Expanded(
-          child: Text(
-            title,
-            style: uiStyle(
-              context,
-              size: AppLayout.tvOf(context) ? 32 : 29,
-              weight: FontWeight.w700,
-              height: 1.2,
+          child: Heading(
+            child: Text(
+              title,
+              style: uiStyle(
+                context,
+                size: AppLayout.tvOf(context) ? 32 : 29,
+                weight: FontWeight.w700,
+                height: 1.2,
+              ),
             ),
           ),
         ),
@@ -1848,12 +1926,14 @@ class SectionLabel extends StatelessWidget {
   const SectionLabel(this.title, {super.key});
   final String title;
   @override
-  Widget build(BuildContext context) => Text(
-    title,
-    style: uiStyle(
-      context,
-      size: AppLayout.tvOf(context) ? 26 : 21,
-      weight: FontWeight.w600,
+  Widget build(BuildContext context) => Heading(
+    child: Text(
+      title,
+      style: uiStyle(
+        context,
+        size: AppLayout.tvOf(context) ? 26 : 21,
+        weight: FontWeight.w600,
+      ),
     ),
   );
 }
@@ -1861,7 +1941,7 @@ class SectionLabel extends StatelessWidget {
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
-    this.message = 'A little room for the next story.',
+    required this.message,
     this.action,
     this.error = false,
   });
@@ -1878,14 +1958,16 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              error ? '迷' : '空',
-              style: TextStyle(
-                fontFamily: 'NotoSansJP',
-                fontSize: AppLayout.tvOf(context) ? 25 : 24,
-                fontWeight: FontWeight.w700,
-                height: 1.2,
-                color: accentText,
+            ExcludeSemantics(
+              child: Text(
+                error ? '迷' : '空',
+                style: TextStyle(
+                  fontFamily: 'NotoSansJP',
+                  fontSize: AppLayout.tvOf(context) ? 25 : 24,
+                  fontWeight: FontWeight.w700,
+                  height: 1.2,
+                  color: accentText,
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -1954,17 +2036,22 @@ class _SkeletonShimmerState extends State<SkeletonShimmer>
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: controller,
-    child: widget.child,
-    builder: (context, child) => ShaderMask(
-      blendMode: BlendMode.srcATop,
-      shaderCallback: (rect) => LinearGradient(
-        begin: Alignment(-2 + controller.value * 4, -.3),
-        end: Alignment(-1 + controller.value * 4, .3),
-        colors: [line, line.withValues(alpha: .3), line],
-      ).createShader(rect),
-      child: child,
+  Widget build(BuildContext context) => Semantics(
+    // Said once, however many blocks stand in for the content.
+    label: 'Loading',
+    excludeSemantics: true,
+    child: AnimatedBuilder(
+      animation: controller,
+      child: widget.child,
+      builder: (context, child) => ShaderMask(
+        blendMode: BlendMode.srcATop,
+        shaderCallback: (rect) => LinearGradient(
+          begin: Alignment(-2 + controller.value * 4, -.3),
+          end: Alignment(-1 + controller.value * 4, .3),
+          colors: [line, line.withValues(alpha: .3), line],
+        ).createShader(rect),
+        child: child,
+      ),
     ),
   );
 }
@@ -2542,7 +2629,10 @@ class _SynopsisState extends State<Synopsis> {
                   onPressed: () => setState(() => open = !open),
                   // A 48 px touch target around the short word.
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
+                    constraints: const BoxConstraints(
+                      minWidth: 40,
+                      minHeight: 48,
+                    ),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       widthFactor: 1,
@@ -2708,6 +2798,12 @@ class _PosterCardState extends State<PosterCard> {
   Widget card(BuildContext context, Playable playable) {
     final a = widget.anime;
     final unplayable = playable == Playable.no;
+    final caption = unplayable
+        ? (a.status == 'NOT_YET_RELEASED'
+              ? 'Not out yet'
+              : 'No source has this')
+        : widget.caption ??
+              '${a.formatLabel}${a.year > 0 ? ' · ${a.year}' : ''}';
     return RevealArea(
       child: SizedBox(
         width: widget.width,
@@ -2715,7 +2811,7 @@ class _PosterCardState extends State<PosterCard> {
         // button, not three.
         child: Semantics(
           container: true,
-          label: a.title,
+          label: caption.isEmpty ? a.title : '${a.title}\n$caption',
           button: true,
           // The card's own focus node sits under excludeSemantics, so say
           // here that the remote rests on it.
@@ -2807,12 +2903,7 @@ class _PosterCardState extends State<PosterCard> {
               ),
               const SizedBox(height: 5),
               Text(
-                unplayable
-                    ? (a.status == 'NOT_YET_RELEASED'
-                          ? 'Not out yet'
-                          : 'No source has this')
-                    : widget.caption ??
-                          '${a.formatLabel}${a.year > 0 ? ' · ${a.year}' : ''}',
+                caption,
                 maxLines: widget.isTV ? 1 : 2,
                 overflow: TextOverflow.ellipsis,
                 style: uiStyle(context, size: 15, color: muted),
@@ -3037,7 +3128,13 @@ class CardMenu extends StatelessWidget {
         }
         return KeyEventResult.ignored;
       },
-      child: GestureDetector(onSecondaryTap: menu, child: child),
+      // A right click means nothing to a screen reader, which would be told
+      // of a second, nameless button here.
+      child: GestureDetector(
+        onSecondaryTap: menu,
+        excludeFromSemantics: true,
+        child: child,
+      ),
     );
   }
 }
@@ -3118,120 +3215,114 @@ class AppRow extends StatelessWidget {
         : selected
         ? fgBright
         : fg;
-    return Semantics(
-      selected: selected,
+    return FocusBox(
+      isTV: isTV,
+      autofocus: autofocus,
+      focusNode: focusNode,
+      radius: KageRadius.md,
+      onPressed: enabled ? onTap : null,
+      button: live || !enabled,
+      selected: selected ? true : null,
       toggled: toggle,
-      child: FocusBox(
-        isTV: isTV,
-        autofocus: autofocus,
-        focusNode: focusNode,
-        radius: KageRadius.md,
-        onPressed: enabled ? onTap : null,
-        child: Container(
-          constraints: BoxConstraints(minHeight: tall ? 72 : (isTV ? 44 : 56)),
-          padding: EdgeInsets.symmetric(
-            horizontal: tall ? 20 : 16,
-            vertical: tall ? 12 : 10,
-          ),
-          decoration: BoxDecoration(
-            color: selected ? selectedPanel : Colors.transparent,
-            borderRadius: divider ? null : BorderRadius.circular(KageRadius.md),
-            border: selected
-                ? const Border(left: BorderSide(color: shu, width: 3))
-                : divider
-                ? const Border(bottom: BorderSide(color: hairline))
-                : null,
-          ),
-          child: Row(
-            children: [
-              if (leading != null) ...[
-                leading!,
-                SizedBox(width: tall ? 16 : 14),
-              ] else if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: tall ? 24 : 20,
-                  color: danger && enabled
-                      ? KageColors.danger
-                      : selected
-                      ? fgBright
-                      : muted,
-                ),
-                SizedBox(width: tall ? 16 : 14),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      style: uiStyle(
-                        context,
-                        color: ink,
-                        weight: selected ? FontWeight.w600 : FontWeight.w500,
-                      ),
+      child: Container(
+        constraints: BoxConstraints(minHeight: tall ? 72 : (isTV ? 44 : 56)),
+        padding: EdgeInsets.symmetric(
+          horizontal: tall ? 20 : 16,
+          vertical: tall ? 12 : 10,
+        ),
+        decoration: BoxDecoration(
+          color: selected ? selectedPanel : Colors.transparent,
+          borderRadius: divider ? null : BorderRadius.circular(KageRadius.md),
+          border: selected
+              ? const Border(left: BorderSide(color: shu, width: 3))
+              : divider
+              ? const Border(bottom: BorderSide(color: hairline))
+              : null,
+        ),
+        child: Row(
+          children: [
+            if (leading != null) ...[
+              leading!,
+              SizedBox(width: tall ? 16 : 14),
+            ] else if (icon != null) ...[
+              Icon(
+                icon,
+                size: tall ? 24 : 20,
+                color: danger && enabled
+                    ? KageColors.danger
+                    : selected
+                    ? fgBright
+                    : muted,
+              ),
+              SizedBox(width: tall ? 16 : 14),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    style: uiStyle(
+                      context,
+                      color: ink,
+                      weight: selected ? FontWeight.w600 : FontWeight.w500,
                     ),
-                    if (subtitle != null && subtitle!.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle!,
-                        style: uiStyle(context, size: 15, color: muted),
-                      ),
-                    ],
-                    if (hasValue && stacked) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        value!,
-                        style: uiStyle(context, size: 15, color: fg),
-                      ),
-                    ],
+                  ),
+                  if (subtitle != null && subtitle!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      style: uiStyle(context, size: 15, color: muted),
+                    ),
                   ],
+                  if (hasValue && stacked) ...[
+                    const SizedBox(height: 2),
+                    Text(value!, style: uiStyle(context, size: 15, color: fg)),
+                  ],
+                ],
+              ),
+            ),
+            if (hasValue && !stacked) ...[
+              const SizedBox(width: 12),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: isTV ? 320 : 140),
+                child: Text(
+                  value!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: uiStyle(context, size: 15, color: muted),
                 ),
               ),
-              if (hasValue && !stacked) ...[
-                const SizedBox(width: 12),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: isTV ? 320 : 140),
-                  child: Text(
-                    value!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                    style: uiStyle(context, size: 15, color: muted),
-                  ),
-                ),
-              ],
-              if (toggle != null) ...[
-                const SizedBox(width: 12),
-                // The row is the switch: one node with its label, state
-                // and tap for screen readers, not an empty focused one.
-                ExcludeFocus(
-                  child: ExcludeSemantics(
-                    child: IgnorePointer(
-                      child: Switch(
-                        value: toggle!,
-                        activeThumbColor: fgBright,
-                        onChanged: enabled ? (_) {} : null,
-                      ),
+            ],
+            if (toggle != null) ...[
+              const SizedBox(width: 12),
+              // The row is the switch: one node with its label, state
+              // and tap for screen readers, not an empty focused one.
+              ExcludeFocus(
+                child: ExcludeSemantics(
+                  child: IgnorePointer(
+                    child: Switch(
+                      value: toggle!,
+                      activeThumbColor: fgBright,
+                      onChanged: enabled ? (_) {} : null,
                     ),
                   ),
                 ),
-              ] else if (trailing != null) ...[
-                const SizedBox(width: 12),
-                trailing!,
-              ] else if (live) ...[
-                const SizedBox(width: 8),
-                Icon(
-                  external
-                      ? LucideIcons.arrowUpRight
-                      : LucideIcons.chevronRight,
-                  size: 18,
-                  color: muted,
-                ),
-              ],
+              ),
+            ] else if (trailing != null) ...[
+              const SizedBox(width: 12),
+              trailing!,
+            ] else if (live) ...[
+              const SizedBox(width: 8),
+              Icon(
+                external ? LucideIcons.arrowUpRight : LucideIcons.chevronRight,
+                size: 18,
+                color: muted,
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -3279,8 +3370,7 @@ class GroupHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: padding ?? const EdgeInsets.fromLTRB(16, 24, 16, 8),
-    child: Semantics(
-      header: true,
+    child: Heading(
       child: LayoutBuilder(
         builder: (context, box) => Row(
           children: [
@@ -3321,28 +3411,26 @@ class ChoiceRow extends StatelessWidget {
   /// The current choice: a raised row with a Shu check, as in the pickers.
   final bool selected;
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context) => FocusBox(
+    autofocus: autofocus,
+    onPressed: onTap,
     selected: selected,
-    child: FocusBox(
-      autofocus: autofocus,
-      onPressed: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-        decoration: selected
-            ? const BoxDecoration(
-                color: selectedPanel,
-                borderRadius: BorderRadius.all(
-                  Radius.circular(KageRadius.button),
-                ),
-              )
-            : null,
-        child: Row(
-          children: [
-            Expanded(child: title),
-            ?trailing,
-            if (selected) const Icon(LucideIcons.check, size: 20, color: shu),
-          ],
-        ),
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      decoration: selected
+          ? const BoxDecoration(
+              color: selectedPanel,
+              borderRadius: BorderRadius.all(
+                Radius.circular(KageRadius.button),
+              ),
+            )
+          : null,
+      child: Row(
+        children: [
+          Expanded(child: title),
+          ?trailing,
+          if (selected) const Icon(LucideIcons.check, size: 20, color: shu),
+        ],
       ),
     ),
   );
@@ -3401,42 +3489,38 @@ class _PickerOption extends StatelessWidget {
   final bool selected, tv, autofocus;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context) => FocusBox(
+    autofocus: autofocus,
+    isTV: tv,
+    radius: KageRadius.button,
+    frameGap: 2,
+    onPressed: onTap,
     selected: selected,
-    button: true,
-    child: FocusBox(
-      autofocus: autofocus,
-      isTV: tv,
-      radius: KageRadius.button,
-      frameGap: 2,
-      onPressed: onTap,
-      child: Container(
-        constraints: BoxConstraints(minHeight: tv ? 52 : 48),
-        padding: const EdgeInsets.symmetric(horizontal: KageSpace.s3),
-        decoration: BoxDecoration(
-          color: selected ? selectedPanel : Colors.transparent,
-          borderRadius: const BorderRadius.all(
-            Radius.circular(KageRadius.button),
-          ),
+    child: Container(
+      constraints: BoxConstraints(minHeight: tv ? 52 : 48),
+      padding: const EdgeInsets.symmetric(horizontal: KageSpace.s3),
+      decoration: BoxDecoration(
+        color: selected ? selectedPanel : Colors.transparent,
+        borderRadius: const BorderRadius.all(
+          Radius.circular(KageRadius.button),
         ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: uiStyle(
-                  context,
-                  color: selected ? fgBright : fg,
-                  weight: selected ? FontWeight.w600 : FontWeight.w400,
-                ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: uiStyle(
+                context,
+                color: selected ? fgBright : fg,
+                weight: selected ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
-            if (selected)
-              Icon(LucideIcons.check, size: tv ? 22 : 20, color: shu),
-          ],
-        ),
+          ),
+          if (selected) Icon(LucideIcons.check, size: tv ? 22 : 20, color: shu),
+        ],
       ),
     ),
   );
@@ -3785,39 +3869,37 @@ class TransportButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tv = AppLayout.tvOf(context);
-    return Semantics(
-      label: label,
-      button: true,
-      child: Tooltip(
-        message: label,
-        child: FocusBox(
-          onPressed: onPressed,
-          isTV: tv,
-          focusNode: focusNode,
-          radius: KageRadius.full,
-          // Phones get smaller circles so the picture stays in view.
-          child: Container(
-            width: primary ? (tv ? 64 : 52) : (tv ? 56 : 44),
-            height: primary ? (tv ? 64 : 52) : (tv ? 56 : 44),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: primary ? shu : panel.withValues(alpha: .85),
-            ),
-            child: Center(
-              child: icon != null
-                  ? Icon(
-                      icon,
-                      color: primary ? bgDeep : fgBright,
-                      size: primary ? (tv ? 30 : 24) : (tv ? 24 : 20),
-                    )
-                  : Text(
-                      text!,
-                      style: mono.copyWith(
-                        color: fgBright,
-                        fontSize: AppLayout.tvOf(context) ? 20 : 15,
-                      ),
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: FocusBox(
+        onPressed: onPressed,
+        semanticLabel: label,
+        isTV: tv,
+        focusNode: focusNode,
+        radius: KageRadius.full,
+        // Phones get smaller circles so the picture stays in view.
+        child: Container(
+          width: primary ? (tv ? 64 : 52) : (tv ? 56 : 44),
+          height: primary ? (tv ? 64 : 52) : (tv ? 56 : 44),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: primary ? shu : panel.withValues(alpha: .85),
+          ),
+          child: Center(
+            child: icon != null
+                ? Icon(
+                    icon,
+                    color: primary ? bgDeep : fgBright,
+                    size: primary ? (tv ? 30 : 24) : (tv ? 24 : 20),
+                  )
+                : Text(
+                    text!,
+                    style: mono.copyWith(
+                      color: fgBright,
+                      fontSize: AppLayout.tvOf(context) ? 20 : 15,
                     ),
-            ),
+                  ),
           ),
         ),
       ),

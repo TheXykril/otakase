@@ -512,9 +512,11 @@ class _DesktopMoreState extends State<DesktopMore> {
       children: [
         Row(
           children: [
-            Text(
-              'More',
-              style: uiStyle(context, size: 32, weight: FontWeight.w700),
+            Heading(
+              child: Text(
+                'More',
+                style: uiStyle(context, size: 32, weight: FontWeight.w700),
+              ),
             ),
             const SizedBox(width: 12),
             const ExcludeSemantics(
@@ -580,7 +582,14 @@ class _DesktopMoreState extends State<DesktopMore> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(width: 400, child: sidebar),
+        // Tab goes down the list before it goes into the settings.
+        SizedBox(
+          width: 400,
+          child: FocusTraversalGroup(
+            policy: TVViewport.traversal,
+            child: sidebar,
+          ),
+        ),
         const SizedBox(width: 48),
         Expanded(
           child: Align(
@@ -595,12 +604,15 @@ class _DesktopMoreState extends State<DesktopMore> {
                     focusNode: pane,
                     canRequestFocus: false,
                     onKeyEvent: paneKey,
-                    child: SettingsPage(
-                      key: ValueKey('desktop-settings-$section'),
-                      services: services,
-                      isTV: true,
-                      section: section,
-                      embedded: true,
+                    child: FocusTraversalGroup(
+                      policy: TVViewport.traversal,
+                      child: SettingsPage(
+                        key: ValueKey('desktop-settings-$section'),
+                        services: services,
+                        isTV: true,
+                        section: section,
+                        embedded: true,
+                      ),
                     ),
                   ),
                 ),

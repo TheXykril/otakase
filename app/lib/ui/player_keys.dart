@@ -299,40 +299,44 @@ class PlayerFlash extends StatelessWidget {
       child: AnimatedOpacity(
         opacity: text.isEmpty ? 0 : 1,
         duration: KageMotion.base,
-        child: Container(
-          key: const Key('player-flash'),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: bgDeep80,
-            borderRadius: BorderRadius.circular(KageRadius.toast),
-            border: Border.all(color: line),
-          ),
-          child: progress == null
-              ? Text(text, style: uiStyle(context, color: fgBright))
-              : SizedBox(
-                  width: 280,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        text,
-                        style: uiStyle(context, color: fgBright),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(KageRadius.full),
-                        child: LinearProgressIndicator(
-                          key: const Key('player-flash-progress'),
-                          value: progress!.clamp(0, 1),
-                          minHeight: 3,
-                          color: shu,
-                          backgroundColor: trackRest,
+        child: Semantics(
+          container: true,
+          liveRegion: true,
+          child: Container(
+            key: const Key('player-flash'),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: bgDeep80,
+              borderRadius: BorderRadius.circular(KageRadius.toast),
+              border: Border.all(color: line),
+            ),
+            child: progress == null
+                ? Text(text, style: uiStyle(context, color: fgBright))
+                : SizedBox(
+                    width: 280,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          text,
+                          style: uiStyle(context, color: fgBright),
+                          textAlign: TextAlign.center,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(KageRadius.full),
+                          child: LinearProgressIndicator(
+                            key: const Key('player-flash-progress'),
+                            value: progress!.clamp(0, 1),
+                            minHeight: 3,
+                            color: shu,
+                            backgroundColor: trackRest,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+          ),
         ),
       ),
     ),

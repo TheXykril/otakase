@@ -60,6 +60,7 @@ class WindowDragArea extends StatelessWidget {
           child: GestureDetector(
             key: const Key('window-drag-area'),
             behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
             onPanStart: (_) => unawaited(windowManager.startDragging()),
             onDoubleTap: () => unawaited(toggleMaximized()),
           ),
@@ -337,10 +338,16 @@ class _WindowButtonState extends State<_WindowButton> {
   @override
   Widget build(BuildContext context) => Tooltip(
     message: widget.tooltip,
+    excludeFromSemantics: true,
     child: MouseRegion(
       onEnter: (_) => setState(() => hovered = true),
       onExit: (_) => setState(() => hovered = false),
-      child: GestureDetector(onTap: widget.onPressed, child: face()),
+      child: Semantics(
+        container: true,
+        button: true,
+        label: widget.tooltip,
+        child: GestureDetector(onTap: widget.onPressed, child: face()),
+      ),
     ),
   );
 }
@@ -456,6 +463,7 @@ class DesktopFrame extends StatelessWidget {
             child: GestureDetector(
               key: const Key('window-edge-drag'),
               behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
               onPanStart: (_) => unawaited(windowManager.startDragging()),
               onDoubleTap: () => unawaited(toggleMaximized()),
             ),

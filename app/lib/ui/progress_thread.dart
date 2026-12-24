@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../desktop/player_bar.dart';
 import 'components.dart';
 
 class EpisodeProgressThread extends StatelessWidget {
@@ -152,6 +153,11 @@ class _KageSeekSliderState extends State<KageSeekSlider> {
         onChanged: widget.onChanged,
         onChangeStart: widget.onChangeStart,
         onChangeEnd: widget.onChangeEnd,
+        // In steps of ten seconds: a screen reader resting here would read
+        // out every second otherwise.
+        semanticFormatterCallback: (value) =>
+            'Position ${DesktopPlayerBar.time(Duration(seconds: value ~/ 10000 * 10))}'
+            ' of ${DesktopPlayerBar.time(Duration(milliseconds: widget.max.round()))}',
       ),
     ),
   );

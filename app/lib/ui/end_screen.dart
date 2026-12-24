@@ -272,36 +272,34 @@ class EndScoreRow extends StatelessWidget {
   final double scale;
   @override
   Widget build(BuildContext context) {
-    final size = math.max(isTV ? 44.0 : 32.0, 38 * scale);
+    // With its frame, 48 across on a phone.
+    final size = math.max(isTV ? 44.0 : 34.0, 38 * scale);
     return Wrap(
       spacing: 6 * scale,
       runSpacing: 6 * scale,
       children: [
         for (var i = 1; i <= 10; i++)
-          Semantics(
-            button: true,
+          FocusBox(
             selected: i == score,
-            label: 'Score $i of 10',
-            child: FocusBox(
-              key: Key('end-score-$i'),
-              isTV: isTV,
-              radius: KageRadius.button,
-              onPressed: () => onScore(i),
-              child: Container(
-                width: size,
-                height: size,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: i <= score ? shu : panel,
-                  border: Border.all(color: i <= score ? shu : line),
-                  borderRadius: BorderRadius.circular(KageRadius.button),
-                ),
-                child: Text(
-                  '$i',
-                  style: mono.copyWith(
-                    fontSize: math.max(12, 14 * scale),
-                    color: i <= score ? fgBright : muted,
-                  ),
+            semanticLabel: 'Score $i of 10',
+            key: Key('end-score-$i'),
+            isTV: isTV,
+            radius: KageRadius.button,
+            onPressed: () => onScore(i),
+            child: Container(
+              width: size,
+              height: size,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: i <= score ? shu : panel,
+                border: Border.all(color: i <= score ? shu : line),
+                borderRadius: BorderRadius.circular(KageRadius.button),
+              ),
+              child: Text(
+                '$i',
+                style: mono.copyWith(
+                  fontSize: math.max(12, 14 * scale),
+                  color: i <= score ? fgBright : muted,
                 ),
               ),
             ),

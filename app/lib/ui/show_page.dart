@@ -216,9 +216,11 @@ class _ShowPageState extends State<ShowPage> {
     crossAxisAlignment: CrossAxisAlignment.baseline,
     textBaseline: TextBaseline.alphabetic,
     children: [
-      Text(
-        'Episodes',
-        style: uiStyle(context, size: 28, weight: FontWeight.w700),
+      Heading(
+        child: Text(
+          'Episodes',
+          style: uiStyle(context, size: 28, weight: FontWeight.w700),
+        ),
       ),
       const SizedBox(width: 16),
       Text(
@@ -648,11 +650,13 @@ class _ShowPageState extends State<ShowPage> {
                     style: uiStyle(context, size: 15, color: muted),
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    anime.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: titleStyle,
+                  Heading(
+                    child: Text(
+                      anime.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: titleStyle,
+                    ),
                   ),
                 ],
               ),
@@ -679,6 +683,12 @@ class _ShowPageState extends State<ShowPage> {
     final name = hidden
         ? ''
         : episodeName(metadata?['title'] as String? ?? '', ep);
+    final state =
+        '${seen
+            ? 'Watched'
+            : seconds > 0
+            ? 'Resume at ${seconds ~/ 60}m ${seconds % 60}s'
+            : 'Not watched'}${airdate.isNotEmpty ? ' · $airdate' : ''}';
     return EpisodeProgressThread(
       key: ValueKey('episode-$ep'),
       episode: ep,
@@ -689,6 +699,7 @@ class _ShowPageState extends State<ShowPage> {
         focusNode: focusForEpisode(ep),
         isTV: widget.isTV,
         radius: KageRadius.thumb,
+        semanticLabel: '${episodeTitle(ep)}\n$state',
         onPressed: () => play(ep),
         onLongPress: () => episodeInfo(ep),
         padding: const EdgeInsets.all(8),
@@ -759,11 +770,7 @@ class _ShowPageState extends State<ShowPage> {
                       ),
                     ),
                     Text(
-                      '${seen
-                          ? 'Watched'
-                          : seconds > 0
-                          ? 'Resume at ${seconds ~/ 60}m ${seconds % 60}s'
-                          : 'Not watched'}${airdate.isNotEmpty ? ' · $airdate' : ''}',
+                      state,
                       style: uiStyle(
                         context,
                         size: 15,
@@ -937,12 +944,14 @@ class _ShowPageState extends State<ShowPage> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      Text(
-                        anime.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: display.copyWith(
-                          fontSize: anime.title.length > 38 ? 44 : 56,
+                      Heading(
+                        child: Text(
+                          anime.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: display.copyWith(
+                            fontSize: anime.title.length > 38 ? 44 : 56,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -964,7 +973,7 @@ class _ShowPageState extends State<ShowPage> {
                             anime.description,
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
-                            style: uiStyle(context, color: muted),
+                            style: uiStyle(context),
                           ),
                         ),
                       ],
@@ -1017,6 +1026,11 @@ class _ShowPageState extends State<ShowPage> {
     final height = width * 9 / 16;
     String clock(int s) =>
         '${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}';
+    final state = seen
+        ? 'Watched'
+        : seconds > 0
+        ? '${max(1, (length - seconds) ~/ 60)} min left'
+        : 'Not watched';
     return SizedBox(
       key: ValueKey('episode-$ep'),
       width: width,
@@ -1050,6 +1064,7 @@ class _ShowPageState extends State<ShowPage> {
               outsideFrame: true,
               lift: true,
               radius: KageRadius.md,
+              semanticLabel: '${episodeTitle(ep)}\n$state',
               onPressed: () => play(ep),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(KageRadius.md),
@@ -1149,28 +1164,31 @@ class _ShowPageState extends State<ShowPage> {
             ),
           ),
           const SizedBox(height: 10),
-          Text(
-            episodeTitle(ep),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: uiStyle(
-              context,
-              weight: FontWeight.w600,
-              color: current ? fgBright : fg,
+          // The card's own name already has both lines.
+          ExcludeSemantics(
+            child: Text(
+              episodeTitle(ep),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: uiStyle(
+                context,
+                weight: FontWeight.w600,
+                color: current ? fgBright : fg,
+              ),
             ),
           ),
-          Text(
-            seen
-                ? 'Watched'
-                : seconds > 0
-                ? '${max(1, (length - seconds) ~/ 60)} min left'
-                : 'Not watched',
-            maxLines: widget.isTV && !isDesktop ? 1 : null,
-            overflow: widget.isTV && !isDesktop ? TextOverflow.ellipsis : null,
-            style: uiStyle(
-              context,
-              size: 17,
-              color: !seen && seconds > 0 ? accentText : muted,
+          ExcludeSemantics(
+            child: Text(
+              state,
+              maxLines: widget.isTV && !isDesktop ? 1 : null,
+              overflow: widget.isTV && !isDesktop
+                  ? TextOverflow.ellipsis
+                  : null,
+              style: uiStyle(
+                context,
+                size: 17,
+                color: !seen && seconds > 0 ? accentText : muted,
+              ),
             ),
           ),
         ],
@@ -1193,9 +1211,11 @@ class _ShowPageState extends State<ShowPage> {
       children: [
         Row(
           children: [
-            Text(
-              'Episodes',
-              style: uiStyle(context, size: 28, weight: FontWeight.w700),
+            Heading(
+              child: Text(
+                'Episodes',
+                style: uiStyle(context, size: 28, weight: FontWeight.w700),
+              ),
             ),
             const SizedBox(width: 20),
             if (blocks > 1 && blocks <= 4) ...[
@@ -1367,7 +1387,9 @@ class _ShowPageState extends State<ShowPage> {
                 for (final a in related)
                   Tooltip(
                     message: a.title,
+                    excludeFromSemantics: true,
                     child: FocusBox(
+                      semanticLabel: a.title,
                       isTV: true,
                       outsideFrame: true,
                       lift: true,

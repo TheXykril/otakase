@@ -279,6 +279,8 @@ class _FeaturedAnime extends StatelessWidget {
         borderRadius: BorderRadius.circular(isTV ? 0 : KageRadius.panel),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
+          // The button on the card does the same for a screen reader.
+          excludeFromSemantics: true,
           onTap: onOpen,
           child: Stack(
             fit: StackFit.expand,

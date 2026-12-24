@@ -132,7 +132,7 @@ void main() {
       ),
     );
     expect(
-      find.text('Progress saved locally · view sync status'),
+      find.text('Progress saved on this device · view sync status'),
       findsOneWidget,
     );
     final update = services.tracking.update(

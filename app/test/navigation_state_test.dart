@@ -212,7 +212,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
       expect(
-        find.text('Airing times, not source availability'),
+        find.text('When episodes air. They can play a little later.'),
         findsOneWidget,
       );
       await tester.binding.handlePopRoute();

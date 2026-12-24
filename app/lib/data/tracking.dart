@@ -107,7 +107,7 @@ class TrackingService extends ChangeNotifier {
       return 'Update needs attention · check connection or sign-in';
     }
     if (hasPendingCompletion(service)) {
-      return 'Progress saved locally · waiting to sync with $service';
+      return 'Progress saved on this device · waiting to sync with $service';
     }
     final sent = _lastSent[key];
     if (sent == null) return 'Connected · no updates sent this session';

@@ -38,7 +38,7 @@ String accountSyncSummary(AppServices services) {
     return 'Syncing… · progress stays on this device';
   }
   if (auth.accounts.keys.any(services.tracking.hasPendingCompletion)) {
-    return 'Progress saved locally · waiting to sync';
+    return 'Progress saved on this device · waiting to sync';
   }
   if (services.trakt.signedIn && services.movies.hasPendingResume) {
     return 'Some progress is only on this device · open Accounts';
@@ -53,7 +53,7 @@ String accountSyncSummary(AppServices services) {
   // The Otakase account carries progress between devices, so its state is
   // the one to show; Accounts says the same.
   if (account != null) return '$account · view sync status';
-  return 'Progress saved locally · view sync status';
+  return 'Progress saved on this device · view sync status';
 }
 
 /// A live, non-interactive subtitle inside the existing Accounts card.

@@ -281,9 +281,11 @@ class EpisodeInfo extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        Text(
-          hidden ? 'Episode $episode' : title,
-          style: uiStyle(context, size: 26, weight: FontWeight.w700),
+        Heading(
+          child: Text(
+            hidden ? 'Episode $episode' : title,
+            style: uiStyle(context, size: 26, weight: FontWeight.w700),
+          ),
         ),
         const SizedBox(height: 12),
         Text(

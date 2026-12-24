@@ -618,32 +618,36 @@ class _MovieSearchPageState extends State<MovieSearchPage> {
                     // Rebuilt as the text changes, for the clear button.
                     builder: (focus) => ListenableBuilder(
                       listenable: controller,
-                      builder: (context, _) => TextField(
-                        key: const Key('movie-search-field'),
-                        focusNode: widget.fieldFocus ?? focus,
-                        autofocus: widget.autofocus,
+                      builder: (context, _) => FieldName(
+                        'Search movies and shows',
                         controller: controller,
-                        textInputAction: TextInputAction.search,
-                        decoration: InputDecoration(
-                          hintText: 'Search movies and shows',
-                          prefixIcon: const Icon(LucideIcons.search),
-                          suffixIcon:
-                              controller.text.isNotEmpty &&
-                                  !(widget.isTV && !isDesktop)
-                              ? IconButton(
-                                  key: const Key('movie-search-clear'),
-                                  tooltip: 'Clear search',
-                                  icon: const Icon(LucideIcons.x),
-                                  onPressed: () {
-                                    controller.clear();
-                                    debounce?.cancel();
-                                    unawaited(search(''));
-                                  },
-                                )
-                              : null,
+                        child: TextField(
+                          key: const Key('movie-search-field'),
+                          focusNode: widget.fieldFocus ?? focus,
+                          autofocus: widget.autofocus,
+                          controller: controller,
+                          textInputAction: TextInputAction.search,
+                          decoration: InputDecoration(
+                            hintText: 'Search movies and shows',
+                            prefixIcon: const Icon(LucideIcons.search),
+                            suffixIcon:
+                                controller.text.isNotEmpty &&
+                                    !(widget.isTV && !isDesktop)
+                                ? IconButton(
+                                    key: const Key('movie-search-clear'),
+                                    tooltip: 'Clear search',
+                                    icon: const Icon(LucideIcons.x),
+                                    onPressed: () {
+                                      controller.clear();
+                                      debounce?.cancel();
+                                      unawaited(search(''));
+                                    },
+                                  )
+                                : null,
+                          ),
+                          onChanged: changed,
+                          onSubmitted: search,
                         ),
-                        onChanged: changed,
-                        onSubmitted: search,
                       ),
                     ),
                   ),
@@ -1675,31 +1679,48 @@ class _TitlePageState extends State<TitlePage> {
                     ),
                   ),
                   Positioned(
-                    left: pad,
-                    right: pad,
-                    bottom: 12,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title.isShow ? 'SERIES' : 'MOVIE',
-                          style: mono.copyWith(
-                            letterSpacing: 3,
-                            color: accentText,
-                          ),
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    // The words read on bright art too, however many lines
+                    // the title takes.
+                    child: DecoratedBox(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [bgClear, bg85],
+                          stops: [0, .3],
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          title.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: display.copyWith(
-                            fontSize: widget.isTV || isDesktop ? 48 : 32,
-                          ),
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(pad, 48, pad, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title.isShow ? 'SERIES' : 'MOVIE',
+                              style: mono.copyWith(
+                                letterSpacing: 3,
+                                color: accentText,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Heading(
+                              child: Text(
+                                title.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: display.copyWith(
+                                  fontSize: widget.isTV || isDesktop ? 48 : 32,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            meta(context),
+                          ],
                         ),
-                        const SizedBox(height: 10),
-                        meta(context),
-                      ],
+                      ),
                     ),
                   ),
                 ],
@@ -1865,24 +1886,31 @@ Future<void> traktSignIn(
           const SizedBox(height: 12),
           Tooltip(
             message: 'Copy code',
-            child: InkWell(
-              borderRadius: BorderRadius.circular(KageRadius.sm),
-              onTap: () async {
-                await Clipboard.setData(ClipboardData(text: code.userCode));
-                if (dialog.mounted) {
-                  ScaffoldMessenger.of(dialog).showSnackBar(
-                    placeNote(
-                      dialog,
-                      const SnackBar(content: Text('Code copied.')),
-                    ),
-                  );
-                }
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Text(
-                  code.userCode,
-                  style: display.copyWith(letterSpacing: 4),
+            child: Semantics(
+              container: true,
+              button: true,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(KageRadius.sm),
+                onTap: () async {
+                  await Clipboard.setData(ClipboardData(text: code.userCode));
+                  if (dialog.mounted) {
+                    ScaffoldMessenger.of(dialog).showSnackBar(
+                      placeNote(
+                        dialog,
+                        const SnackBar(content: Text('Code copied.')),
+                      ),
+                    );
+                  }
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    code.userCode,
+                    style: display.copyWith(letterSpacing: 4),
+                  ),
                 ),
               ),
             ),

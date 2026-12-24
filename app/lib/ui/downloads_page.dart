@@ -280,6 +280,7 @@ class DownloadsPage extends StatelessWidget {
                     isTV: isTV,
                     radius: KageRadius.tile,
                     padding: const EdgeInsets.all(10),
+                    button: d.done,
                     onPressed: d.done ? () => play(context, d) : null,
                     child: Row(
                       children: [

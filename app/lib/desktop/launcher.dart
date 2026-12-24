@@ -1133,16 +1133,21 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Focus(
+                  canRequestFocus: false,
                   onKeyEvent: key,
-                  child: TextField(
-                    key: const Key('launcher-input'),
+                  child: FieldName(
+                    'Search or pick',
                     controller: query,
-                    focusNode: input,
-                    autofocus: true,
-                    style: uiStyle(context, size: 15),
-                    decoration: const InputDecoration(
-                      hintText: 'Search or pick…',
-                      prefixIcon: Icon(LucideIcons.search, size: 18),
+                    child: TextField(
+                      key: const Key('launcher-input'),
+                      controller: query,
+                      focusNode: input,
+                      autofocus: true,
+                      style: uiStyle(context, size: 15),
+                      decoration: const InputDecoration(
+                        hintText: 'Search or pick…',
+                        prefixIcon: Icon(LucideIcons.search, size: 18),
+                      ),
                     ),
                   ),
                 ),
@@ -1228,38 +1233,42 @@ class _LauncherRow extends StatelessWidget {
     onEnter: (_) {
       if (!DesktopInput.keyboard) onHover();
     },
-    child: GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        decoration: BoxDecoration(
-          color: selected ? selectedPanel : Colors.transparent,
-          border: Border(
-            left: BorderSide(
-              color: selected ? shu : Colors.transparent,
-              width: 3,
-            ),
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(item.icon, size: 18, color: selected ? fgBright : muted),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: uiStyle(
-                  context,
-                  size: 15,
-                  color: selected ? fgBright : fg,
-                ),
+    child: Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          decoration: BoxDecoration(
+            color: selected ? selectedPanel : Colors.transparent,
+            border: Border(
+              left: BorderSide(
+                color: selected ? shu : Colors.transparent,
+                width: 3,
               ),
             ),
-            if (item.detail.isNotEmpty)
-              Text(item.detail, style: mono.copyWith(fontSize: 12)),
-          ],
+          ),
+          child: Row(
+            children: [
+              Icon(item.icon, size: 18, color: selected ? fgBright : muted),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: uiStyle(
+                    context,
+                    size: 15,
+                    color: selected ? fgBright : fg,
+                  ),
+                ),
+              ),
+              if (item.detail.isNotEmpty)
+                Text(item.detail, style: mono.copyWith(fontSize: 12)),
+            ],
+          ),
         ),
       ),
     ),

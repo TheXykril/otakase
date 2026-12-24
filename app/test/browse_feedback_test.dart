@@ -775,7 +775,7 @@ void main() {
       await tester.tap(find.text('Load more'));
       await tester.pumpAndSettle();
       expect(find.text('Airing 1-49'), findsOneWidget);
-      expect(find.text('A quiet day on the calendar.'), findsNothing);
+      expect(find.text('Nothing airs this day.'), findsNothing);
       failed = false;
       await tester.scrollUntilVisible(
         find.text('Retry'),

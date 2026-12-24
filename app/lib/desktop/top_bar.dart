@@ -153,6 +153,7 @@ class _DesktopTabState extends State<DesktopTab> {
     focusFill: Colors.transparent,
     hoverColor: Colors.transparent,
     onHover: (value) => setState(() => hovered = value),
+    selected: widget.selected,
     onPressed: widget.onPressed,
     child: Container(
       constraints: const BoxConstraints(minHeight: 48),

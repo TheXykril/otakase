@@ -335,10 +335,10 @@ Future<bool?> askUpload(BuildContext context, AccountSession session) =>
     showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Welcome back, ${session.name}'),
-        content: const Text(
-          'Your account already has profiles. Add them to this device, or add '
-          "this device's profiles and settings to your account?",
+        title: const Text('Your account already has profiles'),
+        content: Text(
+          'Use the profiles of ${session.name} on this device, or add the '
+          'profiles and settings of this device to that account?',
         ),
         actions: [
           TextButton(
@@ -732,11 +732,15 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Rename device'),
-        content: TextField(
+        content: FieldName(
+          'Device name',
           controller: controller,
-          autofocus: true,
-          maxLength: 48,
-          onSubmitted: (v) => Navigator.pop(context, v),
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLength: 48,
+            onSubmitted: (v) => Navigator.pop(context, v),
+          ),
         ),
         actions: [
           TextButton(

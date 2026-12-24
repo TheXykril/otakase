@@ -110,108 +110,112 @@ class ResumeCard extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(KageRadius.panel),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onOpen,
-            onLongPress: onMenu,
-            onSecondaryTap: onMenu,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                HeroArt(anime, height: height),
-                // The page heading already says this is where you left off,
-                // so a card you are partway through needs no corner note.
-                if (kicker != null || entry.position == 0)
-                  Positioned(
-                    top: 13,
-                    left: 14,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      color: bgDeep.withValues(alpha: .95),
-                      child: Text(
-                        kicker ??
-                            (label == 'MOVIE'
-                                ? 'Up next'
-                                : 'Your next episode'),
-                        style: uiStyle(context, size: 15),
+          child: Semantics(
+            container: true,
+            button: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onOpen,
+              onLongPress: onMenu,
+              onSecondaryTap: onMenu,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  HeroArt(anime, height: height),
+                  // The page heading already says this is where you left off,
+                  // so a card you are partway through needs no corner note.
+                  if (kicker != null || entry.position == 0)
+                    Positioned(
+                      top: 13,
+                      left: 14,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        color: bgDeep.withValues(alpha: .95),
+                        child: Text(
+                          kicker ??
+                              (label == 'MOVIE'
+                                  ? 'Up next'
+                                  : 'Your next episode'),
+                          style: uiStyle(context, size: 15),
+                        ),
                       ),
                     ),
-                  ),
-                if (anime.nativeTitle.isNotEmpty)
-                  Positioned(
-                    right: 10,
-                    top: 16,
-                    child: NativeTitle(anime.nativeTitle),
-                  ),
-                Align(
-                  alignment: Alignment.bottomLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 48, 42, 20),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          label ??
-                              'EP ${entry.episode.toString().padLeft(2, '0')}',
-                          style: mono.copyWith(fontSize: 15, color: fg),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          anime.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: titleStyle,
-                        ),
-                        const SizedBox(height: 12),
-                        FrameOutdent(
-                          child: Wrap(
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 12,
-                            runSpacing: 4,
-                            children: [
-                              AppButton(
-                                key: const Key('home-resume'),
-                                label:
-                                    action ??
-                                    (entry.position > 0 ? 'Resume' : 'Play'),
-                                icon: LucideIcons.play,
-                                filled: true,
-                                autofocus: true,
-                                onPressed: onResume,
-                              ),
-                              if (knownDuration && entry.position > 0)
-                                Container(
-                                  color: bgDeep.withValues(alpha: .95),
-                                  padding: const EdgeInsets.all(4),
-                                  child: Text(
-                                    '${((entry.duration - entry.position).clamp(0, entry.duration) / 60).ceil()} min left',
-                                    style: uiStyle(context, size: 15),
-                                  ),
-                                ),
-                            ],
+                  if (anime.nativeTitle.isNotEmpty)
+                    Positioned(
+                      right: 10,
+                      top: 16,
+                      child: NativeTitle(anime.nativeTitle),
+                    ),
+                  Align(
+                    alignment: Alignment.bottomLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 48, 42, 20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            label ??
+                                'EP ${entry.episode.toString().padLeft(2, '0')}',
+                            style: mono.copyWith(fontSize: 15, color: fg),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 8),
+                          Text(
+                            anime.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: titleStyle,
+                          ),
+                          const SizedBox(height: 12),
+                          FrameOutdent(
+                            child: Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 12,
+                              runSpacing: 4,
+                              children: [
+                                AppButton(
+                                  key: const Key('home-resume'),
+                                  label:
+                                      action ??
+                                      (entry.position > 0 ? 'Resume' : 'Play'),
+                                  icon: LucideIcons.play,
+                                  filled: true,
+                                  autofocus: true,
+                                  onPressed: onResume,
+                                ),
+                                if (knownDuration && entry.position > 0)
+                                  Container(
+                                    color: bgDeep.withValues(alpha: .95),
+                                    padding: const EdgeInsets.all(4),
+                                    child: Text(
+                                      '${((entry.duration - entry.position).clamp(0, entry.duration) / 60).ceil()} min left',
+                                      style: uiStyle(context, size: 15),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                if (knownDuration && entry.position > 0)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: LinearProgressIndicator(
-                      value: (entry.position / entry.duration).clamp(0, 1),
-                      minHeight: 3,
-                      color: shu,
-                      backgroundColor: line,
+                  if (knownDuration && entry.position > 0)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: LinearProgressIndicator(
+                        value: (entry.position / entry.duration).clamp(0, 1),
+                        minHeight: 3,
+                        color: shu,
+                        backgroundColor: line,
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -1029,7 +1033,7 @@ class _AccountBlockState extends State<AccountBlock> {
           .map(
             (e) => PopupMenuItem<String>(
               value: e.key,
-              height: widget.isTV ? 56 : 44,
+              height: widget.isTV ? 56 : 48,
               child: _CategoryInitialFocus(
                 selected: category == e.key,
                 child: Row(
@@ -1091,14 +1095,7 @@ class _AccountBlockState extends State<AccountBlock> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Your list',
-                  style: uiStyle(
-                    context,
-                    size: widget.isTV ? 26 : 21,
-                    weight: FontWeight.w600,
-                  ),
-                ),
+                const SectionLabel('Your list'),
                 Text(
                   '$label · $username',
                   style: uiStyle(context, size: 15, color: muted),

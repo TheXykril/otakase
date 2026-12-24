@@ -336,6 +336,7 @@ class _SearchPageState extends State<SearchPage> {
           label: browsing
               ? 'Loading trending movies and shows'
               : 'Searching movies and shows',
+          excludeSemantics: true,
           child: const SkeletonBlock(height: 180),
         )
       else if (titleResults.isNotEmpty)
@@ -581,69 +582,77 @@ class _SearchPageState extends State<SearchPage> {
                           // Rebuilt as the text changes, for the clear button.
                           builder: (focus) => ListenableBuilder(
                             listenable: query,
-                            builder: (context, _) => TextField(
-                              focusNode: focus,
-                              // Desktop has a keyboard, so the field is always editable.
-                              readOnly: widget.isTV && !isDesktop && !editing,
-                              onTap: widget.isTV && !isDesktop
-                                  ? () => editQuery(focus)
-                                  : null,
-                              key: const Key('catalog-search'),
+                            builder: (context, _) => FieldName(
+                              widget.titles
+                                  ? 'Search anime, movies and shows'
+                                  : 'Search anime',
                               controller: query,
-                              decoration: InputDecoration(
-                                hintText: widget.titles
-                                    ? 'Search anime, movies and shows'
-                                    : 'Search anime',
-                                prefixIcon: const Icon(LucideIcons.search),
-                                suffixIcon:
-                                    query.text.isNotEmpty &&
-                                        !(widget.isTV && !isDesktop)
-                                    ? IconButton(
-                                        key: const Key('catalog-search-clear'),
-                                        tooltip: 'Clear search',
-                                        icon: const Icon(LucideIcons.x),
-                                        onPressed: () {
-                                          debounce?.cancel();
-                                          query.clear();
-                                          unawaited(load());
-                                          focus.requestFocus();
-                                        },
-                                      )
-                                    : widget.isTV && voiceAvailable
-                                    ? IconButton(
-                                        tooltip: 'Voice search',
-                                        icon: const Icon(LucideIcons.mic),
-                                        onPressed: () async {
-                                          final text = await widget.onVoice();
-                                          if (text != null && mounted) {
-                                            query.text = text;
-                                            await load();
-                                          }
-                                        },
-                                      )
+                              child: TextField(
+                                focusNode: focus,
+                                // Desktop has a keyboard, so the field is always editable.
+                                readOnly: widget.isTV && !isDesktop && !editing,
+                                onTap: widget.isTV && !isDesktop
+                                    ? () => editQuery(focus)
                                     : null,
-                              ),
-                              textInputAction: TextInputAction.search,
-                              onEditingComplete: widget.isTV ? () {} : null,
-                              onSubmitted: (_) {
-                                debounce?.cancel();
-                                unawaited(load());
-                                if (widget.isTV) {
-                                  setState(() => editing = false);
-                                  if (!focus.focusInDirection(
-                                    TraversalDirection.down,
-                                  )) {
-                                    focus.nextFocus();
+                                key: const Key('catalog-search'),
+                                controller: query,
+                                decoration: InputDecoration(
+                                  hintText: widget.titles
+                                      ? 'Search anime, movies and shows'
+                                      : 'Search anime',
+                                  prefixIcon: const Icon(LucideIcons.search),
+                                  suffixIcon:
+                                      query.text.isNotEmpty &&
+                                          !(widget.isTV && !isDesktop)
+                                      ? IconButton(
+                                          key: const Key(
+                                            'catalog-search-clear',
+                                          ),
+                                          tooltip: 'Clear search',
+                                          icon: const Icon(LucideIcons.x),
+                                          onPressed: () {
+                                            debounce?.cancel();
+                                            query.clear();
+                                            unawaited(load());
+                                            focus.requestFocus();
+                                          },
+                                        )
+                                      : widget.isTV && voiceAvailable
+                                      ? IconButton(
+                                          tooltip: 'Voice search',
+                                          icon: const Icon(LucideIcons.mic),
+                                          onPressed: () async {
+                                            final text = await widget.onVoice();
+                                            if (text != null && mounted) {
+                                              query.text = text;
+                                              await load();
+                                            }
+                                          },
+                                        )
+                                      : null,
+                                ),
+                                textInputAction: TextInputAction.search,
+                                onEditingComplete: widget.isTV ? () {} : null,
+                                onSubmitted: (_) {
+                                  debounce?.cancel();
+                                  unawaited(load());
+                                  if (widget.isTV) {
+                                    setState(() => editing = false);
+                                    if (!focus.focusInDirection(
+                                      TraversalDirection.down,
+                                    )) {
+                                      focus.nextFocus();
+                                    }
                                   }
-                                }
-                              },
-                              onChanged: (_) {
-                                debounce?.cancel();
-                                debounce = Timer(
-                                  const Duration(milliseconds: 450),
-                                  () => load(),
-                                );
-                              },
+                                },
+                                onChanged: (_) {
+                                  debounce?.cancel();
+                                  debounce = Timer(
+                                    const Duration(milliseconds: 450),
+                                    () => load(),
+                                  );
+                                },
+                              ),
                             ),
                           ),
                         ),
@@ -676,6 +685,7 @@ class _SearchPageState extends State<SearchPage> {
                   Semantics(
                     liveRegion: true,
                     label: 'Searching anime',
+                    excludeSemantics: true,
                     child: const SkeletonBlock(height: 180),
                   ),
                 if (error != null && items.isEmpty)
@@ -994,15 +1004,17 @@ class _SchedulePageState extends State<SchedulePage> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text(
-              week == 0
-                  ? 'This week'
-                  : week == 1
-                  ? 'Next week'
-                  : week == -1
-                  ? 'Last week'
-                  : 'Week of ${day(start)}',
-              style: uiStyle(context, size: 32, weight: FontWeight.w700),
+            Heading(
+              child: Text(
+                week == 0
+                    ? 'This week'
+                    : week == 1
+                    ? 'Next week'
+                    : week == -1
+                    ? 'Last week'
+                    : 'Week of ${day(start)}',
+                style: uiStyle(context, size: 32, weight: FontWeight.w700),
+              ),
             ),
             const SizedBox(width: 12),
             const ExcludeSemantics(
@@ -1035,7 +1047,7 @@ class _SchedulePageState extends State<SchedulePage> {
         ),
         const SizedBox(height: 6),
         Text(
-          'Airing times, not source availability',
+          'When episodes air. They can play a little later.',
           style: uiStyle(context, size: 15, color: muted),
         ),
         const SizedBox(height: 22),
@@ -1189,7 +1201,7 @@ class _SchedulePageState extends State<SchedulePage> {
         const PageHeading('Schedule', '暦'),
         const SizedBox(height: 8),
         const Text(
-          'Airing times, not source availability',
+          'When episodes air. They can play a little later.',
           style: TextStyle(color: muted),
         ),
         const SizedBox(height: 20),
@@ -1227,7 +1239,7 @@ class _SchedulePageState extends State<SchedulePage> {
           EmptyState(
             message: mineOnly && rows.isNotEmpty
                 ? 'Nothing from your list airs this day.'
-                : 'A quiet day on the calendar.',
+                : 'Nothing airs this day.',
           ),
         for (final row in shown)
           Padding(
@@ -1329,65 +1341,59 @@ class WeekStrip extends StatelessWidget {
           if (DateTime(monday.year, monday.month, monday.day + i)
               case final date)
             Expanded(
-              child: Semantics(
+              child: FocusBox(
                 selected: date == selected,
-                button: true,
-                label:
+                semanticLabel:
                     '${names[i]} ${date.day}${date == today ? ', today' : ''}',
-                excludeSemantics: true,
-                child: FocusBox(
-                  key: ValueKey('schedule-day-$i'),
-                  isTV: isTV,
-                  radius: KageRadius.segment,
-                  onPressed: () => onChanged(date),
-                  child: AnimatedContainer(
-                    duration: KageMotion.fast,
-                    padding: EdgeInsets.symmetric(vertical: isTV ? 10 : 8),
-                    decoration: BoxDecoration(
-                      color: date == selected
-                          ? panelRaised
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(KageRadius.segment),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            names[i].toUpperCase(),
-                            style: mono.copyWith(
-                              fontSize: isTV ? 14 : 12,
-                              letterSpacing: 1,
-                              color: date == today ? accentText : muted,
-                            ),
+                key: ValueKey('schedule-day-$i'),
+                isTV: isTV,
+                radius: KageRadius.segment,
+                onPressed: () => onChanged(date),
+                child: AnimatedContainer(
+                  duration: KageMotion.fast,
+                  padding: EdgeInsets.symmetric(vertical: isTV ? 10 : 8),
+                  decoration: BoxDecoration(
+                    color: date == selected ? panelRaised : Colors.transparent,
+                    borderRadius: BorderRadius.circular(KageRadius.segment),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          names[i].toUpperCase(),
+                          style: mono.copyWith(
+                            fontSize: isTV ? 14 : 12,
+                            letterSpacing: 1,
+                            color: date == today ? accentText : muted,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            '${date.day}',
-                            style: uiStyle(
-                              context,
-                              weight: FontWeight.w700,
-                              color: date == selected
-                                  ? fgBright
-                                  : date == today
-                                  ? accentText
-                                  : fg,
-                            ),
+                      ),
+                      const SizedBox(height: 2),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${date.day}',
+                          style: uiStyle(
+                            context,
+                            weight: FontWeight.w700,
+                            color: date == selected
+                                ? fgBright
+                                : date == today
+                                ? accentText
+                                : fg,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        // Shu mark under the chosen day.
-                        Container(
-                          width: 16,
-                          height: 2,
-                          color: date == selected ? shu : Colors.transparent,
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 4),
+                      // Shu mark under the chosen day.
+                      Container(
+                        width: 16,
+                        height: 2,
+                        color: date == selected ? shu : Colors.transparent,
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -1661,6 +1667,7 @@ class ActiveFilters extends StatelessWidget {
               isTV: true,
               radius: KageRadius.chip,
               outsideFrame: true,
+              semanticLabel: 'Remove filter $label',
               onPressed: () => onChanged(without),
               child: Container(
                 padding: const EdgeInsets.fromLTRB(14, 4, 10, 4),
@@ -1870,9 +1877,11 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
           child: Row(
             children: [
               Expanded(
-                child: Text(
-                  'Filters',
-                  style: uiStyle(context, size: 24, weight: FontWeight.w700),
+                child: Heading(
+                  child: Text(
+                    'Filters',
+                    style: uiStyle(context, size: 24, weight: FontWeight.w700),
+                  ),
                 ),
               ),
               AppButton(

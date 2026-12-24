@@ -238,6 +238,8 @@ class _RateDialogState extends State<RateDialog> {
                   isTV: widget.isTV,
                   autofocus: i == (score == 0 ? 7 : score),
                   radius: KageRadius.full,
+                  selected: i == score,
+                  semanticLabel: '$i of 10',
                   onPressed: () => setState(() => score = i),
                   child: Container(
                     width: widget.isTV ? 52 : 40,

@@ -401,11 +401,15 @@ class WatchParties extends ChangeNotifier {
           if (j['type'] == 'welcome') {
             first.complete(j);
           } else {
-            first.completeError(const PartyGone('The bot answered oddly.'));
+            first.completeError(
+              const PartyGone('The bot sent an unreadable answer. Try again.'),
+            );
           }
         } catch (caught) {
           logCaught('watch_party', caught);
-          first.completeError(const PartyGone('The bot answered oddly.'));
+          first.completeError(
+            const PartyGone('The bot sent an unreadable answer. Try again.'),
+          );
         }
       },
       onDone: () {
@@ -435,7 +439,7 @@ class WatchParties extends ChangeNotifier {
       await sub.cancel();
       await socket.close();
       if (e is PartyGone) rethrow;
-      throw const PartyGone('No welcome from the bot.');
+      throw const PartyGone('The bot did not answer. Try again.');
     }
   }
 
@@ -742,14 +746,14 @@ class WatchParties extends ChangeNotifier {
       final partyId = parsePartyId(r['id']?.toString() ?? '');
       final url = r['join_url'] as String? ?? '';
       if (partyId == null || url.isEmpty) {
-        throw const PartyGone('The bot answered without a party.');
+        throw const PartyGone('The bot did not start the party. Try again.');
       }
       final epoch = ++_epoch;
       final welcome = await _dial(partyId);
       if (epoch != _epoch) return;
       if (welcome['host'] != true) {
         await _socket?.close();
-        throw const PartyGone('The bot didn’t make this app the host.');
+        throw const PartyGone('The bot did not make you the host. Try again.');
       }
       id = partyId;
       joinUrl = url;
