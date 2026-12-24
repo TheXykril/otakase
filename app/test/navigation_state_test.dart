@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:otakase/data/auth.dart';
 import 'package:otakase/data/models.dart';
+import 'package:otakase/data/search_filters.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
@@ -23,14 +24,7 @@ class PreferenceCatalog extends fixture.TestCatalog {
     String query, {
     required bool adult,
     int page = 1,
-    String? format,
-    String? season,
-    int? year,
-    String? genre,
-    String? status,
-    String? sort,
-    int? decade,
-    int? minScore,
+    SearchFilters filters = const SearchFilters(),
   }) async => CatalogPage([
     fixture.anime,
     if (adult) const Anime(id: 99, title: 'Restricted story', isAdult: true),
@@ -185,6 +179,12 @@ void main() {
       await tester.pumpWidget(OtakaseApp(services: services, isTV: false));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('nav-Search')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('catalog-search')),
+        'Restricted',
+      );
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
       expect(find.text('Restricted story'), findsOneWidget);
       await auth.logout('AniList');

@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/core.dart';
 import 'package:otakase/data/models.dart';
+import 'package:otakase/data/search_filters.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/ui/show_page.dart';
 import 'package:otakase/desktop/desktop_core.dart';
@@ -86,20 +87,8 @@ class ScreenCatalog extends Catalog {
     String query, {
     required bool adult,
     int page = 1,
-    String? format,
-    String? season,
-    int? year,
-    String? genre,
-    String? status,
-    String? sort,
-    int? decade,
-    int? minScore,
+    SearchFilters filters = const SearchFilters(),
   }) async => const CatalogPage([story]);
-  @override
-  Future<List<String>> genres({required bool adult}) async => [
-    'Adventure',
-    'Fantasy',
-  ];
   @override
   Future<Anime> detail(Anime anime, {required bool adult}) async => Anime(
     id: anime.id == 21 ? 21 : story.id,
@@ -276,9 +265,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('search-filters')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('filter-Format')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('TV').last);
+        await tester.tap(find.byKey(const ValueKey('filter-kind-SERIES')));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Fantasy').last);
         await tester.pumpAndSettle();

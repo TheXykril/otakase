@@ -1698,6 +1698,7 @@ class AppSegmented<T> extends StatelessWidget {
         label: label,
         selected: value == selected,
         isTV: isTV,
+        fills: expand,
         onPressed: () => onChanged(value),
       );
       return expand
@@ -1753,10 +1754,15 @@ class AppSegment extends StatelessWidget {
     required this.selected,
     required this.onPressed,
     this.isTV = false,
+    this.fills = false,
   });
   final String label;
   final bool selected, isTV;
   final VoidCallback onPressed;
+
+  /// Whether the segment is given its width, so the label can use nearly all
+  /// of it before it shrinks.
+  final bool fills;
   @override
   Widget build(BuildContext context) => FocusBox(
     isTV: isTV,
@@ -1766,7 +1772,13 @@ class AppSegment extends StatelessWidget {
     child: AnimatedContainer(
       duration: KageMotion.fast,
       constraints: BoxConstraints(minHeight: (isTV ? 52 : 40) - 6),
-      padding: EdgeInsets.symmetric(horizontal: isTV ? 20 : 14),
+      padding: EdgeInsets.symmetric(
+        horizontal: fills
+            ? 4
+            : isTV
+            ? 20
+            : 14,
+      ),
       decoration: BoxDecoration(
         color: selected ? selectedPanel : Colors.transparent,
         borderRadius: BorderRadius.circular(KageRadius.segment),
@@ -1801,9 +1813,13 @@ class AppChip extends StatelessWidget {
     required this.onPressed,
     this.isTV = false,
     this.autofocus = false,
+    this.icon = LucideIcons.check,
   });
   final String label;
   final bool selected, isTV, autofocus;
+
+  /// Before the label of a chosen chip.
+  final IconData icon;
   final VoidCallback onPressed;
   @override
   Widget build(BuildContext context) => FocusBox(
@@ -1827,7 +1843,7 @@ class AppChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (selected) ...[
-            Icon(LucideIcons.check, size: isTV ? 18 : 14, color: fgBright),
+            Icon(icon, size: isTV ? 18 : 14, color: fgBright),
             const SizedBox(width: 6),
           ],
           Text(

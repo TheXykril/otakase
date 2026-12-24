@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/search_page.dart';
 
 import 'tv_focus_test.dart' show key, navigation;
 import 'tv_navigation_audit_test.dart' show focusedWithin, launchAudit;
@@ -13,6 +14,10 @@ bool inResults() =>
     FocusManager.instance.primaryFocus?.context
         ?.findAncestorWidgetOfExactType<PosterCard>() !=
     null;
+
+bool onDoors() =>
+    focusedWithin(find.byType(SearchDoor)) ||
+    focusedWithin(find.byType(SurpriseDoor));
 
 void main() {
   testWidgets('TV header focus switches pages without OK and stays in header', (
@@ -116,7 +121,7 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowRight);
     expect(focusedWithin(find.byTooltip('Voice search')), isTrue);
     await key(tester, LogicalKeyboardKey.arrowDown);
-    expect(inResults(), isTrue);
+    expect(onDoors(), isTrue);
     expect(tester.testTextInput.isVisible, isFalse);
     expect(
       tester.testTextInput.log.where((c) => c.method == 'TextInput.show'),
@@ -143,7 +148,7 @@ void main() {
     expect(tester.testTextInput.isVisible, isTrue);
     expect(focusedWithin(field), isTrue);
     await key(tester, LogicalKeyboardKey.arrowDown);
-    expect(inResults(), isTrue);
+    expect(onDoors(), isTrue);
     expect(tester.testTextInput.isVisible, isFalse);
     await key(tester, LogicalKeyboardKey.arrowUp);
     expect(focusedWithin(field), isTrue);
@@ -177,7 +182,7 @@ void main() {
     expect(find.text('Season'), findsNothing);
     await tester.tap(button);
     await tester.pumpAndSettle();
-    await chooseFilter(tester, 'Format', 'Movie');
+    await chooseFilter(tester, 'Length', 'Short');
     await chooseFilter(tester, 'Season', 'Fall');
     await tester.ensureVisible(find.byKey(const Key('filters-apply')));
     await tester.tap(find.byKey(const Key('filters-apply')));

@@ -46,7 +46,7 @@ void main() {
         expect(
           (grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
               .crossAxisCount,
-          8,
+          4,
         );
         await key(tester, LogicalKeyboardKey.arrowUp);
         expect(navigation(tester, 'Search').hasPrimaryFocus, isTrue);

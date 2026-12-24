@@ -4,10 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/core.dart';
 import 'package:otakase/data/catalog.dart';
 import 'package:otakase/data/models.dart';
+import 'package:otakase/data/search_filters.dart';
 import 'package:otakase/data/store.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/search_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const anime = Anime(
@@ -31,17 +33,8 @@ class TestCatalog extends Catalog {
     String query, {
     required bool adult,
     int page = 1,
-    String? format,
-    String? season,
-    int? year,
-    String? genre,
-    String? status,
-    String? sort,
-    int? decade,
-    int? minScore,
+    SearchFilters filters = const SearchFilters(),
   }) async => const CatalogPage([anime]);
-  @override
-  Future<List<String>> genres({required bool adult}) async => ['Adventure'];
   @override
   Future<Anime> detail(Anime a, {required bool adult}) async => anime;
   @override
@@ -151,6 +144,8 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('catalog-search')), findsOneWidget);
+    await tester.tap(find.byType(SearchDoor).first);
+    await tester.pumpAndSettle();
     final card = find.byKey(ValueKey('search-${anime.key}'));
     await tester.ensureVisible(card);
     await tester.tap(card);
@@ -172,7 +167,7 @@ void main() {
     await launch(tester);
     await tester.tap(find.byKey(const ValueKey('nav-Search')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(ValueKey('search-${anime.key}')));
+    await tester.tap(find.byKey(ValueKey('Trending-${anime.key}')));
     await tester.pumpAndSettle();
     expect(find.text('Play episode 1'), findsOneWidget);
     expect(find.text('Episodes'), findsOneWidget);

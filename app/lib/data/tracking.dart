@@ -129,6 +129,13 @@ class TrackingService extends ChangeNotifier {
   ListEntry? cached(String service, Anime anime) =>
       _entries[_entryKey(service, anime)];
 
+  /// Every show on the lists of the signed-in trackers, as last loaded or
+  /// changed here.
+  Iterable<ListEntry> get listed => [
+    for (final MapEntry(:key, :value) in _entries.entries)
+      if (value != null && auth.signedIn(key.split(':').first)) value,
+  ];
+
   Future<CombinedAccountPage> combinedList({required bool adult}) async {
     final pages = <String, AccountPage>{};
     await Future.wait(

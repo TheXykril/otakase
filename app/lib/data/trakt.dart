@@ -51,6 +51,8 @@ class MediaTitle {
     this.airedEpisodes = 0,
     this.language = '',
     this.votes = 0,
+    this.subgenres = const [],
+    this.released,
   });
 
   /// movie or show.
@@ -69,12 +71,19 @@ class MediaTitle {
       network,
       language;
   final List<String> genres;
+
+  /// Trakt's finer genres and the day it came out. Only Search reads them, so
+  /// a title that is kept on the device goes without.
+  final List<String> subgenres;
+  final DateTime? released;
   final double rating;
   bool get isShow => kind == 'show';
 
-  /// Japanese animation, which the anime half of a profile already lists.
+  /// Japanese or Chinese animation, which the anime half of a profile
+  /// already lists.
   bool get isAnime =>
       genres.contains('anime') ||
+      genres.contains('donghua') ||
       (language == 'ja' && genres.contains('animation'));
   String get key => '$kind:$trakt';
 
@@ -112,6 +121,12 @@ class MediaTitle {
       airedEpisodes: number(json['aired_episodes']),
       language: json['language'] as String? ?? '',
       votes: number(json['votes']),
+      subgenres: (json['subgenres'] as List? ?? [])
+          .whereType<String>()
+          .toList(),
+      released: DateTime.tryParse(
+        (json['released'] ?? json['first_aired']) as String? ?? '',
+      ),
     );
   }
 
@@ -739,6 +754,14 @@ class Trakt extends ChangeNotifier {
         MediaTitle.fromTrakt(item.cast<String, dynamic>(), kind),
   ].where((t) => t.trakt > 0 && t.title.isNotEmpty).toList();
 
+  /// Rows that each name what they hold: a movie or a show.
+  List<MediaTitle> _mixed(dynamic rows) => [
+    for (final row in (rows as List? ?? []).whereType<Map>())
+      for (final kind in const ['movie', 'show'])
+        if (row[kind] case final Map item)
+          MediaTitle.fromTrakt(item.cast<String, dynamic>(), kind),
+  ].where((t) => t.trakt > 0 && t.title.isNotEmpty).toList();
+
   static String _filters(Map<String, String> filters) => [
     for (final f in filters.entries)
       '&${f.key}=${Uri.encodeQueryComponent(f.value)}',
@@ -760,25 +783,37 @@ class Trakt extends ChangeNotifier {
     );
   }
 
-  Future<List<MediaTitle>> search(
-    String query, {
-    String kinds = 'movie,show',
+  /// A page of trending, anticipated or watched/all, films and series
+  /// together or one [kind] alone, and whether more follow.
+  Future<(List<MediaTitle>, bool)> browse(
+    String list, {
+    String? kind,
+    int page = 1,
+    int limit = 100,
     Map<String, String> filters = const {},
   }) async {
-    final rows =
-        await _get(
-          '/search/$kinds?query=${Uri.encodeQueryComponent(query)}&extended=full,images&limit=30${_filters(filters)}',
-        ) as List? ??
-        [];
-    return [
-      for (final row in rows.whereType<Map>())
-        if (row[row['type']] case final Map item)
-          MediaTitle.fromTrakt(
-            item.cast<String, dynamic>(),
-            row['type'] as String,
-          ),
-    ].where((t) => t.trakt > 0).toList();
+    final response = await _send(
+      'GET',
+      '/${kind == null ? 'media' : _plural(kind)}/$list?extended=full,images&page=$page&limit=$limit${_filters(filters)}',
+    );
+    final pages =
+        int.tryParse(response.headers['x-pagination-page-count'] ?? '') ?? 1;
+    return (
+      _mixed(jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true))),
+      page < pages,
+    );
   }
+
+  /// Films and series by name, best match first. Trakt gives one page of at
+  /// most 50 and ignores every filter here.
+  Future<List<MediaTitle>> search(
+    String query, {
+    int limit = 30,
+  }) async => _mixed(
+    await _get(
+      '/search/movie,show?query=${Uri.encodeQueryComponent(query)}&extended=full,images&limit=$limit',
+    ),
+  );
 
   /// The film or series with this IMDb id, as a Discord share names it.
   Future<MediaTitle?> byImdb(String imdb, {String? kind}) async {
@@ -1180,247 +1215,4 @@ class Trakt extends ChangeNotifier {
     },
     auth: true,
   );
-}
-
-/// Search genres with their Trakt genre. Anime genres that Trakt has share
-/// its name here; the rest only exist for films and series.
-const _traktGenres = {
-  'Action': 'action',
-  'Adventure': 'adventure',
-  'Animation': 'animation',
-  'Anime': 'anime',
-  'Comedy': 'comedy',
-  'Crime': 'crime',
-  'Documentary': 'documentary',
-  'Drama': 'drama',
-  'Family': 'family',
-  'Fantasy': 'fantasy',
-  'History': 'history',
-  'Holiday': 'holiday',
-  'Horror': 'horror',
-  'Music': 'music',
-  'Musical': 'musical',
-  'Mystery': 'mystery',
-  'Romance': 'romance',
-  'Sci-Fi': 'science-fiction',
-  'Sports': 'sports',
-  'Superhero': 'superhero',
-  'Suspense': 'suspense',
-  'Thriller': 'thriller',
-  'War': 'war',
-  'Western': 'western',
-};
-
-/// Trakt's name for [genre], null when it has none.
-String? traktGenre(String genre) => _traktGenres[genre];
-
-/// The genres movie and show search can filter by.
-final traktGenreNames = _traktGenres.keys.toList();
-
-/// Original languages Search can filter films and series by.
-const titleLanguages = {
-  'en': 'English',
-  'ja': 'Japanese',
-  'ko': 'Korean',
-  'zh': 'Chinese',
-  'lt': 'Lithuanian',
-  'fr': 'French',
-  'es': 'Spanish',
-  'de': 'German',
-  'it': 'Italian',
-  'ru': 'Russian',
-  'hi': 'Hindi',
-};
-
-/// Age ratings as "suitable up to": each holds the ones before it.
-const titleAges = {'KIDS': 'Kids', 'FAMILY': 'Family', 'TEENS': 'Teens'};
-const _movieAges = {'KIDS': 'g', 'FAMILY': 'g,pg', 'TEENS': 'g,pg,pg-13'};
-const _showAges = {
-  'KIDS': 'tv-y,tv-y7,tv-g',
-  'FAMILY': 'tv-y,tv-y7,tv-g,tv-pg',
-  'TEENS': 'tv-y,tv-y7,tv-g,tv-pg,tv-14',
-};
-
-/// Length: a film's running time, or a series' episode length.
-const titleLengths = {'SHORT': 'Short', 'MEDIUM': 'Medium', 'LONG': 'Long'};
-const _movieLengths = {'SHORT': '1-89', 'MEDIUM': '90-120', 'LONG': '121-999'};
-const _showLengths = {'SHORT': '1-29', 'MEDIUM': '30-60', 'LONG': '61-999'};
-
-/// The Trakt lookups that match the anime search filters: one per kind
-/// (movie or show) with its query filters. Empty when no film or series can
-/// match, like an OVA format or a genre Trakt does not have. A season only
-/// narrows to its year; Trakt status filters exist for series only. A
-/// [decade] is its first year (2010 for the 2010s), [minScore] a 0-100
-/// rating floor; [language], [age] and [length] are films and series only.
-List<(String, Map<String, String>)> traktFilterRequests({
-  String? format,
-  String? season,
-  int? year,
-  String? genre,
-  String? status,
-  int? decade,
-  int? minScore,
-  String? language,
-  String? age,
-  String? length,
-  String? sort,
-}) {
-  final kinds = switch (format) {
-    // The box office is a film chart.
-    null when sort == 'BOXOFFICE' => ['movie'],
-    null => ['movie', 'show'],
-    'MOVIE' => ['movie'],
-    'TV' || 'TV_SHORT' when sort != 'BOXOFFICE' => ['show'],
-    _ => <String>[],
-  };
-  final common = <String, String>{
-    if (year != null)
-      'years': '$year'
-    else if (decade != null)
-      'years': '$decade-${decade + 9}',
-    if (minScore != null) 'ratings': '$minScore-100',
-    'languages': ?language,
-  };
-  if (genre != null) {
-    final slug = _traktGenres[genre];
-    if (slug == null) return const [];
-    common['genres'] = slug;
-  }
-  final showStatus = switch (status) {
-    null => null,
-    'RELEASING' => 'returning series',
-    'FINISHED' => 'ended',
-    'NOT_YET_RELEASED' => 'planned,in production',
-    'CANCELLED' => 'canceled',
-    _ => '',
-  };
-  if (showStatus == '') return const [];
-  return [
-    for (final kind in kinds)
-      if (kind == 'show')
-        (
-          'show',
-          {
-            ...common,
-            'status': ?showStatus,
-            'certifications': ?_showAges[age],
-            'runtimes': ?_showLengths[length],
-          },
-        )
-      // A film has no airing status; only a finished one can match.
-      else if (status == null || status == 'FINISHED')
-        (
-          'movie',
-          {
-            ...common,
-            'certifications': ?_movieAges[age],
-            'runtimes': ?_movieLengths[length],
-          },
-        ),
-  ];
-}
-
-/// Films and series for a search: Trakt search with [query] when there is
-/// one, else its trending or popular lists, narrowed by the search filters
-/// and put in [sort] order (null keeps relevance, or the list's own order).
-Future<List<MediaTitle>> findTitles(
-  Trakt trakt,
-  String query, {
-  String? format,
-  String? season,
-  int? year,
-  String? genre,
-  String? status,
-  String? sort,
-  int? decade,
-  int? minScore,
-  String? language,
-  String? age,
-  String? length,
-}) async {
-  final q = query.trim();
-  final requests = traktFilterRequests(
-    format: format,
-    season: season,
-    year: year,
-    genre: genre,
-    status: status,
-    decade: decade,
-    minScore: minScore,
-    language: language,
-    age: age,
-    length: length,
-    sort: sort,
-  );
-  if (requests.isEmpty) return const [];
-  final List<List<MediaTitle>> found;
-  if (q.isNotEmpty &&
-      requests.length == 2 &&
-      mapEquals(requests[0].$2, requests[1].$2)) {
-    // One search keeps films and series in order of relevance.
-    found = [await trakt.search(q, filters: requests[0].$2)];
-  } else {
-    found = await Future.wait([
-      for (final (kind, filters) in requests)
-        q.isNotEmpty
-            ? trakt.search(q, kinds: kind, filters: filters)
-            : trakt.list(
-                kind,
-                switch (sort) {
-                  'TRENDING' => 'trending',
-                  'ANTICIPATED' => 'anticipated',
-                  'WATCHED' => 'watched',
-                  'BOXOFFICE' => 'boxoffice',
-                  _ => 'popular',
-                },
-                limit: sort == null || sort == 'TRENDING' ? 20 : 40,
-                filters: filters,
-              ),
-    ]);
-  }
-  final longest = found.fold(0, (n, l) => max(n, l.length));
-  final merged = [
-    for (var i = 0; i < longest; i++)
-      for (final list in found)
-        if (i < list.length) list[i],
-  ];
-  // Trakt's lists already come in their own order.
-  return q.isEmpty && listSorts.contains(sort)
-      ? merged
-      : sortTitles(merged, sort);
-}
-
-/// Sorts that are Trakt lists of their own; with a title typed they keep
-/// relevance, except the ones [sortTitles] can order by.
-const listSorts = {
-  'POPULAR',
-  'TRENDING',
-  'ANTICIPATED',
-  'WATCHED',
-  'BOXOFFICE',
-};
-
-/// Sorts only films and series have, for the filters.
-const titleOnlySorts = {
-  'ANTICIPATED': 'Anticipated',
-  'WATCHED': 'Most watched',
-  'BOXOFFICE': 'Box office',
-};
-
-/// [titles] in a search sort order: POPULAR and TRENDING by votes, SCORE by
-/// rating, NEWEST by year. Ties keep their order; null keeps them all.
-List<MediaTitle> sortTitles(List<MediaTitle> titles, String? sort) {
-  final int Function(MediaTitle, MediaTitle)? compare = switch (sort) {
-    'POPULAR' || 'TRENDING' => (a, b) => b.votes.compareTo(a.votes),
-    'SCORE' => (a, b) => b.rating.compareTo(a.rating),
-    'NEWEST' => (a, b) => b.year.compareTo(a.year),
-    _ => null,
-  };
-  if (compare == null) return titles;
-  final indexed = titles.indexed.toList()
-    ..sort((a, b) {
-      final c = compare(a.$2, b.$2);
-      return c != 0 ? c : a.$1.compareTo(b.$1);
-    });
-  return [for (final (_, t) in indexed) t];
 }

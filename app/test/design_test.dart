@@ -131,9 +131,13 @@ void main() {
                           find
                               .descendant(
                                 of: find.byType(CustomScrollView).first,
-                                matching: find.byType(SliverPadding),
+                                matching: find.byType(
+                                  SliverPadding,
+                                  skipOffstage: false,
+                                ),
+                                skipOffstage: false,
                               )
-                              .at(2),
+                              .last,
                         )
                         .padding
                     as EdgeInsets)

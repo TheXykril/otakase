@@ -11,8 +11,8 @@ import 'package:otakase/data/models.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
-import 'package:otakase/ui/catalog_pages.dart';
 import 'package:otakase/ui/more_page.dart';
+import 'package:otakase/ui/search_page.dart';
 import 'package:otakase/ui/show_page.dart';
 
 import 'auth_test.dart' show MemoryTokens, account;
@@ -168,9 +168,14 @@ void main() {
       navigation(tester, 'Search').requestFocus();
       await tester.pump();
       await key(tester, LogicalKeyboardKey.select);
-      await focusPoster(
-        tester,
-        find.byKey(ValueKey('search-${fixture.anime.key}')),
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusedWithin(find.byType(SurpriseDoor)), isTrue);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      await key(tester, LogicalKeyboardKey.select);
+      // The first result takes the focus of the door it came from.
+      expect(
+        focusedWithin(find.byKey(ValueKey('search-${fixture.anime.key}'))),
+        isTrue,
       );
       await key(tester, LogicalKeyboardKey.select);
       expect(find.byType(ShowPage), findsOneWidget);

@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/data/auth.dart';
 import 'package:otakase/data/models.dart';
+import 'package:otakase/data/search_filters.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/search_page.dart';
 import 'package:otakase/ui/show_page.dart';
 
 import 'tv_focus_test.dart' show focusPoster, key, navigation;
@@ -28,14 +30,7 @@ class BrowseCatalog extends fixture.TestCatalog {
     String query, {
     required bool adult,
     int page = 1,
-    String? format,
-    String? season,
-    int? year,
-    String? genre,
-    String? status,
-    String? sort,
-    int? decade,
-    int? minScore,
+    SearchFilters filters = const SearchFilters(),
   }) async => CatalogPage(stories);
 }
 
@@ -65,6 +60,14 @@ Future<AppServices> launchBrowse(
     await services.close();
   });
   return services;
+}
+
+/// Opens Search and every title of its first category.
+Future<void> openResults(WidgetTester tester) async {
+  navigation(tester, 'Search').requestFocus();
+  await tester.pumpAndSettle();
+  await tester.tap(find.byType(SearchDoor).first);
+  await tester.pumpAndSettle();
 }
 
 Finder result(int i) => find.byKey(ValueKey('search-${stories[i].key}'));
@@ -99,8 +102,7 @@ void main() {
     tester,
   ) async {
     await launchBrowse(tester);
-    navigation(tester, 'Search').requestFocus();
-    await tester.pumpAndSettle();
+    await openResults(tester);
     await focusPoster(tester, result(0));
     await key(tester, LogicalKeyboardKey.arrowLeft);
     expect(focusedWithin(result(0)), isTrue);
@@ -195,8 +197,7 @@ void main() {
     'TV episode grid has four columns and the remote moves between rows',
     (tester) async {
       await launchBrowse(tester);
-      navigation(tester, 'Search').requestFocus();
-      await tester.pumpAndSettle();
+      await openResults(tester);
       await focusPoster(tester, result(0));
       await key(tester, LogicalKeyboardKey.select);
       final grid = tester.widget<SliverGrid>(
@@ -247,8 +248,7 @@ void main() {
         await launchBrowse(tester, catalog: LongEpisodeCatalog());
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        navigation(tester, 'Search').requestFocus();
-        await tester.pumpAndSettle();
+        await openResults(tester);
         await focusPoster(tester, result(0));
         await key(tester, LogicalKeyboardKey.select);
         final first = find.byKey(const ValueKey('episode-1'));

@@ -9,13 +9,12 @@ import '../data/app_log.dart';
 import '../core.dart';
 import '../data/movies.dart';
 import '../data/models.dart';
+import '../data/search_filters.dart';
 import '../data/store.dart';
 import '../data/trakt.dart';
 import '../desktop/desktop_core.dart';
 import '../desktop/window_frame.dart';
 import '../services.dart';
-import 'catalog_pages.dart'
-    show ActiveFilters, FilterButton, SearchFilters, showSearchFilters;
 import 'components.dart';
 import 'device_status.dart';
 import 'downloads_page.dart';
@@ -198,7 +197,7 @@ class MovieShelves {
 
   /// Films and series trending in any of [genres], taking turns.
   Future<List<MediaTitle>> picks(List<String> genres) {
-    final wanted = genres.map(traktGenre).nonNulls.join(',');
+    final wanted = categoriesOf(genres).expand((c) => c.titles).join(',');
     if (wanted.isEmpty) return Future.value(const []);
     final (asked, loading) = _picks ?? ('', null);
     if (loading != null &&
@@ -234,17 +233,10 @@ MovieShelves shelvesOf(AppServices services) =>
     _shelves[services] ??= MovieShelves(services.trakt);
 
 class MoviesHome extends StatefulWidget {
-  const MoviesHome({
-    super.key,
-    required this.services,
-    required this.isTV,
-    this.searchButton = true,
-  });
+  const MoviesHome({super.key, required this.services, required this.isTV});
   final AppServices services;
   final bool isTV;
 
-  /// Off when the Search tab already searches films and series.
-  final bool searchButton;
   @override
   State<MoviesHome> createState() => _MoviesHomeState();
 }
@@ -372,25 +364,6 @@ class _MoviesHomeState extends State<MoviesHome> {
                 child: Row(
                   children: [
                     const Expanded(child: PageHeading('Movies & shows', '映')),
-                    if (widget.searchButton)
-                      IconButton(
-                        key: const Key('movies-search'),
-                        tooltip: 'Search movies and shows',
-                        onPressed: () => Navigator.push(
-                          context,
-                          OtakaseRoute<void>(
-                            builder: (_) => Scaffold(
-                              appBar: AppBar(leading: const AppBackButton()),
-                              body: MovieSearchPage(
-                                services: widget.services,
-                                isTV: widget.isTV,
-                                autofocus: true,
-                              ),
-                            ),
-                          ),
-                        ),
-                        icon: const Icon(LucideIcons.search),
-                      ),
                     // Downloads are for phones and computers; a TV streams.
                     if (!widget.isTV || isDesktop)
                       IconButton(
@@ -526,273 +499,6 @@ class _MoviesHomeState extends State<MoviesHome> {
       },
     ),
   );
-}
-
-class MovieSearchPage extends StatefulWidget {
-  const MovieSearchPage({
-    super.key,
-    required this.services,
-    required this.isTV,
-    this.autofocus = false,
-    this.fieldFocus,
-  });
-  final AppServices services;
-  final bool isTV, autofocus;
-  final FocusNode? fieldFocus;
-  @override
-  State<MovieSearchPage> createState() => _MovieSearchPageState();
-}
-
-class _MovieSearchPageState extends State<MovieSearchPage> {
-  final controller = TextEditingController();
-  final cards = TitleCards();
-  Timer? debounce;
-  String query = '', error = '';
-  List<MediaTitle> results = [];
-  bool loading = false;
-  int generation = 0;
-  SearchFilters filters = const SearchFilters();
-
-  /// Whether anything is asked: a title, or filters to browse by.
-  bool get asked => query.isNotEmpty || filters.count > 0;
-
-  /// Trending films and series, shown while nothing is asked; kept so
-  /// clearing the field brings them back without asking again.
-  List<MediaTitle>? trending;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(search('', retry: true));
-  }
-
-  @override
-  void dispose() {
-    debounce?.cancel();
-    controller.dispose();
-    super.dispose();
-  }
-
-  void changed(String value) {
-    debounce?.cancel();
-    debounce = Timer(const Duration(milliseconds: 450), () => search(value));
-  }
-
-  Future<void> search(String value, {bool retry = false}) async {
-    final q = value.trim();
-    if (q == query && !retry && (loading || error.isEmpty)) return;
-    query = q;
-    final g = ++generation;
-    if (!asked && trending != null) {
-      setState(() {
-        results = trending!;
-        loading = false;
-        error = '';
-      });
-      return;
-    }
-    setState(() {
-      loading = true;
-      error = '';
-      results = [];
-    });
-    final browse = !asked;
-    try {
-      final f = filters;
-      final found = await findTitles(
-        widget.services.trakt,
-        q,
-        format: f.format,
-        year: f.year,
-        genre: f.genre,
-        status: f.status,
-        sort: browse ? 'TRENDING' : f.sort,
-        decade: f.decade,
-        minScore: f.minScore,
-        language: f.language,
-        age: f.age,
-        length: f.length,
-      );
-      if (browse) trending = found;
-      if (mounted && g == generation) setState(() => results = found);
-    } catch (caught) {
-      logCaught('movies_pages', caught);
-      if (mounted && g == generation) {
-        setState(
-          () => error = !browse
-              ? 'Movies and shows could not be searched. Check your connection and retry.'
-              : 'Trending movies and shows could not be loaded. Check your connection and retry.',
-        );
-      }
-    } finally {
-      if (mounted && g == generation) setState(() => loading = false);
-    }
-  }
-
-  Future<void> apply(SearchFilters next) async {
-    setState(() => filters = next);
-    await search(controller.text, retry: true);
-  }
-
-  Future<void> openFilters() async {
-    final result = await showSearchFilters(
-      context,
-      initial: filters,
-      genres: traktGenreNames,
-      isTV: widget.isTV,
-      titles: true,
-      // TV applies each choice at once; phones confirm with Apply filters.
-      onChanged: widget.isTV ? apply : null,
-    );
-    if (result != null && mounted) await apply(result);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pad = widget.isTV ? 48.0 : 20.0;
-    final width = MediaQuery.sizeOf(context).width;
-    final cardWidth = fittedCardWidth(
-      width,
-      widget.isTV ? 180 : 108,
-      padding: pad,
-      gap: 12,
-    );
-    return PosterNavigation(
-      onOpen: (a, _) {
-        final t = cards.title(a);
-        if (t != null) {
-          unawaited(openTitle(context, widget.services, t, widget.isTV));
-        }
-      },
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(pad, 12, pad, contentBottom(context)),
-        children: [
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: RemoteTextInput(
-                    isTV: widget.isTV,
-                    // Rebuilt as the text changes, for the clear button.
-                    builder: (focus) => ListenableBuilder(
-                      listenable: controller,
-                      builder: (context, _) => FieldName(
-                        'Search movies and shows',
-                        controller: controller,
-                        child: TextField(
-                          key: const Key('movie-search-field'),
-                          focusNode: widget.fieldFocus ?? focus,
-                          autofocus: widget.autofocus,
-                          controller: controller,
-                          textInputAction: TextInputAction.search,
-                          decoration: InputDecoration(
-                            hintText: 'Search movies and shows',
-                            prefixIcon: const Icon(LucideIcons.search),
-                            suffixIcon:
-                                controller.text.isNotEmpty &&
-                                    !(widget.isTV && !isDesktop)
-                                ? IconButton(
-                                    key: const Key('movie-search-clear'),
-                                    tooltip: 'Clear search',
-                                    icon: const Icon(LucideIcons.x),
-                                    onPressed: () {
-                                      controller.clear();
-                                      debounce?.cancel();
-                                      unawaited(search(''));
-                                    },
-                                  )
-                                : null,
-                          ),
-                          onChanged: changed,
-                          onSubmitted: search,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(width: widget.isTV ? 14 : 10),
-                FilterButton(
-                  count: filters.count,
-                  isTV: widget.isTV,
-                  onPressed: openFilters,
-                ),
-              ],
-            ),
-          ),
-          if (isDesktop)
-            ActiveFilters(
-              filters: filters,
-              titles: true,
-              onChanged: (next) => unawaited(apply(next)),
-            ),
-          const SizedBox(height: 20),
-          if (loading) ...[
-            const LinearProgressIndicator(color: shu),
-            const SizedBox(height: 12),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                asked
-                    ? 'Searching movies and shows…'
-                    : 'Loading trending movies and shows…',
-                style: uiStyle(context, color: muted),
-              ),
-            ),
-          ],
-          if (error.isNotEmpty)
-            FailureView(
-              message: error,
-              onRetry: () => search(query, retry: true),
-              isTV: widget.isTV,
-            ),
-          if (!loading && error.isEmpty && asked && results.isEmpty)
-            filters.count == 0
-                ? const EmptyState(
-                    message: 'No matching movies or shows.',
-                    action: Text('Try a different title or spelling.'),
-                  )
-                : EmptyState(
-                    message: 'No movies or shows match these filters.',
-                    action: AppButton(
-                      label: 'Clear filters',
-                      isTV: widget.isTV,
-                      onPressed: () => unawaited(apply(const SearchFilters())),
-                    ),
-                  ),
-          if (!loading && error.isEmpty && !asked && results.isNotEmpty)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 14),
-              child: SectionLabel('Trending movies & shows'),
-            ),
-          if (!loading && error.isEmpty && !asked && results.isEmpty)
-            const EmptyState(
-              message: 'Search for a movie or show.',
-              action: Text('Enter a title above, or pick filters to browse.'),
-            ),
-          Wrap(
-            spacing: 12,
-            runSpacing: 16,
-            children: [
-              for (final t in results)
-                PosterCard(
-                  key: ValueKey('movie-${t.key}'),
-                  anime: cards.card(t),
-                  width: cardWidth,
-                  isTV: widget.isTV,
-                  caption: t.isShow
-                      ? 'Series'
-                      : (t.year > 0 ? '${t.year}' : 'Movie'),
-                  onOpen: () => unawaited(
-                    openTitle(context, widget.services, t, widget.isTV),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// A found stream as the player takes it.

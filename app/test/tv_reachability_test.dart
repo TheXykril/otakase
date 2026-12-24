@@ -285,9 +285,11 @@ void main() {
     if (signedIn) auth.accounts['AniList'] = account('AniList');
     await launch(tester, auth: auth);
     navigation(tester, 'Search').requestFocus();
-    await tester.pump();
+    await tester.pumpAndSettle();
     await key(tester, LogicalKeyboardKey.arrowDown);
     final query = find.byKey(const Key('catalog-search'));
+    // The field takes text once OK is pressed on it.
+    await key(tester, LogicalKeyboardKey.select);
     await tester.enterText(query, 'Frieren');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();

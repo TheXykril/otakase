@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/app_log.dart';
 import '../data/models.dart';
 import '../data/movies.dart';
+import '../data/search_filters.dart';
 import '../data/trakt.dart';
 import '../services.dart';
 import 'components.dart';
@@ -81,7 +82,7 @@ Future<Map<String, String>> genreCovers(
   for (final (i, genre) in genres.indexed) {
     final anime = (shows[genre] ?? const []).map(_cover);
     final posters = films
-        .where((t) => t.genres.contains(traktGenre(genre)))
+        .where((t) => categoriesOf([genre]).any((c) => c.holds(t)))
         .map((t) => t.poster);
     // Both kinds take turns where both are wanted.
     final choice = i.isEven ? [...anime, ...posters] : [...posters, ...anime];

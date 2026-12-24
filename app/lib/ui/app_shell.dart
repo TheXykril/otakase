@@ -18,7 +18,6 @@ import '../data/notices.dart';
 import '../data/trakt.dart';
 import '../player.dart';
 import '../services.dart';
-import 'catalog_pages.dart';
 import 'community_extras_page.dart';
 import 'components.dart';
 import 'device_status.dart';
@@ -34,6 +33,7 @@ import 'notices_page.dart';
 import 'rate_prompt.dart';
 import 'remote_end_picks.dart';
 import 'remote_now_playing.dart';
+import 'search_page.dart';
 import 'tv_remote_page.dart';
 import 'update_page.dart';
 import 'watch_party_page.dart';
@@ -99,6 +99,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   );
   List<String> shownTabs = const [];
   final searchField = FocusNode(debugLabel: 'Search field');
+  final searchPage = GlobalKey<SearchPageState>();
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -1090,6 +1091,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       return;
     }
     if (widget.isTV && BackTo.handle()) return;
+    if (selected == 1 && (searchPage.currentState?.leave() ?? false)) return;
     if (widget.isTV && scopes[selected].hasFocus) {
       navFocus[selected].requestFocus();
       return;
@@ -1453,11 +1455,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       final moviesOnly = shellContent == ContentMode.movies;
       final pages = <Widget>[
         if (moviesOnly)
-          MoviesHome(
-            services: widget.services,
-            isTV: widget.isTV,
-            searchButton: false,
-          )
+          MoviesHome(services: widget.services, isTV: widget.isTV)
         else
           HomePage(
             services: widget.services,
@@ -1470,22 +1468,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             onAccounts: () =>
                 openAccounts(context, widget.services, widget.isTV),
           ),
-        if (moviesOnly)
-          MovieSearchPage(
-            services: widget.services,
-            isTV: widget.isTV,
-            fieldFocus: isDesktop ? searchField : null,
-          )
-        else
-          SearchPage(
-            services: widget.services,
-            isTV: widget.isTV,
-            onOpen: open,
-            onVoice: voice,
-            fieldFocus: searchField,
-            onNavigateUp: () => navFocus[1].requestFocus(),
-            titles: shellContent == ContentMode.both,
-          ),
+        SearchPage(
+          key: searchPage,
+          services: widget.services,
+          isTV: widget.isTV,
+          onOpen: open,
+          onVoice: voice,
+          fieldFocus: searchField,
+          onNavigateUp: () => navFocus[1].requestFocus(),
+          mode: shellContent,
+        ),
         MorePage(services: widget.services, isTV: widget.isTV, onOpen: open),
       ];
       return ExcludeFocus(
@@ -1528,27 +1520,34 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                               index: selected,
                               children: [
                                 for (var i = 0; i < pages.length; i++)
-                                  ExcludeFocus(
-                                    excluding: i != selected,
-                                    child: FocusScope(
-                                      node: scopes[i],
-                                      child: FocusTraversalGroup(
-                                        policy: widget.isTV
-                                            ? TVViewport.traversal
-                                            : null,
-                                        child: !widget.isTV
-                                            ? pages[i]
-                                            : i == 0
-                                            ? ScrollClearance(
-                                                top: tvHeaderExtent(context),
-                                                child: pages[i],
-                                              )
-                                            : Padding(
-                                                padding: EdgeInsets.only(
+                                  // Two pages can hold the same cover, and only the one
+                                  // on screen may animate it into a show.
+                                  HeroMode(
+                                    enabled: i == selected,
+                                    child: ExcludeFocus(
+                                      excluding: i != selected,
+                                      child: FocusScope(
+                                        node: scopes[i],
+                                        child: FocusTraversalGroup(
+                                          policy: widget.isTV
+                                              ? TVViewport.traversal
+                                              : null,
+                                          child: !widget.isTV
+                                              ? pages[i]
+                                              : i == 0
+                                              ? ScrollClearance(
                                                   top: tvHeaderExtent(context),
+                                                  child: pages[i],
+                                                )
+                                              : Padding(
+                                                  padding: EdgeInsets.only(
+                                                    top: tvHeaderExtent(
+                                                      context,
+                                                    ),
+                                                  ),
+                                                  child: pages[i],
                                                 ),
-                                                child: pages[i],
-                                              ),
+                                        ),
                                       ),
                                     ),
                                   ),

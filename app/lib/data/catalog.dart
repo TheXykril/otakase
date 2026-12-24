@@ -7,6 +7,7 @@ import 'app_log.dart';
 import 'memory.dart';
 import 'models.dart';
 import 'episode_metadata.dart';
+import 'search_filters.dart';
 
 class CatalogFailure implements Exception {
   const CatalogFailure(this.message, {this.statusCode, this.detail});
@@ -158,48 +159,28 @@ class Catalog {
     );
   }
 
+  /// Anime by name, or the most popular when [query] is empty, a page at a
+  /// time.
   Future<CatalogPage> search(
     String query, {
     required bool adult,
     int page = 1,
-    String? format,
-    String? season,
-    int? year,
-    String? genre,
-    String? status,
-    String? sort,
-    int? decade,
-    int? minScore,
+    SearchFilters filters = const SearchFilters(),
   }) async {
-    // Upcoming anime, most popular first, stand in for anticipated films.
-    if (sort == 'ANTICIPATED') status = 'NOT_YET_RELEASED';
-    final order = switch (sort) {
-      'POPULAR' || 'ANTICIPATED' => 'POPULARITY_DESC',
-      'TRENDING' || 'WATCHED' => 'TRENDING_DESC',
+    final order = switch (filters.sort) {
+      'POPULAR' => 'POPULARITY_DESC',
+      'TRENDING' => 'TRENDING_DESC',
       'SCORE' => 'SCORE_DESC',
       'NEWEST' => 'START_DATE_DESC',
       _ => query.trim().isEmpty ? 'POPULARITY_DESC' : 'SEARCH_MATCH',
     };
     final data = await graph(
-      '''query(\$q:String,\$adult:Boolean,\$page:Int,\$format:MediaFormat,\$season:MediaSeason,\$year:Int,\$genre:String,\$status:MediaStatus,\$from:FuzzyDateInt,\$to:FuzzyDateInt,\$score:Int,\$skip:[MediaFormat]){Page(page:\$page,perPage:30){pageInfo{hasNextPage}media(search:\$q,type:ANIME,isAdult:\$adult,format:\$format,format_not_in:\$skip,season:\$season,seasonYear:\$year,genre:\$genre,status:\$status,startDate_greater:\$from,startDate_lesser:\$to,averageScore_greater:\$score,sort:$order){$mediaFields}}}''',
+      '''query(\$q:String,\$adult:Boolean,\$page:Int,\$formats:[MediaFormat],\$skip:[MediaFormat],\$season:MediaSeason,\$year:Int,\$genres:[String],\$tags:[String],\$notGenres:[String],\$notTags:[String],\$rank:Int,\$status:MediaStatus,\$not:MediaStatus,\$from:FuzzyDateInt,\$to:FuzzyDateInt,\$score:Int,\$longer:Int,\$shorter:Int,\$country:CountryCode){Page(page:\$page,perPage:30){pageInfo{hasNextPage}media(search:\$q,type:ANIME,isAdult:\$adult,format_in:\$formats,format_not_in:\$skip,season:\$season,seasonYear:\$year,genre_in:\$genres,tag_in:\$tags,genre_not_in:\$notGenres,tag_not_in:\$notTags,minimumTagRank:\$rank,status:\$status,status_not:\$not,startDate_greater:\$from,startDate_lesser:\$to,averageScore_greater:\$score,duration_greater:\$longer,duration_lesser:\$shorter,countryOfOrigin:\$country,sort:$order){$mediaFields tags{name rank} startDate{month day}}}}''',
       {
         'q': query.trim().isEmpty ? null : query.trim(),
         'adult': adult ? null : false,
         'page': page,
-        'format': format,
-        // Music videos only crowd out shows unless asked for.
-        if (format == null) 'skip': ['MUSIC'],
-        'season': season,
-        'year': year,
-        'genre': genre,
-        if (status != 'ALL') 'status': status,
-        // A decade runs from its first day to the last of its tenth year.
-        if (year == null && decade != null) ...{
-          'from': decade * 10000,
-          'to': (decade + 10) * 10000,
-        },
-        // AniList's greater-than skips the floor itself.
-        if (minScore != null) 'score': minScore - 1,
+        ...filters.animeQuery,
       },
     );
     final p = (data['Page'] as Map);
@@ -247,14 +228,6 @@ class Catalog {
   /// The best-known shows of each of [genres].
   Future<Map<String, List<Anime>>> popularByGenre(List<String> genres) =>
       _byGenre(genres, 'POPULARITY_DESC', each: genres.length);
-
-  Future<List<String>> genres({required bool adult}) async {
-    final d = await graph('query {GenreCollection}', {});
-    return (d['GenreCollection'] as List)
-        .whereType<String>()
-        .where((g) => adult || g != 'Hentai')
-        .toList();
-  }
 
   Future<Anime> detail(Anime anime, {required bool adult}) async {
     for (var attempt = 0; ; attempt++) {

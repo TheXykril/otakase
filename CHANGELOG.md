@@ -29,6 +29,20 @@
   row to row. Your lists stand on one shelf like books: press a spine and jump
   to Planning, Paused or any other list. Next episodes shows the day and time
   in place of a countdown.
+- **One Search for everything.** Anime, movies and series come in one list,
+  and every filter works for all three. Search opens on 32 categories,
+  each with its own kanji and a picture that changes weekly. The ones you
+  like and watch most come first.
+- **Mix categories, or leave one out.** In Filters, press a category to pick
+  it and once more to leave it out: Comedy with no Romance, for example.
+  Year, season, language, length and age rating are there too, for
+  everything they fit.
+- **Surprise me.** Can't decide? Otakase picks one well-liked title from
+  everything, or from the category you are in. Not in the mood for it? Pick
+  another.
+- **Search hides what you have seen.** Finished titles stay out while you
+  browse. Type a title and it always shows up, ready for a rewatch. The
+  switch is in Filters.
 - **A new "Who's watching?" screen.** Every person is a book now. On TVs and
   computers the books stand on a shelf and the one you are on shows the cover
   of the last show they watched; on phones they lie in a stack. Everyone has
@@ -101,6 +115,8 @@
 
 ### Fixed
 
+- **Movie and series categories hold every year.** A genre used to show little
+  but this year's titles, and typing a title switched the filters off.
 - **Works with a screen reader.** Buttons, episodes, tabs, switches and the
   timebar now say what they are and whether they are on. The icon buttons
   for Play on could not be pressed that way at all. The player's controls

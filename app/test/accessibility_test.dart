@@ -357,7 +357,7 @@ void main() {
       await tester.pumpWidget(art(OtakaseApp(services: app, isTV: true)));
       await settle(tester);
       await reach(tester, app, main, Device.desktop, 'search');
-      final trail = await walk(tester, 30);
+      final trail = await walk(tester, 60);
       final home = trail.indexOf('Home');
       expect(home, isNonNegative, reason: '$trail');
       expect(trail.sublist(home, home + 3), ['Home', 'Search', 'More']);

@@ -692,7 +692,7 @@ class MovieService extends ChangeNotifier {
 
   /// Whether every episode of a show that has ended is watched, or a film
   /// is. A show still airing is never done, as on AniList and MyAnimeList.
-  bool _completed(MediaTitle title) {
+  bool completed(MediaTitle title) {
     final e = _entries[title.key];
     if (e == null) return false;
     if (!title.isShow) return e.watched.contains('movie');
@@ -701,6 +701,12 @@ class MovieService extends ChangeNotifier {
     final seen = e.watched.where((c) => !c.startsWith('S0E')).length;
     return title.airedEpisodes > 0 && seen >= title.airedEpisodes;
   }
+
+  /// Every film and series with something watched.
+  Iterable<MediaTitle> get started => [
+    for (final e in _entries.values)
+      if (e.watched.isNotEmpty) e.title,
+  ];
 
   /// The watchlist's own copy of [title], which carries its status and
   /// episode count.
@@ -715,7 +721,7 @@ class MovieService extends ChangeNotifier {
   MediaTitle? _afterWatch(MediaTitle title) {
     if (!onWatchlist(title)) return null;
     final listed = _listed(title);
-    if (title.isShow && !_completed(listed)) return listed;
+    if (title.isShow && !completed(listed)) return listed;
     final edit = _watchlistEdits[title.key];
     if (edit != null && edit.on) _watchlistEdits.remove(title.key);
     watchlist = [...watchlist.where((t) => t.key != title.key)];
@@ -752,7 +758,7 @@ class MovieService extends ChangeNotifier {
       if (_watchlistEdits.containsKey(t.key)) continue;
       final seen = _listedSeen[t.key] ?? 0;
       final watchedAt = lib.lastEpisodes[t.key]?.at ?? 0;
-      if (seen == 0 || watchedAt < seen - 60000 || _completed(t)) continue;
+      if (seen == 0 || watchedAt < seen - 60000 || completed(t)) continue;
       watchlist = [...watchlist, t];
       _watchlistEdits[t.key] = WatchlistEdit(title: t, on: true, at: _stamp());
     }

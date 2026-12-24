@@ -2,6 +2,7 @@
 // test/fixtures/site/shows.json, with a made-up watch history.
 import 'package:otakase/data/catalog.dart';
 import 'package:otakase/data/models.dart';
+import 'package:otakase/data/search_filters.dart';
 
 /// The episode the leading show is paused in.
 const resumeAt = 3;
@@ -59,17 +60,8 @@ class DemoCatalog extends Catalog {
     String query, {
     required bool adult,
     int page = 1,
-    String? format,
-    String? season,
-    int? year,
-    String? genre,
-    String? status,
-    String? sort,
-    int? decade,
-    int? minScore,
+    SearchFilters filters = const SearchFilters(),
   }) async => CatalogPage([main, ...others]);
-  @override
-  Future<List<String>> genres({required bool adult}) async => ['Action'];
   @override
   Future<Map<String, List<Anime>>> popularByGenre(List<String> genres) async =>
       {

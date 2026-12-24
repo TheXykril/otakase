@@ -122,31 +122,42 @@ void main() {
     expect(focusedWithin(filters), isTrue);
     final count = find.byKey(const Key('search-filters-count'));
     await key(tester, LogicalKeyboardKey.select);
-    expect(find.text('Format'), findsOneWidget);
+    expect(find.text('Year'), findsOneWidget);
     // TV applies each choice at once, so there is no Apply button.
     expect(apply, findsNothing);
+    // A category takes its press in place: pick, leave out, clear.
+    final action = find.byKey(const ValueKey('category-Action'));
+    expect(focusedWithin(action), isTrue);
+    await key(tester, LogicalKeyboardKey.select);
+    await key(tester, LogicalKeyboardKey.select);
+    expect(find.text('No Action'), findsOneWidget);
+    expect(focusedWithin(action), isTrue);
     // Each single-choice filter is a row that opens a picker.
-    final formatRow = find.byKey(const ValueKey('filter-Format'));
-    expect(focusedWithin(formatRow), isTrue);
+    final ratingRow = find.byKey(const ValueKey('filter-Rating'));
+    for (var i = 0; i < 24 && !focusedWithin(ratingRow); i++) {
+      await key(tester, LogicalKeyboardKey.arrowDown);
+    }
+    expect(focusedWithin(ratingRow), isTrue);
     await key(tester, LogicalKeyboardKey.select);
-    expect(find.text('Music'), findsOneWidget);
+    expect(find.text('Any rating'), findsNWidgets(2));
     await key(tester, LogicalKeyboardKey.arrowDown);
-    await key(tester, LogicalKeyboardKey.arrowDown);
-    expect(focusedWithin(find.text('Movie')), isTrue);
     await key(tester, LogicalKeyboardKey.select);
-    expect(find.text('Music'), findsNothing);
-    expect(focusedWithin(formatRow), isTrue);
+    expect(find.text('Any rating'), findsNothing);
+    expect(focusedWithin(ratingRow), isTrue);
     expect(
-      find.descendant(of: count, matching: find.text('1')),
+      find.descendant(of: count, matching: find.text('2')),
       findsOneWidget,
     );
-    await key(tester, LogicalKeyboardKey.arrowUp);
-    expect(focusedWithin(find.byKey(const Key('filters-reset'))), isTrue);
+    final reset = find.byKey(const Key('filters-reset'));
+    for (var i = 0; i < 24 && !focusedWithin(reset); i++) {
+      await key(tester, LogicalKeyboardKey.arrowUp);
+    }
+    expect(focusedWithin(reset), isTrue);
     await key(tester, LogicalKeyboardKey.select);
     expect(count, findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Format'), findsNothing);
+    expect(find.text('Year'), findsNothing);
     expect(focusedWithin(filters), isTrue);
     await key(tester, LogicalKeyboardKey.arrowLeft);
     expect(focusedWithin(find.byTooltip('Voice search')), isTrue);

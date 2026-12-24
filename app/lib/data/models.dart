@@ -26,6 +26,8 @@ class Anime {
     this.nextEpisode = 0,
     this.nextAiringAt = 0,
     this.genres = const [],
+    this.tags = const [],
+    this.started,
     this.studio = '',
     this.episodeArt = const [],
     this.related = const [],
@@ -48,6 +50,11 @@ class Anime {
   final double score;
   final bool isAdult;
   final List<String> titles, genres;
+
+  /// The tags most AniList users agree on and the day it started. Only a
+  /// search asks for them.
+  final List<String> tags;
+  final DateTime? started;
   final List<Json> episodeArt;
   final List<Anime> related, recommended;
   String get key => id > 0 ? 'al:$id' : 'mal:$malId';
@@ -92,6 +99,7 @@ class Anime {
             .toList();
     final studios = ((j['studios'] as Map?)?['nodes'] as List? ?? [])
         .whereType<Map>();
+    final start = (j['startDate'] as Map?) ?? {};
     return Anime(
       nativeTitle: t['native'] as String? ?? '',
       id: number(j['id']),
@@ -104,7 +112,7 @@ class Anime {
       description: plainText(j['description'] as String?),
       format: j['format'] as String? ?? '',
       status: j['status'] as String? ?? '',
-      year: number(j['seasonYear'] ?? (j['startDate'] as Map?)?['year']),
+      year: number(j['seasonYear'] ?? start['year']),
       episodes: number(j['episodes']),
       duration: number(j['duration']),
       score: number(j['averageScore']) / 10,
@@ -112,6 +120,17 @@ class Anime {
       nextEpisode: number(next['episode']),
       nextAiringAt: number(next['airingAt']),
       genres: (j['genres'] as List? ?? []).whereType<String>().toList(),
+      tags: [
+        for (final t in (j['tags'] as List? ?? []).whereType<Map>())
+          if (number(t['rank']) >= 50) '${t['name']}',
+      ],
+      started: number(start['year']) == 0
+          ? null
+          : DateTime(
+              number(start['year']),
+              number(start['month']).clamp(1, 12),
+              number(start['day']).clamp(1, 31),
+            ),
       studio: studios.isEmpty ? '' : studios.first['name'] as String? ?? '',
       episodeArt: (j['streamingEpisodes'] as List? ?? [])
           .whereType<Map>()

@@ -8,6 +8,8 @@ import 'package:http/testing.dart';
 import 'package:otakase/data/auth.dart';
 import 'package:otakase/data/catalog.dart';
 import 'package:otakase/data/models.dart';
+import 'package:otakase/data/movies.dart' show ContentMode;
+import 'package:otakase/data/search_filters.dart';
 import 'package:otakase/data/trakt.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
@@ -15,6 +17,7 @@ import 'package:otakase/ui/catalog_pages.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/home_page.dart';
 import 'package:otakase/ui/movies_pages.dart';
+import 'package:otakase/ui/search_page.dart';
 import 'package:otakase/ui/show_page.dart';
 
 import 'auth_test.dart' show MemoryTokens;
@@ -23,14 +26,12 @@ import 'uniform_ui_test.dart' show desktop;
 
 class FeedbackCatalog extends Catalog {
   FeedbackCatalog({super.client});
-  final searches = <({String query, int page, String? format, String? sort})>[];
+  final searches = <({String query, int page, String? kind, String? sort})>[];
   Future<CatalogPage> Function(int page)? answer;
   Future<List<Airing>> Function(DateTime day, int page)? calendar;
   @override
   Future<HomeData> home({required bool adult}) async =>
       const HomeData(trending: [], season: []);
-  @override
-  Future<List<String>> genres({required bool adult}) async => ['Action'];
   @override
   Future<Anime> detail(Anime anime, {required bool adult}) async => anime;
   @override
@@ -38,16 +39,14 @@ class FeedbackCatalog extends Catalog {
     String query, {
     required bool adult,
     int page = 1,
-    String? format,
-    String? season,
-    int? year,
-    String? genre,
-    String? status,
-    String? sort,
-    int? decade,
-    int? minScore,
+    SearchFilters filters = const SearchFilters(),
   }) {
-    searches.add((query: query, page: page, format: format, sort: sort));
+    searches.add((
+      query: query,
+      page: page,
+      kind: filters.kind,
+      sort: filters.sort,
+    ));
     return answer?.call(page) ?? Future.value(const CatalogPage([]));
   }
 
@@ -98,16 +97,36 @@ Future<AppServices> mount(
   return app;
 }
 
-Widget search(AppServices app, {bool tv = false}) => Scaffold(
+Widget search(
+  AppServices app, {
+  bool tv = false,
+  ContentMode mode = ContentMode.anime,
+}) => Scaffold(
+  key: const Key('page-under-test'),
   body: SearchPage(
     services: app,
     isTV: tv,
-    initialQuery: 'Frieren',
-    initialFormat: 'TV',
+    mode: mode,
     onOpen: (_) {},
     onVoice: () async => null,
   ),
 );
+
+/// Something in the page under test, not in the shell's own Search below it.
+Finder onPage(Finder what) => find.descendant(
+  of: find.byKey(const Key('page-under-test')),
+  matching: what,
+);
+
+/// Looks for a series called Frieren.
+Future<void> searchFrieren(WidgetTester tester, FeedbackCatalog catalog) async {
+  final page = tester.state<SearchPageState>(onPage(find.byType(SearchPage)));
+  catalog.searches.clear();
+  page.query.text = 'Frieren';
+  unawaited(page.apply(const SearchFilters(kind: 'SERIES')));
+  await tester.pump();
+}
+
 http.Response reply(Object value, [int status = 200]) =>
     http.Response(jsonEncode(value), status);
 const series = MediaTitle(
@@ -144,177 +163,216 @@ List<Map<String, Object>> traktRows(String kind, int count) => [
 ];
 
 void main() {
-  testWidgets(
-    'empty search shows trending anime and films, each capped so both fit',
-    (tester) async {
-      final paths = <String>[];
-      final catalog =
-          FeedbackCatalog(
-              client: MockClient((request) async {
-                paths.add(request.url.path);
-                return switch (request.url.path) {
-                  '/movies/trending' => reply(traktRows('movie', 20)),
-                  '/shows/trending' => reply(traktRows('show', 20)),
-                  '/search/movie,show' => reply([
-                    for (final r in traktRows('movie', 3))
-                      {'type': 'movie', ...r},
-                  ]),
-                  _ => reply([]),
-                };
-              }),
-            )
-            ..answer = (page) async => CatalogPage([
-              for (var i = 1; i <= 30; i++)
-                Anime(id: page * 100 + i, title: 'Anime $page-$i'),
-            ], hasMore: true);
-      await mount(
-        tester,
-        catalog,
-        (app) => Scaffold(
-          key: const Key('page-under-test'),
-          body: SearchPage(
-            services: app,
-            isTV: false,
-            titles: true,
-            onOpen: (_) {},
-            onVoice: () async => null,
-          ),
-        ),
-      );
-      // A tall phone, so every section of the page is built.
-      tester.view.physicalSize = const Size(412, 4000);
-      await tester.pumpAndSettle();
-      expect(catalog.searches.single.query, '');
-      expect(catalog.searches.single.sort, 'TRENDING');
-      expect(paths, containsAll(['/movies/trending', '/shows/trending']));
-      expect(find.text('Trending anime'), findsOneWidget);
-      expect(find.text('Trending movies & shows'), findsOneWidget);
-      final anime = cardsKeyed('search-').evaluate().length;
-      final titles = cardsKeyed('title-').evaluate().length;
-      expect(anime, inInclusiveRange(1, 12));
-      expect(titles, inInclusiveRange(1, 12));
-      // Films and series take turns.
-      expect(find.text('Trending movie 1'), findsOneWidget);
-      expect(find.text('Trending show 1'), findsOneWidget);
-      // The capped anime grid does not page on above the films; More opens
-      // each section.
-      expect(find.text('Load more'), findsNothing);
-      expect(find.text('More anime'), findsOneWidget);
-      expect(find.text('More movies & shows'), findsOneWidget);
-      tester
-          .widget<AppButton>(
-            find.widgetWithText(AppButton, 'More movies & shows'),
+  testWidgets('an empty search mixes what is trending above the doors', (
+    tester,
+  ) async {
+    final paths = <Uri>[];
+    final catalog =
+        FeedbackCatalog(
+            client: MockClient((request) async {
+              paths.add(request.url);
+              return switch (request.url.path) {
+                '/media/trending' => reply([
+                  ...traktRows('movie', 20),
+                  ...traktRows('show', 20),
+                ]),
+                '/search/movie,show' => reply([
+                  for (final r in traktRows('movie', 3))
+                    {'type': 'movie', ...r},
+                ]),
+                _ => reply([]),
+              };
+            }),
           )
-          .onPressed!();
-      await tester.pumpAndSettle();
-      expect(cardsKeyed('title-').evaluate().length, 40);
-      expect(find.text('More movies & shows'), findsNothing);
+          ..answer = (page) async => CatalogPage([
+            for (var i = 1; i <= 30; i++)
+              Anime(id: page * 100 + i, title: 'Anime $page-$i'),
+          ], hasMore: true);
+    await mount(tester, catalog, (app) => search(app, mode: ContentMode.both));
+    // A tall phone, so the whole page is built.
+    tester.view.physicalSize = const Size(412, 4000);
+    await tester.pumpAndSettle();
+    expect(catalog.searches.first.query, '');
+    expect(catalog.searches.first.sort, 'TRENDING');
+    expect(paths.map((u) => u.path), contains('/media/trending'));
+    expect(find.text('Trending'), findsOneWidget);
+    // One anime, then two films or series, in one row.
+    expect(onPage(find.text('Anime 1-1')), findsOneWidget);
+    expect(onPage(find.text('Trending movie 1')), findsOneWidget);
+    expect(onPage(find.byKey(const Key('door-surprise'))), findsOneWidget);
+    for (final c in ['Action', 'Crime', 'Isekai', 'Zombies']) {
+      expect(onPage(find.byKey(ValueKey('door-$c'))), findsOneWidget);
+    }
 
-      // Typing swaps trending for results; clearing brings trending back.
-      await tester.enterText(find.byKey(const Key('catalog-search')), 'Fri');
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pumpAndSettle();
-      expect(catalog.searches.last.query, 'Fri');
-      expect(catalog.searches.last.sort, isNull);
-      expect(find.text('Trending anime'), findsNothing);
-      expect(find.text('Trending movies & shows'), findsNothing);
-      // Results stay split too: some anime, then movies and shows.
-      expect(find.text('Anime'), findsOneWidget);
-      expect(find.text('Movies & shows'), findsOneWidget);
-      expect(cardsKeyed('search-').evaluate().length, inInclusiveRange(1, 15));
-      expect(find.text('Load more'), findsNothing);
-      tester
-          .widget<AppButton>(find.widgetWithText(AppButton, 'More anime'))
-          .onPressed!();
-      await tester.pumpAndSettle();
-      expect(cardsKeyed('search-').evaluate().length, 30);
-      expect(find.text('Load more'), findsOneWidget);
-      await tester.enterText(find.byKey(const Key('catalog-search')), '');
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pumpAndSettle();
-      expect(catalog.searches.last.sort, 'TRENDING');
-      expect(find.text('Trending anime'), findsOneWidget);
-      expect(find.text('Trending movies & shows'), findsOneWidget);
-    },
-  );
-  testWidgets(
-    'a films-only genre keeps anime and films together where it can',
-    (tester) async {
-      final paths = <Uri>[];
-      final catalog =
-          FeedbackCatalog(
-              client: MockClient((request) async {
-                paths.add(request.url);
-                return switch (request.url.path) {
-                  '/movies/popular' => reply(traktRows('movie', 3)),
-                  '/shows/popular' => reply(traktRows('show', 3)),
-                  _ => reply([]),
-                };
-              }),
-            )
-            ..answer = (page) async => CatalogPage([
-              for (var i = 1; i <= 5; i++)
-                Anime(id: page * 100 + i, title: 'Anime $page-$i'),
-            ]);
-      await mount(
-        tester,
-        catalog,
-        (app) => Scaffold(
-          key: const Key('page-under-test'),
-          body: SearchPage(
-            services: app,
-            isTV: false,
-            titles: true,
-            onOpen: (_) {},
-            onVoice: () async => null,
-          ),
-        ),
-      );
-      tester.view.physicalSize = const Size(412, 4000);
-      await tester.pumpAndSettle();
-      final filters = find.descendant(
-        of: find.byKey(const Key('page-under-test')),
-        matching: find.byKey(const Key('search-filters')),
-      );
-      // Action is both an anime and a film genre: both sections show.
-      await tester.tap(filters);
-      await tester.pumpAndSettle();
-      // Film genres join the anime ones.
-      expect(find.text('Crime'), findsOneWidget);
-      await tester.ensureVisible(find.text('Action'));
-      await tester.tap(find.text('Action'));
-      await tester.ensureVisible(find.byKey(const Key('filters-apply')));
-      await tester.tap(find.byKey(const Key('filters-apply')));
-      await tester.pumpAndSettle();
-      expect(find.text('Anime'), findsOneWidget);
-      expect(find.text('Movies & shows'), findsOneWidget);
-      expect(cardsKeyed('search-').evaluate().length, 5);
-      expect(cardsKeyed('title-').evaluate().length, 6);
-      expect(paths.last.queryParameters['genres'], 'action');
+    // Typing swaps the doors for results of all kinds in one list; clearing
+    // the field brings them back.
+    final field = onPage(find.byKey(const Key('catalog-search')));
+    await tester.enterText(field, 'movie');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(catalog.searches.last.query, 'movie');
+    expect(catalog.searches.last.sort, isNull);
+    expect(onPage(find.byKey(const ValueKey('door-Action'))), findsNothing);
+    // The names that hold what was typed come first.
+    final cards = cardsKeyed('search-').evaluate().toList();
+    expect((cards[0].widget as PosterCard).anime.title, 'Trending movie 1');
+    expect((cards[3].widget as PosterCard).anime.title, 'Anime 1-1');
+    await tester.enterText(field, '');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(onPage(find.byKey(const ValueKey('door-Action'))), findsOneWidget);
+    expect(cardsKeyed('search-').evaluate(), isEmpty);
+  });
+  testWidgets('a category holds anime, films and series in one list', (
+    tester,
+  ) async {
+    final paths = <Uri>[];
+    final catalog =
+        FeedbackCatalog(
+            client: MockClient((request) async {
+              paths.add(request.url);
+              return request.url.path == '/media/watched/all'
+                  ? reply([
+                      for (final kind in ['movie', 'show'])
+                        for (final r in traktRows(kind, 3))
+                          {
+                            kind: {
+                              ...r[kind]! as Map,
+                              'genres': ['action', 'crime'],
+                            },
+                          },
+                    ])
+                  : reply([]);
+            }),
+          )
+          ..answer = (page) async => CatalogPage([
+            for (var i = 1; i <= 5; i++)
+              Anime(id: page * 100 + i, title: 'Anime $page-$i'),
+          ]);
+    await mount(tester, catalog, (app) => search(app, mode: ContentMode.both));
+    tester.view.physicalSize = const Size(412, 4000);
+    await tester.pumpAndSettle();
+    await tester.tap(onPage(find.byKey(const ValueKey('door-Crime'))));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(onPage(find.byKey(const Key('search-heading')))).data,
+      'Crime',
+    );
+    expect(cardsKeyed('search-').evaluate().length, 11);
+    expect(paths.last.queryParameters['genres'], 'crime,-anime,-donghua');
+    for (final kind in ['Anime', 'Movie · 2020', 'Series · 2020']) {
+      expect(onPage(find.text(kind)), findsWidgets);
+    }
+    // What is picked shows in Filters and nowhere else on the page.
+    expect(onPage(find.byType(AppChip)), findsNothing);
 
-      // Crime has no anime: no anime lookup, films still show.
-      final searches = catalog.searches.length;
-      await tester.tap(filters);
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Crime'));
-      await tester.tap(find.text('Crime'));
-      await tester.ensureVisible(find.byKey(const Key('filters-apply')));
-      await tester.tap(find.byKey(const Key('filters-apply')));
-      await tester.pumpAndSettle();
-      expect(catalog.searches.length, searches);
-      expect(cardsKeyed('search-').evaluate(), isEmpty);
-      expect(cardsKeyed('title-').evaluate().length, 6);
-      expect(paths.last.queryParameters['genres'], 'crime');
-    },
-  );
-  testWidgets('anime-only empty search pages through trending anime', (
+    // Mixed with a second one, the title says so and the count goes up.
+    final filters = onPage(find.byKey(const Key('search-filters')));
+    await tester.tap(filters);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('category-Action')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('filters-apply')));
+    await tester.pumpAndSettle();
+    expect(onPage(find.text('Action, Crime')), findsOneWidget);
+    expect(
+      find.descendant(of: filters, matching: find.text('2')),
+      findsOneWidget,
+    );
+
+    // Pressed again it is left out instead: every film here is one.
+    await tester.tap(filters);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('category-Action')));
+    await tester.pumpAndSettle();
+    expect(find.text('No Action'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('filters-apply')));
+    await tester.pumpAndSettle();
+    expect(cardsKeyed('search-').evaluate().length, 5);
+    expect(
+      paths.last.queryParameters['genres'],
+      'crime,-anime,-donghua,-action',
+    );
+
+    // Back goes to the doors.
+    await tester.tap(onPage(find.byKey(const Key('search-back'))));
+    await tester.pumpAndSettle();
+    expect(onPage(find.byKey(const ValueKey('door-Crime'))), findsOneWidget);
+    expect(find.byKey(const Key('search-filters-count')), findsNothing);
+  });
+  testWidgets('a title typed inside a category is looked for everywhere', (
     tester,
   ) async {
     final catalog = FeedbackCatalog()
-      ..answer = (page) async => CatalogPage([
-        for (var i = 1; i <= 30; i++)
-          Anime(id: page * 100 + i, title: 'Anime $page-$i'),
-      ], hasMore: true);
+      ..answer = (_) async => const CatalogPage([Anime(id: 1, title: 'One')]);
+    await mount(tester, catalog, search);
+    tester.view.physicalSize = const Size(412, 4000);
+    await tester.pumpAndSettle();
+    await tester.tap(onPage(find.byKey(const ValueKey('door-Horror'))));
+    await tester.pumpAndSettle();
+    expect(onPage(find.byKey(const Key('search-filters-count'))), findsOne);
+    await tester.enterText(
+      onPage(find.byKey(const Key('catalog-search'))),
+      'Frieren',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(catalog.searches.last.query, 'Frieren');
+    expect(onPage(find.byKey(const Key('search-filters-count'))), findsNothing);
+  });
+  testWidgets('seen titles are left out until a title is typed', (
+    tester,
+  ) async {
+    final catalog = FeedbackCatalog()
+      ..answer = (_) async => const CatalogPage([
+        Anime(id: 1, title: 'Seen before'),
+        Anime(id: 2, title: 'New to me'),
+      ]);
+    final app = await mount(
+      tester,
+      catalog,
+      search,
+      prepare: (app) => app.store.setLocalStatus(
+        const Anime(id: 1, title: 'Seen before'),
+        'COMPLETED',
+      ),
+    );
+    tester.view.physicalSize = const Size(412, 4000);
+    await tester.pumpAndSettle();
+    await tester.tap(onPage(find.byKey(const ValueKey('door-Horror'))));
+    await tester.pumpAndSettle();
+    expect(onPage(find.text('New to me')), findsOneWidget);
+    expect(onPage(find.text('Seen before')), findsNothing);
+
+    // Switched off in Filters, it stays off.
+    await tester.tap(onPage(find.byKey(const Key('search-filters'))));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('filter-hide-seen')));
+    await tester.tap(find.byKey(const Key('filter-hide-seen')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('filters-apply')));
+    await tester.pumpAndSettle();
+    expect(onPage(find.text('Seen before')), findsOneWidget);
+    expect(app.store.flag('SearchHideSeen'), isFalse);
+    await app.store.set('SearchHideSeen', true);
+
+    await tester.enterText(
+      onPage(find.byKey(const Key('catalog-search'))),
+      'seen',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(onPage(find.text('Seen before')), findsOneWidget);
+  });
+  testWidgets('Surprise me picks a title, then another, then opens it', (
+    tester,
+  ) async {
+    Anime? opened;
+    final catalog = FeedbackCatalog()
+      ..answer = (_) async => const CatalogPage([
+        Anime(id: 1, title: 'First'),
+        Anime(id: 2, title: 'Second'),
+      ]);
     await mount(
       tester,
       catalog,
@@ -323,69 +381,87 @@ void main() {
         body: SearchPage(
           services: app,
           isTV: false,
-          onOpen: (_) {},
+          onOpen: (a) => opened = a,
           onVoice: () async => null,
         ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(catalog.searches.single.sort, 'TRENDING');
-    expect(find.text('Trending anime'), findsOneWidget);
-    expect(find.text('Trending movies & shows'), findsNothing);
+    String pick() =>
+        tester.widget<Text>(find.byKey(const Key('surprise-title'))).data!;
+    await tester.ensureVisible(onPage(find.byKey(const Key('door-surprise'))));
+    await tester.tap(onPage(find.byKey(const Key('door-surprise'))));
+    await tester.pumpAndSettle();
+    final first = pick();
+    await tester.tap(find.byKey(const Key('surprise-another')));
+    await tester.pumpAndSettle();
+    final second = pick();
+    expect({first, second}, {'First', 'Second'});
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(opened?.title, second);
+  });
+  testWidgets('results page on by themselves as they are scrolled', (
+    tester,
+  ) async {
+    final catalog = FeedbackCatalog()
+      ..answer = (page) async => CatalogPage([
+        for (var i = 1; i <= 30; i++)
+          Anime(id: page * 100 + i, title: 'Anime $page-$i'),
+      ], hasMore: true);
+    await mount(tester, catalog, search);
+    await tester.pumpAndSettle();
+    expect(catalog.searches.first.sort, 'TRENDING');
+    expect(find.text('Trending'), findsOneWidget);
+    await tester.tap(onPage(find.byKey(const Key('search-trending-all'))));
+    await tester.pumpAndSettle();
     // The grid is lazy: only cards near the screen are built.
     expect(cardsKeyed('search-').evaluate().length, lessThan(30));
+    catalog.searches.clear();
     // Scrolling near the end loads the next page without a button.
-    final scrollable = find
-        .descendant(
-          of: find.byKey(const Key('page-under-test')),
-          matching: find.byType(Scrollable),
-        )
-        .first;
-    for (var i = 0; i < 6 && catalog.searches.length < 2; i++) {
+    final scrollable = onPage(find.byType(Scrollable)).first;
+    for (var i = 0; i < 6 && catalog.searches.isEmpty; i++) {
       await tester.drag(scrollable, const Offset(0, -1500));
       await tester.pumpAndSettle();
     }
-    expect(catalog.searches.map((r) => r.page), contains(2));
-    expect(catalog.searches[1].page, 2);
-    expect(catalog.searches[1].sort, 'TRENDING');
+    expect(catalog.searches.first.page, 2);
+    expect(catalog.searches.first.sort, 'TRENDING');
   });
-  testWidgets('movie search shows trending films and series until asked', (
+  testWidgets('a films-only profile searches films and series alone', (
     tester,
   ) async {
     final paths = <String>[];
     final catalog = FeedbackCatalog(
       client: MockClient((request) async {
         paths.add(request.url.path);
-        return switch (request.url.path) {
-          '/movies/trending' => reply(traktRows('movie', 3)),
-          '/shows/trending' => reply(traktRows('show', 3)),
-          _ => reply([]),
-        };
+        return request.url.path == '/media/trending'
+            ? reply([...traktRows('movie', 1), ...traktRows('show', 1)])
+            : reply([]);
       }),
     );
     await mount(
       tester,
       catalog,
-      (app) => Scaffold(body: MovieSearchPage(services: app, isTV: false)),
+      (app) => search(app, mode: ContentMode.movies),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Trending movies & shows'), findsOneWidget);
-    expect(find.text('Trending movie 1'), findsOneWidget);
-    expect(find.text('Trending show 1'), findsOneWidget);
-    expect(find.text('Search for a movie or show.'), findsNothing);
-    final field = find.byKey(const Key('movie-search-field'));
+    expect(catalog.searches, isEmpty);
+    expect(onPage(find.text('Trending movie 1')), findsOneWidget);
+    expect(onPage(find.text('Trending show 1')), findsOneWidget);
+    final asked = paths.length;
+    final field = onPage(find.byKey(const Key('catalog-search')));
     await tester.enterText(field, 'Arrival');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
-    expect(find.text('Trending movies & shows'), findsNothing);
-    expect(find.text('No matching movies or shows.'), findsOneWidget);
-    final asked = paths.where((p) => p.endsWith('/trending')).length;
+    expect(onPage(find.text('Trending movie 1')), findsNothing);
+    expect(find.textContaining('Nothing found.'), findsOneWidget);
     await tester.enterText(field, '');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
-    expect(find.text('Trending movie 1'), findsOneWidget);
-    // Clearing the field reuses the trending lists already fetched.
-    expect(paths.where((p) => p.endsWith('/trending')).length, asked);
+    expect(onPage(find.text('Trending movie 1')), findsOneWidget);
+    // Clearing the field reuses the titles already fetched.
+    expect(paths.length, asked + 1);
+    expect(catalog.searches, isEmpty);
   });
   for (final tv in [false, true]) {
     testWidgets(
@@ -394,9 +470,10 @@ void main() {
         final gate = Completer<CatalogPage>();
         final catalog = FeedbackCatalog()..answer = (_) => gate.future;
         await mount(tester, catalog, (app) => search(app, tv: tv), tv: tv);
+        await searchFrieren(tester, catalog);
         expect(find.byType(SkeletonBlock), findsWidgets);
         expect(find.byType(FailureView), findsNothing);
-        expect(find.textContaining('No matching anime'), findsNothing);
+        expect(find.textContaining('No title like that'), findsNothing);
         gate.completeError(
           const CatalogFailure(
             'ExampleProvider https://source.example.invalid/api?token=hidden failed.',
@@ -406,17 +483,17 @@ void main() {
         expect(find.byType(FailureView), findsOneWidget);
         expect(find.textContaining('ExampleProvider'), findsNothing);
         expect(find.textContaining('source.example.invalid'), findsNothing);
-        expect(find.textContaining('No matching anime'), findsNothing);
+        expect(find.textContaining('No title like that'), findsNothing);
         catalog.answer = (_) async => const CatalogPage([]);
         await tester.ensureVisible(find.text('Retry'));
         await tester.tap(find.text('Retry'));
         await tester.pumpAndSettle();
-        expect(catalog.searches.map((r) => (r.query, r.page, r.format)), [
-          ('Frieren', 1, 'TV'),
-          ('Frieren', 1, 'TV'),
+        expect(catalog.searches.map((r) => (r.query, r.page, r.kind)), [
+          ('Frieren', 1, 'SERIES'),
+          ('Frieren', 1, 'SERIES'),
         ]);
         expect(find.byType(FailureView), findsNothing);
-        expect(find.textContaining('No matching anime'), findsOneWidget);
+        expect(find.textContaining('No title like that'), findsOneWidget);
         expect(find.text('Clear filters'), findsOneWidget);
       },
     );
@@ -433,10 +510,14 @@ void main() {
             );
           }
           return CatalogPage([
-            Anime(id: page, title: 'Result $page'),
+            for (var i = 0; i < 30; i++)
+              Anime(id: page + i * 10, title: 'Result $page-$i'),
           ], hasMore: page < 3);
         };
       await mount(tester, catalog, search);
+      // Tall enough for every page, so nothing loads by scrolling.
+      tester.view.physicalSize = const Size(412, 12000);
+      await searchFrieren(tester, catalog);
       await tester.pumpAndSettle();
       final original = tester.element(find.byKey(const Key('search-al:1')));
       await tester.ensureVisible(find.text('Load more'));
@@ -466,7 +547,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(catalog.searches.map((r) => r.page), [1, 2, 2, 2, 3]);
       expect(
-        catalog.searches.every((r) => r.query == 'Frieren' && r.format == 'TV'),
+        catalog.searches.every(
+          (r) => r.query == 'Frieren' && r.kind == 'SERIES',
+        ),
         isTrue,
       );
       expect(find.byKey(const Key('search-al:3')), findsOneWidget);
@@ -491,33 +574,32 @@ void main() {
       await mount(
         tester,
         catalog,
-        (app) => Scaffold(body: MovieSearchPage(services: app, isTV: false)),
+        (app) => search(app, mode: ContentMode.movies),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Search for a movie or show.'), findsOneWidget);
-      final field = find.byKey(const Key('movie-search-field'));
+      final field = onPage(find.byKey(const Key('catalog-search')));
       await tester.enterText(field, 'Arrival');
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Searching movies and shows…'), findsOneWidget);
+      expect(onPage(find.byType(SkeletonBlock)), findsOneWidget);
       gates[0].complete(reply({}, 503));
       await tester.pumpAndSettle();
       expect(find.byType(FailureView), findsOneWidget);
       expect(find.textContaining('ExampleProvider'), findsNothing);
       expect(find.textContaining('source.example.invalid'), findsNothing);
-      expect(find.text('No matching movies or shows.'), findsNothing);
+      expect(find.textContaining('Nothing found.'), findsNothing);
       await tester.ensureVisible(find.text('Retry'));
       await tester.tap(find.text('Retry'));
       await tester.pump();
       expect(queries, ['Arrival', 'Arrival']);
       gates[1].complete(reply([]));
       await tester.pumpAndSettle();
-      expect(find.text('No matching movies or shows.'), findsOneWidget);
+      expect(find.textContaining('Nothing found.'), findsOneWidget);
       await tester.enterText(field, 'Pending');
       await tester.pump(const Duration(milliseconds: 500));
       await tester.enterText(field, '');
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byType(LinearProgressIndicator), findsNothing);
-      expect(find.text('Search for a movie or show.'), findsOneWidget);
+      expect(onPage(find.byType(SkeletonBlock)), findsNothing);
+      expect(onPage(find.byKey(const Key('door-surprise'))), findsOneWidget);
       gates[2].complete(
         reply([
           {

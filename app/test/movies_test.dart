@@ -18,6 +18,7 @@ import 'package:otakase/services.dart';
 import 'package:otakase/ui/app_shell.dart';
 import 'package:otakase/ui/home_page.dart';
 import 'package:otakase/ui/movies_pages.dart';
+import 'package:otakase/ui/search_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class MemoryTokens implements TokenStore {
@@ -1026,91 +1027,6 @@ void main() {
     },
   );
 
-  test('anime search filters map to Trakt filters', () {
-    List<String> f({
-      String? format,
-      String? season,
-      int? year,
-      String? genre,
-      String? status,
-    }) => [
-      for (final (kind, filters) in traktFilterRequests(
-        format: format,
-        season: season,
-        year: year,
-        genre: genre,
-        status: status,
-      ))
-        '$kind $filters',
-    ];
-    expect(f(), ['movie {}', 'show {}']);
-    expect(f(format: 'MOVIE', year: 2023, genre: 'Sci-Fi'), [
-      'movie {years: 2023, genres: science-fiction}',
-    ]);
-    expect(f(season: 'FALL', year: 2024, format: 'TV'), ['show {years: 2024}']);
-    expect(f(status: 'RELEASING'), ['show {status: returning series}']);
-    expect(f(status: 'FINISHED'), ['movie {}', 'show {status: ended}']);
-    expect(f(format: 'OVA'), isEmpty);
-    expect(f(genre: 'Mecha'), isEmpty);
-    expect(f(status: 'HIATUS'), isEmpty);
-    expect(f(format: 'TV', genre: 'Western'), ['show {genres: western}']);
-    expect(traktGenreNames, containsAll(['Crime', 'Documentary', 'War']));
-  });
-
-  test('film filters map to Trakt filters per kind', () {
-    List<String> f({
-      String? format,
-      int? year,
-      int? decade,
-      int? minScore,
-      String? language,
-      String? age,
-      String? length,
-      String? sort,
-    }) => [
-      for (final (kind, filters) in traktFilterRequests(
-        format: format,
-        year: year,
-        decade: decade,
-        minScore: minScore,
-        language: language,
-        age: age,
-        length: length,
-        sort: sort,
-      ))
-        '$kind $filters',
-    ];
-    expect(f(decade: 2010, minScore: 70, language: 'lt'), [
-      'movie {years: 2010-2019, ratings: 70-100, languages: lt}',
-      'show {years: 2010-2019, ratings: 70-100, languages: lt}',
-    ]);
-    expect(f(year: 2015, decade: 2010), [
-      'movie {years: 2015}',
-      'show {years: 2015}',
-    ]);
-    expect(f(age: 'FAMILY', length: 'SHORT'), [
-      'movie {certifications: g,pg, runtimes: 1-89}',
-      'show {certifications: tv-y,tv-y7,tv-g,tv-pg, runtimes: 1-29}',
-    ]);
-    // The box office is films only.
-    expect(f(sort: 'BOXOFFICE'), ['movie {}']);
-    expect(f(sort: 'BOXOFFICE', format: 'TV'), isEmpty);
-  });
-
-  test('movie search sorts keep ties in their found order', () {
-    const titles = [
-      MediaTitle(kind: 'movie', trakt: 1, title: 'A', year: 2001, rating: 7),
-      MediaTitle(kind: 'show', trakt: 2, title: 'B', year: 2020, votes: 90),
-      MediaTitle(kind: 'movie', trakt: 3, title: 'C', year: 2020, rating: 9),
-    ];
-    String names(String? sort) =>
-        sortTitles(titles, sort).map((t) => t.title).join();
-    expect(names(null), 'ABC');
-    expect(names('POPULAR'), 'BAC');
-    expect(names('SCORE'), 'CAB');
-    expect(names('NEWEST'), 'BCA');
-  });
-
   group('content setting', () {
     final seen = <Uri>[];
     Future<AppServices> launchWith(
@@ -1280,14 +1196,17 @@ void main() {
       // Search finds films and series beside anime and opens their page.
       await tester.tap(find.byKey(const ValueKey('nav-Search')));
       await tester.pumpAndSettle();
-      expect(find.text('Search anime, movies and shows'), findsOneWidget);
+      expect(find.text('Search titles'), findsOneWidget);
       await tester.enterText(find.byKey(const Key('catalog-search')), 'inter');
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
-      final titles = find.byKey(const Key('search-titles'));
-      expect(titles, findsOneWidget);
+      final results = find.byType(SearchPage);
+      expect(
+        find.descendant(of: results, matching: find.text('Movie · 2014')),
+        findsOneWidget,
+      );
       await tester.tap(
-        find.descendant(of: titles, matching: find.text('Interstellar')),
+        find.descendant(of: results, matching: find.text('Interstellar')),
       );
       await tester.pumpAndSettle();
       expect(find.byType(TitlePage), findsOneWidget);
@@ -1333,7 +1252,8 @@ void main() {
       expect(find.byType(HomePage), findsNothing);
       await tester.tap(find.byKey(const ValueKey('nav-Search')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('movie-search-field')), findsOneWidget);
+      expect(find.text('Search titles'), findsOneWidget);
+      expect(find.byKey(const ValueKey('door-Animation')), findsOneWidget);
       // No airing schedule without anime.
       await tester.tap(find.byKey(const ValueKey('nav-More')));
       await tester.pumpAndSettle();
@@ -1344,7 +1264,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('movie search filters browse Trakt without a title', (
+    testWidgets('filters browse films and series without a title', (
       tester,
     ) async {
       await launchWith(tester, 'movies');
@@ -1352,52 +1272,33 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('search-filters')));
       await tester.pumpAndSettle();
-      // Film choices, not the anime ones.
-      expect(find.text('Type'), findsOneWidget);
-      expect(find.text('Season'), findsNothing);
-      await chooseFilter(tester, 'Type', 'Series');
-      await tester.ensureVisible(find.text('Crime'));
-      await tester.tap(find.text('Crime'));
-      await chooseFilter(tester, 'Sort', 'Top rated');
-      await tester.ensureVisible(find.byKey(const Key('filters-apply')));
-      await tester.tap(find.byKey(const Key('filters-apply')));
+      // Without anime there is no anime to choose.
+      expect(find.byKey(const ValueKey('filter-kind-ANIME')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('category-Crime')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('search-filters-count')), findsOneWidget);
-      expect(find.text('3'), findsOneWidget);
-      final browse = seen.lastWhere((u) => u.host == 'api.trakt.tv');
-      expect(browse.path, '/shows/popular');
-      expect(browse.queryParameters['genres'], 'crime');
-      expect(browse.queryParameters['limit'], '40');
-      await tester.pumpWidget(const SizedBox());
-    });
-
-    testWidgets('movie filters offer language, age, length and box office', (
-      tester,
-    ) async {
-      await launchWith(tester, 'movies');
-      await tester.tap(find.byKey(const ValueKey('nav-Search')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('search-filters')));
-      await tester.pumpAndSettle();
-      await chooseFilter(tester, 'Sort', 'Box office');
+      final series = find.byKey(const ValueKey('filter-kind-SERIES'));
+      await tester.ensureVisible(series);
+      await tester.tap(series);
       await chooseFilter(tester, 'Age rating', 'Kids');
       await chooseFilter(tester, 'Length', 'Short');
       await chooseFilter(tester, 'Rating', '7+');
       seen.clear();
-      await tester.ensureVisible(find.byKey(const Key('filters-apply')));
       await tester.tap(find.byKey(const Key('filters-apply')));
       await tester.pumpAndSettle();
-      expect(find.text('4'), findsOneWidget);
-      final browse = seen.lastWhere((u) => u.host == 'api.trakt.tv');
-      expect(browse.path, '/movies/boxoffice');
-      expect(browse.queryParameters['certifications'], 'g');
-      expect(browse.queryParameters['runtimes'], '1-89');
-      expect(browse.queryParameters['ratings'], '70-100');
       expect(
-        seen.where((u) => u.path.startsWith('/shows/')),
-        isEmpty,
-        reason: 'the box office has films only',
+        find.descendant(
+          of: find.byKey(const Key('search-filters-count')),
+          matching: find.text('5'),
+        ),
+        findsOneWidget,
       );
+      final browse = seen.lastWhere((u) => u.host == 'api.trakt.tv');
+      expect(browse.path, '/shows/watched/all');
+      expect(browse.queryParameters['genres'], 'crime');
+      expect(browse.queryParameters['certifications'], 'g,tv-y,tv-y7,tv-g');
+      expect(browse.queryParameters['runtimes'], '1-29');
+      expect(browse.queryParameters['ratings'], '70-100');
+      expect(find.text('Nothing matches these filters.'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 
