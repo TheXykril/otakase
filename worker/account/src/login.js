@@ -3,6 +3,9 @@
 // or creates the account and hands the app a short-lived code it swaps for
 // tokens at /token. Phones approving a TV use the same pages and end on an
 // approval page instead of returning to an app.
+//
+// With verify=1 a sign-in only proves whose account it is, for a forgotten
+// profile code: it makes no account, no device and no tokens.
 
 import { sign, verify } from './jwt.js';
 import { HttpError, json, readJSON, clip, now, RateLimit, clientIP, escapeHTML, inlineJS } from './util.js';
@@ -60,6 +63,7 @@ export async function loginPage(url, env, base) {
   if ((ret === 'app' || ret === 'desktop') && !challenge) {
     return page(env, 'Sign in', '<h1>Start from Otakase</h1><p>Open Accounts in the Otakase app and pick Otakase account.</p>', 400);
   }
+  const proof = q.get('verify') === '1' && ret !== 'attach';
   let attach = '';
   let owner = '';
   if (ret === 'attach') {
@@ -68,11 +72,14 @@ export async function loginPage(url, env, base) {
     owner = ticket && await env.DB.prepare('SELECT name FROM accounts WHERE id = ?').bind(ticket.sub).first('name');
     if (!owner) return page(env, 'Sign in', '<h1>This link ran out</h1><p>Start again from Accounts in Otakase.</p>', 400);
   }
-  const heading = ret === 'pair'
-    ? `<h1>Add a TV to your account</h1><p>Check the TV shows <b>${pairCode.slice(0, 3)} ${pairCode.slice(3)}</b>, then sign in.</p>`
-    : ret === 'attach'
-      ? `<h1>Add a sign-in</h1><p>Pick the login to add to the Otakase account <b>${escapeHTML(owner)}</b>. Close this page if that is not your account.</p>`
-      : '<h1>Sign in to Otakase</h1><p>Your settings, profiles and logins follow you to every screen.</p>';
+  const shows = `Check the TV shows <b>${pairCode.slice(0, 3)} ${pairCode.slice(3)}</b>`;
+  const heading = proof
+    ? `<h1>Forgot a profile code?</h1><p>${ret === 'pair' ? `${shows}, then sign` : 'Sign'} in to the Otakase account the profile is in.</p>`
+    : ret === 'pair'
+      ? `<h1>Add a TV to your account</h1><p>${shows}, then sign in.</p>`
+      : ret === 'attach'
+        ? `<h1>Add a sign-in</h1><p>Pick the login to add to the Otakase account <b>${escapeHTML(owner)}</b>. Close this page if that is not your account.</p>`
+        : '<h1>Sign in to Otakase</h1><p>Your settings, profiles and logins follow you to every screen.</p>';
   const only = ret === 'attach' && providers[q.get('provider')] ? [q.get('provider')] : Object.keys(providers);
   const buttons = only
     .filter((p) => providers[p].clientId(env))
@@ -85,7 +92,7 @@ export async function loginPage(url, env, base) {
 <p id="status" class="small" role="status"></p>
 <p class="small">Otakase keeps your login's id, name and picture (and email for Google), never its password. <a href="https://otakase.com/privacy/">Privacy</a></p>`;
   const script = `
-const start = ${inlineJS({ challenge, ret, pair: pairCode, attach })};
+const start = ${inlineJS({ challenge, ret, pair: pairCode, attach, verify: proof })};
 const status = document.getElementById('status');
 let widget = null;
 window.onTurnstileReady = () => {
@@ -146,8 +153,9 @@ export async function loginStart(request, env, base) {
     attach = claims.sub;
   }
   if (!(await checkTurnstile(env, body.turnstile, ip))) throw new HttpError(403, 'The check failed. Try again.');
+  const proof = body.verify === true && ret !== 'attach';
   const state = await sign(env.JWT_SECRET, 'state', {
-    p: body.provider, ch: body.challenge || '', r: ret, pc: body.pair || '', a: attach,
+    p: body.provider, ch: body.challenge || '', r: ret, pc: body.pair || '', a: attach, v: proof ? 1 : 0,
   }, 600);
   const u = new URL(provider.authorize);
   u.searchParams.set('client_id', provider.clientId(env));
@@ -155,7 +163,8 @@ export async function loginStart(request, env, base) {
   u.searchParams.set('scope', provider.scope);
   u.searchParams.set('redirect_uri', `${base}/callback/${body.provider}`);
   u.searchParams.set('state', state);
-  if (body.provider === 'discord') u.searchParams.set('prompt', 'none');
+  // A proof shows Discord's screen, which names the login and can change it.
+  if (body.provider === 'discord' && !proof) u.searchParams.set('prompt', 'none');
   if (body.provider === 'google') u.searchParams.set('prompt', 'select_account');
   return json({ url: u.toString() });
 }
@@ -200,15 +209,25 @@ async function providerUser(env, name, code, base) {
   return provider.user(token.access_token);
 }
 
+/** The account a provider login opens, or null. */
+async function knownAccount(env, provider, user) {
+  const found = await env.DB.prepare('SELECT a.id, a.banned FROM identities i LEFT JOIN accounts a ON a.id = i.account_id WHERE i.provider = ? AND i.provider_user_id = ?')
+    .bind(provider, user.id).first();
+  if (!found) return null;
+  if (!found.id) throw new HttpError(500, 'account missing');
+  if (found.banned) throw new HttpError(403, 'This account is blocked.');
+  return found.id;
+}
+
 /**
  * Finds the account for a provider login, or makes one. With attach, ties
  * the login to that account instead.
  */
 export async function accountFor(env, provider, user, attach) {
   const db = env.DB;
-  const found = await db.prepare('SELECT account_id FROM identities WHERE provider = ? AND provider_user_id = ?')
-    .bind(provider, user.id).first();
   if (attach) {
+    const found = await db.prepare('SELECT account_id FROM identities WHERE provider = ? AND provider_user_id = ?')
+      .bind(provider, user.id).first();
     if (found && found.account_id !== attach) throw new HttpError(409, 'That login already belongs to another Otakase account.');
     if (!found) {
       await db.prepare('INSERT INTO identities (provider, provider_user_id, account_id, name, created) VALUES (?, ?, ?, ?, ?)')
@@ -216,12 +235,8 @@ export async function accountFor(env, provider, user, attach) {
     }
     return attach;
   }
-  if (found) {
-    const account = await db.prepare('SELECT banned FROM accounts WHERE id = ?').bind(found.account_id).first();
-    if (!account) throw new HttpError(500, 'account missing');
-    if (account.banned) throw new HttpError(403, 'This account is blocked.');
-    return found.account_id;
-  }
+  const known = await knownAccount(env, provider, user);
+  if (known) return known;
   const id = crypto.randomUUID();
   const role = provider === 'discord' && env.ADMIN_DISCORD_ID && user.id === env.ADMIN_DISCORD_ID ? 'admin' : 'user';
   await db.batch([
@@ -267,20 +282,22 @@ export async function callback(url, env, base, name) {
   try {
     const user = await providerUser(env, name, url.searchParams.get('code'), base);
     if (state.r === 'attach') return await attachPage(env, base, name, user, state.a);
-    account = await signInWith(env, name, user);
+    account = state.v ? await knownAccount(env, name, user) : await signInWith(env, name, user);
+    if (!account) throw new HttpError(404, 'This login opens no Otakase account. Go back and use the one you signed in to Otakase with.');
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 500;
     return page(env, 'Sign in', `<h1>Sign-in failed</h1><p>${escapeHTML(e instanceof HttpError ? e.message : 'Something went wrong. Try again.')}</p>`, status);
   }
   if (state.r === 'pair') {
-    const web = await sign(env.JWT_SECRET, 'web', { sub: account, pc: state.pc }, 600);
-    return pairApprovePage(env, base, state.pc, web);
+    const web = await sign(env.JWT_SECRET, 'web', { sub: account, pc: state.pc, v: state.v }, 600);
+    return state.v ? proofPage(env, base, state.pc, web) : pairApprovePage(env, base, state.pc, web);
   }
-  const code = await sign(env.JWT_SECRET, 'code', { sub: account, ch: state.ch }, 300);
+  const code = await sign(env.JWT_SECRET, state.v ? 'proof' : 'code', { sub: account, ch: state.ch }, 300);
   const target = state.r === 'desktop'
     ? `http://127.0.0.1:${desktopLoginPort}/account?code=${encodeURIComponent(code)}`
     : `otakase://account?code=${encodeURIComponent(code)}`;
-  return page(env, 'Signed in', `<h1>Signed in</h1><p>Going back to Otakase…</p><p><a class="button" href="${escapeHTML(target)}">Open Otakase</a></p>`,
+  const title = state.v ? 'That worked' : 'Signed in';
+  return page(env, title, `<h1>${title}</h1><p>Going back to Otakase…</p><p><a class="button" href="${escapeHTML(target)}">Open Otakase</a></p>`,
   200, { script: `location.href = ${inlineJS(target)};` });
 }
 
@@ -319,6 +336,16 @@ function pairApprovePage(env, base, code, web) {
     path: '/pair/approve',
     send: { code, web },
     done: { title: 'TV added', text: '{name} is signed in. You can close this page.' },
+  });
+}
+
+function proofPage(env, base, code, web) {
+  return confirmPage(env, base, 'Set a new code on this TV?', {
+    text: `Only go on for a TV in front of you that shows <b>${code.slice(0, 3)} ${code.slice(3)}</b>. Whoever holds its remote can then set a new profile code.`,
+    button: 'Go on',
+    path: '/pair/approve',
+    send: { code, web },
+    done: { title: 'Now set the code', text: '{name} is waiting for it. You can close this page.' },
   });
 }
 

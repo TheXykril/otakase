@@ -95,12 +95,17 @@ export async function newDevice(env, accountId, device) {
   };
 }
 
-/** POST /token: swaps a sign-in code or a refresh token for tokens. */
+/**
+ * POST /token: swaps a sign-in code or a refresh token for tokens, or the
+ * code of a verify=1 sign-in for the account's id alone.
+ */
 export async function token(request, env) {
   const body = await readJSON(request, 8192);
-  if (body.grant_type === 'code') {
-    const claims = await verify(env.JWT_SECRET, 'code', body.code);
+  if (body.grant_type === 'code' || body.grant_type === 'verify') {
+    const proof = body.grant_type === 'verify';
+    const claims = await verify(env.JWT_SECRET, proof ? 'proof' : 'code', body.code);
     if (!claims || !claims.ch || claims.ch !== (await pkce(body.verifier))) throw new HttpError(400, 'Sign-in expired. Try again.');
+    if (proof) return json({ account: { id: claims.sub } });
     return json(await newDevice(env, claims.sub, cleanDevice(body.device)));
   }
   if (body.grant_type === 'refresh') {
@@ -166,14 +171,19 @@ async function newPairCode(env, secretHash, device) {
   throw new HttpError(503, 'Try again in a moment.');
 }
 
-/** POST /pair/start: a TV asks for a code to show as QR and digits. */
+/**
+ * POST /pair/start: a TV asks for a code to show as QR and digits. With
+ * purpose "verify" the phone only proves whose account it is.
+ */
 export async function pairStart(request, env, base) {
   if (!pairLimit.allow(clientIP(request))) throw new HttpError(429, 'Too many codes. Wait a few minutes.');
   const body = await readJSON(request, 4096);
   const device = cleanDevice(body.device);
+  const proof = body.purpose === 'verify';
+  if (proof) device.proof = 1;
   const secret = randomToken(24);
   const code = await newPairCode(env, await sha256(secret), device);
-  return json({ code, secret, expires_in: pairTTL / 1000, url: `${base}/pair?code=${code}`, interval: 3 });
+  return json({ code, secret, expires_in: pairTTL / 1000, url: `${base}/pair?code=${code}${proof ? '&verify=1' : ''}`, interval: 3 });
 }
 
 /**
@@ -184,20 +194,25 @@ export async function pairApprove(request, env) {
   if (!approveLimit.allow(clientIP(request))) throw new HttpError(429, 'Too many tries. Wait a few minutes.');
   const body = await readJSON(request, 4096);
   let account = '';
+  let proof = false;
   if (request.headers.get('authorization')) {
     account = (await authorize(request, env)).account;
   } else {
     const web = await verify(env.JWT_SECRET, 'web', body.web);
     if (!web || web.pc !== body.code) throw new HttpError(401, 'Sign in again on this page.');
     account = web.sub;
+    proof = Boolean(web.v);
   }
   if (!/^\d{6}$/.test(body.code || '')) throw new HttpError(400, 'Type the 6 digits on the TV.');
   const row = await env.DB.prepare('SELECT device, account_id, expires FROM pairings WHERE code = ?').bind(body.code).first();
   if (!row) throw new HttpError(404, 'No TV is showing that code. Check the digits on the TV.');
   if (row.expires < now()) throw new HttpError(410, 'That code ran out. Show a new one on the TV.');
   if (row.account_id && row.account_id !== account) throw new HttpError(409, 'Someone else already approved that code.');
+  const device = JSON.parse(row.device);
+  // An app that is signed in proves nothing about who holds it.
+  if (Boolean(device.proof) !== proof) throw new HttpError(403, 'Scan the code on the TV with your camera and sign in there.');
   await env.DB.prepare('UPDATE pairings SET account_id = ? WHERE code = ? AND account_id IS NULL').bind(account, body.code).run();
-  return json({ ok: true, name: JSON.parse(row.device).name });
+  return json({ ok: true, name: device.name });
 }
 
 /** POST /pair/poll: the TV waits for approval, then gets its tokens. */
@@ -211,5 +226,7 @@ export async function pairPoll(request, env) {
   if (!row.account_id) return json({ pending: true }, 202);
   const del = await env.DB.prepare('DELETE FROM pairings WHERE code = ? AND account_id IS NOT NULL').bind(body.code).run();
   if (!del.meta.changes) throw new HttpError(404, 'gone');
-  return json(await newDevice(env, row.account_id, JSON.parse(row.device)));
+  const device = JSON.parse(row.device);
+  if (device.proof) return json({ account: { id: row.account_id } });
+  return json(await newDevice(env, row.account_id, device));
 }

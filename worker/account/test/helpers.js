@@ -59,10 +59,10 @@ export async function pkcePair() {
 }
 
 /** Runs the whole browser sign-in and returns the code from the redirect. */
-export async function browserSignIn(provider, code, { ret = 'app', challenge, pair, attach } = {}) {
+export async function browserSignIn(provider, code, { ret = 'app', challenge, pair, attach, verify } = {}) {
   const start = await callJSON('/login/start', {
     method: 'POST',
-    body: { provider, challenge, ret, pair, attach, turnstile: 'token' },
+    body: { provider, challenge, ret, pair, attach, verify, turnstile: 'token' },
   });
   if (start.status !== 200) return { start };
   const state = new URL(start.body.url).searchParams.get('state');

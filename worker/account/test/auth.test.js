@@ -296,6 +296,86 @@ describe('TV pairing', () => {
   });
 });
 
+describe('a forgotten profile code', () => {
+  const count = async (table) => env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first('n');
+
+  it('says whose account a login opens and nothing else', async () => {
+    fakeOutside({ users });
+    const s = await signedIn('discord', 'alice');
+    const { verifier, challenge } = await pkcePair();
+    const html = await (await call(`/login?challenge=${challenge}&verify=1`)).text();
+    expect(html).toContain('Forgot a profile code?');
+    expect(html).toContain('"verify":true');
+    const { code } = await browserSignIn('discord', 'alice', { challenge, verify: true });
+    const r = await callJSON('/token', { method: 'POST', body: { grant_type: 'verify', code, verifier } });
+    expect(r.body).toEqual({ account: { id: s.account.id } });
+    expect(await count('devices')).toBe(1);
+  });
+
+  it('shows the screen Discord skips on a normal sign-in', async () => {
+    const { challenge } = await pkcePair();
+    const prompt = async (verify) => {
+      const r = await callJSON('/login/start', { method: 'POST', body: { provider: 'discord', challenge, ret: 'app', verify, turnstile: 't' } });
+      return new URL(r.body.url).searchParams.get('prompt');
+    };
+    fakeOutside({ users });
+    expect(await prompt(undefined)).toBe('none');
+    expect(await prompt(true)).toBe(null);
+  });
+
+  it('makes no account for a login it does not know', async () => {
+    fakeOutside({ users });
+    const { challenge } = await pkcePair();
+    const r = await browserSignIn('discord', 'bob', { challenge, verify: true });
+    expect(r.status).toBe(404);
+    expect(r.html).toContain('opens no Otakase account');
+    expect(await count('accounts')).toBe(0);
+  });
+
+  it('keeps its codes apart from the ones that sign in', async () => {
+    fakeOutside({ users });
+    await signedIn('discord', 'alice');
+    const { verifier, challenge } = await pkcePair();
+    const proof = await browserSignIn('discord', 'alice', { challenge, verify: true });
+    const normal = await browserSignIn('discord', 'alice', { challenge });
+    const swap = (grant_type, code, v = verifier) => callJSON('/token', { method: 'POST', body: { grant_type, code, verifier: v, device: device() } });
+    expect((await swap('code', proof.code)).status).toBe(400);
+    expect((await swap('verify', normal.code)).status).toBe(400);
+    expect((await swap('verify', proof.code, (await pkcePair()).verifier)).status).toBe(400);
+  });
+
+  it('works for a TV through a phone browser', async () => {
+    fakeOutside({ users });
+    const s = await signedIn('discord', 'alice');
+    const start = await callJSON('/pair/start', { method: 'POST', body: { device: device({ name: 'TV', is_tv: true }), purpose: 'verify' } });
+    const { code, secret, url } = start.body;
+    const scan = await call(url);
+    expect(scan.status).toBe(302);
+    expect(await (await call(scan.headers.get('location'))).text()).toContain('Forgot a profile code?');
+    const web = async (verify) => {
+      const { html } = await browserSignIn('discord', 'alice', { ret: 'pair', pair: code, verify });
+      return html.match(/"web":"([^"]+)"/)[1];
+    };
+    const approve = async (opts) => (await call('/pair/approve', { method: 'POST', ...opts })).status;
+    expect(await approve({ token: s.access_token, body: { code } })).toBe(403);
+    expect(await approve({ body: { code, web: await web(undefined) } })).toBe(403);
+    expect((await callJSON('/pair/poll', { method: 'POST', body: { code, secret } })).status).toBe(202);
+    expect(await approve({ body: { code, web: await web(true) } })).toBe(200);
+    const done = await callJSON('/pair/poll', { method: 'POST', body: { code, secret } });
+    expect(done.body).toEqual({ account: { id: s.account.id } });
+    expect(await count('devices')).toBe(1);
+  });
+
+  it('does not add a TV with a sign-in meant for a code', async () => {
+    fakeOutside({ users });
+    await signedIn('discord', 'alice');
+    const { code } = (await callJSON('/pair/start', { method: 'POST', body: { device: device({ is_tv: true }) } })).body;
+    const { html } = await browserSignIn('discord', 'alice', { ret: 'pair', pair: code, verify: true });
+    const web = html.match(/"web":"([^"]+)"/)[1];
+    expect((await call('/pair/approve', { method: 'POST', body: { code, web } })).status).toBe(403);
+  });
+});
+
 describe('devices and account', () => {
   it('renames and removes devices', async () => {
     fakeOutside({ users });

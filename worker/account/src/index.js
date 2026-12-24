@@ -108,7 +108,8 @@ async function route(request, env, ctx, url, path, base) {
   if (path === '/pair' && method === 'GET') {
     const code = url.searchParams.get('code') || '';
     if (!/^\d{6}$/.test(code)) return page(env, 'Add TV', '<h1>Scan the code on the TV</h1><p>Open Accounts on the TV and scan its QR code with your phone.</p>', 400);
-    return Response.redirect(`${base}/login?return=pair&code=${code}`, 302);
+    const proof = url.searchParams.get('verify') === '1' ? '&verify=1' : '';
+    return Response.redirect(`${base}/login?return=pair&code=${code}${proof}`, 302);
   }
   if (path === '/pair/start' && method === 'POST') return pairStart(request, env, base);
   if (path === '/pair/approve' && method === 'POST') return pairApprove(request, env);
