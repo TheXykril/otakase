@@ -167,7 +167,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('edit-profile-3')));
     await tester.tap(find.byKey(const ValueKey('edit-profile-3')));
     await tester.pumpAndSettle();
-    expect(find.text('Unlock Dad'), findsOneWidget);
+    expect(find.text("Dad's code"), findsOneWidget);
     await leave(tester, m);
   });
 

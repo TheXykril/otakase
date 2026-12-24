@@ -16,6 +16,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/data/models.dart';
 import 'package:otakase/desktop/player_bar.dart';
@@ -26,6 +27,7 @@ import 'package:otakase/ui/device_status.dart';
 import 'package:otakase/ui/list_shelf.dart';
 import 'package:otakase/ui/next_episodes.dart';
 import 'package:otakase/ui/phone_player.dart';
+import 'package:otakase/ui/profile_lock.dart';
 import 'package:otakase/ui/show_page.dart';
 
 import '../household.dart';
@@ -260,11 +262,27 @@ void main() {
       });
     }
 
-    testWidgets('${device.name} who', skip: skip, (tester) async {
+    testWidgets('${device.name} who and lock', skip: skip, (tester) async {
       view(tester);
       final m = await household(isTV: device != Device.phone);
       await tester.pumpWidget(framed(ProfileHost(manager: m)));
       await capture(tester, device, 'who');
+      final code = requestProfileUnlock(
+        tester.element(find.byKey(const ValueKey('profile-1'))),
+        m,
+        '3',
+        opening: true,
+      );
+      await tester.pumpAndSettle();
+      for (final arrow in [
+        LogicalKeyboardKey.arrowUp,
+        LogicalKeyboardKey.arrowDown,
+        LogicalKeyboardKey.arrowLeft,
+      ]) {
+        await tester.sendKeyEvent(arrow);
+      }
+      await capture(tester, device, 'lock');
+      code.ignore();
       await tester.pumpWidget(const SizedBox());
       await m.close();
     });

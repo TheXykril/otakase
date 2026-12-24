@@ -354,6 +354,69 @@ void main() {
     await m.removeLock('1', unlock: remove);
     expect(m.profile('1').locked, isFalse);
   });
+  test('a device can stop asking for a code until the code changes', () async {
+    final m = await manager();
+    final other = await m.add('Other');
+    await m.setLock('1', 'UDLRU');
+    expect(m.asks(m.profile('1')), isTrue);
+    expect(m.codeLength(m.profile('1')), 5);
+    await m.switchTo(other.id);
+    await expectLater(m.setAsks('1', false), throwsA(isA<ProfileLocked>()));
+    await m.setAsks('1', false, unlock: await m.unlock('1', 'UDLRU'));
+    expect(m.asks(m.profile('1')), isFalse);
+    await m.switchTo('1');
+    expect(m.activeId, '1');
+
+    // It opens by itself on the next start too.
+    final preferences = m.preferences;
+    await m.close();
+    final again = await manager(preferences: preferences);
+    expect(again.session?.profileId, '1');
+
+    // Everything that takes the lock off still needs the code.
+    await expectLater(
+      again.setLock('1', 'UUUU'),
+      throwsA(isA<ProfileLocked>()),
+    );
+    await expectLater(again.removeLock('1'), throwsA(isA<ProfileLocked>()));
+    await expectLater(again.delete('1'), throwsA(isA<ProfileLocked>()));
+
+    // The same code from the account changes nothing, a new one asks again.
+    final p = again.profile('1');
+    await again.bind('1', 'acc');
+    await again.upsertSynced('acc', '1', {
+      'lock': p.lockHash,
+      'salt': p.lockSalt,
+    });
+    expect(again.asks(again.profile('1')), isFalse);
+    await again.upsertSynced('acc', '1', {
+      'lock': await fastLock('salt', 'LLLL'),
+      'salt': 'salt',
+    });
+    expect(again.asks(again.profile('1')), isTrue);
+    expect(again.codeLength(again.profile('1')), isNull);
+    expect(await again.unlock('1', 'LLLL'), isNotNull);
+    expect(again.codeLength(again.profile('1')), 4);
+    expect(again.asks(again.profile('1')), isTrue);
+  });
+  test('a forgotten code: its account opens the profile, without one it can only go', () async {
+    final m = await manager();
+    await m.setLock('1', 'UDLR');
+    expect(m.unlockBySignIn('1', ''), isNull);
+    expect(m.unlockBySignIn('1', 'acc'), isNull);
+    await m.bind('1', 'acc');
+    expect(m.unlockBySignIn('1', 'someone-else'), isNull);
+    final permit = m.unlockBySignIn('1', 'acc');
+    await expectLater(m.deleteForgotten('1'), throwsA(isA<ProfileLocked>()));
+    await m.setLock('1', 'UUUU', unlock: permit);
+    expect(await m.unlock('1', 'UDLR'), isNull);
+    expect(await m.unlock('1', 'UUUU'), isNotNull);
+
+    await m.bind('1', '');
+    await m.deleteForgotten('1');
+    expect(m.profiles.single.id, isNot('1'));
+    expect(m.profiles.single.locked, isFalse);
+  });
   test('PBKDF2 lock hash matches the SHA-256 reference vector', () async {
     expect(
       await deriveProfileLock('salt', 'UDLR'),

@@ -43,6 +43,12 @@ class FakeServer {
   bool stale = false;
   String? check;
 
+  /// Whose account a sign-in for a forgotten code shows.
+  String proves = 'acc-1';
+
+  /// The account a phone approved the TV's code with.
+  String? paired;
+
   /// Linked sign-ins, as GET /me lists them. The access token's Discord id
   /// follows this list.
   final identities = <Map<String, String>>[
@@ -104,9 +110,28 @@ class FakeServer {
               (body['device'] as Map)['public_key'] as String? ?? '';
           return ok(tokens(id));
         }
+        if (body['grant_type'] == 'verify') {
+          return ok({
+            'account': {'id': proves},
+          });
+        }
         final owner = refreshTokens.remove(body['refresh_token']);
         if (owner == null) return ok({'error': 'sign in again'}, 401);
         return ok(tokens(owner));
+      case 'POST /pair/start':
+        paired = null;
+        return ok({
+          'code': '123456',
+          'secret': body['purpose'] ?? 'device',
+          'url': 'https://account.otakase.com/pair?code=123456',
+          'expires_in': 120,
+        });
+      case 'POST /pair/poll':
+        if (paired == null) return ok({'pending': true}, 202);
+        expect(body['secret'], 'verify');
+        return ok({
+          'account': {'id': paired},
+        });
       case 'GET /sync':
         final since = int.parse(r.url.queryParameters['since'] ?? '0');
         if (since == version) return ok({'version': version, 'docs': []});
@@ -338,6 +363,44 @@ void main() {
         expect(again.accounts.single.id, 'acc-1');
       },
     );
+
+    test('shows whose account it is without signing in', () async {
+      final server = FakeServer();
+      AccountManager fresh() => AccountManager(
+        tokens: MemoryTokens(),
+        device: device,
+        client: server.client(),
+        keys: TokenStoreKeys(MemoryTokens()),
+      );
+      final phone = fresh();
+      await phone.initialize();
+      final (page, account) = await phone.beginProof();
+      expect(page.queryParameters['verify'], '1');
+      await phone.accept(Uri.parse('otakase://account?code=abc'));
+      expect(await account, 'acc-1');
+      expect(phone.accounts, isEmpty);
+      expect(phone.signIns, 0);
+
+      final computer = fresh();
+      await computer.initialize();
+      final (_, answer) = await computer.beginProof(desktop: true);
+      final tab = await http.get(
+        Uri.parse(
+          'http://127.0.0.1:${AuthService.desktopLoginPort}/account?code=abc',
+        ),
+      );
+      expect(tab.body, contains('That worked'));
+      expect(await answer, 'acc-1');
+
+      final tv = fresh();
+      await tv.initialize();
+      final pair = await tv.startPair(proof: true);
+      expect(await tv.pollProof(pair), isNull);
+      server.paired = 'acc-1';
+      expect(await tv.pollProof(pair), 'acc-1');
+      expect(tv.accounts, isEmpty);
+      expect(server.devicesMade, 0);
+    });
 
     test('refuses a link without a sign-in in progress', () async {
       final m = AccountManager(

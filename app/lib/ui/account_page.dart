@@ -411,6 +411,74 @@ class _WaitDialogState extends State<_WaitDialog> {
   );
 }
 
+/// Keeps a QR code on a TV fresh and asks every few seconds whether a phone
+/// has approved it.
+class PairWatcher extends ChangeNotifier {
+  PairWatcher({required this.start, required this.poll}) {
+    unawaited(renew());
+  }
+  final Future<PairCode> Function() start;
+
+  /// True once the code was approved, which ends the watch.
+  final Future<bool> Function(PairCode pair) poll;
+  PairCode? pair;
+  String? error;
+  Timer? _timer;
+  bool _asking = false, _closed = false;
+
+  Future<void> renew() async {
+    _timer?.cancel();
+    pair = null;
+    error = null;
+    notifyListeners();
+    try {
+      final fresh = await start();
+      if (_closed) return;
+      pair = fresh;
+      _timer = Timer.periodic(
+        const Duration(seconds: 3),
+        (_) => unawaited(_ask()),
+      );
+    } catch (e) {
+      error = errorMessage(e);
+    }
+    notifyListeners();
+  }
+
+  Future<void> _ask() async {
+    final p = pair;
+    if (p == null || _asking) return;
+    _asking = true;
+    try {
+      if (await poll(p)) _timer?.cancel();
+    } on AccountFailure catch (e) {
+      if (e.status == 410 || e.status == 404) {
+        await renew();
+      } else {
+        error = e.message;
+        notifyListeners();
+      }
+    } catch (caught) {
+      logCaught('account_page', caught);
+      /* Try again on the next tick. */
+    } finally {
+      _asking = false;
+    }
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_closed) super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    _timer?.cancel();
+    super.dispose();
+  }
+}
+
 /// A TV signs in with a QR code that any phone browser can approve.
 class PairDialog extends StatefulWidget {
   const PairDialog({super.key, required this.manager});
@@ -420,69 +488,27 @@ class PairDialog extends StatefulWidget {
 }
 
 class _PairDialogState extends State<PairDialog> {
-  PairCode? pair;
-  String? error;
-  Timer? timer;
-  bool polling = false;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_new());
-  }
-
-  Future<void> _new() async {
-    timer?.cancel();
-    setState(() {
-      pair = null;
-      error = null;
-    });
-    try {
-      final p = await widget.manager.startPair();
-      if (!mounted) return;
-      setState(() => pair = p);
-      timer = Timer.periodic(
-        const Duration(seconds: 3),
-        (_) => unawaited(_poll()),
-      );
-    } catch (e) {
-      if (mounted) setState(() => error = errorMessage(e));
-    }
-  }
-
-  Future<void> _poll() async {
-    final p = pair;
-    if (p == null || polling) return;
-    polling = true;
-    try {
-      final session = await widget.manager.pollPair(p);
-      if (session != null && mounted) {
-        timer?.cancel();
-        Navigator.pop(context);
-      }
-    } on AccountFailure catch (e) {
-      if (e.status == 410 || e.status == 404) {
-        await _new();
-      } else if (mounted) {
-        setState(() => error = e.message);
-      }
-    } catch (caught) {
-      logCaught('account_page', caught);
-      /* Try again on the next tick. */
-    } finally {
-      polling = false;
-    }
-  }
+  late final pairing = PairWatcher(
+    start: widget.manager.startPair,
+    poll: (pair) async {
+      final session = await widget.manager.pollPair(pair);
+      if (session != null && mounted) Navigator.pop(context);
+      return session != null;
+    },
+  );
 
   @override
   void dispose() {
-    timer?.cancel();
+    pairing.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final p = pair;
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: pairing, builder: dialog);
+
+  Widget dialog(BuildContext context, Widget? _) {
+    final p = pairing.pair, error = pairing.error;
     return AlertDialog(
       title: const Text('Sign in to Otakase'),
       content: SizedBox(
@@ -523,14 +549,14 @@ class _PairDialogState extends State<PairDialog> {
                 ),
               ],
               if (error != null)
-                Text(error!, style: uiStyle(context, color: warn)),
+                Text(error, style: uiStyle(context, color: warn)),
             ],
           ),
         ),
       ),
       actions: [
         if (error != null)
-          TextButton(onPressed: _new, child: const Text('New code')),
+          TextButton(onPressed: pairing.renew, child: const Text('New code')),
         TextButton(
           autofocus: true,
           onPressed: () => Navigator.pop(context),

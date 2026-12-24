@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../core.dart';
 import '../data/profiles.dart';
 import 'components.dart';
 import 'profile_chooser.dart';
+import 'profile_lock.dart';
 import 'device_status.dart';
 
 /// One kanji from the profile marks font, or 誰. Decoration: it does not grow
@@ -68,22 +68,6 @@ class ProfileAvatar extends StatelessWidget {
   );
 }
 
-Future<ProfileUnlock?> requestProfileUnlock(
-  BuildContext context,
-  ProfileManager manager,
-  String id,
-) => showDialog<ProfileUnlock>(
-  context: context,
-  builder: (_) => _DirectionDialog(manager: manager, profileId: id),
-);
-Future<String?> requestDirectionCode(
-  BuildContext context,
-  ProfileManager manager,
-) => showDialog<String>(
-  context: context,
-  builder: (_) => _DirectionDialog(manager: manager),
-);
-
 class ProfilesPage extends StatefulWidget {
   const ProfilesPage({super.key, required this.manager, this.switcher = true});
   final ProfileManager manager;
@@ -109,8 +93,8 @@ class _ProfilesPageState extends State<ProfilesPage> {
       p.locked ? requestProfileUnlock(context, widget.manager, p.id) : null;
   Future<void> edit(Profile? profile) async {
     ProfileUnlock? unlock;
-    if (profile?.locked == true) {
-      unlock = await authorize(profile!);
+    if (profile != null && widget.manager.asks(profile)) {
+      unlock = await authorize(profile);
       if (unlock == null || !mounted) return;
     }
     if (!mounted) return;
@@ -144,13 +128,21 @@ class _ProfilesPageState extends State<ProfilesPage> {
   Future<void> setLock(Profile p) async {
     final unlock = await authorize(p);
     if (p.locked && unlock == null || !mounted) return;
-    final code = await requestDirectionCode(context, widget.manager);
+    // A forgotten code was replaced on the way.
+    if (widget.manager.profile(p.id).lockHash != p.lockHash) return;
+    final code = await requestNewCode(context, widget.manager, p.id);
     if (code != null) await widget.manager.setLock(p.id, code, unlock: unlock);
   }
 
   Future<void> removeLock(Profile p) async {
     final unlock = await authorize(p);
     if (unlock != null) await widget.manager.removeLock(p.id, unlock: unlock);
+  }
+
+  Future<void> setAsks(Profile p, bool value) async {
+    final unlock = value ? null : await authorize(p);
+    if (!value && unlock == null) return;
+    await widget.manager.setAsks(p.id, value, unlock: unlock);
   }
 
   Future<void> remove(Profile p) async {
@@ -285,6 +277,17 @@ class _ProfilesPageState extends State<ProfilesPage> {
                       ],
                     ),
                   ),
+                  if (p.locked)
+                    PageSwitch(
+                      key: ValueKey('ask-profile-${p.id}'),
+                      title: 'Ask for code on this ${deviceWord(context)}',
+                      subtitle:
+                          'Only this ${deviceWord(context)} changes. Your '
+                          'other devices keep their own choice.',
+                      isTV: widget.manager.isTV,
+                      value: widget.manager.asks(p),
+                      onChanged: (value) => action(() => setAsks(p, value)),
+                    ),
                   const Divider(height: 24),
                 ],
               ),
@@ -456,229 +459,5 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
         child: const Text('Save'),
       ),
     ],
-  );
-}
-
-class _DirectionDialog extends StatefulWidget {
-  const _DirectionDialog({required this.manager, this.profileId});
-  final ProfileManager manager;
-  final String? profileId;
-  @override
-  State<_DirectionDialog> createState() => _DirectionDialogState();
-}
-
-class _DirectionDialogState extends State<_DirectionDialog>
-    with SingleTickerProviderStateMixin {
-  String code = '', first = '', error = '';
-  bool busy = false;
-  Offset swipe = Offset.zero;
-  late final AnimationController shake;
-  Timer? timer;
-  int get wait => widget.profileId == null
-      ? 0
-      : widget.manager.waitSeconds(widget.profileId!);
-  @override
-  void initState() {
-    super.initState();
-    shake = AnimationController(vsync: this, duration: KageMotion.slow);
-    timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    timer?.cancel();
-    shake.dispose();
-    super.dispose();
-  }
-
-  void append(String value) {
-    if (!busy && wait == 0 && code.length < 8) setState(() => code += value);
-  }
-
-  Future<void> submit() async {
-    if (busy || wait > 0 || !validDirectionCode(code)) return;
-    if (widget.profileId == null) {
-      if (first.isEmpty) {
-        setState(() {
-          first = code;
-          code = '';
-          error = '';
-        });
-        return;
-      }
-      if (first == code) {
-        Navigator.pop(context, code);
-        return;
-      }
-      setState(() {
-        first = '';
-        code = '';
-        error = 'Codes did not match. Start again.';
-      });
-    } else {
-      setState(() => busy = true);
-      final result = await widget.manager.unlock(widget.profileId!, code);
-      if (!mounted) return;
-      if (result != null) {
-        Navigator.pop(context, result);
-        return;
-      }
-      setState(() {
-        busy = false;
-        code = '';
-        error = wait > 0 ? 'Wait $wait seconds.' : 'Wrong code. Try again.';
-      });
-    }
-    if (!MediaQuery.disableAnimationsOf(context)) {
-      unawaited(shake.forward(from: 0));
-    }
-  }
-
-  KeyEventResult key(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    final value = {
-      LogicalKeyboardKey.arrowUp: 'U',
-      LogicalKeyboardKey.arrowDown: 'D',
-      LogicalKeyboardKey.arrowLeft: 'L',
-      LogicalKeyboardKey.arrowRight: 'R',
-    }[event.logicalKey];
-    if (value != null) {
-      append(value);
-      return KeyEventResult.handled;
-    }
-    if (event.logicalKey == LogicalKeyboardKey.backspace) {
-      if (code.isNotEmpty) {
-        setState(() => code = code.substring(0, code.length - 1));
-      }
-      return KeyEventResult.handled;
-    }
-    if ([
-      LogicalKeyboardKey.select,
-      LogicalKeyboardKey.enter,
-    ].contains(event.logicalKey)) {
-      unawaited(submit());
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
-
-  @override
-  Widget build(BuildContext context) => Focus(
-    autofocus: true,
-    onKeyEvent: key,
-    child: AnimatedBuilder(
-      animation: shake,
-      builder: (context, child) => Transform.translate(
-        offset: Offset(
-          math.sin(shake.value * math.pi * 6) * 7 * (1 - shake.value),
-          0,
-        ),
-        child: child,
-      ),
-      child: AlertDialog(
-        title: Text(
-          widget.profileId != null
-              ? 'Unlock ${widget.manager.profile(widget.profileId!).name}'
-              : first.isEmpty
-              ? 'Set direction code'
-              : 'Enter the code again',
-        ),
-        content: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onPanStart: (_) => swipe = Offset.zero,
-          onPanUpdate: (d) => swipe += d.delta,
-          onPanEnd: (_) {
-            if (swipe.distance > 28) {
-              append(
-                swipe.dx.abs() > swipe.dy.abs()
-                    ? swipe.dx > 0
-                          ? 'R'
-                          : 'L'
-                    : swipe.dy > 0
-                    ? 'D'
-                    : 'U',
-              );
-            }
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                wait > 0
-                    ? 'Wait $wait seconds.'
-                    : 'Use 4–8 directions, then select Continue.',
-                style: uiStyle(context),
-              ),
-              const SizedBox(height: 20),
-              Semantics(
-                label: '${code.length} directions entered',
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (var i = 0; i < 8; i++)
-                      Padding(
-                        padding: const EdgeInsets.all(5),
-                        child: Icon(
-                          i < code.length
-                              ? LucideIcons.circleDot
-                              : LucideIcons.circle,
-                          size: 14,
-                          color: i < code.length ? fgBright : lineStrong,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final e in {
-                    'U': '↑',
-                    'D': '↓',
-                    'L': '←',
-                    'R': '→',
-                  }.entries)
-                    TextButton(
-                      key: ValueKey('code-${e.key}'),
-                      onPressed: wait > 0 || busy ? null : () => append(e.key),
-                      child: Text(
-                        e.value,
-                        semanticsLabel: switch (e.key) {
-                          'U' => 'Up',
-                          'D' => 'Down',
-                          'L' => 'Left',
-                          _ => 'Right',
-                        },
-                        style: uiStyle(context, size: 28),
-                      ),
-                    ),
-                ],
-              ),
-              if (error.isNotEmpty)
-                Text(error, style: uiStyle(context, color: warn)),
-              if (busy) const LinearProgressIndicator(color: shu),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: code.isEmpty ? null : () => setState(() => code = ''),
-            child: const Text('Clear'),
-          ),
-          TextButton(
-            key: const Key('code-continue'),
-            onPressed: wait > 0 || busy || code.length < 4 ? null : submit,
-            child: const Text('Continue'),
-          ),
-        ],
-      ),
-    ),
   );
 }

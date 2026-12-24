@@ -69,7 +69,7 @@ flutter:
       fonts:
         - asset: assets/fonts/NotoSerifJP-Stamp.ttf
           weight: 700
-    # The kanji people pick for their profile, and 誰.
+    # The kanji people pick for their profile, 誰, and 封 of the lock.
     - family: NotoSerifJPMarks
       fonts:
         - asset: assets/fonts/NotoSerifJP-Marks.ttf

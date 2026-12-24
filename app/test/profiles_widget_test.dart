@@ -53,7 +53,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
-      expect(find.text('Unlock Family'), findsOneWidget);
+      expect(find.text('Family is locked'), findsOneWidget);
       for (final key in [
         LogicalKeyboardKey.arrowUp,
         LogicalKeyboardKey.arrowDown,
@@ -104,6 +104,7 @@ void main() {
           await tester.tap(find.byKey(ValueKey('code-$direction')));
         }
         await tester.pump();
+        await tester.ensureVisible(find.byKey(const Key('code-continue')));
         await tester.tap(find.byKey(const Key('code-continue')));
         await tester.pumpAndSettle();
       }

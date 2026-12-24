@@ -141,6 +141,21 @@ class Account {
   );
 }
 
+/// Opens [uri] in the device's browser.
+Future<void> openWebPage(Uri uri) async {
+  if (isDesktop) {
+    if (!await openInBrowser(uri)) {
+      throw const LoginFailure("Couldn't open your browser.");
+    }
+    return;
+  }
+  try {
+    await AuthService.platform.invokeMethod<void>('launchUri', uri.toString());
+  } on PlatformException {
+    throw const LoginFailure("Couldn't open your browser.");
+  }
+}
+
 class AuthService extends ChangeNotifier {
   Future<void> Function(Uri)? remoteLink;
 
@@ -175,6 +190,18 @@ class AuthService extends ChangeNotifier {
 
   /// Gets otakase://account links (Otakase account sign-in) on Android.
   static Future<void> Function(Uri)? accountLink;
+
+  /// Hears those links while no profile is open, and so no AuthService.
+  static void hearAccountLinks(bool on) => platform.setMethodCallHandler(
+    !on
+        ? null
+        : (call) async {
+            final link = Uri.tryParse('${call.arguments}');
+            if (call.method == 'login' && link?.host == 'account') {
+              await accountLink?.call(link!);
+            }
+          },
+  );
 
   /// Reads the saved logins again, after the account vault brought new ones.
   Future<void> reloadAccounts() async {
@@ -441,19 +468,7 @@ class AuthService extends ChangeNotifier {
     }
   }
 
-  Future<void> launch(Uri uri) async {
-    if (isDesktop) {
-      if (!await openInBrowser(uri)) {
-        throw const LoginFailure("Couldn't open your browser.");
-      }
-      return;
-    }
-    try {
-      await platform.invokeMethod<void>('launchUri', uri.toString());
-    } on PlatformException {
-      throw const LoginFailure("Couldn't open your browser.");
-    }
-  }
+  Future<void> launch(Uri uri) => openWebPage(uri);
 
   Future<void> accept(Uri uri, {bool closeServer = true}) async {
     final p = _pending;

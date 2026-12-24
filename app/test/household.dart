@@ -23,8 +23,15 @@ const householdNames = [
 
 /// [people] profiles with ids from 1, waiting for one to be chosen. The
 /// second has a tracker picture, the third is locked, the seventh is new.
+/// [code] is the third one's code and [account] the account it is in.
 /// Call [readShows] first.
-Future<ProfileManager> household({required bool isTV, int people = 4}) async {
+Future<ProfileManager> household({
+  required bool isTV,
+  int people = 4,
+  String code = 'UDLRUD',
+  String account = '',
+}) async {
+  final hash = await fastLock('salt', code);
   SharedPreferences.setMockInitialValues({
     'profiles.askOnStart': true,
     'profiles.v1': jsonEncode({
@@ -36,7 +43,11 @@ Future<ProfileManager> household({required bool isTV, int people = 4}) async {
             'name': householdNames[i],
             'color': profileColors[i],
             if (i == 1) 'avatar': shows[4].cover,
-            if (i == 2 || people == 1) 'lockHash': 'hash',
+            if (i == 2 || people == 1) ...{
+              'lockHash': hash,
+              'lockSalt': 'salt',
+              'account': account,
+            },
           },
       ],
     }),

@@ -65,8 +65,22 @@ Profiles or under **Edit profiles** where Otakase asks who is watching. With an
 AniList or MyAnimeList account connected, your picture from there shows instead
 of the kanji.
 
-A profile can be locked with a direction code of 4 to 8 arrows. A locked
-profile does not show what it watches.
+### Lock a profile
+
+Pick **Set code** in More > Profiles and enter 4 to 8 arrows twice. A locked
+profile has a paper seal on its book and does not show what it watches. Enter
+the arrows with the remote or the arrow keys, or swipe or tap them on a phone.
+It opens by itself after the last one. The code is the same on all your
+devices.
+
+- **Don't ask on this device:** tick it while you enter the code on a phone or
+  computer that only you use. Only that device stops asking. After you change
+  the code, every device asks for the new one once. The switch **Ask for
+  code** in More > Profiles does the same and is there on a TV too.
+- **Forgot code?** Sign in to the Otakase account the profile is in once more
+  and set a new code. A TV shows a QR code to do that with your phone. You
+  need internet for this. A profile in no Otakase account cannot get a new
+  code: you can only delete it from that device.
 
 ## 18+ titles
 

@@ -41,6 +41,19 @@ const resumeEdge = Color(0xff4a342a);
 /// The seal mark's shaded side.
 const sealShade = Color(0xff582419);
 
+/// The paper strip that seals a locked profile: the paper, the pale fibres
+/// along a tear, and the red of its 封.
+const sealPaper = Color(0xffefe5cf),
+    sealFibre = Color(0xfffffaf0),
+    sealRed = Color(0xffc23f27);
+
+/// The gold that mends its tears and the fire that burns it: the metal, its
+/// shine, the glow around it, and scorched paper.
+const sealGold = Color(0xffd9971f),
+    sealGlint = Color(0xfffff0b8),
+    sealEmber = Color(0xffff7a24),
+    sealChar = Color(0xff2b160b);
+
 /// The desktop header island, a step darker than [bgDeep].
 const islandFill = Color(0xff0b0a09);
 
@@ -153,6 +166,19 @@ abstract final class KageMotion {
   static const stamp = Duration(milliseconds: 520),
       stampHold = Duration(milliseconds: 1700);
   static const stampLand = Curves.easeOutBack;
+
+  /// The paper seal of a locked profile: one tear, gold mending all of them
+  /// after a wrong code, and the right code burning it away.
+  static const sealTear = Duration(milliseconds: 180),
+      sealMend = Duration(milliseconds: 1000),
+      sealBurn = Duration(milliseconds: 850);
+
+  /// The same fire, with the cover turning over behind it.
+  static const sealOpen = Duration(milliseconds: 1150);
+  static const sealCatch = Curves.easeInSine;
+
+  /// How long a code whose length is not known yet waits for another arrow.
+  static const codePause = Duration(milliseconds: 1500);
 
   /// The picture moving to the corner as the credits of a finale start.
   static const shrink = Duration(milliseconds: 700);

@@ -86,7 +86,8 @@ shortcut again closes the popup.
 
 **Search for…** searches everything instead of filtering the list. Picking an
 episode closes the popup and opens the player in a normal window. If your
-profile is locked, that window may ask for the code again.
+profile is locked, that window may ask for the code again. Tick **Don't ask on
+this computer** there to stop that.
 
 When your profile shows movies & shows (**Settings > Display > This profile
 shows**), the launcher lists the films and series you are watching and your

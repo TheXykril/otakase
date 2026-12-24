@@ -937,11 +937,15 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
       .accessibilityFeatures
       .disableAnimations;
 
+  /// The player window opens the profile again, which would ask twice.
+  bool get _asksForCode =>
+      services.profiles?.asks(services.profiles!.active) ?? false;
+
   Future<void> runPlayer(LauncherPlayback request) async {
     if (playing || _quitting) return;
     playing = true;
     if (isDesktop &&
-        (_launcherLayerSurface || services.profiles?.active.locked != true) &&
+        (_launcherLayerSurface || !_asksForCode) &&
         await _handOff(request)) {
       return;
     }

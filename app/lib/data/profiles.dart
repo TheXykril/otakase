@@ -35,8 +35,8 @@ const profileColors = [
 ];
 
 /// The kanji a profile can carry, each with its meaning.
-/// NotoSerifJP-Marks.ttf holds only these and 誰, so a new one here needs the
-/// font cut again.
+/// NotoSerifJP-Marks.ttf holds only these, 誰 and 封, so a new one here needs
+/// the font cut again.
 const profileMarks = {
   '狐': 'Fox',
   '猫': 'Cat',
@@ -336,7 +336,7 @@ class ProfileManager extends ChangeNotifier {
     }
     initialized = true;
     if ((playbackProfile != null || !(askOnStart && _profiles.length > 1)) &&
-        !active.locked) {
+        !asks(active)) {
       await switchTo(activeId);
     }
     notifyListeners();
@@ -429,9 +429,42 @@ class ProfileManager extends ChangeNotifier {
     ProfileUnlock? unlock,
   }) async {
     final p = profile(id);
-    _authorize(p, unlock, allowCurrent: true);
+    if (asks(p)) _authorize(p, unlock, allowCurrent: true);
     _replace(p.copyWith(name: _name(name), color: color, mark: mark));
     await _save();
+    notifyListeners();
+  }
+
+  // The hash a choice was made for, the code's length, and whether to ask.
+  // Never synced; a new code has another hash, so every device asks once.
+  String _lockKey(String id) => 'profile.$id.lock';
+  List<String>? _deviceLock(Profile p) {
+    final saved = preferences.getStringList(_lockKey(p.id));
+    return p.locked && saved?.length == 3 && saved!.first == p.lockHash
+        ? saved
+        : null;
+  }
+
+  Future<void> _saveDeviceLock(Profile p, int length, {required bool asks}) =>
+      preferences.setStringList(_lockKey(p.id), [
+        p.lockHash,
+        '$length',
+        asks ? 'ask' : 'open',
+      ]);
+
+  /// Whether opening [p] on this device takes its code.
+  bool asks(Profile p) => p.locked && _deviceLock(p)?.last != 'open';
+
+  /// How many arrows the code of [p] has, once this device has seen it.
+  int? codeLength(Profile p) => int.tryParse(_deviceLock(p)?[1] ?? '');
+
+  /// Turns the question for the code of a profile off or on, on this device
+  /// alone. Turning it off takes the code.
+  Future<void> setAsks(String id, bool value, {ProfileUnlock? unlock}) async {
+    final p = profile(id);
+    if (!p.locked) return;
+    if (!value) _authorize(p, unlock);
+    await _saveDeviceLock(p, codeLength(p) ?? 0, asks: value);
     notifyListeners();
   }
 
@@ -448,6 +481,7 @@ class ProfileManager extends ChangeNotifier {
         _sameHash(await hashLock(p.lockSalt, code), p.lockHash);
     if (matched) {
       _replace(p.copyWith(failures: 0, lockUntil: 0));
+      await _saveDeviceLock(p, code.length, asks: asks(p));
       await _save();
       notifyListeners();
       return _permit(id);
@@ -466,10 +500,16 @@ class ProfileManager extends ChangeNotifier {
     return null;
   }
 
+  /// For a forgotten code: [account] was just signed in to again, which
+  /// counts as the code of a profile that belongs to it.
+  ProfileUnlock? unlockBySignIn(String id, String account) =>
+      account.isNotEmpty && profile(id).account == account ? _permit(id) : null;
+
+  // Long enough to enter a new code twice with a remote.
   ProfileUnlock _permit(String id) {
     final nonce = _randomHex(16);
     _unlocks[id] = nonce;
-    return ProfileUnlock._(id, nonce, now().add(const Duration(minutes: 1)));
+    return ProfileUnlock._(id, nonce, now().add(const Duration(minutes: 5)));
   }
 
   void _authorize(
@@ -491,13 +531,14 @@ class ProfileManager extends ChangeNotifier {
   Future<void> setLock(String id, String code, {ProfileUnlock? unlock}) async {
     if (!validDirectionCode(code)) throw ArgumentError('Use 4–8 directions.');
     final p = profile(id);
-    _authorize(p, unlock, allowCurrent: true);
+    _authorize(p, unlock);
     final salt = _randomHex(24);
     final hash = await hashLock(salt, code);
     _replace(
       profile(id)
           .copyWith(lockSalt: salt, lockHash: hash, failures: 0, lockUntil: 0),
     );
+    await _saveDeviceLock(profile(id), code.length, asks: true);
     _unlocks.remove(id);
     await _save();
     notifyListeners();
@@ -507,6 +548,7 @@ class ProfileManager extends ChangeNotifier {
     final p = profile(id);
     _authorize(p, unlock);
     _replace(p.copyWith(lockHash: '', lockSalt: '', failures: 0, lockUntil: 0));
+    await preferences.remove(_lockKey(id));
     _unlocks.remove(id);
     await _save();
     notifyListeners();
@@ -516,7 +558,7 @@ class ProfileManager extends ChangeNotifier {
     if (busy) return;
     final target = profile(id);
     if (session != null && activeId == id) return;
-    _authorize(target, unlock);
+    if (asks(target)) _authorize(target, unlock);
     busy = true;
     error = null;
     notifyListeners();
@@ -585,7 +627,7 @@ class ProfileManager extends ChangeNotifier {
   Future<void> delete(String id, {ProfileUnlock? unlock}) async {
     if (_profiles.length == 1) throw StateError('Keep at least one profile.');
     final p = profile(id);
-    _authorize(p, unlock, allowCurrent: true);
+    _authorize(p, unlock);
     if (activeId == id) {
       final previous = session;
       if (previous != null) {
@@ -615,6 +657,14 @@ class ProfileManager extends ChangeNotifier {
     if (activeId == id) activeId = _profiles.first.id;
     await _save();
     if (!closed) notifyListeners();
+  }
+
+  /// Deletes a profile whose code nobody remembers. One that belongs to an
+  /// account gets a new code by signing in instead.
+  Future<void> deleteForgotten(String id) async {
+    if (profile(id).account.isNotEmpty) throw const ProfileLocked();
+    if (_profiles.length == 1) await add('Profile 1');
+    await delete(id, unlock: _permit(id));
   }
 
   // ---- Otakase account sync ---------------------------------------------
@@ -740,7 +790,7 @@ class ProfileManager extends ChangeNotifier {
     _unlocks.remove(id);
     if (activeId == id) {
       activeId = _profiles.first.id;
-      if (!active.locked) await switchTo(activeId);
+      if (!asks(active)) await switchTo(activeId);
     }
     await _save();
     if (!closed) notifyListeners();

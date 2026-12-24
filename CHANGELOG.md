@@ -16,6 +16,18 @@
   picture. Edit profiles is on this screen too, and a locked profile does not
   show what it watches.
 - **Up to eight profiles.** It was six.
+- **A new profile lock.** A locked book has a paper seal on it. Every arrow
+  of the code tears the paper a bit more. The right code burns the seal away
+  and the book opens; after a wrong one gold runs into the tears and mends
+  it. It opens after the last arrow, with no button to press. On a phone you
+  can swipe the arrows or tap them.
+- **Don't ask on this device.** Tick it on a phone or computer only you use
+  and that profile opens there without its code. Your other devices keep
+  asking, and a new code is asked for once everywhere. The switch is also in
+  More, Profiles.
+- **Forgot a profile code?** Sign in to the Otakase account the profile is in
+  once more, on a TV with your phone, and set a new one. A profile in no
+  account can be deleted from the same page.
 - **A proper update screen.** It shows what is new, how far the download is,
   and one Update now button does the rest. A waiting update now shows
   itself: a line above the tabs and a dot on More on phones, an Update

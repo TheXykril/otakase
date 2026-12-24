@@ -282,6 +282,7 @@ class AccountManager extends ChangeNotifier {
   String? lastError;
   Json? _pending;
   HttpServer? _server;
+  Completer<String>? _proving;
 
   /// Runs after an account signs in on this device, before the UI hears
   /// of it: the app binds profiles and starts syncing here.
@@ -388,7 +389,11 @@ class AccountManager extends ChangeNotifier {
 
   /// Starts a sign-in in the browser. The desktop app takes the answer on
   /// its local sign-in port; phones get it back as an otakase:// link.
-  Future<Uri> begin({bool desktop = false, String? base}) async {
+  Future<Uri> begin({
+    bool desktop = false,
+    bool proof = false,
+    String? base,
+  }) async {
     await cancel();
     final verifier = _random(48);
     final challenge = base64UrlEncode(
@@ -412,14 +417,55 @@ class AccountManager extends ChangeNotifier {
       'verifier': verifier,
       'base': host,
       'expires': now().add(const Duration(minutes: 10)).millisecondsSinceEpoch,
+      if (proof) 'proof': true,
     };
     await tokens.write('otakase.account.pending', jsonEncode(_pending));
     return Uri.parse('$host/login').replace(
       queryParameters: {
         'challenge': challenge,
         'return': desktop ? 'desktop' : 'app',
+        if (proof) 'verify': '1',
       },
     );
+  }
+
+  /// Starts a sign-in that signs nobody in, for a forgotten profile code.
+  /// Gives the page to open and the id of the account used there.
+  Future<(Uri, Future<String>)> beginProof({bool desktop = false}) async {
+    final page = await begin(desktop: desktop, proof: true);
+    final proving = _proving = Completer<String>();
+    return (page, proving.future);
+  }
+
+  Future<void> _prove(Json pending, String code) async {
+    final proving = _proving;
+    await cancel();
+    try {
+      final (answer, _) = await send(
+        'POST',
+        '/token',
+        body: {
+          'grant_type': 'verify',
+          'code': code,
+          'verifier': pending['verifier'],
+        },
+        base: pending['base'] as String?,
+      );
+      proving?.complete(_accountOf(answer));
+    } catch (e) {
+      proving?.completeError(e);
+      rethrow;
+    }
+  }
+
+  String _accountOf(Json answer) {
+    final id = (answer['account'] as Map?)?['id'] as String? ?? '';
+    if (id.isEmpty) {
+      throw const AccountFailure(
+        'The account server sent an unreadable answer. Try again.',
+      );
+    }
+    return id;
   }
 
   Future<String> _reachableHost() async {
@@ -451,7 +497,7 @@ class AccountManager extends ChangeNotifier {
     final server = _server;
     _server = null;
     try {
-      await accept(
+      final session = await accept(
         Uri(
           scheme: 'otakase',
           host: 'account',
@@ -461,7 +507,7 @@ class AccountManager extends ChangeNotifier {
       request.response.write(
         loginResultPage(
           ok: true,
-          title: "You're signed in",
+          title: session == null ? 'That worked' : "You're signed in",
           message: 'You can close this tab and go back to Otakase.',
         ),
       );
@@ -484,8 +530,9 @@ class AccountManager extends ChangeNotifier {
   /// even when it was the same account signing in again.
   int signIns = 0;
 
-  /// Finishes a sign-in from an otakase://account?code=… link.
-  Future<AccountSession> accept(Uri uri) async {
+  /// Finishes a sign-in from an otakase://account?code=… link. Null when it
+  /// was a [beginProof], which signs nobody in.
+  Future<AccountSession?> accept(Uri uri) async {
     var p = _pending;
     if (p == null) {
       try {
@@ -504,6 +551,10 @@ class AccountManager extends ChangeNotifier {
         code.isEmpty ||
         number(p['expires']) <= now().millisecondsSinceEpoch) {
       throw const AccountFailure('Sign-in expired. Start again from Accounts.');
+    }
+    if (p['proof'] == true) {
+      await _prove(p, code);
+      return null;
     }
     await cancel();
     final keyName = 'new-${_random(6)}';
@@ -531,13 +582,7 @@ class AccountManager extends ChangeNotifier {
     String host,
     String keyName,
   ) async {
-    final info = (answer['account'] as Map? ?? {}).cast<String, dynamic>();
-    final id = info['id'] as String? ?? '';
-    if (id.isEmpty) {
-      throw const AccountFailure(
-        'The account server sent an unreadable answer. Try again.',
-      );
-    }
+    final id = _accountOf(answer);
     if (keys case final MovableKeys k) await k.move(keyName, id);
     final existing = account(id);
     if (existing != null) {
@@ -558,6 +603,7 @@ class AccountManager extends ChangeNotifier {
 
   Future<void> cancel() async {
     _pending = null;
+    _proving = null;
     await tokens.write('otakase.account.pending', null);
     final server = _server;
     _server = null;
@@ -566,13 +612,17 @@ class AccountManager extends ChangeNotifier {
 
   // ---- TVs: QR code, approved from a phone -------------------------------
 
-  Future<PairCode> startPair() async {
+  /// With [proof] the phone only shows whose account it is; see [beginProof].
+  Future<PairCode> startPair({bool proof = false}) async {
     final keyName = 'pair-${_random(6)}';
-    final key = await keys?.publicKey(keyName) ?? '';
+    final key = proof ? '' : await keys?.publicKey(keyName) ?? '';
     final (r, host) = await send(
       'POST',
       '/pair/start',
-      body: {'device': device.toJson(publicKey: key)},
+      body: {
+        'device': device.toJson(publicKey: key),
+        if (proof) 'purpose': 'verify',
+      },
     );
     return PairCode(
       code: r['code'] as String,
@@ -587,6 +637,17 @@ class AccountManager extends ChangeNotifier {
   /// Asks once whether the code was approved. Returns the new account
   /// when it was, null while it waits.
   Future<AccountSession?> pollPair(PairCode pair) async {
+    final answer = await _poll(pair);
+    return answer == null ? null : _signIn(answer.$1, answer.$2, pair.keyName);
+  }
+
+  /// The same for a code from [startPair] with `proof`: the account's id.
+  Future<String?> pollProof(PairCode pair) async {
+    final answer = await _poll(pair);
+    return answer == null ? null : _accountOf(answer.$1);
+  }
+
+  Future<(Json, String)?> _poll(PairCode pair) async {
     if (!now().isBefore(pair.expires)) {
       throw const AccountFailure(
         'The code ran out. Show a new one.',
@@ -599,8 +660,7 @@ class AccountManager extends ChangeNotifier {
       body: {'code': pair.code, 'secret': pair.secret},
       base: pair.base,
     );
-    if (r['_status'] == 202) return null;
-    return _signIn(r, host, pair.keyName);
+    return r['_status'] == 202 ? null : (r, host);
   }
 
   /// A signed-in phone or computer approves a TV showing [code].
