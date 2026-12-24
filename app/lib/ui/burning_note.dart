@@ -224,12 +224,11 @@ class NotePlan {
       );
     }
 
-    // Flames stand on the thing, so there is more room over it than under.
     final over = Rect.fromLTRB(
       room.left,
       room.top,
       room.right,
-      spot.top - _above(screen),
+      spot.top - _apart,
     );
     final under = Rect.fromLTRB(
       room.left,
@@ -374,10 +373,6 @@ class NotePlan {
 
   static const _apart = 28.0;
 
-  /// How much room the flames on top of the thing get.
-  static double _above(TypeScreen screen) =>
-      screen == TypeScreen.phone ? 54 : 64;
-
   /// A book spine: the words fit beside it.
   static bool isTallAndThin(Rect spot) =>
       spot.height >= 180 && spot.width < spot.height / 2;
@@ -429,7 +424,7 @@ class _RenderStage extends RenderShiftedBox {
 
   BurningMark? mark;
   RRect? thing;
-  List<FireLine> fire = const [];
+  List<FireLine> fuse = const [];
 
   @override
   bool get isRepaintBoundary => true;
@@ -487,36 +482,34 @@ class _RenderStage extends RenderShiftedBox {
         : NotePlan.isTallAndThin(spot)
         ? spot.topCenter
         : _nearest(spot, from);
-    final big = _look.screen == TypeScreen.phone ? 1.0 : 1.2;
     var lit = .25;
-    fire = [];
+    fuse = [];
     if (kanji != null) {
       final broken = mark = BurningMark(
         _look.kanji,
         box: kanji,
         toward: to ?? kanji.bottomLeft,
       );
-      fire.addAll(broken.cracks);
       lit = broken.to;
+      fuse.addAll(broken.cracks);
       if (to != null) {
-        fire.add(
+        fuse.add(
           FireLine(
             jaggedPath(broken.end, to, seed: _look.kanji.codeUnitAt(0)),
             from: lit,
             to: lit += .3,
-            tall: 26 * big,
           ),
         );
       }
     }
     if (thing != null && to != null) {
-      fire.addAll(
+      fuse.addAll(
         FireLine.round(
-          thing!,
+          thing!.inflate(1),
           near: to,
           from: lit,
           to: lit + .45,
-          tall: (spot!.height * .2 + 14).clamp(30, 56) * big,
+          width: _look.screen == TypeScreen.phone ? 3 : 4,
         ),
       );
     }
@@ -559,14 +552,9 @@ class _RenderStage extends RenderShiftedBox {
         Paint()..color = _look.overVideo ? bgDeep70 : bgDeep90,
       );
     }
-    mark?.paint(canvas, clock.seconds);
-    paintFire(
-      canvas,
-      fire,
-      seconds: clock.seconds,
-      flames: clock.flames,
-      front: thing,
-    );
+    final seconds = clock.seconds, heat = clock.heat;
+    mark?.paint(canvas, seconds, heat: heat);
+    paintFuse(canvas, fuse, seconds: seconds, heat: heat);
     canvas.restore();
     super.paint(context, offset);
   }

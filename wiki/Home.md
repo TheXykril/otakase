@@ -39,7 +39,8 @@ around** starts it again.
   press its card (right click on a computer, the Info or Menu button on a TV
   remote). It comes back when you watch more of it.
 - **Next episodes**: shows you have caught up with, and the day and time their
-  next episode airs where you are.
+  next episode airs where you are. On its last day you also see how long is
+  left.
 - **Your lists**: all of them on one shelf, each behind a spine with its name,
   like a book. Press a spine to pick another list, or scroll along the shelf.
   It opens at the list you picked last. What stands higher up on Home is left

@@ -12,6 +12,7 @@ import 'package:otakase/data/store.dart';
 import 'package:otakase/desktop/desktop_core.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
+import 'package:otakase/ui/gold_fire.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'binding.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
   final device = Uri.base.queryParameters['device'] ?? 'computer';
   DemoBinding.ensureInitialized(device);
   MediaKit.ensureInitialized();
+  await MoltenGold.load();
   debugDesktopOverride = device == 'computer';
   final art = Uri.base.resolve('art/');
   final list =

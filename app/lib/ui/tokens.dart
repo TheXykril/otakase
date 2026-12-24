@@ -174,9 +174,10 @@ abstract final class KageMotion {
   /// One sweep of a loading skeleton.
   static const shimmer = Duration(milliseconds: 1500);
 
-  /// The end screen's 完 stamp: how it lands, and how long it stays.
-  static const stamp = Duration(milliseconds: 520),
-      stampHold = Duration(milliseconds: 1700);
+  /// A finished show: gold mends its cover and 完 lands on it, and how long
+  /// both stay.
+  static const stamp = Duration(milliseconds: 1200),
+      stampHold = Duration(milliseconds: 2300);
   static const stampLand = Curves.easeOutBack;
 
   /// The paper seal of a locked profile: one tear, gold mending all of them

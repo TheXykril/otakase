@@ -7,6 +7,7 @@ import 'package:otakase/data/store.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/gold.dart';
 import 'package:otakase/ui/home_page.dart';
 
 import 'widget_test.dart' as fixture;
@@ -190,15 +191,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('resume-card')), findsOneWidget);
     expect(find.text('EP 05 · 12 MIN LEFT'), findsOneWidget);
-    final bar = tester.widget<LinearProgressIndicator>(
-      find.byType(LinearProgressIndicator).first,
-    );
+    final bar = tester.widget<GoldBar>(find.byType(GoldBar).first);
     expect(bar.value, .5);
-    expect(bar.minHeight, 3);
+    expect(bar.height, 3);
     await home.services.store.progress(fixture.anime, 5, 720, 0);
     await tester.pumpAndSettle();
     expect(find.text('EP 05'), findsOneWidget);
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.byType(GoldBar), findsNothing);
     expect(find.text('Resume'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });

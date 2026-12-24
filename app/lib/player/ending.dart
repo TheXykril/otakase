@@ -199,6 +199,7 @@ Future<EndingInfo> animeEnding(
         ? 'Marked completed'
         : 'Marked completed on ${trackers.join(' and ')}',
     art: art,
+    cover: show.coverLarge.isNotEmpty ? show.coverLarge : show.cover,
     picks: picks,
     hero: numbers.hero,
     stats: numbers.stats,
@@ -275,6 +276,7 @@ Future<EndingInfo> titleEnding(
     kicker: item.isShow ? 'Series complete' : 'Film complete',
     tracker: services.trakt.signedIn ? 'Logged on Trakt' : 'Marked watched',
     art: art,
+    cover: item.poster,
     picks: picks,
     hero: numbers.hero,
     stats: numbers.stats,

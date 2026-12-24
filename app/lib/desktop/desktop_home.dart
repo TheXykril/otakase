@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 import '../ui/components.dart';
+import '../ui/gold.dart';
 
 /// Side margin of desktop pages, lined up with the logo in the top bar.
 const desktopSide = 48.0;
@@ -339,6 +340,7 @@ class _DesktopContinueRowState extends State<DesktopContinueRow> {
                     itemBuilder: (context, i) => RemoteFocusItem(
                       index: i,
                       child: _ContinueCard(
+                        first: i == 0,
                         key: ValueKey(
                           'desktop-continue-${widget.entries[i].anime.key}',
                         ),
@@ -386,9 +388,13 @@ class _ContinueCard extends StatefulWidget {
     required this.onPressed,
     this.onFocused,
     required this.label,
+    required this.first,
     this.onMenu,
   });
   final WatchEntry entry;
+
+  /// What was watched last.
+  final bool first;
   final String label;
   final double width;
   final VoidCallback? onFocused;
@@ -468,11 +474,11 @@ class _ContinueCardState extends State<_ContinueCard> {
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        child: LinearProgressIndicator(
-                          value: progress,
-                          minHeight: 4,
-                          color: shu,
-                          backgroundColor: fgBright.withValues(alpha: .18),
+                        child: GoldBar(
+                          progress,
+                          height: 4,
+                          track: fgBright.withValues(alpha: .18),
+                          burning: widget.first,
                         ),
                       ),
                     ],

@@ -32,6 +32,7 @@ import 'ui/app_keys.dart';
 import 'ui/app_shell.dart';
 import 'ui/components.dart';
 import 'ui/first_start.dart';
+import 'ui/gold_fire.dart';
 import 'ui/theme.dart';
 import 'ui/profile_chooser.dart';
 
@@ -48,6 +49,7 @@ Future<void> main([List<String> args = const []]) async {
   logUncaughtErrors();
   binding.addObserver(LifecycleLog());
   MediaKit.ensureInitialized();
+  unawaited(MoltenGold.load());
   LauncherToggle? toggle;
   LauncherPlayback? playback;
   String? workspace;

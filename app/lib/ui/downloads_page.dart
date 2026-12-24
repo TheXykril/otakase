@@ -11,6 +11,7 @@ import '../data/trakt.dart';
 import '../services.dart';
 import 'components.dart';
 import 'device_status.dart';
+import 'gold.dart';
 import '../data/play_request.dart';
 import '../player.dart';
 import 'movies_pages.dart';
@@ -364,6 +365,14 @@ class DownloadsPage extends StatelessWidget {
                                 : muted,
                           ),
                         ),
+                        if (d.state == 'running') ...[
+                          const SizedBox(height: 8),
+                          GoldBar(
+                            d.progress,
+                            round: KageRadius.mark,
+                            burning: true,
+                          ),
+                        ],
                       ],
                     ),
                   ),

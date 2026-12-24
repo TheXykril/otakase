@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../data/trakt.dart' show MediaTitle;
 import 'components.dart';
+import 'gold.dart';
 
 /// What the player shows once a film, a show's last episode or the newest
 /// episode out has been watched.
@@ -69,6 +70,7 @@ class EndingInfo {
     this.kicker = '',
     this.tracker = '',
     this.art = '',
+    this.cover = '',
     this.picks = const [],
     this.nextAt,
     this.nextEpisode = 0,
@@ -89,8 +91,8 @@ class EndingInfo {
   /// Where the finish was recorded, such as "Marked completed on AniList".
   final String tracker;
 
-  /// A wide picture for the background, or ''.
-  final String art;
+  /// A wide picture for the background, and the cover, or ''.
+  final String art, cover;
   final List<EndPick> picks;
 
   /// When the next episode airs, when known.
@@ -154,7 +156,8 @@ class EndBackdrop extends StatelessWidget {
   );
 }
 
-/// 完 lands on the last frame: the show or film is complete.
+/// Over the last frame gold mends the cover and 完 lands on it: the show or
+/// film is complete.
 class EndStamp extends StatefulWidget {
   const EndStamp({super.key, required this.info});
   final EndingInfo info;
@@ -177,7 +180,8 @@ class _EndStampState extends State<EndStamp>
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
       final s = _scale(c);
-      final box = 260 * s;
+      final cover = widget.info.cover, tall = 420 * s;
+      final box = (cover.isEmpty ? 260 : 170) * s;
       return Stack(
         key: const Key('end-stamp'),
         fit: StackFit.expand,
@@ -214,15 +218,32 @@ class _EndStampState extends State<EndStamp>
               ],
             ),
           ),
+          if (cover.isNotEmpty)
+            Positioned(
+              right: c.maxWidth * .12,
+              top: (c.maxHeight - tall) / 2,
+              child: ExcludeSemantics(
+                child: MendedCover(
+                  cover,
+                  height: tall,
+                  mend: land.drive(CurveTween(curve: const Interval(0, .75))),
+                ),
+              ),
+            ),
           Positioned(
-            right: c.maxWidth * .12,
-            top: (c.maxHeight - box) / 2,
+            // On the corner of the cover, or alone in its place.
+            right:
+                c.maxWidth * .12 + (cover.isEmpty ? 0 : tall * 2 / 3 - box / 2),
+            top: cover.isEmpty
+                ? (c.maxHeight - box) / 2
+                : (c.maxHeight + tall) / 2 - box * .8,
             child: AnimatedBuilder(
               animation: land,
               builder: (context, child) {
-                final t = KageMotion.stampLand.transform(land.value);
+                final late = const Interval(.55, 1).transform(land.value);
+                final t = KageMotion.stampLand.transform(late);
                 return Opacity(
-                  opacity: land.value.clamp(0, 1),
+                  opacity: late,
                   child: Transform.rotate(
                     angle: (-25 + 16 * t) * math.pi / 180,
                     child: Transform.scale(scale: 2.4 - 1.4 * t, child: child),
@@ -234,7 +255,8 @@ class _EndStampState extends State<EndStamp>
                 height: box,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  border: Border.all(color: shu, width: 9 * s),
+                  color: bgDeep90,
+                  border: Border.all(color: sealGold, width: box * .035),
                   borderRadius: BorderRadius.circular(KageRadius.stamp * s),
                 ),
                 child: Text(
@@ -245,7 +267,7 @@ class _EndStampState extends State<EndStamp>
                     fontWeight: FontWeight.w700,
                     fontSize: box * .72,
                     height: 1,
-                    color: shu,
+                    color: sealGold,
                   ),
                 ),
               ),

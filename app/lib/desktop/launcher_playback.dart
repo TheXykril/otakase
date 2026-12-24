@@ -10,6 +10,7 @@ import '../data/models.dart';
 import '../data/trakt.dart';
 import '../services.dart';
 import '../ui/components.dart';
+import '../ui/gold.dart';
 import '../player.dart';
 import '../ui/movies_pages.dart';
 import 'window_frame.dart';
@@ -194,7 +195,7 @@ class _LauncherPlayerWindowState extends State<LauncherPlayerWindow> {
   Widget build(BuildContext context) => Scaffold(
     body: Center(
       child: widget.services.profileId == widget.request.profileId
-          ? const SizedBox(width: 160, child: WorkingLine(label: 'Loading'))
+          ? const LoadingMark(size: 76)
           : TextButton(
               onPressed: close,
               child: const Text('Close player. The selected profile changed.'),

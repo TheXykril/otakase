@@ -109,9 +109,7 @@ void main() {
     });
   }
 
-  testWidgets('the whole top of the thing burns beside readable words', (
-    tester,
-  ) async {
+  testWidgets('fire runs all round the thing', (tester) async {
     setUpView(tester, const Size(412, 915));
     moving(tester);
     const spot = Rect.fromLTWH(20, 400, 64, 280);
@@ -141,10 +139,20 @@ void main() {
         final image = await root.toImage();
         return (image.width, (await image.toByteData())!);
       }))!;
-      for (var x = spot.left; x <= spot.right; x += 4) {
-        final at = ((spot.top - 8) * width + x).toInt() * 4;
-        expect(pixels.getUint8(at), greaterThan(200), reason: 'red at $x');
-        expect(pixels.getUint8(at + 1), greaterThan(110), reason: 'gold at $x');
+      final edge = spot.inflate(1), middle = spot.center;
+      for (final Offset(:dx, :dy) in [
+        for (var x = -16.0; x <= 16; x += 4) ...[
+          Offset(middle.dx + x, edge.top),
+          Offset(middle.dx + x, edge.bottom),
+        ],
+        for (var y = -100.0; y <= 100; y += 20) ...[
+          Offset(edge.left, middle.dy + y),
+          Offset(edge.right, middle.dy + y),
+        ],
+      ]) {
+        final at = (dy.floor() * width + dx.floor()) * 4;
+        expect(pixels.getUint8(at), greaterThan(150), reason: 'at $dx, $dy');
+        expect(pixels.getUint8(at + 1), greaterThan(90), reason: '$dx, $dy');
       }
     }
     await tester.pumpWidget(const SizedBox());

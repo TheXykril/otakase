@@ -15,6 +15,7 @@ import '../desktop/desktop_core.dart';
 import '../desktop/desktop_home.dart';
 import 'components.dart';
 import 'discovery_home.dart';
+import 'gold.dart';
 import 'list_shelf.dart';
 import 'next_episodes.dart';
 import 'taste.dart';
@@ -169,11 +170,9 @@ class ResumeCard extends StatelessWidget {
                       left: 0,
                       right: 0,
                       bottom: 0,
-                      child: LinearProgressIndicator(
-                        value: (entry.position / entry.duration).clamp(0, 1),
-                        minHeight: 3,
-                        color: shu,
-                        backgroundColor: line,
+                      child: GoldBar(
+                        entry.position / entry.duration,
+                        burning: true,
                       ),
                     ),
                 ],

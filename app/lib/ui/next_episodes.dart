@@ -1,8 +1,13 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../data/continuation.dart';
 import '../data/models.dart';
 import 'components.dart';
+import 'gold.dart';
+import 'open_book.dart';
 
 /// The next episodes of shows you are caught up with, soonest first: one
 /// plate of short rows with the day and time each one airs.
@@ -18,6 +23,24 @@ class NextEpisodes extends StatefulWidget {
 class _NextEpisodesState extends State<NextEpisodes> {
   static const few = 3;
   bool all = false;
+
+  /// Only the time that is left moves, once a minute.
+  late final minute = Timer.periodic(
+    const Duration(minutes: 1),
+    (_) => setState(() {}),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    minute;
+  }
+
+  @override
+  void dispose() {
+    minute.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +74,7 @@ class _NextEpisodesState extends State<NextEpisodes> {
                   e,
                   day: e.day(now),
                   time: clockTime(e.airsAt),
+                  left: i == 0 ? e.airsAt.difference(now) : null,
                   onPressed: () => widget.onOpen(e.anime),
                 ),
               ],
@@ -91,15 +115,26 @@ class _EpisodeRow extends StatelessWidget {
     super.key,
     required this.day,
     required this.time,
+    required this.left,
     required this.onPressed,
   });
   final UpcomingEpisode episode;
   final String day, time;
+
+  /// Until it airs, for the first of them: its last day burns down in gold.
+  final Duration? left;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final a = episode.anime;
+    final left = switch (this.left) {
+      final left? when left.inHours < 24 && !left.isNegative => left,
+      _ => null,
+    };
+    final soon = left == null
+        ? null
+        : 'in ${lengthText(math.max(1, left.inMinutes))}';
     // At the largest text sizes the time beside the title leaves it a word
     // wide, so it moves below.
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.4;
@@ -117,7 +152,9 @@ class _EpisodeRow extends StatelessWidget {
       isTV: AppLayout.tvOf(context),
       radius: KageRadius.md,
       frameGap: 2,
-      semanticLabel: '${a.title}\nEpisode ${episode.episode}, $day $time',
+      semanticLabel:
+          '${a.title}\nEpisode ${episode.episode}, $day $time'
+          '${soon == null ? '' : ', $soon'}',
       onPressed: onPressed,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -143,11 +180,28 @@ class _EpisodeRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 3),
-                  Text(
-                    'Episode ${episode.episode}',
+                  Text.rich(
+                    TextSpan(
+                      text: 'Episode ${episode.episode}',
+                      children: [
+                        if (soon != null)
+                          TextSpan(
+                            text: ' · $soon',
+                            style: const TextStyle(color: sealGold),
+                          ),
+                      ],
+                    ),
                     style: uiStyle(context, size: 15, color: muted),
                   ),
                   if (stacked) Wrap(spacing: 10, children: when),
+                  if (left != null) ...[
+                    const SizedBox(height: 6),
+                    GoldBar(
+                      1 - left.inSeconds / Duration.secondsPerDay,
+                      round: KageRadius.mark,
+                      burning: true,
+                    ),
+                  ],
                 ],
               ),
             ),

@@ -15,6 +15,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../data/availability.dart';
 import '../data/models.dart';
+import 'gold.dart';
 import 'note_spot.dart';
 import 'tokens.dart';
 
@@ -3036,12 +3037,7 @@ class _PosterCardState extends State<PosterCard> {
                                   left: 0,
                                   right: 0,
                                   bottom: 0,
-                                  child: LinearProgressIndicator(
-                                    value: widget.progress!.clamp(0, 1),
-                                    minHeight: 3,
-                                    color: shu,
-                                    backgroundColor: line,
-                                  ),
+                                  child: GoldBar(widget.progress!),
                                 ),
                             ],
                           ),

@@ -28,7 +28,7 @@
   each have their own shape and a big kanji, and shows no longer repeat from
   row to row. Your lists stand on one shelf like books: press a spine and jump
   to Planning, Paused or any other list. Next episodes shows the day and time
-  in place of a countdown.
+  in place of a countdown, and on the last day how long is left.
 - **A new page for anime, series and films.** Each one stands there as an open
   book, its name down the spine. Episodes are big pictures side by side, and
   the page opens at the one you watch next. Press the spine to change season.
@@ -38,6 +38,10 @@
   parties and Phone remote list things as books. Downloads shows a picture
   for each film and episode and keeps a show's episodes together. Your score
   is one big golden number.
+- **Gold for what you watch.** How far you got shows in gold, and what is going
+  on now flows like molten gold: the last thing you watched, a running
+  download, your score, and the 任 while an episode gets ready. Finish a show
+  and gold mends its cover before the stamp lands.
 - **The same Home if you only watch films and series.** It has the tidy
   shelves too.
 - **One Search for everything.** Anime, movies and series come in one list,

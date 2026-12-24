@@ -1,7 +1,7 @@
-// The paper seal's gold fire for anything else that burns: it runs along
-// lines like a fuse, stands on them as flames and throws sparks.
+// The paper seal's gold fire for anything else that burns. Nothing stands out
+// of a thing: molten gold flows inside its shape, and runs along lines like
+// a fuse.
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -18,40 +18,31 @@ double _scatter(int i) {
   return v - v.floorToDouble();
 }
 
-final _scattered = Float32List.fromList([
-  for (var i = 0; i < 512; i++) _scatter(i),
-]);
-
-/// Those numbers as a smooth wave.
-double _wave(double v) {
-  final i = v.floor(), part = v - i;
-  final a = _scattered[i & 511], b = _scattered[(i + 1) & 511];
-  return a + (b - a) * part * part * (3 - 2 * part);
-}
-
 /// The seconds a fire has burned. It moves 24 times a second, burns for
 /// [KageMotion.fireBurn] and sinks to a glow, so that a page left open does
-/// not draw for ever.
+/// not draw for ever. One that is [lasting] burns until it is put out.
 class FireClock extends ChangeNotifier {
-  FireClock(TickerProvider vsync) {
+  FireClock(TickerProvider vsync, {this.lasting = false}) {
     _ticker = vsync.createTicker(_tick);
   }
   late final Ticker _ticker;
+  final bool lasting;
 
-  /// Everything has caught, and the first blaze is over.
+  /// Everything has caught.
   static const calm = 3.0;
 
   double get seconds => _seconds;
   double _seconds = 0;
 
   /// 1 while it burns, 0 once it only glows.
-  double get flames =>
-      1 -
-      _span(
-        (_seconds - _in(KageMotion.fireBurn)) / _in(KageMotion.fireSink),
-        0,
-        1,
-      );
+  double get heat => lasting
+      ? 1
+      : 1 -
+            _span(
+              (_seconds - _in(KageMotion.fireBurn)) / _in(KageMotion.fireSink),
+              0,
+              1,
+            );
 
   static double _in(Duration time) => time.inMilliseconds / 1000;
 
@@ -67,7 +58,7 @@ class FireClock extends ChangeNotifier {
     final now = (elapsed.inMicroseconds * 24 ~/ 1000000) / 24;
     if (now == _seconds) return;
     _seconds = now;
-    if (flames == 0) _ticker.stop();
+    if (heat == 0) _ticker.stop();
     notifyListeners();
   }
 
@@ -78,71 +69,81 @@ class FireClock extends ChangeNotifier {
   }
 }
 
-/// A place on a burning line that feeds the flames.
-class _Feed {
-  const _Feed(
-    this.at, {
-    required this.lit,
-    required this.tall,
-    required this.body,
-    required this.lean,
-    required this.along,
-    this.least = .3,
-  });
-  final Offset at;
+/// Gold that flows, to paint a number, a kanji, a bar or a line with.
+abstract final class MoltenGold {
+  static ui.FragmentShader? _flow;
 
-  /// When it catches, how high its flames go, how thick they start and how
-  /// far they lean to the side.
-  final double lit, tall, body, lean;
+  /// Gets it ready as the app starts. Until then, and where the graphics chip
+  /// can't draw it, the gold stands still.
+  static Future<void> load() async {
+    try {
+      final program = await ui.FragmentProgram.fromAsset(
+        'shaders/molten_gold.frag',
+      );
+      _flow = program.fragmentShader();
+    } catch (e) {
+      debugPrint('Molten gold stands still: $e');
+    }
+  }
 
-  /// How much of that height is left where the flames are lowest.
-  final double least;
+  static final _deep = Color.lerp(sealGold, sealChar, .3)!,
+      _light = Color.lerp(sealGold, sealGlint, .35)!;
 
-  /// Where on the line it is: neighbours flicker together.
-  final double along;
+  /// The gold in [box] after [seconds], with bands about [grain] wide. In a
+  /// bar it flows [along] to the right end and is brightest there. Draw with
+  /// it before asking for the next one.
+  static Shader shader(
+    Rect box, {
+    required double seconds,
+    required double grain,
+    double heat = 1,
+    bool along = false,
+  }) {
+    final flow = _flow;
+    if (flow == null) {
+      return LinearGradient(
+        begin: along ? Alignment.centerLeft : Alignment.topCenter,
+        end: along ? Alignment.centerRight : Alignment.bottomCenter,
+        colors: along
+            ? const [sealGold, sealGold, sealGlint]
+            : [sealGold, _light, sealGold, _deep],
+        stops: along ? const [0, .6, 1] : const [0, .35, .7, 1],
+      ).createShader(box);
+    }
+    for (final (i, value) in [
+      box.left,
+      box.top,
+      box.width,
+      box.height,
+      seconds,
+      grain,
+      along ? 1.0 : 0.0,
+      heat,
+      for (final Color(:r, :g, :b) in [_deep, sealGold, _light, sealGlint]) ...[
+        r,
+        g,
+        b,
+        1.0,
+      ],
+    ].indexed) {
+      flow.setFloat(i, value);
+    }
+    return flow;
+  }
 }
 
 /// A line the fire runs along [from] one second [to] another.
 class FireLine {
-  /// Along [path], with flames about [tall] high. One that [thins] dies out
-  /// towards its end.
-  FireLine(
-    Path path, {
-    required this.from,
-    required this.to,
-    required double tall,
-    this.width = 3,
-    bool thins = false,
-    int seed = 0,
-  }) : _path = path.computeMetrics().first,
-       _feeds = [] {
-    for (var d = 0.0; d <= _path.length; d += _step) {
-      final way = d / _path.length;
-      final left = thins ? 1 - .6 * way : 1.0;
-      _feeds.add(
-        _Feed(
-          _path.getTangentForOffset(d)!.position,
-          lit: from + (to - from) * way,
-          tall: tall * left,
-          body: (2.4 + width * 1.8) * left,
-          lean: 0,
-          along: d * .045 + seed * 31,
-        ),
-      );
-    }
-  }
+  FireLine(Path path, {required this.from, required this.to, this.width = 3})
+    : _path = path.computeMetrics().first;
 
-  FireLine._(this._path, this.from, this.to, this.width, this._feeds);
-
-  /// Round [box] both ways from the place nearest to [near], so that the box
-  /// itself burns: its whole top is in flames, which die out down the sides
-  /// and leave the rest of the edge glowing.
+  /// Round [box] both ways from the place nearest to [near].
   static List<FireLine> round(
     RRect box, {
     required Offset near,
     required double from,
     required double to,
-    required double tall,
+    double width = 3,
   }) {
     final whole = (Path()..addRRect(box)).computeMetrics().first;
     final length = whole.length, half = length / 2;
@@ -153,270 +154,91 @@ class FireLine {
         start = d;
       }
     }
-    final inner = box.outerRect.deflate(
-      math.min(box.tlRadiusX, box.shortestSide / 2 - .1),
-    );
     return [
       for (final way in [1, -1])
-        () {
-          final feeds = <_Feed>[], line = Path();
-          for (var i = 0; i * _step < half * 4; i++) {
-            final d = i * _step / 4, here = at(start + way * d);
-            i == 0
-                ? line.moveTo(here.dx, here.dy)
-                : line.lineTo(here.dx, here.dy);
-            if (i % 4 != 0) continue;
-            final out =
-                here -
-                Offset(
-                  here.dx.clamp(inner.left, inner.right),
-                  here.dy.clamp(inner.top, inner.bottom),
-                );
-            final facing = out / math.max(out.distance, .1);
-            final up = math.max(0.0, -facing.dy);
-            final down = _span(here.dy - box.top, 0, tall * 1.6);
-            feeds.add(
-              _Feed(
-                here + facing * 2,
-                lit: from + (to - from) * d / half,
-                tall: tall * (1 - down) * (.6 + .6 * up),
-                least: .3 + .25 * up,
-                body: 5 + 4 * up,
-                lean: facing.dx * tall * .25,
-                along: 200 + way * d * .03,
-              ),
-            );
-          }
-          final end = at(start + way * half);
-          line.lineTo(end.dx, end.dy);
-          return FireLine._(line.computeMetrics().first, from, to, 3, feeds);
-        }(),
+        FireLine(
+          Path()..addPolygon([
+            for (var d = 0.0; d < half; d += 1.5) at(start + way * d),
+            at(start + way * half),
+          ], false),
+          from: from,
+          to: to,
+          width: width,
+        ),
     ];
   }
 
-  static const _step = 6.0;
   final double from, to, width;
   final ui.PathMetric _path;
-  final List<_Feed> _feeds;
 
   double _burnt(double seconds) => _path.length * _span(seconds, from, to);
-}
 
-/// Soft white dots in one picture, drawn by the hundred in one go. For
-/// flames they are drawn out upwards.
-class _Dots {
-  _Dots({this.long = 1});
-  final double long;
-  static final _soft = <double, ui.Image>{};
-
-  ui.Image get _dot => _soft[long] ??= () {
-    final recorder = ui.PictureRecorder();
-    Canvas(recorder)
-      ..scale(1, long)
-      ..drawCircle(
-        const Offset(32, 32),
-        32,
-        Paint()
-          ..shader = ui.Gradient.radial(
-            const Offset(32, 32),
-            32,
-            [
-              for (final alpha in [1.0, .44, 0.0])
-                fgBright.withValues(alpha: alpha),
-            ],
-            const [0, .5, 1],
-          ),
-      );
-    final picture = recorder.endRecording();
-    final image = picture.toImageSync(64, (64 * long).ceil());
-    picture.dispose();
-    return image;
-  }();
-
-  var _places = Float32List(1024), _colors = Int32List(256);
-  var _from = Float32List(1024);
-  int _count = 0;
-
-  void add(double x, double y, double radius, Color color, double alpha) {
-    if (alpha <= 0 || radius <= 0) return;
-    if (_count == _colors.length) {
-      _places = Float32List(_count * 8)..setAll(0, _places);
-      _colors = Int32List(_count * 2)..setAll(0, _colors);
-      _from = Float32List(_count * 8);
-    }
-    final i = _count * 4;
-    _places[i] = radius / 32;
-    _places[i + 1] = 0;
-    _places[i + 2] = x - radius;
-    _places[i + 3] = y - radius * long;
-    _colors[_count++] = color.withValues(alpha: math.min(1, alpha)).toARGB32();
-  }
-
-  void paint(Canvas canvas, BlendMode mode) {
-    if (_count == 0) return;
-    final dot = _dot;
-    for (var i = 0; i < _count; i++) {
-      _from[i * 4 + 2] = 64;
-      _from[i * 4 + 3] = dot.height.toDouble();
-    }
-    canvas.drawRawAtlas(
-      dot,
-      Float32List.sublistView(_places, 0, _count * 4),
-      Float32List.sublistView(_from, 0, _count * 4),
-      Int32List.sublistView(_colors, 0, _count),
-      BlendMode.modulate,
-      null,
-      Paint()..blendMode = mode,
-    );
+  /// What has caught by now, or nothing.
+  Path? _lit(double seconds) {
+    final burnt = _burnt(seconds);
+    return burnt == 0 ? null : _path.extractPath(0, burnt);
   }
 }
 
-/// What a flame is like as it rises: bright where it is fed, then the
-/// seal's gold and its ember, and dark red as it goes out.
-final _rising = [
-  for (var i = 0; i < 32; i++)
-    () {
-      final up = i / 32;
-      return up < .3
-          ? Color.lerp(sealGlint, sealGold, up / .3)!
-          : up < .7
-          ? Color.lerp(sealGold, sealEmber, (up - .3) / .4)!
-          : Color.lerp(sealEmber, accentDeep, (up - .7) / .3)!;
-    }(),
-];
+Paint _stroke(double width, Color color, [double soft = 0]) => Paint()
+  ..style = PaintingStyle.stroke
+  ..strokeCap = StrokeCap.round
+  ..strokeJoin = StrokeJoin.round
+  ..strokeWidth = width
+  ..color = color
+  ..maskFilter = soft == 0 ? null : MaskFilter.blur(BlurStyle.normal, soft);
 
-/// Keeps what piles up golden instead of white.
-const _golden = ColorFilter.matrix([
-  1, 0, 0, 0, 0, //
-  0, .86, 0, 0, 0, //
-  0, 0, .62, 0, 0, //
-  0, 0, 0, 1, 0, //
-]);
-
-/// The fire on [lines] after [seconds]; [flames] 0 leaves them glowing.
-/// [front] stands before the flames, with their light on it.
-void paintFire(
+/// The [lines] that have caught after [seconds], as glowing molten gold with
+/// a bright head where the fire runs on.
+void paintFuse(
   Canvas canvas,
   List<FireLine> lines, {
   required double seconds,
-  double flames = 1,
-  RRect? front,
+  double heat = 1,
 }) {
-  final glow = _Dots(), fire = _Dots(long: 1.7), heads = _Dots();
-  final feeds = [for (final line in lines) ...line._feeds];
-  Rect? bounds;
-  for (final (i, feed) in feeds.indexed) {
-    final age = seconds - feed.lit;
-    if (age <= 0) continue;
-    // It flares up as it catches and calms down after a second.
-    final heat =
-        KageMotion.enter.transform(_span(age, 0, .14)) *
-        (1.25 - .35 * _span(age, .3, 1.3));
-    final Offset(dx: x, dy: y) = feed.at;
-    if (i.isEven) {
-      glow.add(x, y, 26, sealEmber, heat * (.07 + .09 * flames));
-    }
-    final reach =
-        feed.tall *
-        heat *
-        flames *
-        (feed.least +
-            2.7 * math.pow(_wave(feed.along * 1.35 + seconds * 1.1), 2.6));
-    if (reach < 1) continue;
-    final around = Rect.fromCircle(
-      center: feed.at,
-      radius: reach + feed.body * 4 + 10,
-    );
-    bounds = bounds?.expandToInclude(around) ?? around;
-    final many = 3 + feed.tall ~/ 4;
-    final alpha = .2 * (3 + reach / 5) / many;
-    final phase = _scattered[(i * 37 + 11) & 511];
-    final sway = math.min(9.0, reach * .22);
-    for (var n = 0; n < many; n++) {
-      final apart = n + .8 * _scattered[(i * 13 + n * 5) & 511];
-      final life = (seconds * 1.7 + phase + apart / many) % 1;
-      fire.add(
-        x +
-            feed.lean * math.sin(life * 2.4) * heat +
-            math.sin(seconds * 7 + y * .05 - life * 3.2 + feed.along * 2) *
-                sway *
-                life,
-        y - reach * life,
-        feed.body * (1.1 - life * .75) * math.min(1, heat) * 1.8,
-        _rising[(life * 32).floor()],
-        alpha * (1 - life) * _span(life, 0, .08),
-      );
-    }
-  }
-  for (final line in lines) {
-    final burnt = line._burnt(seconds);
-    if (burnt > 0 && burnt < line._path.length) {
-      final Offset(:dx, :dy) = line._path.getTangentForOffset(burnt)!.position;
-      heads
-        ..add(dx, dy, 22, sealGold, .85)
-        ..add(dx, dy, 10, sealGlint, 1);
-    }
-  }
-
-  glow.paint(canvas, BlendMode.plus);
-  for (final line in lines) {
-    final burnt = line._burnt(seconds);
-    if (burnt == 0) continue;
-    final path = line._path.extractPath(0, burnt);
-    for (final (width, color) in [
-      (line.width, sealEmber),
-      (line.width / 2, sealGold),
-    ]) {
-      canvas.drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = width
-          ..color = color,
-      );
-    }
-  }
-  canvas.save();
-  // The flames rise behind it.
-  if (front != null) {
-    canvas.clipPath(
-      Path()
-        ..fillType = PathFillType.evenOdd
-        ..addRect(front.outerRect.inflate(4000))
-        ..addRRect(front),
+  final lit = [
+    for (final line in lines)
+      if (line._lit(seconds) case final path?) (line.width, path),
+  ];
+  for (final (width, path) in lit) {
+    canvas.drawPath(
+      path,
+      _stroke(
+        width * 2.4,
+        sealEmber.withValues(alpha: .25 + .3 * heat),
+        width * 2,
+      ),
     );
   }
-  if (bounds != null) {
-    canvas.saveLayer(bounds, Paint()..colorFilter = _golden);
-    fire.paint(canvas, BlendMode.plus);
-    canvas.restore();
+  for (final (width, path) in lit) {
+    canvas.drawPath(
+      path,
+      _stroke(width, sealGold)
+        ..shader = MoltenGold.shader(
+          path.getBounds().inflate(width),
+          seconds: seconds,
+          grain: 20,
+          heat: heat,
+        ),
+    );
   }
-  canvas.restore();
-  _throwSparks(heads, feeds, seconds, flames);
-  heads.paint(canvas, BlendMode.plus);
+  _paintHeads(canvas, lines, seconds);
 }
 
-void _throwSparks(
-  _Dots dots,
-  List<_Feed> feeds,
-  double seconds,
-  double flames,
-) {
-  for (var i = 0; i < math.min(40, feeds.length ~/ 6); i++) {
-    final feed = feeds[(_scattered[i + 50] * feeds.length).floor()];
-    final lasts = .7 + _scattered[i + 20] * .7;
-    final age = seconds - feed.lit - _scattered[i + 90] * lasts;
-    if (age < 0) continue;
-    final life = age % lasts / lasts;
-    dots.add(
-      feed.at.dx + math.sin(life * 5 + i) * 9,
-      feed.at.dy - life * (50 + _scattered[i + 30] * 90),
-      (2.2 + _scattered[i + 40] * 2.4) * (1 - life * .4),
-      i.isEven ? sealEmber : sealGold,
-      (1 - life) * flames,
-    );
+void _paintHeads(Canvas canvas, List<FireLine> lines, double seconds) {
+  for (final line in lines) {
+    final burnt = line._burnt(seconds);
+    if (burnt == 0 || burnt == line._path.length) continue;
+    final at = line._path.getTangentForOffset(burnt)!.position;
+    for (final (size, color) in [(7.0, sealGold), (3.5, sealGlint)]) {
+      canvas.drawCircle(
+        at,
+        size,
+        Paint()
+          ..color = color
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, size / 2),
+      );
+    }
   }
 }
 
@@ -441,7 +263,7 @@ Path jaggedPath(Offset a, Offset b, {int seed = 0}) => Path()
     false,
   );
 
-/// A kanji or a number that breaks along a burning crack.
+/// A kanji that breaks along a burning crack and catches fire inside.
 class BurningMark {
   /// Fills [box]. The crack runs through it towards [toward], and has
   /// reached [end] by the second [to].
@@ -451,18 +273,16 @@ class BurningMark {
     required Offset toward,
     this.from = .25,
     this.to = .75,
-    this.font = 'NotoSerifJP',
-    this.ink = shu,
   }) : _mark = TextPainter(
          text: TextSpan(
            text: mark,
            style: TextStyle(
-             fontFamily: font,
+             fontFamily: 'NotoSerifJP',
              fontFamilyFallback: const ['NotoSansJP'],
              fontWeight: FontWeight.w900,
              fontSize: box.height,
              height: 1,
-             color: ink,
+             color: shu,
            ),
          ),
          textDirection: TextDirection.ltr,
@@ -486,18 +306,15 @@ class BurningMark {
     final slant = .5 * math.cos(way * 2).abs() * (math.cos(way) < 0 ? -1 : 1);
     end = edge(way);
     _seam = jagged(edge(way + math.pi + slant), end, 9, size * .043);
-    FireLine line(List<Offset> points, double lit, double burnt, double tall) =>
+    FireLine line(List<Offset> points, double lit, double burnt, double wide) =>
         FireLine(
           Path()..addPolygon(points, false),
           from: lit,
           to: burnt,
-          tall: size * tall,
-          width: size * (tall == _tall ? .01 : .007),
-          thins: tall != _tall,
-          seed: seed++,
+          width: size * wide,
         );
     cracks = [
-      line(_seam, from, to, _tall),
+      line(_seam, from, to, .014),
       for (final (at, turn, long) in [
         (3, .95, .42),
         (5, -1.0, .42),
@@ -518,31 +335,28 @@ class BurningMark {
             ),
             lit,
             lit + .28,
-            _tall * .62,
+            .009,
           );
         }(),
     ];
   }
 
-  static const _tall = .11;
   final Rect box;
   final double from, to;
-  final String font;
-  final Color ink;
   final TextPainter _mark;
   late final List<Offset> _seam;
 
-  /// What burns in it, for [paintFire].
+  /// What burns in it, for [paintFuse].
   late final List<FireLine> cracks;
 
   /// Where the crack leaves it.
   late final Offset end;
 
-  void paint(Canvas canvas, double seconds) {
+  void paint(Canvas canvas, double seconds, {double heat = 1}) {
     final size = box.shortestSide;
     canvas.saveLayer(
       box.inflate(size * .05),
-      Paint()..color = ink.withValues(alpha: _span(seconds, 0, .2)),
+      Paint()..color = shu.withValues(alpha: _span(seconds, 0, .2)),
     );
     final apart = KageMotion.enter.transform(_span(seconds, to - .1, to + .35));
     final along = _seam.last - _seam.first;
@@ -570,16 +384,45 @@ class BurningMark {
       );
       canvas.restore();
     }
+    // It melts from the crack on, behind an edge of embers.
+    final melted = _span(seconds, from + .2, to + 1);
+    final all = box.inflate(size * .05);
+    void pour(BlendMode mode) => canvas.drawRect(
+      all,
+      Paint()
+        ..blendMode = mode
+        ..shader = MoltenGold.shader(
+          box,
+          seconds: seconds,
+          grain: size * .3,
+          heat: heat,
+        ),
+    );
+    if (melted == 1) {
+      pour(BlendMode.srcATop);
+    } else if (cracks.first._lit(seconds) case final seam? when melted > 0) {
+      final wide = size * 2.4 * KageMotion.sealCatch.transform(melted);
+      canvas
+        ..drawPath(
+          seam,
+          _stroke(wide + size * .1, sealEmber, size * .02)
+            ..blendMode = BlendMode.srcATop,
+        )
+        ..saveLayer(all, Paint()..blendMode = BlendMode.srcATop)
+        ..drawPath(seam, _stroke(wide, sealGold, size * .01));
+      pour(BlendMode.srcIn);
+      canvas.restore();
+    }
     // Scorched along the cracks.
-    final char = _Dots();
     for (final line in cracks) {
-      for (final feed in line._feeds) {
-        if (seconds > feed.lit) {
-          char.add(feed.at.dx, feed.at.dy, feed.body * 2.6, sealChar, .8);
-        }
+      if (line._lit(seconds) case final path?) {
+        canvas.drawPath(
+          path,
+          _stroke(line.width * 4, sealChar, line.width)
+            ..blendMode = BlendMode.srcATop,
+        );
       }
     }
-    char.paint(canvas, BlendMode.srcATop);
     canvas.restore();
   }
 

@@ -32,8 +32,8 @@ import 'data/subtitle_fallback.dart';
 import 'services.dart';
 import 'tls_ca.dart';
 import 'ui/components.dart';
+import 'ui/gold.dart';
 import 'ui/screen_orientation.dart';
-import 'ui/seal.dart';
 import 'ui/skip_marker.dart';
 import 'ui/tour.dart';
 import 'ui/player_keys.dart';
@@ -4130,13 +4130,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        OtakaseSeal(size: widget.isTV ? 96 : 64),
-                        const SizedBox(height: 24),
-                        // A moving thread, so a slow source never looks frozen.
-                        const SizedBox(
-                          width: 160,
-                          child: WorkingLine(label: 'Loading'),
-                        ),
+                        LoadingMark(size: widget.isTV ? 120 : 76),
                         const SizedBox(height: 24),
                         Text(status, style: uiStyle(context)),
                         const SizedBox(height: 16),

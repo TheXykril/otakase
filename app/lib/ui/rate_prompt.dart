@@ -10,6 +10,7 @@ import '../data/trakt.dart';
 import '../services.dart';
 import 'community_page.dart';
 import 'components.dart';
+import 'gold.dart';
 import 'remote_now_playing.dart';
 
 /// Whether finishing [episode] finishes the show, so a score is asked for
@@ -373,21 +374,11 @@ class ScoreNumber extends StatelessWidget {
     width: height * .92,
     height: height,
     child: Center(
-      child: ShaderMask(
-        blendMode: BlendMode.srcIn,
-        shaderCallback: (box) => const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [sealGlint, sealGold],
-          stops: [.15, .85],
-        ).createShader(box),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            '$score',
-            textScaler: TextScaler.noScaling,
-            style: display.copyWith(fontSize: height * .8, height: 1),
-          ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: MoltenMark(
+          '$score',
+          style: display.copyWith(fontSize: height * .8, height: 1),
         ),
       ),
     ),

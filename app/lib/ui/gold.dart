@@ -1,0 +1,332 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import 'components.dart';
+import 'gold_fire.dart';
+
+/// Gives [builder] the time of a fire that burns while this is on the page.
+/// Without animations it stands still.
+class Burning extends StatefulWidget {
+  const Burning({super.key, required this.builder, this.lasting = false});
+  final Widget Function(FireClock clock) builder;
+
+  /// Burns on instead of sinking to a glow after a while.
+  final bool lasting;
+
+  @override
+  State<Burning> createState() => _BurningState();
+}
+
+class _BurningState extends State<Burning> with SingleTickerProviderStateMixin {
+  late final clock = FireClock(this, lasting: widget.lasting);
+  bool? still;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final now = MediaQuery.disableAnimationsOf(context);
+    if (now != still) clock.light(still: still = now);
+  }
+
+  @override
+  void dispose() {
+    clock.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      RepaintBoundary(child: widget.builder(clock));
+}
+
+/// How far something got, in gold.
+class GoldBar extends StatelessWidget {
+  const GoldBar(
+    this.value, {
+    super.key,
+    this.height = 3,
+    this.track = line,
+    this.burning = false,
+    this.round = 0,
+  });
+
+  /// From 0 to 1.
+  final double value;
+  final double height;
+  final Color track;
+
+  /// The gold is molten: this is the one that is going on now.
+  final bool burning;
+
+  /// How round its ends are.
+  final double round;
+
+  @override
+  Widget build(BuildContext context) =>
+      burning ? Burning(builder: (clock) => bar(clock)) : bar(null);
+
+  Widget bar(FireClock? clock) => SizedBox(
+    width: double.infinity,
+    height: height,
+    child: CustomPaint(painter: _Bar(value.clamp(0, 1), track, round, clock)),
+  );
+}
+
+class _Bar extends CustomPainter {
+  _Bar(this.value, this.track, this.round, this.clock) : super(repaint: clock);
+  final double value, round;
+  final Color track;
+  final FireClock? clock;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final radius = Radius.circular(round);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, radius),
+      Paint()..color = track,
+    );
+    if (value == 0) return;
+    final box = Rect.fromLTWH(0, 0, size.width * value, size.height);
+    final gold = RRect.fromRectAndRadius(box, radius);
+    if (clock case final clock?) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(math.max(0, box.right - 14), 0, box.right, box.bottom),
+          radius,
+        ),
+        Paint()
+          ..color = sealGold.withValues(alpha: .4 + .3 * clock.heat)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+      );
+    }
+    canvas.drawRRect(
+      gold,
+      Paint()
+        ..shader = clock == null
+            ? const LinearGradient(
+                colors: [sealGold, sealGold, sealGlint],
+                stops: [0, .6, 1],
+              ).createShader(box)
+            : MoltenGold.shader(
+                box,
+                seconds: clock!.seconds,
+                grain: 11,
+                heat: clock!.heat,
+                along: true,
+              ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Bar old) =>
+      old.value != value ||
+      old.track != track ||
+      old.round != round ||
+      old.clock != clock;
+}
+
+/// A big number or kanji with molten gold flowing in it.
+class MoltenMark extends StatelessWidget {
+  const MoltenMark(
+    this.mark, {
+    super.key,
+    required this.style,
+    this.lasting = false,
+  });
+
+  /// In the face of the red kanji.
+  MoltenMark.kanji(
+    this.mark, {
+    super.key,
+    required double size,
+    this.lasting = false,
+  }) : style = TextStyle(
+         fontFamily: 'NotoSerifJP',
+         fontFamilyFallback: const ['NotoSansJP'],
+         fontWeight: FontWeight.w900,
+         fontSize: size,
+         height: 1,
+       );
+  final String mark;
+  final TextStyle style;
+  final bool lasting;
+
+  @override
+  Widget build(BuildContext context) {
+    // The gold lies on the text only if both are set the same way.
+    final style = DefaultTextStyle.of(context).style.merge(this.style);
+    return Stack(
+      children: [
+        // It never moves, so its soft light is drawn once.
+        Text(
+          mark,
+          textScaler: TextScaler.noScaling,
+          style: style.copyWith(
+            color: sealGold,
+            shadows: [
+              Shadow(
+                color: sealGold.withValues(alpha: .5),
+                blurRadius: style.fontSize! * .11,
+              ),
+            ],
+          ),
+        ),
+        Positioned.fill(
+          child: Burning(
+            lasting: lasting,
+            builder: (clock) =>
+                CustomPaint(painter: _Molten(mark, style, clock)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Molten extends CustomPainter {
+  _Molten(this.mark, this.style, this.clock) : super(repaint: clock);
+  final String mark;
+  final TextStyle style;
+  final FireClock clock;
+  late final TextPainter text = TextPainter(
+    text: TextSpan(
+      text: mark,
+      style: style.copyWith(color: sealGold),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = Offset.zero & size;
+    // Some faces reach out of their line.
+    final all = box.inflate(size.height * .1);
+    canvas.saveLayer(all, Paint());
+    text.paint(canvas, Offset.zero);
+    canvas
+      ..drawRect(
+        all,
+        Paint()
+          ..blendMode = BlendMode.srcIn
+          ..shader = MoltenGold.shader(
+            box,
+            seconds: clock.seconds,
+            grain: size.height * .36,
+            heat: clock.heat,
+          ),
+      )
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_Molten old) =>
+      old.mark != mark || old.style != style || old.clock != clock;
+}
+
+/// What a screen shows while an episode or film gets ready.
+class LoadingMark extends StatelessWidget {
+  const LoadingMark({super.key, required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Loading',
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ExcludeSemantics(
+          child: MoltenMark.kanji('任', size: size, lasting: true),
+        ),
+        // The gold stands still, and a slow source must not look frozen.
+        if (MediaQuery.disableAnimationsOf(context)) ...[
+          const SizedBox(height: 24),
+          const ExcludeSemantics(
+            child: SizedBox(width: 160, child: WorkingLine()),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// The cover of a finished show: it was broken, and gold holds it together.
+/// The gold runs through as [mend] goes from 0 to 1.
+class MendedCover extends StatelessWidget {
+  const MendedCover(
+    this.cover, {
+    super.key,
+    required this.height,
+    required this.mend,
+  });
+  final String cover;
+  final double height;
+  final Animation<double> mend;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(KageRadius.poster),
+    child: CustomPaint(
+      foregroundPainter: _Seams(mend),
+      child: CoverImage(cover, width: height * 2 / 3, height: height),
+    ),
+  );
+}
+
+class _Seams extends CustomPainter {
+  _Seams(this.mend) : super(repaint: mend);
+  final Animation<double> mend;
+
+  /// From where to where on the cover, when the gold is there and how wide
+  /// it lies.
+  static const _cracks = [
+    (Offset(1, .12), Offset(0, .62), 0.0, .6, 1.0),
+    (Offset(.52, .37), Offset(.7, 1), .3, .85, .75),
+    (Offset(.24, .5), Offset(.3, 0), .45, 1.0, .55),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    Offset at(Offset place) =>
+        Offset(place.dx * size.width, place.dy * size.height);
+    final wide = size.height * .013;
+    Paint line(double width) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = width;
+    final lines = [
+      for (final (i, (from, to, start, end, share)) in _cracks.indexed)
+        (jaggedPath(at(from), at(to), seed: i * 7 + 3), start, end, share),
+    ];
+    for (final (path, _, _, share) in lines) {
+      canvas.drawPath(path, line(wide * share + 1.5)..color = sealChar);
+    }
+    final gold = const LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [sealGlint, sealGold, sealGlint, sealGold],
+    ).createShader(Offset.zero & size);
+    for (final (path, start, end, share) in lines) {
+      final ran = ((mend.value - start) / (end - start)).clamp(0.0, 1.0);
+      if (ran == 0) continue;
+      final metric = path.computeMetrics().first;
+      canvas.drawPath(
+        metric.extractPath(0, metric.length * ran),
+        line(wide * share)..shader = gold,
+      );
+      if (ran == 1) continue;
+      final head = metric.getTangentForOffset(metric.length * ran)!.position;
+      canvas.drawCircle(
+        head,
+        wide * 2.4,
+        Paint()
+          ..color = sealGlint
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, wide),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Seams old) => old.mend != mend;
+}
