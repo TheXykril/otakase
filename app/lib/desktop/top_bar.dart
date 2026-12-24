@@ -102,7 +102,9 @@ class DesktopTopBar extends StatelessWidget {
               child: island(
                 IslandSide.center,
                 tabs,
-                const EdgeInsets.fromLTRB(22, 6, 22, 0),
+                // Half of what the open tab's mark takes below its name, so
+                // the names are in line with the logo and the end controls.
+                const EdgeInsets.fromLTRB(22, 5, 22, 0),
               ),
             ),
           ),
@@ -160,6 +162,7 @@ class _DesktopTabState extends State<DesktopTab> {
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
             widget.label,
@@ -173,7 +176,7 @@ class _DesktopTabState extends State<DesktopTab> {
                   : muted,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 7),
           Container(
             width: 34,
             height: 3,

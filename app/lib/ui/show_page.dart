@@ -620,10 +620,17 @@ class _ShowPageState extends State<ShowPage> {
           Positioned(
             top: top,
             right: 20,
-            child: Container(
-              color: bgDeep.withValues(alpha: .95),
-              padding: const EdgeInsets.all(8),
-              child: const TopBarEnd(),
+            // As tall as the back button, so both are in line.
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Center(
+                widthFactor: 1,
+                child: Container(
+                  color: bgDeep.withValues(alpha: .95),
+                  padding: const EdgeInsets.all(8),
+                  child: const TopBarEnd(),
+                ),
+              ),
             ),
           ),
           if (anime.nativeTitle.isNotEmpty)

@@ -19,6 +19,8 @@ class _SealPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 100, size.height / 100);
+    // The outline sits low in its square.
+    canvas.translate(0, -3);
     canvas.drawPath(
       Path()
         ..moveTo(37.79, 54.346000000000004)

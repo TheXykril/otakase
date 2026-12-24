@@ -96,6 +96,9 @@
   rows of covers a few to the left of their heading. The switches on the
   Discord, Watch parties, Report a problem, Profiles and What syncs pages
   look like the ones in Settings now.
+- **The top bar is level.** On phones the TV button and the logo sat a
+  little low, and on a show's page the clock was higher than Back. On TVs
+  and computers the tab names were higher than the logo and the bell.
 - **Home stays where you scrolled it on phones.** It could jump back up to
   the Resume button when something on it changed. On short screens it also
   opened a little scrolled down.

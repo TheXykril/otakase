@@ -544,7 +544,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           key: const Key('top-control-tv'),
           iconSize: 20,
           tooltip: link == null ? 'Control TV' : link.tv.name,
-          icon: Icon(LucideIcons.tv, color: link == null ? fg : shu),
+          // Centred by its screen, in line with the battery; the aerial
+          // stands above that.
+          icon: Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Icon(LucideIcons.tv, color: link == null ? fg : shu),
+          ),
           onPressed: () {
             if (link != null) widget.services.autoLink = null;
             unawaited(
@@ -1183,6 +1188,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     // no scale.
                     return Column(
                       mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
                           label,
