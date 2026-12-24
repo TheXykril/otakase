@@ -8,6 +8,7 @@ import 'package:otakase/data/profiles.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/forgot_code.dart';
+import 'package:otakase/ui/gold_fire.dart';
 import 'package:otakase/ui/paper_seal.dart';
 import 'package:otakase/ui/profile_lock.dart';
 
@@ -246,7 +247,9 @@ void main() {
     await leave(tester, m);
   });
 
-  testWidgets('gold mends the seal and fire takes it off', (tester) async {
+  testWidgets('gold mends the seal, and the right code melts it', (
+    tester,
+  ) async {
     Future<void> seal(int tears, {int refused = 0, bool broken = false}) =>
         tester.pumpWidget(
           Center(
@@ -266,6 +269,7 @@ void main() {
       }
     }
 
+    await tester.runAsync(MoltenGold.load);
     for (final still in [false, true]) {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           FakeAccessibilityFeatures(disableAnimations: still);

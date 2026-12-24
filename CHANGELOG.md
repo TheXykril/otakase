@@ -66,10 +66,10 @@
   show what it watches.
 - **Up to eight profiles.** It was six.
 - **A new profile lock.** A locked book has a paper seal on it. Every arrow
-  of the code tears the paper a bit more. The right code burns the seal away
-  and the book opens; after a wrong one gold runs into the tears and mends
-  it. It opens after the last arrow, with no button to press. On a phone you
-  can swipe the arrows or tap them.
+  of the code tears the paper a bit more. The right code melts the seal away
+  in gold and the book opens; after a wrong one gold runs into the tears and
+  mends it. It opens after the last arrow, with no button to press. On a
+  phone you can swipe the arrows or tap them.
 - **Don't ask on this device.** Tick it on a phone or computer only you use
   and that profile opens there without its code. Your other devices keep
   asking, and a new code is asked for once everywhere. The switch is also in

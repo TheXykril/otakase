@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import 'components.dart';
+import 'gold_fire.dart';
 
 /// The paper strip over a locked profile's book. It tears left and right in
 /// turn, whatever the arrow was, so the room never sees which one.
@@ -24,7 +25,7 @@ class PaperSeal extends StatefulWidget {
   /// How many codes were wrong so far. One more runs gold into the tears.
   final int refused;
 
-  /// The code was right: the strip burns away.
+  /// The code was right: the strip melts away.
   final bool broken;
 
   static const most = 8;
@@ -371,8 +372,8 @@ class _SealPainter extends CustomPainter {
     );
   }
 
-  /// How far from tear [i] the paper has burnt at [x], up and down alike.
-  static double _burnt(int i, double x, double k, double t) {
+  /// How far from tear [i] the melt has come at [x], up and down alike.
+  static double _melted(int i, double x, double k, double t) {
     final far = _left(i) ? x : 1 - x;
     final reach = _tip.$1 * _reach[i] + k * 1.7;
     if (far >= reach) return 0;
@@ -384,198 +385,81 @@ class _SealPainter extends CustomPainter {
     return math.max(0, (.05 + k * 1.85) * round + ragged * math.min(1, k * 6));
   }
 
-  /// Golden fire starts in the tears and eats the paper up and down from
-  /// there, in front of a burst of light.
+  /// The paper turns to molten gold from the tears on, up and down, and the
+  /// gold melts away behind that.
   void _paintBurn(Canvas canvas, Size size) {
-    final w = size.width, h = size.height, t = seal.burn.value;
+    final w = size.width, t = seal.burn.value;
     if (t == 1) return;
+    final all = Offset.zero & size;
     final tears = math.max(1, seal.widget.tears);
     final open = _open(tears.toDouble());
-    final k = KageMotion.sealCatch.transform(_span(t, .06, .72));
 
-    final light = _span(t, .04, .4) * (1 - _span(t, .56, 1));
-    canvas.save();
-    canvas.translate(w / 2, h * .48);
-    canvas.scale(w * 1.1, h * .56);
-    canvas.drawCircle(
-      Offset.zero,
-      1,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          Offset.zero,
-          1,
-          [
-            Color.lerp(
-              sealGold,
-              sealGlint,
-              light,
-            )!.withValues(alpha: .9 * light),
-            sealGold.withValues(alpha: .5 * light),
-            sealGold.withValues(alpha: 0),
-          ],
-          const [0, .45, 1],
-        ),
-    );
-    canvas.restore();
-
-    const steps = 16;
-    // [past] also takes the shadow beside the paper.
-    Path hole(double wider, {double past = 0}) {
-      final path = Path();
+    /// What has melted by [k], and [wider] parts of the width around it. It
+    /// also takes the shadow beside the paper.
+    Path melt(double k, double wider, [double wobble = 0]) {
+      const steps = 24;
+      final path = Path(), past = w * .4;
       for (var i = 0; i < tears; i++) {
         final y = _line(i, size);
-        final burnt = [
-          for (var s = 0; s <= steps; s++) _burnt(i, s / steps, k, t),
+        final rim = [
+          for (var s = 0; s <= steps; s++)
+            switch (_melted(i, s / steps, k, wobble)) {
+              0 => 0.0,
+              final far => (far + wider) * w,
+            },
         ];
-        double rim(int s) => burnt[s] == 0 ? 0 : (burnt[s] + wider) * w;
         path.addPolygon([
-          Offset(-past, y - rim(0)),
-          for (var s = 0; s <= steps; s++) Offset(w * s / steps, y - rim(s)),
-          Offset(w + past, y - rim(steps)),
-          Offset(w + past, y + rim(steps)),
-          for (var s = steps; s >= 0; s--) Offset(w * s / steps, y + rim(s)),
-          Offset(-past, y + rim(0)),
+          Offset(-past, y - rim.first),
+          for (var s = 0; s <= steps; s++) Offset(w * s / steps, y - rim[s]),
+          Offset(w + past, y - rim.last),
+          Offset(w + past, y + rim.last),
+          for (var s = steps; s >= 0; s--) Offset(w * s / steps, y + rim[s]),
+          Offset(-past, y + rim.first),
         ], true);
       }
       return path;
     }
 
-    if (k < 1) {
-      canvas.saveLayer((Offset.zero & size).inflate(w * .4), Paint());
-      _paintStrip(canvas, size, open);
-      _paintKanji(canvas, size);
-      final lit = _span(t, 0, .12);
-      canvas.save();
-      canvas.clipRect(Offset.zero & size);
-      canvas.drawPath(
-        hole(.1 * lit),
+    Paint soft(Color color, double blur) => Paint()
+      ..color = color
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * blur);
+
+    final light = _span(t, 0, .3) * (1 - _span(t, .2, .5));
+    canvas.drawRect(
+      all,
+      Paint()
+        ..color = sealEmber.withValues(alpha: .55 * light)
+        ..maskFilter = MaskFilter.blur(BlurStyle.outer, w * .11),
+    );
+    canvas.saveLayer(all.inflate(w * .5), Paint());
+    _paintStrip(canvas, size, open);
+    _paintKanji(canvas, size);
+    final gold = KageMotion.sealCatch.transform(_span(t, 0, .82));
+    final lit = _span(t, 0, .1);
+    canvas
+      ..save()
+      ..clipPath(_outline(size, open))
+      ..drawPath(melt(gold, .12 * lit), soft(sealChar, .04))
+      ..drawPath(melt(gold, .035 * lit), soft(sealEmber, .012))
+      ..drawPath(
+        melt(gold, 0),
         Paint()
-          ..blendMode = BlendMode.srcATop
-          ..color = sealChar
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * .035),
-      );
-      for (final (wider, color) in [(.05, sealEmber), (.025, sealGlint)]) {
-        canvas.drawPath(
-          hole(wider * lit),
-          Paint()
-            ..blendMode = BlendMode.srcATop
-            ..color = color,
-        );
-      }
-      canvas.restore();
-      canvas.drawPath(
-        hole(0, past: w * .4),
-        Paint()..blendMode = BlendMode.clear,
-      );
-      canvas.restore();
-
-      final blaze = _span(k, .01, .08) * (1 - _span(k, .85, 1));
-      // A rim that left the paper on one side burns on in separate stretches.
-      final top = [<Offset>[]], bottom = [<Offset>[]];
-      void follow(List<List<Offset>> rims, double x, double y) {
-        if (y > 0 && y < h) {
-          rims.last.add(Offset(x * w, y));
-        } else if (rims.last.isNotEmpty) {
-          rims.add([]);
-        }
-      }
-
-      for (var s = 0; s <= steps; s++) {
-        final x = s / steps;
-        var high = h, low = 0.0;
-        for (var i = 0; i < tears; i++) {
-          final burnt = _burnt(i, x, k, t) * w;
-          if (burnt == 0) continue;
-          high = math.min(high, _line(i, size) - burnt);
-          low = math.max(low, _line(i, size) + burnt);
-        }
-        follow(top, x, high);
-        follow(bottom, x, low);
-      }
-      for (final rim in top) {
-        _paintFire(canvas, rim, w * .34, w, t, blaze);
-      }
-      for (final rim in bottom) {
-        _paintFire(canvas, rim, w * .62, w, t, blaze);
-      }
+          ..shader = MoltenGold.shader(all, seconds: t * 2.4, grain: w * .3),
+      )
+      ..restore();
+    final gone = KageMotion.sealCatch.transform(_span(t, .2, 1));
+    if (gone > 0) {
+      canvas
+        ..save()
+        ..clipRect(all)
+        ..drawPath(
+          melt(gone, .05, t),
+          soft(sealGlint, .015)..blendMode = BlendMode.srcATop,
+        )
+        ..restore()
+        ..drawPath(melt(gone, 0, t), Paint()..blendMode = BlendMode.clear);
     }
-
-    for (var i = 0; i < 30; i++) {
-      final born = .04 + _scatter(i) * .5;
-      final age = _span(t, born, born + .42);
-      final spread = (_scatter(i + 60) - .5) * 2;
-      final start =
-          h * (.36 + (tears - 1) * .0385) + spread * h * (.1 + born * .75);
-      _paintSpark(
-        canvas,
-        Offset(
-          w * _scatter(i + 9) + math.sin(age * 6 + i) * w * .14,
-          start - age * h * (.14 + _scatter(i + 30) * .24),
-        ),
-        w * (.02 + _scatter(i + 5) * .014) * (1 - age * .5),
-        switch (i % 3) {
-          0 => sealEmber,
-          1 => sealGold,
-          _ => sealGlint,
-        },
-        age == 0 ? 0 : 1 - age,
-      );
-    }
-  }
-
-  /// Tongues of fire, up to [tall], along the [rim] of the burning paper.
-  void _paintFire(
-    Canvas canvas,
-    List<Offset> rim,
-    double tall,
-    double w,
-    double t,
-    double alpha,
-  ) {
-    if (rim.length < 2) return;
-    for (final (part, color) in [
-      (1.0, sealEmber.withValues(alpha: alpha * .7)),
-      (.68, sealGold.withValues(alpha: alpha * .85)),
-      (.36, sealGlint.withValues(alpha: alpha * .95)),
-    ]) {
-      final fire = Path()..moveTo(rim.first.dx, rim.first.dy + w * .03);
-      for (var i = 1; i < rim.length; i++) {
-        final from = rim[i - 1], to = rim[i];
-        final column = (to.dx / w * 16).round();
-        final flicker =
-            .55 +
-            .25 * math.sin(t * 38 + column * 2.4) +
-            .2 * math.sin(t * 23 - column * 1.3);
-        final tip = Offset(
-          (from.dx + to.dx) / 2 +
-              math.sin(t * 19 + column * .9) * w * .06 * part,
-          math.min(from.dy, to.dy) -
-              tall * part * flicker * (.45 + _scatter(column) * .75),
-        );
-        fire
-          ..quadraticBezierTo(
-            from.dx,
-            from.dy - tall * .12 * part,
-            tip.dx,
-            tip.dy,
-          )
-          ..quadraticBezierTo(
-            to.dx + w * .01,
-            to.dy - tall * .16 * part,
-            to.dx,
-            to.dy - (i == rim.length - 1 ? 0 : tall * .1 * part),
-          );
-      }
-      for (final point in rim.reversed) {
-        fire.lineTo(point.dx, point.dy + w * .03);
-      }
-      canvas.drawPath(
-        fire..close(),
-        Paint()
-          ..color = color
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * .012),
-      );
-    }
+    canvas.restore();
   }
 
   void _paintKanji(
