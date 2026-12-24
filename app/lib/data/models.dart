@@ -332,13 +332,8 @@ class FuzzyDate {
 }
 
 class AccountPage {
-  const AccountPage(
-    this.entries, {
-    this.hasMore = false,
-    this.fromCache = false,
-  });
+  const AccountPage(this.entries, {this.fromCache = false});
   final List<ListEntry> entries;
-  final bool hasMore;
   final bool fromCache;
 }
 

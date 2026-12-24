@@ -43,21 +43,6 @@ class TestCatalog extends Catalog {
   @override
   Future<List<String>> genres({required bool adult}) async => ['Adventure'];
   @override
-  Future<AccountPage> publicList(
-    String service,
-    String username,
-    String status, {
-    required bool adult,
-    int page = 1,
-  }) async => const AccountPage([
-    ListEntry(anime, 'CURRENT', 4),
-    ListEntry(
-      Anime(id: 2, title: 'Planned story', episodes: 12),
-      'PLANNING',
-      0,
-    ),
-  ]);
-  @override
   Future<Anime> detail(Anime a, {required bool adult}) async => anime;
   @override
   Future<List<Airing>> schedule(

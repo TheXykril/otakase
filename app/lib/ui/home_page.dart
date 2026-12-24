@@ -555,7 +555,7 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final s = widget.services, store = s.store;
     final stamp =
-        '${s.auth.accounts.values.map((a) => '${a.service}:${a.userId}').join(',')}:${store.text('AniListUsername')}:${store.text('MyAnimeListUsername')}:${store.adultAllowed}';
+        '${s.auth.accounts.values.map((a) => '${a.service}:${a.userId}').join(',')}:${store.adultAllowed}';
     if (identity != stamp) {
       identity = stamp;
       snapshots.clear();
@@ -922,10 +922,7 @@ class _AccountBlockState extends State<AccountBlock> {
   final scroll = ScrollController();
   final triggerKey = GlobalKey();
   String get username =>
-      widget.services.auth.account(widget.service)?.username ??
-      widget.services.store.text(
-        widget.service == 'MAL' ? 'MyAnimeListUsername' : 'AniListUsername',
-      );
+      widget.services.auth.account(widget.service)?.username ?? '';
   Map<String, String> get categories =>
       widget.service == 'MAL' ? malStatuses : anilistStatuses;
   String get listKey => widget.combineTrackers ? 'Combined' : widget.service;
@@ -976,36 +973,13 @@ class _AccountBlockState extends State<AccountBlock> {
         if (mounted && g == generation) {
           s.listSync.afterLoad(page, force: forceSync);
         }
-      } else if (s.auth.signedIn(widget.service)) {
+      } else {
         final page = await s.tracking.list(
           widget.service,
           adult: s.store.flag('AdultContent'),
         );
         result = page.entries;
         if (page.fromCache) failed = [widget.service];
-      } else {
-        final requestedUsername = username;
-        final all = <String, ListEntry>{};
-        for (var p = 1; ; p++) {
-          final r = await s.catalog.publicList(
-            widget.service,
-            username,
-            'ALL',
-            adult: s.store.flag('AdultContent'),
-            page: p,
-          );
-          for (final e in r.entries) {
-            all[e.anime.key] = e;
-          }
-          if (!r.hasMore) break;
-        }
-        result = all.values.toList();
-        if (mounted && g == generation && username == requestedUsername) {
-          await s.store.setCache('PublicListCache.${widget.service}', {
-            'username': requestedUsername,
-            'entries': result.map((e) => e.toJson()).toList(),
-          });
-        }
       }
       // The full list still feeds sync above; Home only drops 18+ rows.
       result = result.where((e) => !e.anime.isAdult).toList();
@@ -1021,31 +995,7 @@ class _AccountBlockState extends State<AccountBlock> {
       }
     } catch (e) {
       if (mounted && g == generation) {
-        final cached = widget.services.store.cache(
-          'PublicListCache.${widget.service}',
-        );
-        if (!widget.services.auth.signedIn(widget.service) &&
-            cached is Map &&
-            cached['username'] == username) {
-          try {
-            final rows = (cached['entries'] as List)
-                .map(
-                  (e) => ListEntry.fromJson((e as Map).cast<String, dynamic>()),
-                )
-                .where((e) => !e.anime.isAdult)
-                .toList();
-            setState(() {
-              entries = rows;
-              notLoaded = [widget.service];
-            });
-            widget.onLoaded?.call(rows);
-          } catch (caught) {
-            logCaught('home_page', caught);
-            setState(() => error = errorMessage(e));
-          }
-        } else {
-          setState(() => error = errorMessage(e));
-        }
+        setState(() => error = errorMessage(e));
       }
     } finally {
       if (mounted && g == generation) setState(() => busy = false);
@@ -1150,7 +1100,7 @@ class _AccountBlockState extends State<AccountBlock> {
                   ),
                 ),
                 Text(
-                  '$label · $username${widget.services.auth.signedIn(widget.service) ? '' : ' · Public, read only'}',
+                  '$label · $username',
                   style: uiStyle(context, size: 15, color: muted),
                 ),
                 for (final service in notLoaded)

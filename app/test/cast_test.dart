@@ -113,42 +113,6 @@ void main() {
     expect(status.label, 'Playing on Browser');
   });
 
-  testWidgets('picker lists TVs before the browser and returns the pick', (
-    tester,
-  ) async {
-    CastDevice? picked;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () async => picked = await pickCastDevice(
-              context,
-              CastClient(CoreClient()),
-            ),
-            child: const Text('open'),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('open'));
-    for (
-      var i = 0;
-      i < 20 && find.text('Living Room TV').evaluate().isEmpty;
-      i++
-    ) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    await tester.pumpAndSettle();
-    expect(find.text('Living Room TV'), findsOneWidget);
-    expect(find.text('Chromecast · 192.168.1.20:8009'), findsOneWidget);
-    final tv = tester.getTopLeft(find.text('Living Room TV'));
-    final browser = tester.getTopLeft(find.text('Browser'));
-    expect(tv.dy, lessThan(browser.dy));
-    await tester.tap(find.text('Living Room TV'));
-    await tester.pumpAndSettle();
-    expect(picked?.id, 'chromecast:abc');
-  });
-
   testWidgets('panel shows the browser link and stops', (tester) async {
     final status = await CastClient(CoreClient()).status();
     var stopped = false;

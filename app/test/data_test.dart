@@ -5,7 +5,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:otakase/core.dart';
 import 'package:otakase/data/catalog.dart';
-import 'package:otakase/data/oauth_config.dart';
 import 'package:otakase/data/models.dart';
 import 'package:otakase/data/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -113,89 +112,6 @@ void main() {
       expect(count, 1);
       expect((await catalog.search('test', adult: true)).items.length, 2);
       expect(count, 2);
-    },
-  );
-  test(
-    'MAL public list uses app client id, status and paging without tokens',
-    () async {
-      final catalog = Catalog(
-        client: MockClient((request) async {
-          expect(request.headers['X-MAL-CLIENT-ID'], malId);
-          expect(request.headers.containsKey('Authorization'), false);
-          expect(request.url.queryParameters['status'], 'watching');
-          expect(request.url.queryParameters['offset'], '50');
-          return http.Response(
-            jsonEncode({
-              'data': [
-                {
-                  'node': {
-                    'id': 1,
-                    'title': 'Show',
-                    'num_episodes': 12,
-                    'mean': 8.5,
-                  },
-                  'list_status': {
-                    'status': 'watching',
-                    'num_episodes_watched': 4,
-                  },
-                },
-              ],
-              'paging': {},
-            }),
-            200,
-          );
-        }),
-      );
-      final list = await catalog.publicList(
-        'MAL',
-        'viewer',
-        'watching',
-        adult: false,
-        page: 2,
-      );
-      expect(list.entries.single.progress, 4);
-      expect(list.entries.single.anime.score, 8.5);
-    },
-  );
-  test(
-    'public AniList custom groups deduplicate and filter status/adult',
-    () async {
-      final entry = {'status': 'CURRENT', 'progress': 3, 'media': media(1)};
-      final catalog = Catalog(
-        client: MockClient(
-          (request) async => http.Response(
-            jsonEncode({
-              'data': {
-                'MediaListCollection': {
-                  'lists': [
-                    {
-                      'entries': [
-                        entry,
-                        {'status': 'CURRENT', 'media': media(2, adult: true)},
-                      ],
-                    },
-                    {
-                      'entries': [entry],
-                    },
-                  ],
-                },
-                'User': {
-                  'avatar': {'medium': ''},
-                },
-              },
-            }),
-            200,
-          ),
-        ),
-      );
-      final list = await catalog.publicList(
-        'AniList',
-        'viewer',
-        'CURRENT',
-        adult: false,
-      );
-      expect(list.entries.length, 1);
-      expect(list.entries.single.progress, 3);
     },
   );
   test('progress and watched episodes survive reload; adult history defaults hidden', () async {

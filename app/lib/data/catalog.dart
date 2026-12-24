@@ -6,7 +6,6 @@ import 'package:http/http.dart' as http;
 import 'app_log.dart';
 import 'memory.dart';
 import 'models.dart';
-import 'oauth_config.dart';
 import 'episode_metadata.dart';
 
 class CatalogFailure implements Exception {
@@ -291,97 +290,6 @@ class Catalog {
       },
     );
     return _airing((d['Page'] as Map?)?['airingSchedules'], adult);
-  }
-
-  Future<AccountPage> publicList(
-    String service,
-    String username,
-    String status, {
-    required bool adult,
-    int page = 1,
-  }) async {
-    if (service == 'MAL') return _malList(username, status, adult, page);
-    final d = await graph(
-      '''query(\$name:String){MediaListCollection(userName:\$name,type:ANIME){lists{entries{status progress media{$mediaFields}}}} User(name:\$name){avatar{medium}}}''',
-      {'name': username},
-    );
-    final all = <String, ListEntry>{};
-    for (final list
-        in ((d['MediaListCollection'] as Map?)?['lists'] as List? ?? [])) {
-      for (final e in (list as Map)['entries'] as List? ?? []) {
-        final row = e as Map;
-        if (row['media'] is! Map) continue;
-        final a = Anime.fromJson((row['media'] as Map).cast<String, dynamic>());
-        if ((adult || !a.isAdult) &&
-            (status == 'ALL' || row['status'] == status)) {
-          all[a.key] = ListEntry(
-            a,
-            row['status'] as String,
-            number(row['progress']),
-          );
-        }
-      }
-    }
-    final values = all.values.toList();
-    return AccountPage(
-      values.skip((page - 1) * 50).take(50).toList(),
-      hasMore: values.length > page * 50,
-    );
-  }
-
-  Future<AccountPage> _malList(
-    String username,
-    String status,
-    bool adult,
-    int page,
-  ) async {
-    final uri = Uri.https(
-      'api.myanimelist.net',
-      '/v2/users/$username/animelist',
-      {
-        if (status != 'ALL') 'status': status,
-        'sort': 'list_updated_at',
-        'limit': '50',
-        'offset': '${(page - 1) * 50}',
-        'nsfw': '$adult',
-        'fields': 'list_status,num_episodes,media_type,mean,average_episode_duration,start_season,nsfw,rating,alternative_titles,synopsis,status,genres',
-      },
-    );
-    final http.Response response;
-    try {
-      response = await client
-          .get(
-            uri,
-            headers: {'X-MAL-CLIENT-ID': malId, 'Accept': 'application/json'},
-          )
-          .timeout(const Duration(seconds: 20));
-    } catch (caught) {
-      logCaught('catalog', caught);
-      throw const CatalogFailure(
-        'Unable to reach MyAnimeList. Retry when connected.',
-      );
-    }
-    if (response.statusCode != 200) {
-      throw const CatalogFailure(
-        'This MAL list is unavailable or private. Check the username.',
-      );
-    }
-    final d = (jsonDecode(response.body) as Map).cast<String, dynamic>();
-    final rows = <ListEntry>[];
-    for (final item in d['data'] as List? ?? []) {
-      final node = (item['node'] as Map).cast<String, dynamic>();
-      final list = (item['list_status'] as Map?) ?? {};
-      final anime = Anime.fromMal(node);
-      if (!adult && (anime.isAdult || node['nsfw'] == 'black')) continue;
-      rows.add(
-        ListEntry(
-          anime,
-          list['status'] as String? ?? status,
-          number(list['num_episodes_watched']),
-        ),
-      );
-    }
-    return AccountPage(rows, hasMore: (d['paging'] as Map?)?['next'] != null);
   }
 
   Future<bool> isFiller(int malId, int episode) async {
