@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
@@ -8,8 +6,8 @@ import '../data/movies.dart';
 import '../data/store.dart';
 import '../desktop/desktop_core.dart';
 import '../services.dart';
+import 'burning_note.dart';
 import 'components.dart';
-import 'paper_note.dart';
 
 class Note {
   const Note(this.id, this.kanji, this.title, this.text, {String? spot})
@@ -129,8 +127,8 @@ Future<bool> showNoteOnce(
   return true;
 }
 
-/// Lays [notes] over [page] one after the other, each beside its spot with
-/// the rest of the page dimmed. Ends after the last one, or when stopped.
+/// Shows [notes] over [page] one after the other, each setting its spot
+/// alight. Ends after the last one, or when stopped.
 Future<void> showNotes(
   BuildContext page,
   AppServices services,
@@ -172,9 +170,8 @@ class _NoteLayerState extends State<_NoteLayer> {
   /// Where the spot is on the screen.
   Rect? target;
 
-  /// Whether there is room beside it for the note, or the note covers it.
-  bool beside = true;
-  final paper = GlobalKey();
+  /// While the page scrolls to the next spot it is only dark.
+  bool moving = false;
   bool get last => at == widget.notes.length - 1;
 
   @override
@@ -189,7 +186,7 @@ class _NoteLayerState extends State<_NoteLayer> {
   /// Keeps up with a page that still loads and moves under the note.
   void follow([Duration? _]) {
     if (!mounted) return;
-    if (at >= 0) measure();
+    if (at >= 0 && !moving) measure();
     WidgetsBinding.instance.addPostFrameCallback(follow);
   }
 
@@ -201,26 +198,14 @@ class _NoteLayerState extends State<_NoteLayer> {
     final found = (box.localToGlobal(Offset.zero, ancestor: overlay) & box.size)
         .inflate(4)
         .intersect((Offset.zero & overlay.size).deflate(4));
-    final note = paper.currentContext?.size?.height;
-    final safe = MediaQuery.viewPaddingOf(context);
-    final room =
-        note == null ||
-        note + (beside ? 0 : PaperNote.reach) + _Beside.away <=
-            math.max(
-              found.top - safe.top,
-              overlay.size.height - safe.bottom - found.bottom,
-            );
-    if (found != target || room != beside) {
-      setState(() {
-        target = found;
-        beside = room;
-      });
-    }
+    final seen = found.isEmpty ? null : found;
+    if (seen != target) setState(() => target = seen);
   }
 
   Future<void> next() async {
-    if (!mounted) return;
+    if (!mounted || moving) return;
     if (last) return Navigator.pop(context);
+    setState(() => moving = true);
     final note = widget.notes[at + 1];
     final found = widget.page.mounted
         ? NoteSpot.find(widget.page, note.spot)
@@ -237,9 +222,11 @@ class _NoteLayerState extends State<_NoteLayer> {
     }
     if (!mounted) return;
     setState(() {
+      moving = false;
       at++;
       // The page may have dropped it since: the note still says it.
       spot = found;
+      if (found == null) target = null;
     });
     measure();
     await widget.services.store.noteSeen(note.id);
@@ -269,201 +256,32 @@ class _NoteLayerState extends State<_NoteLayer> {
       autofocus: remote,
       canRequestFocus: remote,
       onKeyEvent: onKey,
-      child: at < 0
-          ? const SizedBox.expand()
-          : LayoutBuilder(
-              builder: (context, box) => Stack(
-                children: [
-                  Positioned.fill(
-                    child: ExcludeSemantics(
-                      child: TweenAnimationBuilder<Rect?>(
-                        tween: RectTween(end: target),
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : KageMotion.base,
-                        curve: KageMotion.move,
-                        builder: (context, hole, _) =>
-                            CustomPaint(painter: _Dimmed(hole)),
-                      ),
-                    ),
-                  ),
-                  Positioned.fill(child: placed(box.biggest, remote)),
-                ],
-              ),
-            ),
+      child: moving || at < 0
+          ? const ColoredBox(color: bgDeep90, child: SizedBox.expand())
+          : note(widget.notes[at]),
     );
   }
 
-  Widget placed(Size screen, bool remote) {
-    final around =
-        target ?? Offset(screen.width / 2, screen.height / 2) & .zero;
-    final width = math.min(
-      screen.width - 40,
-      AppLayout.tvOf(context) ? 640.0 : 400.0,
-    );
-    final left = (around.center.dx - width / 2).clamp(
-      20.0,
-      screen.width - 20 - width,
-    );
-    final below = screen.height - around.bottom >= around.top;
-    final note = widget.notes[at];
-    return CustomSingleChildLayout(
-      delegate: _Beside(
-        around,
-        below: below,
-        left: left,
-        width: width,
-        safe: MediaQuery.viewPaddingOf(context),
-      ),
-      child: Semantics(
-        key: paper,
-        container: true,
-        liveRegion: true,
-        child: PaperNote(
-          key: ValueKey('note-${note.id}'),
-          kanji: note.kanji,
-          title: note.title,
-          text: note.text,
-          side: target == null || !beside
-              ? null
-              : below
-              ? NoteSide.top
-              : NoteSide.bottom,
-          pointer: (around.center.dx - left).clamp(28.0, width - 28),
-          footer: footer(remote),
-        ),
-      ),
-    );
-  }
-
-  Widget footer(bool remote) {
+  Widget note(Note note) {
     final many = widget.notes.length > 1;
-    final go = !many
-        ? 'Got it'
-        : last
-        ? 'Done'
-        : 'Next';
-    return Wrap(
-      alignment: many ? WrapAlignment.spaceBetween : WrapAlignment.end,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      runSpacing: KageSpace.s2,
-      children: [
-        if (many)
-          Text(
-            '${at + 1} of ${widget.notes.length}',
-            style: roleStyle(context, TextRole.kicker, color: paperMuted),
-          ),
-        if (remote)
-          Wrap(
-            spacing: KageSpace.s5,
-            children: [
-              if (many && !last)
-                PaperKey('Back', 'Stop', onTap: () => Navigator.pop(context)),
-              PaperKey('OK', go, onTap: next),
-            ],
-          )
-        else
-          Wrap(
-            children: [
-              if (many && !last)
-                PaperButton(
-                  key: const Key('note-stop'),
-                  label: 'Stop',
-                  onPressed: () => Navigator.pop(context),
-                ),
-              PaperButton(
-                // Focus moves to the new one, which a screen reader reads.
-                key: const Key('note-next'),
-                label: go,
-                filled: true,
-                autofocus: isDesktop,
-                onPressed: next,
-              ),
-            ],
-          ),
-      ],
+    return BurningNote(
+      kanji: note.kanji,
+      title: note.title,
+      text: note.text,
+      spot: target,
+      count: many ? '${at + 1} of ${widget.notes.length}' : null,
+      go: !many
+          ? 'Got it'
+          : last
+          ? 'Done'
+          : 'Next',
+      // Focus moves to the new one, which a screen reader reads.
+      goKey: const Key('note-next'),
+      stopKey: const Key('note-stop'),
+      onGo: next,
+      onStop: many && !last ? () => Navigator.pop(context) : null,
     );
   }
-}
-
-/// Puts the note under or over [target], and over a part of it where the
-/// screen has no room beside it.
-class _Beside extends SingleChildLayoutDelegate {
-  const _Beside(
-    this.target, {
-    required this.below,
-    required this.left,
-    required this.width,
-    required this.safe,
-  });
-  final Rect target;
-  final bool below;
-  final double left, width;
-  final EdgeInsets safe;
-  static const _gap = 6.0, _margin = 12.0, away = _gap + _margin;
-
-  @override
-  BoxConstraints getConstraintsForChild(BoxConstraints box) => BoxConstraints(
-    minWidth: width,
-    maxWidth: width,
-    maxHeight: math.max(0, box.maxHeight - safe.vertical - _margin * 2),
-  );
-
-  @override
-  Offset getPositionForChild(Size size, Size child) {
-    final highest = safe.top + _margin;
-    final lowest = math.max(
-      highest,
-      size.height - safe.bottom - _margin - child.height,
-    );
-    return Offset(
-      left,
-      (below ? target.bottom + _gap : target.top - _gap - child.height).clamp(
-        highest,
-        lowest,
-      ),
-    );
-  }
-
-  @override
-  bool shouldRelayout(_Beside old) =>
-      old.target != target || old.width != width || old.safe != safe;
-}
-
-/// The page behind a note: dark, but for what the note is about.
-class _Dimmed extends CustomPainter {
-  const _Dimmed(this.hole);
-  final Rect? hole;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final dark = Path()..addRect(Offset.zero & size);
-    final hole = this.hole;
-    if (hole == null || hole.isEmpty) {
-      canvas.drawPath(dark, Paint()..color = bgDeep70);
-      return;
-    }
-    final spot = RRect.fromRectAndRadius(
-      hole,
-      const Radius.circular(KageRadius.tile),
-    );
-    canvas
-      ..drawPath(
-        dark
-          ..addRRect(spot)
-          ..fillType = PathFillType.evenOdd,
-        Paint()..color = bgDeep70,
-      )
-      ..drawRRect(
-        spot,
-        Paint()
-          ..color = shu
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3,
-      );
-  }
-
-  @override
-  bool shouldRepaint(_Dimmed old) => old.hole != hole;
 }
 
 /// How to jump in a video, said once over the first one: on a phone beside
@@ -475,96 +293,78 @@ class JumpNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button = PaperButton(
-      key: const Key('jump-note-done'),
-      label: 'Got it',
-      filled: true,
-      onPressed: onDone,
-    );
     if (isTV || isDesktop) {
-      return Align(
-        alignment: const Alignment(0, .7),
-        child: SizedBox(
-          width: 620,
-          child: PaperNote(
-            kanji: '飛',
-            title: isDesktop
-                ? 'Arrow keys jump 10 seconds'
-                : 'Left and right jump 10 seconds',
-            text: isDesktop
-                ? 'Space pauses and F fills the screen. Press ? for every key.'
-                : 'OK pauses. Up or down shows everything else.',
-            footer: Align(
-              alignment: Alignment.centerRight,
-              child: isDesktop
-                  ? button
-                  : PaperKey('OK', 'Got it', onTap: onDone),
-            ),
-          ),
-        ),
+      return note(
+        title: isDesktop
+            ? 'Arrow keys jump 10 seconds'
+            : 'Left and right jump 10 seconds',
+        text: isDesktop
+            ? 'Space pauses and F fills the screen. Press ? for every key.'
+            : 'OK pauses. Up or down shows everything else.',
       );
     }
-    return SafeArea(
-      child: Row(
-        children: [
-          Expanded(
-            flex: 2,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: PaperNote(
-                  kanji: '飛',
-                  title: 'Double tap here',
-                  text: 'Jumps 10 seconds ahead. Left side goes back.',
-                  side: NoteSide.right,
-                  footer: Align(
-                    alignment: Alignment.centerRight,
-                    child: button,
-                  ),
-                ),
+    final safe = MediaQuery.viewPaddingOf(context);
+    return LayoutBuilder(
+      builder: (context, box) {
+        // In the third of the screen that takes the double tap.
+        final room = safe.deflateRect(Offset.zero & box.biggest);
+        final spot = Rect.fromCenter(
+          center: Offset(room.left + room.width * 5 / 6, room.center.dy),
+          width: 104,
+          height: 104,
+        );
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: note(
+                title: 'Double tap here',
+                text: 'Jumps 10 seconds ahead. Left side goes back.',
+                spot: spot,
               ),
             ),
-          ),
-          // The third of the screen that takes the double tap.
-          Expanded(
-            child: IgnorePointer(
-              child: ExcludeSemantics(
-                child: Center(
-                  child: Container(
-                    width: 104,
-                    height: 104,
-                    decoration: const BoxDecoration(
-                      color: bgDeep70,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          LucideIcons.fastForward,
-                          size: 36,
-                          color: fgBright,
-                        ),
-                        MediaQuery.withNoTextScaling(
-                          child: Text(
-                            '10 s',
-                            style: roleStyle(
-                              context,
-                              TextRole.label,
-                              color: fgBright,
-                            ),
+            Positioned.fromRect(
+              rect: spot,
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        LucideIcons.fastForward,
+                        size: 36,
+                        color: fgBright,
+                      ),
+                      MediaQuery.withNoTextScaling(
+                        child: Text(
+                          '10 s',
+                          style: roleStyle(
+                            context,
+                            TextRole.label,
+                            color: fgBright,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
+
+  Widget note({required String title, required String text, Rect? spot}) =>
+      BurningNote(
+        kanji: '飛',
+        title: title,
+        text: text,
+        spot: spot,
+        round: KageRadius.full,
+        overVideo: true,
+        go: 'Got it',
+        goKey: const Key('jump-note-done'),
+        onGo: onDone,
+      );
 }

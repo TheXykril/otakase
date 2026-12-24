@@ -19,7 +19,6 @@ import 'package:otakase/main.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/first_start.dart';
 import 'package:otakase/ui/movies_pages.dart';
-import 'package:otakase/ui/paper_note.dart';
 import 'package:otakase/ui/phone_player.dart';
 
 import 'goldens/screens_golden_test.dart'
@@ -187,7 +186,9 @@ void main() {
   }
 
   for (final device in Device.values) {
-    testWidgets('${device.name} tour names every control', (tester) async {
+    testWidgets('${device.name} tour reads well and names every control', (
+      tester,
+    ) async {
       setUpView(tester, sizes[device]!, desktop: device == Device.desktop);
       final semantics = tester.ensureSemantics();
       final app = await services(main);
@@ -196,9 +197,16 @@ void main() {
         art(OtakaseApp(services: app, isTV: device != Device.phone)),
       );
       await tester.pump(const Duration(milliseconds: 300));
-      await settle(tester);
-      expect(find.byType(PaperNote), findsOneWidget);
-      await check(tester);
+      for (var note = 1; note <= 3; note++) {
+        await settle(tester);
+        expect(find.text('$note of 3'), findsOneWidget);
+        await check(tester);
+        await expectReadable(tester);
+        if (note == 3) break;
+        device == Device.tv
+            ? await tester.sendKeyEvent(LogicalKeyboardKey.select)
+            : await tester.tap(find.byKey(const Key('note-next')));
+      }
       semantics.dispose();
       await tester.pumpWidget(const SizedBox());
     });

@@ -908,35 +908,3 @@ class _Tick extends StatelessWidget {
     ),
   );
 }
-
-/// A button of the remote and what it does here.
-class KeyHint extends StatelessWidget {
-  const KeyHint(this.name, this.does, {super.key});
-  final String name, does;
-  @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(KageRadius.tag),
-            border: Border.all(width: 2, color: lineStrong),
-          ),
-          child: Text(
-            name,
-            style: uiStyle(
-              context,
-              size: 20,
-              weight: FontWeight.w700,
-              color: fgBright,
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Text(does, style: uiStyle(context, size: 20)),
-      ],
-    ),
-  );
-}

@@ -41,14 +41,11 @@ const resumeEdge = Color(0xff4a342a);
 /// The seal mark's shaded side.
 const sealShade = Color(0xff582419);
 
-/// The paper strip that seals a locked profile: the paper, the pale fibres
-/// along a tear, and the red of its 封.
-const sealPaper = Color(0xffefe5cf),
-    sealFibre = Color(0xfffffaf0),
-    sealRed = Color(0xffc23f27);
-
-/// Writing on that paper, in the notes that explain the app.
-const paperInk = Color(0xff181410), paperMuted = Color(0xff655847);
+/// The paper strip that seals a locked profile: nearly black, with an edge
+/// that sets it off the book, and pale fibres along a tear.
+const sealPaper = Color(0xff17110e),
+    sealEdge = Color(0xff4a3a30),
+    sealFibre = Color(0xffcdbb98);
 
 /// The gold that mends its tears and the fire that burns it: the metal, its
 /// shine, the glow around it, and scorched paper.
@@ -191,6 +188,10 @@ abstract final class KageMotion {
   /// The same fire, with the cover turning over behind it.
   static const sealOpen = Duration(milliseconds: 1150);
   static const sealCatch = Curves.easeInSine;
+
+  /// How long a fire on a page keeps its flames, and how it sinks to a glow.
+  static const fireBurn = Duration(seconds: 20),
+      fireSink = Duration(milliseconds: 1500);
 
   /// How long a code whose length is not known yet waits for another arrow.
   static const codePause = Duration(milliseconds: 1500);

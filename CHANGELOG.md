@@ -17,11 +17,11 @@
   account used to be missing.
 - **Picked for you.** Home has a row of what is popular now in the genres you
   like. Change them in More, Display, Genres you like.
-- **A short tour.** After the first start, a few notes on Home show where your
-  shows, your lists, Search and the phone remote are. Stop it any time, or see
-  it again with More, Show me around. A few more notes come up once, when you
-  first need them. If you already use Otakase, you see none of this unless you
-  ask for it.
+- **A short tour.** After the first start, a big kanji cracks and burns its way
+  to your shows, your lists, Search and the phone remote, with a few words on
+  each. Stop it any time, or see it again with More, Show me around. A few more
+  notes come up once, when you first need them. If you already use Otakase, you
+  see none of this unless you ask for it.
 - **Your Discord or Google picture.** Pick it for your profile in place of a
   kanji.
 - **A tidier Home.** Continue watching, Next episodes, your lists and Trending

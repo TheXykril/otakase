@@ -2,21 +2,23 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
-import 'package:otakase/ui/paper_note.dart';
+import 'package:otakase/ui/burning_note.dart';
 import 'package:otakase/ui/show_page.dart';
 import 'package:otakase/ui/tour.dart';
 
+import 'goldens/screens_golden_test.dart' show framed;
 import 'site_fixture.dart';
 
 /// The title of the note on screen, or null.
 String? note(WidgetTester tester) {
-  final found = find.byType(PaperNote).evaluate();
-  return found.isEmpty ? null : (found.single.widget as PaperNote).title;
+  final found = find.byType(BurningNote).evaluate();
+  return found.isEmpty ? null : (found.single.widget as BurningNote).title;
 }
 
 Future<void> open(WidgetTester tester, AppServices app, bool tv) async {
@@ -52,56 +54,123 @@ Future<void> openShow(WidgetTester tester, AppServices app) async {
   await tester.pumpAndSettle();
 }
 
+/// Lets animations run, which [setUpView] turns off.
+void moving(WidgetTester tester) =>
+    tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+
+/// Where the note at [spot] puts its words, [high] at 300 wide.
+NotePlan plan(TypeScreen on, Size size, Rect? spot, double high) => NotePlan.of(
+  size: size,
+  safe: const EdgeInsets.symmetric(vertical: 24),
+  screen: on,
+  spot: spot,
+  tall: (width) => high * 300 / width,
+);
+
 void main() {
-  for (final side in NoteSide.values) {
-    testWidgets('a note and its pointer on the ${side.name} are one piece', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
+  for (final (name, on, size) in [
+    ('phone', TypeScreen.phone, const Size(412, 915)),
+    ('small phone', TypeScreen.phone, const Size(360, 640)),
+    ('phone on its side', TypeScreen.phone, const Size(915, 412)),
+    ('TV', TypeScreen.tv, const Size(1600, 900)),
+    ('computer', TypeScreen.desktop, const Size(1920, 1080)),
+    ('small window', TypeScreen.desktop, const Size(960, 600)),
+  ]) {
+    test('$name: words, kanji and the thing keep clear of each other', () {
+      final screen = Offset.zero & size;
+      for (final part in [
+        const Size(48, 48),
+        const Size(64, 280),
+        const Size(180, 56),
+        Size(size.width * .8, 72),
+        Size(size.width - 8, 290),
+      ]) {
+        for (final high in [140.0, 260.0, 900.0]) {
+          for (var x = 0.0; x <= 1; x += .25) {
+            for (var y = 0.0; y <= 1; y += .25) {
+              final spot =
+                  Offset(
+                    4 + (size.width - 8 - part.width) * x,
+                    4 + (size.height - 8 - part.height) * y,
+                  ) &
+                  part;
+              final at = plan(on, size, spot, high);
+              final about = '$spot, words $high';
+              expect(screen.intersect(at.words), at.words, reason: about);
+              if (at.lit) {
+                expect(at.words.overlaps(spot), isFalse, reason: about);
+                expect(at.kanji?.overlaps(spot), isNot(true), reason: about);
+              }
+              expect(at.kanji?.overlaps(at.words), isNot(true), reason: about);
+            }
+          }
+        }
+      }
+    });
+  }
+
+  testWidgets('the whole top of the thing burns beside readable words', (
+    tester,
+  ) async {
+    setUpView(tester, const Size(412, 915));
+    moving(tester);
+    const spot = Rect.fromLTWH(20, 400, 64, 280);
+    await tester.pumpWidget(
+      framed(
         MaterialApp(
-          home: Center(
-            child: PaperNote(
-              kanji: '続',
+          home: Material(
+            child: BurningNote(
+              kanji: '棚',
               title: 'Title',
               text: 'Text',
-              footer: const SizedBox(),
-              side: side,
+              go: 'Next',
+              onGo: () {},
+              spot: spot,
             ),
           ),
         ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 1300));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 370));
+      final root = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(const Key('site-render')),
       );
-      final paper = find
-          .descendant(
-            of: find.byType(PaperNote),
-            matching: find.byType(CustomPaint),
-          )
-          .first;
-      final size = tester.getSize(paper);
-      expect(
-        paper,
-        paints
-          ..shadow()
-          ..path(
-            color: sealPaper,
-            includes: [
-              // From the tip of the pointer into the paper.
-              for (var inward = 1.0; inward < 20; inward += .5)
-                switch (side) {
-                  NoteSide.top => Offset(size.width / 2, inward),
-                  NoteSide.bottom => Offset(
-                    size.width / 2,
-                    size.height - inward,
-                  ),
-                  NoteSide.right => Offset(
-                    size.width - inward,
-                    size.height / 2,
-                  ),
-                },
-            ],
-          ),
+      final (width, pixels) = (await tester.runAsync(() async {
+        final image = await root.toImage();
+        return (image.width, (await image.toByteData())!);
+      }))!;
+      for (var x = spot.left; x <= spot.right; x += 4) {
+        final at = ((spot.top - 8) * width + x).toInt() * 4;
+        expect(pixels.getUint8(at), greaterThan(200), reason: 'red at $x');
+        expect(pixels.getUint8(at + 1), greaterThan(110), reason: 'gold at $x');
+      }
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the fire burns down to a glow, and stands still without '
+      'animations', (tester) async {
+    Future<void> show() async {
+      await tester.pumpWidget(
+        MaterialApp(home: JumpNote(isTV: false, onDone: () {})),
       );
-    });
-  }
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    setUpView(tester, const Size(915, 412));
+    await show();
+    expect(tester.binding.transientCallbackCount, 0);
+    await tester.pumpWidget(const SizedBox());
+
+    moving(tester);
+    await show();
+    expect(tester.binding.transientCallbackCount, 1);
+    await tester.pump(KageMotion.fireBurn);
+    await tester.pump(KageMotion.fireSink);
+    expect(tester.binding.transientCallbackCount, 0);
+  });
 
   readShows();
   setUpAll(loadArt);
@@ -183,6 +252,23 @@ void main() {
     expect(note(tester), isNull);
     expect(find.byKey(const Key('nav-Home')), findsOneWidget);
     expect(FocusManager.instance.primaryFocus, isNot(isA<FocusScopeNode>()));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('pressing OK again while the page scrolls skips no note', (
+    tester,
+  ) async {
+    final app = await services(shows.first, signedIn: true);
+    await app.store.set('Tour', true);
+    await open(tester, app, true);
+    moving(tester);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(note(tester), isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(note(tester), 'Your lists');
     await tester.pumpWidget(const SizedBox());
   });
 

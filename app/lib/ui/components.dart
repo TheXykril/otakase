@@ -466,7 +466,6 @@ class FocusBox extends StatefulWidget {
     this.outsideFrame = false,
     this.showFocusBorder = true,
     this.focusFill = Colors.transparent,
-    this.ringColor = fgBright,
     this.hoverColor,
     this.onHover,
     this.onFocusChanged,
@@ -496,7 +495,7 @@ class FocusBox extends StatefulWidget {
   /// Cover art: on a computer it rises a little, with a deeper shadow and a
   /// touch of light, while the mouse is over it.
   final bool lift;
-  final Color focusFill, ringColor;
+  final Color focusFill;
   final Color? hoverColor;
   final ValueChanged<bool>? onHover;
   final ValueChanged<bool>? onFocusChanged;
@@ -683,7 +682,7 @@ class _FocusBoxState extends State<FocusBox>
         borderRadius: BorderRadius.circular(widget.radius + widget.frameGap),
         border: Border.all(
           color: visible && widget.showFocusBorder
-              ? widget.ringColor
+              ? fgBright
               : Colors.transparent,
           width: 2,
         ),
@@ -1456,6 +1455,47 @@ class AppButton extends StatelessWidget {
       child: button,
     );
   }
+}
+
+/// A button of the remote and what it does here.
+class KeyHint extends StatelessWidget {
+  const KeyHint(this.name, this.does, {super.key, this.onTap});
+  final String name, does;
+
+  /// What a screen reader does with it; the remote has the key itself.
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      button: onTap != null,
+      onTap: onTap,
+      child: _keyAndWords(context),
+    ),
+  );
+
+  Widget _keyAndWords(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(KageRadius.tag),
+          border: Border.all(width: 2, color: lineStrong),
+        ),
+        child: Text(
+          name,
+          style: uiStyle(
+            context,
+            size: 20,
+            weight: FontWeight.w700,
+            color: fgBright,
+          ),
+        ),
+      ),
+      const SizedBox(width: 12),
+      Text(does, style: uiStyle(context, size: 20)),
+    ],
+  );
 }
 
 /// A number with − and + on either side. Holding a button repeats it,

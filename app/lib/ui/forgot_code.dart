@@ -13,7 +13,6 @@ import '../desktop/desktop_core.dart';
 import 'account_page.dart';
 import 'components.dart';
 import 'profile_books.dart';
-import 'profile_lock.dart';
 
 /// Signing in to a profile's Otakase account again gives the permit to set a
 /// new code. A profile in no account can only be deleted.

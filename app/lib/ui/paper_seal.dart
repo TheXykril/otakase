@@ -190,7 +190,9 @@ class _SealPainter extends CustomPainter {
           w * (.03 + .09 * heat),
         ),
     );
-    canvas.drawPath(paper, Paint()..color = sealPaper);
+    canvas
+      ..drawPath(paper, Paint()..color = sealPaper)
+      ..drawPath(paper, _stroke(1, sealEdge));
     canvas.save();
     canvas.clipPath(paper);
     canvas.drawRect(
@@ -198,7 +200,7 @@ class _SealPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = math.max(1, w * .015)
-        ..color = sealRed,
+        ..color = shu,
     );
     canvas.restore();
     final fibre = _stroke(math.max(1, w * .022), sealFibre)
@@ -305,7 +307,7 @@ class _SealPainter extends CustomPainter {
     _paintKanji(
       canvas,
       size,
-      ink: Color.lerp(sealRed, sealEmber, heat)!,
+      ink: Color.lerp(shu, sealEmber, heat)!,
       scale: 1 + .07 * math.sin(_span(t, .5, .82) * math.pi),
     );
 
@@ -579,7 +581,7 @@ class _SealPainter extends CustomPainter {
   void _paintKanji(
     Canvas canvas,
     Size size, {
-    Color ink = sealRed,
+    Color ink = shu,
     double scale = 1,
   }) {
     final w = size.width;
