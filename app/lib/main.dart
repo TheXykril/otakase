@@ -32,7 +32,7 @@ import 'ui/app_keys.dart';
 import 'ui/app_shell.dart';
 import 'ui/components.dart';
 import 'ui/theme.dart';
-import 'ui/profiles_page.dart';
+import 'ui/profile_chooser.dart';
 
 Future<void> main([List<String> args = const []]) async {
   // Any web page can open a link, so one never comes with other arguments.

@@ -55,9 +55,18 @@ up and resumes from there.
 
 ## Profiles
 
-Up to six profiles (More > Profiles), each with its own accounts, history,
-lists and playback settings. A TV asks who is watching when there is more than
-one. A profile can be locked with a direction code of 4 to 8 arrows.
+Up to eight profiles (More > Profiles), each with its own accounts, history,
+lists and playback settings. A TV or computer asks who is watching when there
+is more than one: every person is a book on a shelf, with the cover of the last
+show they watched. Phones ask too once you turn on **Ask on start**.
+
+Each profile has its own colour and kanji. Pick them with **Edit**, in More >
+Profiles or under **Edit profiles** where Otakase asks who is watching. With an
+AniList or MyAnimeList account connected, your picture from there shows instead
+of the kanji.
+
+A profile can be locked with a direction code of 4 to 8 arrows. A locked
+profile does not show what it watches.
 
 ## 18+ titles
 

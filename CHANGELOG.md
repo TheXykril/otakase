@@ -4,6 +4,13 @@
 
 ### Added
 
+- **A new "Who's watching?" screen.** Every person is a book now. On TVs and
+  computers the books stand on a shelf and the one you are on shows the cover
+  of the last show they watched; on phones they lie in a stack. Everyone has
+  their own kanji, picked in Edit profile, or their AniList or MyAnimeList
+  picture. Edit profiles is on this screen too, and a locked profile does not
+  show what it watches.
+- **Up to eight profiles.** It was six.
 - **A proper update screen.** It shows what is new, how far the download is,
   and one Update now button does the rest. A waiting update now shows
   itself: a line above the tabs and a dot on More on phones, an Update

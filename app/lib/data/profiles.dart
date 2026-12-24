@@ -15,8 +15,14 @@ import 'account_center.dart';
 import 'auth.dart';
 import 'catalog.dart';
 import 'models.dart';
+import 'movies.dart';
 import 'store.dart';
 
+/// The most profiles on a device, and in an account: the account Worker has
+/// the same limit in sync.js.
+const maxProfiles = 8;
+
+/// One for each of [maxProfiles].
 const profileColors = [
   0xffd2492f,
   0xff9bb67a,
@@ -24,7 +30,39 @@ const profileColors = [
   0xffe3b45a,
   0xffb892ba,
   0xffb9b0a4,
+  0xff5fb0a5,
+  0xffe29aa5,
 ];
+
+/// The kanji a profile can carry, each with its meaning.
+/// NotoSerifJP-Marks.ttf holds only these and 誰, so a new one here needs the
+/// font cut again.
+const profileMarks = {
+  '狐': 'Fox',
+  '猫': 'Cat',
+  '犬': 'Dog',
+  '虎': 'Tiger',
+  '狼': 'Wolf',
+  '熊': 'Bear',
+  '兎': 'Rabbit',
+  '鶴': 'Crane',
+  '亀': 'Turtle',
+  '龍': 'Dragon',
+  '鬼': 'Demon',
+  '星': 'Star',
+  '月': 'Moon',
+  '空': 'Sky',
+  '海': 'Sea',
+  '風': 'Wind',
+  '雷': 'Thunder',
+  '雪': 'Snow',
+  '火': 'Fire',
+  '花': 'Flower',
+  '桜': 'Cherry blossom',
+  '剣': 'Sword',
+  '父': 'Father',
+  '母': 'Mother',
+};
 String _randomHex(int length) => List.generate(
   length,
   (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
@@ -58,6 +96,7 @@ class Profile {
     required this.id,
     required this.name,
     this.color = 0xffd2492f,
+    this.mark = '',
     this.avatar = '',
     this.lockHash = '',
     this.lockSalt = '',
@@ -67,6 +106,9 @@ class Profile {
   });
   final String id, name, avatar, lockHash, lockSalt;
 
+  /// One of [profileMarks], shown where there is no [avatar].
+  final String mark;
+
   /// The Otakase account this profile syncs with, '' for this device only.
   final String account;
   final int color, failures, lockUntil;
@@ -74,6 +116,7 @@ class Profile {
   Profile copyWith({
     String? name,
     int? color,
+    String? mark,
     String? avatar,
     String? lockHash,
     String? lockSalt,
@@ -84,6 +127,7 @@ class Profile {
     id: id,
     name: name ?? this.name,
     color: color ?? this.color,
+    mark: mark ?? this.mark,
     avatar: avatar ?? this.avatar,
     lockHash: lockHash ?? this.lockHash,
     lockSalt: lockSalt ?? this.lockSalt,
@@ -95,6 +139,7 @@ class Profile {
     'id': id,
     'name': name,
     'color': color,
+    'mark': mark,
     'avatar': avatar,
     'lockHash': lockHash,
     'lockSalt': lockSalt,
@@ -106,6 +151,7 @@ class Profile {
     id: j['id'] as String,
     name: j['name'] as String,
     color: number(j['color']),
+    mark: j['mark'] as String? ?? '',
     avatar: j['avatar'] as String? ?? '',
     lockHash: j['lockHash'] as String? ?? '',
     lockSalt: j['lockSalt'] as String? ?? '',
@@ -113,6 +159,28 @@ class Profile {
     lockUntil: number(j['lockUntil']),
     account: j['account'] as String? ?? '',
   );
+}
+
+/// The show, film or series a profile watched last, and where it stopped.
+class LastWatched {
+  const LastWatched({
+    required this.title,
+    required this.art,
+    required this.place,
+    this.position = 0,
+    this.duration = 0,
+  });
+
+  /// [place] is the episode, '' for a film.
+  final String title, art, place;
+  final int position, duration;
+
+  /// "Ep 03 · 17 min left", or what of it is known.
+  String get progress => [
+    if (place.isNotEmpty) place,
+    if (position > 0 && duration > position)
+      '${((duration - position) / 60).ceil()} min left',
+  ].join(' · ');
 }
 
 class ProfileUnlock {
@@ -241,7 +309,9 @@ class ProfileManager extends ChangeNotifier {
       final seen = <String>{};
       for (final row in data['profiles'] as List) {
         final p = Profile.fromJson((row as Map).cast<String, dynamic>());
-        if (seen.add(p.id) && _profiles.length < 6) _profiles.add(p);
+        if (seen.add(p.id) && _profiles.length < maxProfiles) {
+          _profiles.add(p);
+        }
       }
       activeId = data['active'] as String? ?? '1';
     }
@@ -252,6 +322,12 @@ class ProfileManager extends ChangeNotifier {
       await _migrate();
     }
     if (!_profiles.any((p) => p.id == activeId)) activeId = _profiles.first.id;
+    if (_profiles.any((p) => p.mark.isEmpty)) {
+      for (final p in _profiles.where((p) => p.mark.isEmpty).toList()) {
+        _replace(p.copyWith(mark: nextMark));
+      }
+      await _save();
+    }
     if (playbackProfile != null) {
       if (!_profiles.any((p) => p.id == playbackProfile)) {
         throw StateError('The selected playback profile was removed.');
@@ -316,12 +392,20 @@ class ProfileManager extends ChangeNotifier {
     _profiles[_profiles.indexWhere((v) => v.id == p.id)] = p;
   }
 
-  Future<Profile> add(String name, {int? color}) async {
-    if (_profiles.length >= 6) throw StateError('You have six profiles.');
+  /// The first kanji no profile here carries yet, for one that has none.
+  String get nextMark => profileMarks.keys.firstWhere(
+    (mark) => !_profiles.any((p) => p.mark == mark),
+  );
+
+  Future<Profile> add(String name, {int? color, String? mark}) async {
+    if (_profiles.length >= maxProfiles) {
+      throw StateError('You have $maxProfiles profiles already.');
+    }
     final p = Profile(
       id: _randomHex(8),
       name: _name(name),
       color: color ?? profileColors[_profiles.length],
+      mark: mark ?? nextMark,
     );
     _profiles.add(p);
     await _save();
@@ -341,11 +425,12 @@ class ProfileManager extends ChangeNotifier {
     String id, {
     required String name,
     required int color,
+    String? mark,
     ProfileUnlock? unlock,
   }) async {
     final p = profile(id);
     _authorize(p, unlock, allowCurrent: true);
-    _replace(p.copyWith(name: _name(name), color: color));
+    _replace(p.copyWith(name: _name(name), color: color, mark: mark));
     await _save();
     notifyListeners();
   }
@@ -578,7 +663,7 @@ class ProfileManager extends ChangeNotifier {
     String text(String key, String fallback) =>
         fields.containsKey(key) ? fields[key] as String? ?? '' : fallback;
     if (i < 0) {
-      if (_profiles.length >= 6) return;
+      if (_profiles.length >= maxProfiles) return;
       final name = text('name', '').trim();
       _profiles.add(
         Profile(
@@ -587,6 +672,7 @@ class ProfileManager extends ChangeNotifier {
           color: fields.containsKey('color')
               ? number(fields['color'])
               : profileColors[_profiles.length % profileColors.length],
+          mark: nextMark,
           lockHash: text('lock', ''),
           lockSalt: text('salt', ''),
           account: account,
@@ -610,6 +696,15 @@ class ProfileManager extends ChangeNotifier {
         account: account,
       );
     }
+    await _save();
+    notifyListeners();
+  }
+
+  /// A profile's kanji from the account. One this version cannot draw is left
+  /// out.
+  Future<void> applyMark(String id, Object? mark) async {
+    if (!profileMarks.containsKey(mark)) return;
+    _replace(profile(id).copyWith(mark: mark! as String));
     await _save();
     notifyListeners();
   }
@@ -649,6 +744,71 @@ class ProfileManager extends ChangeNotifier {
     }
     await _save();
     if (!closed) notifyListeners();
+  }
+
+  /// What profile [id] watched last, for the chooser. The whole room can see
+  /// that screen, so 18+ titles are passed over, and so is what the viewer
+  /// took off Continue watching.
+  LastWatched? lastWatched(String id) {
+    List<Json> newestFirst(Object? rows) => [
+      for (final row in rows as List? ?? [])
+        (row as Map).cast<String, dynamic>(),
+    ]..sort((a, b) => number(b['updated']).compareTo(number(a['updated'])));
+    try {
+      final settings = jsonDecode(
+        preferences.getString('profile.$id.settings.v1') ?? '{}',
+      ) as Map;
+      final hidden = settings['HiddenContinue'];
+      final anime =
+          newestFirst(
+                jsonDecode(
+                  preferences.getString('profile.$id.history.v1') ?? '[]',
+                ),
+              )
+              .map(WatchEntry.fromJson)
+              .where(
+                (e) =>
+                    !e.anime.isAdult &&
+                    !continueHiddenIn(
+                      hidden,
+                      e.anime.key,
+                      e.episode,
+                      e.updated,
+                    ),
+              )
+              .firstOrNull;
+      final titles = jsonDecode(
+        preferences.getString('profile.$id.movies.v1') ?? '{}',
+      ) as Map;
+      final title = newestFirst(titles['entries'])
+          .map(MovieEntry.fromJson)
+          .where(
+            (e) => !continueHiddenIn(hidden, e.title.key, e.place, e.updated),
+          )
+          .firstOrNull;
+      if (anime != null && (title == null || anime.updated >= title.updated)) {
+        return LastWatched(
+          title: anime.anime.title,
+          art: anime.anime.coverLarge.isNotEmpty
+              ? anime.anime.coverLarge
+              : anime.anime.cover,
+          place: 'Ep ${'${anime.episode}'.padLeft(2, '0')}',
+          position: anime.position,
+          duration: anime.duration,
+        );
+      }
+      if (title == null) return null;
+      return LastWatched(
+        title: title.title.title,
+        art: title.title.poster,
+        place: title.title.isShow && title.episode > 0 ? title.code : '',
+        position: title.position,
+        duration: title.duration,
+      );
+    } catch (caught) {
+      logCaught('profiles', caught);
+      return null;
+    }
   }
 
   /// Settings from the account for a profile, open or not.

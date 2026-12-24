@@ -39,7 +39,7 @@ More > Downloads lists the files, plays them and deletes them. On a computer, fi
 Videos/Otakase (Movies/Otakase on macOS); with ffmpeg installed, streams with separate
 sound tracks download too. Torrent copies cannot be downloaded yet.
 
-More > Profiles manages up to six profiles. Each keeps its own accounts, history, lists and
+More > Profiles manages up to eight profiles. Each keeps its own accounts, history, lists and
 playback settings. Switch profiles there without restarting. TV asks who is watching when
 more than one profile exists. Change Ask on start in Profiles. A direction code uses 4–8
 arrows, entered twice when set. Use the D-pad, arrow buttons or phone swipes to unlock.

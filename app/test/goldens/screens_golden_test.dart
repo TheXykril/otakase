@@ -26,6 +26,7 @@ import 'package:otakase/ui/device_status.dart';
 import 'package:otakase/ui/phone_player.dart';
 import 'package:otakase/ui/show_page.dart';
 
+import '../household.dart';
 import '../site_fixture.dart';
 
 enum Device { phone, tv, desktop }
@@ -229,6 +230,15 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       });
     }
+
+    testWidgets('${device.name} who', skip: skip, (tester) async {
+      view(tester);
+      final m = await household(isTV: device != Device.phone);
+      await tester.pumpWidget(framed(ProfileHost(manager: m)));
+      await capture(tester, device, 'who');
+      await tester.pumpWidget(const SizedBox());
+      await m.close();
+    });
 
     testWidgets('${device.name} player', skip: skip, (tester) async {
       view(tester);

@@ -523,6 +523,68 @@ void main() {
       },
     );
 
+    test('the kanji travels, and what an older app skipped arrives', () async {
+      final server = FakeServer();
+      final prefsA = await SharedPreferences.getInstance();
+      final profilesA = await manager(preferences: prefsA);
+      final accountsA = await signedInDevice(server, MemoryTokens(), prefsA);
+      final syncA = AccountSync(
+        session: accountsA.accounts.single,
+        profiles: profilesA,
+        preferences: prefsA,
+      );
+      addTearDown(syncA.dispose);
+      await syncA.start(upload: true);
+
+      SharedPreferences.setMockInitialValues({});
+      final prefsB = await SharedPreferences.getInstance();
+      final profilesB = await manager(preferences: prefsB);
+      final accountsB = await signedInDevice(server, MemoryTokens(), prefsB);
+      final syncB = AccountSync(
+        session: accountsB.accounts.single,
+        profiles: profilesB,
+        preferences: prefsB,
+      );
+      addTearDown(syncB.dispose);
+      await syncB.start(upload: false);
+
+      // B still has the app from before: it reads past the kanji and past a
+      // profile it has no room for, but remembers that one's times.
+      await profilesA.edit(
+        '1',
+        name: 'Ana',
+        color: profileColors.first,
+        mark: '桜',
+      );
+      final seventh = await profilesA.add('Seventh', mark: '月');
+      await profilesA.bind(seventh.id, 'acc-1');
+      await syncA.sync();
+      await prefsB.setInt('account.acc-1.sync.version', server.version);
+      await prefsB.setString(
+        'account.acc-1.times.${seventh.id}.profile',
+        jsonEncode(server.docs['${seventh.id}|profile']!['times']),
+      );
+      await prefsB.remove('account.acc-1.sync.kinds');
+
+      await syncB.sync();
+      expect(profilesB.profile('1').mark, '桜');
+      expect(profilesB.profile(seventh.id).name, 'Seventh');
+      expect(profilesB.profile(seventh.id).mark, '月');
+      // Both sides agree, so neither sends anything more.
+      final version = server.version;
+      await syncA.sync();
+      await syncB.sync();
+      expect(server.version, version);
+
+      // A profile deleted here does not come back with the next read.
+      await profilesB.delete(seventh.id);
+      await prefsB.remove('account.acc-1.sync.kinds');
+      await syncB.sync();
+      expect(profilesB.profiles.map((p) => p.id), ['1']);
+      await syncA.sync();
+      expect(profilesA.profiles.map((p) => p.id), ['1']);
+    });
+
     test('a switched-off part stays on the device', () async {
       final server = FakeServer();
       final prefs = await SharedPreferences.getInstance();

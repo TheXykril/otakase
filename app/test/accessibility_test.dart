@@ -99,15 +99,20 @@ Future<void> expectReadable(WidgetTester tester) async {
   expect(faint, isEmpty);
 }
 
+/// The hardest picture to read light text on.
+Future<ui.Image> whitePicture() {
+  final recorder = ui.PictureRecorder();
+  Canvas(recorder).drawColor(Colors.white, BlendMode.src);
+  return recorder.endRecording().toImage(60, 40);
+}
+
 void main() {
   readShows();
   final main = shows.first;
   late ui.Image white;
   setUpAll(() async {
     await loadArt();
-    final recorder = ui.PictureRecorder();
-    Canvas(recorder).drawColor(Colors.white, BlendMode.src);
-    white = await recorder.endRecording().toImage(60, 40);
+    white = await whitePicture();
   });
 
   for (final screen in screens) {

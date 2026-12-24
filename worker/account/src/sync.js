@@ -9,9 +9,10 @@
 import { HttpError, now } from './util.js';
 
 export const maxDocBytes = 64 * 1024;
-export const maxAccountBytes = 1024 * 1024;
-export const maxProfiles = 6;
-export const maxDocs = 64;
+export const maxAccountBytes = 1536 * 1024;
+// The app holds as many (maxProfiles in app/lib/data/profiles.dart).
+export const maxProfiles = 8;
+export const maxDocs = 96;
 export const maxDocsPerPush = 32;
 
 const idPattern = /^[A-Za-z0-9_-]{0,64}$/;

@@ -58,16 +58,16 @@ describe('sync', () => {
     expect(since1.body.docs[0].fields).toEqual({ SubOrDub: 'dub', Quality: '720' });
   });
 
-  it('caps profiles at six', async () => {
+  it('caps profiles at eight', async () => {
     fakeOutside({ users });
     const a = await signedIn('discord', 'alice');
-    const docs = Array.from({ length: 6 }, (_, i) => doc(`p${i}`, 'profile', { name: `P${i}` }, 10));
+    const docs = Array.from({ length: 8 }, (_, i) => doc(`p${i}`, 'profile', { name: `P${i}` }, 10));
     expect((await callJSON('/sync', { method: 'POST', token: a.access_token, body: { docs } })).status).toBe(200);
-    const seventh = await callJSON('/sync', { method: 'POST', token: a.access_token, body: { docs: [doc('p6', 'profile', { name: 'P6' }, 10)] } });
-    expect(seventh.status).toBe(409);
+    const ninth = await callJSON('/sync', { method: 'POST', token: a.access_token, body: { docs: [doc('p8', 'profile', { name: 'P8' }, 10)] } });
+    expect(ninth.status).toBe(409);
     // Deleting one frees a place.
     await callJSON('/sync', { method: 'POST', token: a.access_token, body: { docs: [doc('p0', 'profile', { _deleted: true }, 20)] } });
-    const again = await callJSON('/sync', { method: 'POST', token: a.access_token, body: { docs: [doc('p6', 'profile', { name: 'P6' }, 30)] } });
+    const again = await callJSON('/sync', { method: 'POST', token: a.access_token, body: { docs: [doc('p8', 'profile', { name: 'P8' }, 30)] } });
     expect(again.status).toBe(200);
   });
 

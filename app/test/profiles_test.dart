@@ -8,7 +8,9 @@ import 'package:http/testing.dart';
 import 'package:otakase/core.dart';
 import 'package:otakase/data/auth.dart';
 import 'package:otakase/data/models.dart';
+import 'package:otakase/data/movies.dart';
 import 'package:otakase/data/profiles.dart';
+import 'package:otakase/data/trakt.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_test.dart' show MemoryTokens, account, json;
@@ -359,7 +361,7 @@ void main() {
     );
   });
   test(
-    'six profile limit and deletion clear only the selected secure namespace',
+    'profile limit and deletion clear only the selected secure namespace',
     () async {
       final tokens = MemoryTokens();
       final m = await manager(tokens: tokens);
@@ -372,11 +374,11 @@ void main() {
         m.preferences,
         '1',
       ).write('account.MAL', 'keep');
-      for (var i = 0; i < 4; i++) {
+      for (var i = 2; i < maxProfiles; i++) {
         await m.add('Profile $i');
       }
-      expect(m.profiles, hasLength(6));
-      await expectLater(m.add('Seventh'), throwsStateError);
+      expect(m.profiles, hasLength(8));
+      await expectLater(m.add('One more'), throwsStateError);
       await m.delete(target.id);
       expect(
         await m.tokens.read('profile.${target.id}.account.AniList'),
@@ -393,9 +395,100 @@ void main() {
         isEmpty,
       );
       expect(await tokens.read('profile.1.account.MAL'), 'keep');
-      expect(m.profiles, hasLength(5));
+      expect(m.profiles, hasLength(7));
     },
   );
+  test('profiles saved before the kanji each get their own', () async {
+    SharedPreferences.setMockInitialValues({
+      'profiles.askOnStart': true,
+      'profiles.v1': jsonEncode({
+        'active': '2',
+        'profiles': [
+          {'id': '1', 'name': 'Ana'},
+          {'id': '2', 'name': 'Ben', 'mark': '狐'},
+          {'id': '3', 'name': 'Cid'},
+        ],
+      }),
+    });
+    final m = await manager(tv: true);
+    expect(m.profiles.map((p) => p.mark), ['猫', '狐', '犬']);
+    expect(m.activeId, '2');
+    // Kept, not worked out again on the next start.
+    final again = await manager(tv: true, preferences: m.preferences);
+    expect(again.profiles.map((p) => p.mark), ['猫', '狐', '犬']);
+    expect((await m.add('Dee')).mark, '虎');
+    expect((await m.add('Eve', mark: '桜')).mark, '桜');
+    await m.edit('1', name: 'Ana', color: profileColors[1]);
+    expect(m.profile('1').mark, '猫');
+    await m.edit('1', name: 'Ana', color: profileColors[1], mark: '龍');
+    expect(m.profile('1').mark, '龍');
+  });
+  test('there is a colour for every profile', () {
+    expect(profileColors.toSet(), hasLength(maxProfiles));
+  });
+  group('last watched', () {
+    Json anime(int id, int updated, {bool adult = false}) => WatchEntry(
+      anime: Anime(
+        id: id,
+        title: 'Show $id',
+        coverLarge: '/$id.jpg',
+        isAdult: adult,
+      ),
+      episode: 3,
+      position: 400,
+      duration: 1420,
+      updated: updated,
+    ).toJson();
+    Json film(int updated) => MovieEntry(
+      title: const MediaTitle(kind: 'movie', trakt: 7, title: 'Film'),
+      position: 60,
+      duration: 6060,
+      updated: updated,
+    ).toJson();
+    Future<LastWatched?> last(
+      List<Json> history, {
+      List<Json> films = const [],
+      Json settings = const {},
+    }) async {
+      SharedPreferences.setMockInitialValues({
+        'profile.2.history.v1': jsonEncode(history),
+        'profile.2.movies.v1': jsonEncode({'entries': films}),
+        'profile.2.settings.v1': jsonEncode(settings),
+      });
+      return (await manager()).lastWatched('2');
+    }
+
+    test('is the newest of shows and films', () async {
+      final show = await last([anime(1, 10), anime(2, 30), anime(3, 20)]);
+      expect(show!.title, 'Show 2');
+      expect(show.art, '/2.jpg');
+      expect(show.progress, 'Ep 03 · 17 min left');
+      final film_ = await last([anime(1, 10)], films: [film(20)]);
+      expect(film_!.title, 'Film');
+      expect(film_.progress, '100 min left');
+    });
+    test('is never an 18+ title', () async {
+      final show = await last([anime(1, 10), anime(2, 30, adult: true)]);
+      expect(show!.title, 'Show 1');
+      expect(await last([anime(2, 30, adult: true)]), isNull);
+    });
+    test('passes over what was taken off Continue watching', () async {
+      final show = await last(
+        [anime(1, 10), anime(2, 30)],
+        settings: {
+          'HiddenContinue': {
+            'al:2': {'episode': 3, 'updated': 30, 'at': 40},
+          },
+        },
+      );
+      expect(show!.title, 'Show 1');
+    });
+    test('is nothing for a new profile or damaged history', () async {
+      expect(await last([]), isNull);
+      SharedPreferences.setMockInitialValues({'profile.2.history.v1': '{'});
+      expect((await manager()).lastWatched('2'), isNull);
+    });
+  });
   test(
     'late reads from a closed profile cannot populate a new profile cache',
     () async {

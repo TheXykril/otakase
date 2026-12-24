@@ -37,7 +37,7 @@ Android TV, Windows, macOS and Linux.
 - Resumes where you left off, on any of your devices
 - Continue Watching, Up next with countdowns for airing shows, and a weekly Schedule
 - Films and series next to your anime, synced with Trakt, if you turn them on
-- Up to six profiles, each with its own accounts, history and settings
+- Up to eight profiles, each with its own accounts, history and settings
 - Android TV with full remote control, sign-in by QR code, and your phone as a remote
 - On a computer, a full window or a small keyboard launcher you open with a shortcut
 - Works with the Otakase Discord: watch parties, queued shows, and problem reports from the app

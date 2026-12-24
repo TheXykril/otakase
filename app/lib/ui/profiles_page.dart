@@ -7,30 +7,65 @@ import 'package:flutter/services.dart';
 import '../core.dart';
 import '../data/profiles.dart';
 import 'components.dart';
-import 'seal.dart';
+import 'profile_chooser.dart';
 import 'device_status.dart';
 
+/// One kanji from the profile marks font, or 誰. Decoration: it does not grow
+/// with the reader's text size and screen readers skip it.
+class ProfileKanji extends StatelessWidget {
+  const ProfileKanji(
+    this.kanji, {
+    super.key,
+    required this.size,
+    required this.color,
+  });
+  final String kanji;
+  final double size;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Text(
+      kanji,
+      textScaler: TextScaler.noScaling,
+      style: TextStyle(
+        fontFamily: 'NotoSerifJPMarks',
+        fontWeight: FontWeight.w900,
+        fontSize: size,
+        height: 1,
+        color: color,
+      ),
+    ),
+  );
+}
+
+/// A person's square: their AniList or MAL picture, else their kanji on
+/// their colour.
+class ProfileMark extends StatelessWidget {
+  const ProfileMark(this.profile, {super.key, required this.size});
+  final Profile profile;
+  final double size;
+  @override
+  Widget build(BuildContext context) => profile.avatar.isNotEmpty
+      ? CoverImage(profile.avatar, width: size, height: size)
+      : Container(
+          width: size,
+          height: size,
+          color: Color(profile.color),
+          alignment: Alignment.center,
+          child: ProfileKanji(profile.mark, size: size * .62, color: bgDeep),
+        );
+}
+
+/// [ProfileMark] on its own, away from a book.
 class ProfileAvatar extends StatelessWidget {
   const ProfileAvatar(this.profile, {super.key, this.size = 64});
   final Profile profile;
   final double size;
   @override
-  Widget build(BuildContext context) => profile.avatar.isNotEmpty
-      ? ClipOval(
-          child: CoverImage(profile.avatar, width: size, height: size),
-        )
-      : SizedBox.square(
-          dimension: size,
-          child: Center(
-            child: ColorFiltered(
-              colorFilter: ColorFilter.mode(
-                Color(profile.color),
-                BlendMode.srcIn,
-              ),
-              child: OtakaseSeal(size: size * .8),
-            ),
-          ),
-        );
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(KageRadius.tag),
+    child: ProfileMark(profile, size: size),
+  );
 }
 
 Future<ProfileUnlock?> requestProfileUnlock(
@@ -49,156 +84,12 @@ Future<String?> requestDirectionCode(
   builder: (_) => _DirectionDialog(manager: manager),
 );
 
-class ProfilesChooser extends StatefulWidget {
-  const ProfilesChooser({
-    super.key,
-    required this.manager,
-    this.canGoBack = false,
-  });
-  final ProfileManager manager;
-  final bool canGoBack;
-  @override
-  State<ProfilesChooser> createState() => _ProfilesChooserState();
-}
-
-class _ProfilesChooserState extends State<ProfilesChooser> {
-  String? error;
-  Future<void> choose(Profile p) async {
-    if (widget.manager.busy) return;
-    if (error != null) setState(() => error = null);
-    try {
-      ProfileUnlock? unlock;
-      if (p.locked &&
-          !(widget.manager.activeId == p.id &&
-              widget.manager.session != null)) {
-        unlock = await requestProfileUnlock(context, widget.manager, p.id);
-        if (unlock == null) return;
-      }
-      await widget.manager.switchTo(p.id, unlock: unlock);
-      if (mounted && widget.canGoBack) Navigator.pop(context);
-    } catch (e) {
-      if (mounted) setState(() => error = errorMessage(e));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.manager,
-    builder: (context, _) => Scaffold(
-      appBar: AppBar(
-        title: const Text("Who's watching?"),
-        automaticallyImplyLeading: widget.canGoBack,
-        actions: [
-          TopBarEnd(isTV: widget.manager.isTV),
-          const SizedBox(width: 24),
-        ],
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.all(widget.manager.isTV ? 48 : 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (error != null || widget.manager.error != null)
-                Text(
-                  error ?? widget.manager.error!,
-                  style: uiStyle(context, color: warn),
-                ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, box) => GridView(
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: widget.manager.isTV
-                          ? 3
-                          : box.maxWidth < 340
-                          ? 1
-                          : 2,
-                      mainAxisSpacing: 24,
-                      crossAxisSpacing: 24,
-                      mainAxisExtent:
-                          (widget.manager.isTV ? 244 : 210) *
-                          math.max(
-                            1,
-                            MediaQuery.textScalerOf(context).scale(1),
-                          ),
-                    ),
-                    children: widget.manager.profiles
-                        .map(
-                          (p) => FocusBox(
-                            key: ValueKey('profile-${p.id}'),
-                            isTV: widget.manager.isTV,
-                            autofocus: p.id == widget.manager.activeId,
-                            onPressed: widget.manager.busy
-                                ? null
-                                : () => choose(p),
-                            child: Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: panel,
-                                border: Border.all(color: line),
-                                borderRadius: BorderRadius.circular(
-                                  KageRadius.tile,
-                                ),
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  ProfileAvatar(
-                                    p,
-                                    size: widget.manager.isTV ? 84 : 64,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    p.name,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: uiStyle(
-                                      context,
-                                      size: widget.manager.isTV ? 24 : 18,
-                                      weight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  if (p.locked)
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(
-                                          LucideIcons.lockKeyhole,
-                                          size: 18,
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          'Locked',
-                                          style: uiStyle(
-                                            context,
-                                            size: 15,
-                                            color: muted,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ),
-              ),
-              if (widget.manager.busy)
-                const LinearProgressIndicator(color: shu),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
 class ProfilesPage extends StatefulWidget {
-  const ProfilesPage({super.key, required this.manager});
+  const ProfilesPage({super.key, required this.manager, this.switcher = true});
   final ProfileManager manager;
+
+  /// False when the chooser itself opened this page.
+  final bool switcher;
   @override
   State<ProfilesPage> createState() => _ProfilesPageState();
 }
@@ -223,22 +114,28 @@ class _ProfilesPageState extends State<ProfilesPage> {
       if (unlock == null || !mounted) return;
     }
     if (!mounted) return;
-    final value = await showDialog<({String name, int color})>(
+    final value = await showDialog<({String name, int color, String mark})>(
       context: context,
       builder: (_) => _EditProfileDialog(
         profile: profile,
         index: widget.manager.profiles.length,
+        mark: profile?.mark ?? widget.manager.nextMark,
         isTV: widget.manager.isTV,
       ),
     );
     if (value == null) return;
     if (profile == null) {
-      await widget.manager.add(value.name, color: value.color);
+      await widget.manager.add(
+        value.name,
+        color: value.color,
+        mark: value.mark,
+      );
     } else {
       await widget.manager.edit(
         profile.id,
         name: value.name,
         color: value.color,
+        mark: value.mark,
         unlock: unlock,
       );
     }
@@ -306,25 +203,29 @@ class _ProfilesPageState extends State<ProfilesPage> {
         ),
         children: [
           if (error != null) Text(error!, style: uiStyle(context, color: warn)),
-          FrameOutdent(
-            child: AppButton(
-              label: 'Switch profile',
-              isTV: widget.manager.isTV,
-              autofocus: true,
-              onPressed: () => Navigator.push(
-                context,
-                OtakaseRoute<void>(
-                  builder: (_) =>
-                      ProfilesChooser(manager: widget.manager, canGoBack: true),
+          if (widget.switcher)
+            FrameOutdent(
+              child: AppButton(
+                label: 'Switch profile',
+                isTV: widget.manager.isTV,
+                autofocus: true,
+                onPressed: () => Navigator.push(
+                  context,
+                  OtakaseRoute<void>(
+                    builder: (_) => ProfilesChooser(
+                      manager: widget.manager,
+                      canGoBack: true,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
           PageSwitch(
             title: 'Ask on start',
             subtitle:
                 'Show the profile picker when more than one profile exists.',
             isTV: widget.manager.isTV,
+            autofocus: !widget.switcher,
             value: widget.manager.askOnStart,
             onChanged: widget.manager.setAskOnStart,
           ),
@@ -392,13 +293,13 @@ class _ProfilesPageState extends State<ProfilesPage> {
             child: AppButton(
               label: 'Add profile',
               isTV: widget.manager.isTV,
-              onPressed: widget.manager.profiles.length < 6
+              onPressed: widget.manager.profiles.length < maxProfiles
                   ? () => action(() => edit(null))
                   : null,
             ),
           ),
           Text(
-            '${widget.manager.profiles.length} of 6 profiles',
+            '${widget.manager.profiles.length} of $maxProfiles profiles',
             style: uiStyle(context, size: 15, color: muted),
           ),
         ],
@@ -411,10 +312,14 @@ class _EditProfileDialog extends StatefulWidget {
   const _EditProfileDialog({
     this.profile,
     required this.index,
+    required this.mark,
     required this.isTV,
   });
   final Profile? profile;
   final int index;
+
+  /// The kanji it opens with.
+  final String mark;
   final bool isTV;
   @override
   State<_EditProfileDialog> createState() => _EditProfileDialogState();
@@ -423,6 +328,7 @@ class _EditProfileDialog extends StatefulWidget {
 class _EditProfileDialogState extends State<_EditProfileDialog> {
   late final TextEditingController name;
   late int color;
+  late String mark = widget.mark;
   @override
   void initState() {
     super.initState();
@@ -460,6 +366,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
+            alignment: WrapAlignment.center,
             children: [
               for (var i = 0; i < profileColors.length; i++)
                 FocusBox(
@@ -488,6 +395,45 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                 ),
             ],
           ),
+          const SizedBox(height: 16),
+          Text(
+            widget.profile?.avatar.isNotEmpty == true
+                ? 'Your AniList or MAL picture shows instead of the kanji.'
+                : 'Kanji: ${profileMarks[mark] ?? ''}',
+            textAlign: TextAlign.center,
+            style: uiStyle(context, color: muted),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            alignment: WrapAlignment.center,
+            children: [
+              for (final MapEntry(key: kanji, value: meaning)
+                  in profileMarks.entries)
+                FocusBox(
+                  key: ValueKey('mark-$kanji'),
+                  isTV: widget.isTV,
+                  radius: KageRadius.tag,
+                  frameGap: 1,
+                  onPressed: () => setState(() => mark = kanji),
+                  selected: mark == kanji,
+                  semanticLabel: meaning,
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: mark == kanji ? Color(color) : panelRaised,
+                      borderRadius: BorderRadius.circular(KageRadius.tag),
+                    ),
+                    child: ProfileKanji(
+                      kanji,
+                      size: 28,
+                      color: mark == kanji ? bgDeep : fg,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     ),
@@ -500,7 +446,11 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
         autofocus: widget.isTV,
         onPressed: () {
           if (name.text.trim().isNotEmpty) {
-            Navigator.pop(context, (name: name.text.trim(), color: color));
+            Navigator.pop(context, (
+              name: name.text.trim(),
+              color: color,
+              mark: mark,
+            ));
           }
         },
         child: const Text('Save'),

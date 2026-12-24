@@ -106,7 +106,7 @@ class SyncSwitches {
   Future<void> set(SyncPart part, bool value) =>
       preferences.setBool('account.$account.sync.${part.name}', value);
   Set<String> get kinds => {
-    if (on(SyncPart.profiles)) 'profile',
+    if (on(SyncPart.profiles)) ...['profile', 'look'],
     if (on(SyncPart.settings)) 'settings',
     if (on(SyncPart.shows)) ...['shows', 'resume'],
   };
@@ -190,6 +190,11 @@ class AccountSync extends ChangeNotifier {
           'salt': p.lockSalt,
           'order': i,
         };
+      // Its own kind: an older app sends an unknown field of 'profile' back
+      // as deleted, but skips a kind it does not know.
+      case 'look':
+        final p = profiles.profiles.where((p) => p.id == profile).firstOrNull;
+        return {if (p != null) 'mark': p.mark};
       case 'settings':
       case 'shows':
         return {
@@ -322,9 +327,13 @@ class AccountSync extends ChangeNotifier {
   }
 
   Future<void> _pull() async {
-    final r = await session.request('GET', '/sync?since=$version');
-    final docs = (r['docs'] as List? ?? []).whereType<Map>().toList();
     final kinds = switches.kinds;
+    // What an older version of the app skipped is behind [version] already,
+    // so a kind that is new here reads the account from the start once.
+    final read = preferences.getStringList('$_p.sync.kinds') ?? const [];
+    final since = kinds.every(read.contains) ? version : 0;
+    final r = await session.request('GET', '/sync?since=$since');
+    final docs = (r['docs'] as List? ?? []).whereType<Map>().toList();
     // Profiles first, so new ones exist before their settings arrive.
     docs.sort(
       (a, b) =>
@@ -343,6 +352,7 @@ class AccountSync extends ChangeNotifier {
       );
     }
     await preferences.setInt('$_p.sync.version', number(r['version']));
+    await preferences.setStringList('$_p.sync.kinds', kinds.toList());
   }
 
   /// Takes the fields from the server that are newer than this device's.
@@ -356,7 +366,13 @@ class AccountSync extends ChangeNotifier {
       (p) => p.id == profile && p.account == session.id,
     );
     if (kind != 'profile' && !bound) return;
-    final known = _times(profile, kind);
+    // A profile that is not here was passed over while this device was full,
+    // or by an older app that held fewer. Its times say nothing then.
+    final missing =
+        kind == 'profile' &&
+        !profiles.profiles.any((p) => p.id == profile) &&
+        !profiles.deletedSynced(session.id).contains(profile);
+    final known = missing ? <String, dynamic>{} : _times(profile, kind);
     final sent = _sent(profile, kind);
     final local = _changes(profile, kind, now().millisecondsSinceEpoch);
     final take = <String, dynamic>{};
@@ -369,6 +385,7 @@ class AccountSync extends ChangeNotifier {
       if (local.containsKey(key) &&
           local[key]!.$2 > t &&
           kind != 'profile' &&
+          kind != 'look' &&
           kind != 'resume') {
         continue;
       }
@@ -385,6 +402,8 @@ class AccountSync extends ChangeNotifier {
           return;
         }
         await profiles.upsertSynced(session.id, profile, fields);
+      case 'look':
+        await profiles.applyMark(profile, take['mark']);
       case 'settings':
       case 'shows':
         await profiles.applySettings(profile, take);

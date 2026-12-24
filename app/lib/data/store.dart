@@ -103,6 +103,15 @@ const settingDefaults = <String, dynamic>{
   'DiscordWatchWithMe': false,
 };
 
+/// Whether the saved 'HiddenContinue' value [hidden] keeps this spot off
+/// Continue watching; see [AppStore.continueHidden].
+bool continueHiddenIn(Object? hidden, String key, int episode, int updated) {
+  if (hidden is! Map || hidden[key] is! Map) return false;
+  final h = hidden[key] as Map;
+  return number(h['episode']) == episode &&
+      (updated <= number(h['updated']) || updated < number(h['at']));
+}
+
 class AppStore extends ChangeNotifier {
   AppStore(this.preferences, {this.namespace = ''}) {
     try {
@@ -243,13 +252,8 @@ class AppStore extends ChangeNotifier {
   /// Another device holds its own copy of the same spot, often saved a
   /// little later (its own play, or a list refresh), so anything on that
   /// episode from before the moment it was taken off stays hidden too.
-  bool continueHidden(String key, int episode, int updated) {
-    final hidden = value('HiddenContinue');
-    if (hidden is! Map || hidden[key] is! Map) return false;
-    final h = hidden[key] as Map;
-    return number(h['episode']) == episode &&
-        (updated <= number(h['updated']) || updated < number(h['at']));
-  }
+  bool continueHidden(String key, int episode, int updated) =>
+      continueHiddenIn(value('HiddenContinue'), key, episode, updated);
 
   /// Takes a show, film or series off Continue watching until it moves on.
   Future<void> hideContinue(String key, int episode, int updated) {
