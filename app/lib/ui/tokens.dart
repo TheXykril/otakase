@@ -165,6 +165,9 @@ abstract final class KageMotion {
       slow = Duration(milliseconds: 320);
   static const enter = Curves.easeOutCubic, exit = Curves.easeInCubic;
 
+  /// How long the logo and "Hold to send" are held.
+  static const hold = Duration(milliseconds: 1100);
+
   /// Moving something already on screen, such as scrolling it into view.
   static const move = Curves.ease;
 

@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
 import 'app_log.dart';
 import 'account.dart';
+import 'live_socket.dart';
 import 'models.dart';
 import 'remote_relay.dart';
 import 'tv_remote.dart';
@@ -15,11 +15,6 @@ import 'tv_remote.dart';
 // app is on screen. The server tells it when synced data or the vault
 // changed and hands it inbox items; the phone remote, Play on and send to
 // device travel over it between the account's devices on any network.
-
-typedef LiveConnect = Future<WebSocket> Function(Uri url);
-
-Future<WebSocket> liveSocket(Uri url) =>
-    WebSocket.connect(url.toString()).timeout(const Duration(seconds: 15));
 
 /// A device of the account that is online now.
 class LiveDevice {
@@ -52,8 +47,17 @@ class AccountLive extends ChangeNotifier {
     this.connect = liveSocket,
     this.remoteId = '',
     this.hostsRemote = false,
-    this.pingEvery = const Duration(seconds: 30),
-  });
+    Duration pingEvery = const Duration(seconds: 30),
+  }) {
+    _socket = KeptSocket(
+      open: _open,
+      onText: _frame,
+      onChanged: _changed,
+      pingEvery: pingEvery,
+      // Removed from the account: no point coming back.
+      stays: (code) => code != 4001,
+    );
+  }
   final AccountSession session;
   final LiveConnect connect;
 
@@ -62,11 +66,8 @@ class AccountLive extends ChangeNotifier {
 
   /// Whether this device runs the phone remote host (TVs and computers).
   bool hostsRemote;
-  final Duration pingEvery;
-  WebSocket? _socket;
-  Timer? _retry, _ping;
-  int _fails = 0, _attempt = 0;
-  bool _wanted = false, _heard = false, closed = false;
+  late final KeptSocket _socket;
+  bool closed = false;
   List<LiveDevice> online = const [];
   final _messages = StreamController<LiveMessage>.broadcast();
   final _offline = StreamController<String>.broadcast();
@@ -76,7 +77,7 @@ class AccountLive extends ChangeNotifier {
   void Function()? onDevices;
   Future<void> Function(List<Json> items)? onInbox;
 
-  bool get connected => _socket != null;
+  bool get connected => _socket.connected;
   Stream<LiveMessage> get messages => _messages.stream;
 
   /// Devices that turned out to be offline when written to.
@@ -88,104 +89,29 @@ class AccountLive extends ChangeNotifier {
   }
 
   /// Keeps the connection up while the app is on screen.
-  void start() {
-    if (closed) return;
-    _wanted = true;
-    if (_socket == null) unawaited(_connect());
-  }
+  void start() => _socket.start();
 
   /// Drops the connection while the app is in the background.
-  void stop() {
-    _wanted = false;
-    _attempt++;
-    _retry?.cancel();
-    _ping?.cancel();
-    final s = _socket;
-    _socket = null;
-    online = const [];
-    unawaited(s?.close());
-    notifyListeners();
-  }
+  void stop() => _socket.stop();
 
   /// Reconnects with the current remote id and host role.
-  void restart() {
-    if (!_wanted) return;
-    stop();
-    start();
-  }
+  void restart() => _socket.restart();
 
-  Future<void> _connect() async {
-    _retry?.cancel();
-    if (!_wanted || closed || session.signedOut) return;
-    // Only the newest try counts: a restart while one is still connecting
-    // would otherwise leave two connections, each handing on every message.
-    final attempt = ++_attempt;
-    try {
-      final url = await session.liveUri({
-        if (remoteId.isNotEmpty) 'remote': remoteId,
-        if (hostsRemote) 'host': '1',
-      });
-      final ws = await connect(url);
-      if (closed || attempt != _attempt) {
-        await ws.close();
-        return;
-      }
-      _socket = ws;
-      _fails = 0;
-      ws.listen(
-        (raw) {
-          // Closing takes a moment, and messages can still arrive in it.
-          if (_socket == ws) _frame(raw);
-        },
-        onDone: () => _lost(ws),
-        onError: (Object _) {},
-        cancelOnError: true,
-      );
-      _ping?.cancel();
-      _heard = true;
-      _ping = Timer.periodic(pingEvery, (_) => _beat(ws));
-      notifyListeners();
-    } catch (caught) {
-      logCaught('account_live', caught);
-      if (attempt == _attempt) _again();
-    }
-  }
+  Future<WebSocket>? _open() => session.signedOut
+      ? null
+      : session
+            .liveUri({
+              if (remoteId.isNotEmpty) 'remote': remoteId,
+              if (hostsRemote) 'host': '1',
+            })
+            .then(connect);
 
-  /// Asks the server for a sign of life, which it gives without waking up.
-  /// With nothing heard since the last time, the connection died quietly,
-  /// as when a phone changes networks, so it is made again.
-  void _beat(WebSocket ws) {
-    if (!_heard) {
-      _lost(ws);
-      unawaited(ws.close());
-      return;
-    }
-    _heard = false;
-    ws.add('ping');
-  }
-
-  void _lost(WebSocket ws) {
-    if (_socket != ws) return;
-    _socket = null;
-    _ping?.cancel();
-    online = const [];
+  void _changed() {
+    if (!connected) online = const [];
     notifyListeners();
-    // Removed from the account: no point coming back.
-    if (ws.closeCode == 4001) return;
-    _again();
   }
 
-  void _again() {
-    if (!_wanted || closed) return;
-    _fails++;
-    _retry?.cancel();
-    final wait = min(300, 2 * (1 << min(_fails - 1, 7)));
-    _retry = Timer(Duration(seconds: wait), () => unawaited(_connect()));
-  }
-
-  void _frame(dynamic raw) {
-    _heard = true;
-    if (raw is! String || raw == 'pong') return;
+  void _frame(String raw) {
     final Json j;
     try {
       j = (jsonDecode(raw) as Map).cast<String, dynamic>();
@@ -242,12 +168,7 @@ class AccountLive extends ChangeNotifier {
     }
   }
 
-  bool _send(Json message) {
-    final s = _socket;
-    if (s == null) return false;
-    s.add(jsonEncode(message));
-    return true;
-  }
+  bool _send(Json message) => _socket.send(jsonEncode(message));
 
   /// Sends [body] to another device of the account.
   bool sendTo(String device, Json body) =>
@@ -263,11 +184,7 @@ class AccountLive extends ChangeNotifier {
   @override
   void dispose() {
     closed = true;
-    _wanted = false;
-    _retry?.cancel();
-    _ping?.cancel();
-    unawaited(_socket?.close());
-    _socket = null;
+    _socket.close();
     unawaited(_messages.close());
     unawaited(_offline.close());
     super.dispose();

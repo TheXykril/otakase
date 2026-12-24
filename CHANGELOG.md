@@ -24,6 +24,9 @@
   see none of this unless you ask for it.
 - **Your Discord or Google picture.** Pick it for your profile in place of a
   kanji.
+- **A word from the Shihaisha.** The one who rules Otakase can write to
+  everybody at once. A message or a drawing appears over the app in molten
+  gold. It never interrupts a video.
 - **A tidier Home.** Continue watching, Next episodes, your lists and Trending
   each have their own shape and a big kanji, and shows no longer repeat from
   row to row. Your lists stand on one shelf like books: press a spine and jump

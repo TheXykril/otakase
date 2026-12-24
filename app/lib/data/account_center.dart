@@ -13,6 +13,7 @@ import 'account_sync.dart';
 import 'account_vault.dart';
 import 'auth.dart';
 import 'discord.dart';
+import 'live_socket.dart';
 import 'models.dart';
 import 'profiles.dart';
 

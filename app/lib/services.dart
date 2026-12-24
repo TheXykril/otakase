@@ -22,6 +22,7 @@ import 'data/notices.dart';
 import 'data/watch_party.dart';
 import 'data/community_extras.dart';
 import 'data/tv_remote.dart';
+import 'data/world.dart';
 import 'data/app_updates.dart';
 import 'data/downloads.dart';
 import 'data/availability.dart';
@@ -219,6 +220,9 @@ class AppServices {
     ),
   );
 
+  /// What the owner of Otakase does to every open app.
+  late World world = World(store.preferences);
+
   /// New episode alerts for the shows this profile watches.
   late final episodeAlerts = EpisodeAlerts(store.preferences);
 
@@ -337,6 +341,7 @@ class AppServices {
     await stopPlayback?.call();
     episodeAlerts.dispose();
     notices.dispose();
+    world.dispose();
     heritage.closed = true;
     await party.close();
     extras.dispose();

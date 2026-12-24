@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/data/account.dart';
 import 'package:otakase/data/account_live.dart';
+import 'package:otakase/data/live_socket.dart';
 import 'package:otakase/data/remote_relay.dart';
 import 'package:otakase/data/tv_remote.dart';
 

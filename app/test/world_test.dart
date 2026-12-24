@@ -1,0 +1,463 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:otakase/data/account.dart';
+import 'package:otakase/data/models.dart';
+import 'package:otakase/data/notices.dart';
+import 'package:otakase/data/world.dart';
+import 'package:otakase/main.dart';
+import 'package:otakase/services.dart';
+import 'package:otakase/ui/app_shell.dart';
+import 'package:otakase/ui/ruler_message.dart';
+import 'package:otakase/ui/ruler_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'site_fixture.dart';
+
+const drawing = {
+  'brush': 100,
+  'strokes': [
+    [100, 100, 300, 120, 500, 400],
+    [700, 700],
+  ],
+};
+
+String said(String? id, {String text = 'Hello', Object? drawing}) =>
+    jsonEncode({
+      't': 'world',
+      'message': id == null
+          ? null
+          : {'id': id, 'text': text, 'drawing': drawing, 'until': 9},
+    });
+
+/// An account that answers for the server.
+class FakeSession implements AccountSession {
+  FakeSession({this.role = 'admin'});
+  @override
+  final String role;
+  final asked = <(String, String, Object?)>[];
+  Json? standing;
+  Object? failure;
+
+  @override
+  Future<Json> request(
+    String method,
+    String path, {
+    Object? body,
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    asked.add((method, path, body));
+    if (failure case final failure?) throw failure;
+    if (method == 'POST') {
+      standing = {...body! as Json, 'id': 'm${asked.length}', 'until': 9};
+    }
+    if (method == 'DELETE') standing = null;
+    return {'apps': 12, 'message': standing};
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Never gets through, so that nothing leaves the test.
+Future<WebSocket> nowhere(Uri _) => Completer<WebSocket>().future;
+
+/// The whole app with a world that says what [AppServices.world] hears.
+Future<AppServices> open(WidgetTester tester, {bool tv = false}) async {
+  setUpView(tester, tv ? const Size(1280, 720) : const Size(412, 915));
+  noticesEnabled = true;
+  addTearDown(() => noticesEnabled = false);
+  final app = await services(shows.first);
+  app.world = World(app.store.preferences, connect: nowhere);
+  // Its storage is not there to answer.
+  app.discord.initialized = true;
+  await tester.pumpWidget(art(OtakaseApp(services: app, isTV: tv)));
+  await tester.pumpAndSettle();
+  return app;
+}
+
+/// Closes the app before the test counts its timers.
+Future<void> shut(WidgetTester tester, AppServices app) async {
+  expect(tester.takeException(), isNull);
+  await tester.pumpWidget(const SizedBox());
+  app.world.dispose();
+  app.notices.dispose();
+  await tester.pump(const Duration(minutes: 1));
+}
+
+final fromRuler = find.text('From the $rulerName');
+
+Future<void> close(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 1));
+  await tester.tap(find.byKey(const Key('ruler-close')));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  readShows();
+  setUpAll(loadArt);
+
+  group('the connection', () {
+    late SharedPreferences preferences;
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      preferences = await SharedPreferences.getInstance();
+    });
+
+    test('hears a message, knows what was seen and forgets what was taken '
+        'back', () async {
+      final world = World(preferences, connect: nowhere);
+      addTearDown(world.dispose);
+      var changes = 0;
+      world.addListener(() => changes++);
+      world.hear(said('a', drawing: drawing));
+      expect(world.unseen?.text, 'Hello');
+      expect(world.unseen?.drawing?.toJson(), drawing);
+      await world.saw(world.message!);
+      expect(world.unseen, isNull);
+      expect(world.message, isNotNull);
+
+      final later = World(preferences, connect: nowhere)..hear(said('a'));
+      addTearDown(later.dispose);
+      expect(later.unseen, isNull);
+      later.hear(said('b'));
+      expect(later.unseen?.id, 'b');
+
+      world.hear(said(null));
+      expect(world.message, isNull);
+      expect(changes, 2);
+    });
+
+    test('ignores what it cannot show', () {
+      final world = World(preferences, connect: nowhere);
+      addTearDown(world.dispose);
+      for (final text in [
+        'nonsense',
+        '[]',
+        '{"t":"other"}',
+        said('a', text: ''),
+        said(
+          'a',
+          text: '',
+          drawing: {'brush': 0, 'strokes': drawing['strokes']},
+        ),
+        said('a', text: '', drawing: {'brush': 9, 'strokes': <Object>[]}),
+        said(
+          'a',
+          text: '',
+          drawing: {
+            'brush': 9,
+            'strokes': [
+              ['x', 1],
+            ],
+          },
+        ),
+      ]) {
+        world.hear(text);
+        expect(world.message, isNull, reason: text);
+      }
+    });
+
+    testWidgets('tries the other address and listens only while the app is '
+        'on screen', (tester) async {
+      final asked = <String>[];
+      final world = World(
+        preferences,
+        hosts: const ['https://one.test', 'https://two.test'],
+        connect: (uri) async {
+          asked.add('$uri');
+          throw const SocketException('blocked');
+        },
+      )..start();
+      await tester.pump(const Duration(seconds: 4));
+      expect(asked, ['wss://one.test/world', 'wss://two.test/world']);
+
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump(const Duration(hours: 1));
+      expect(asked, hasLength(2));
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump();
+      expect(asked, hasLength(3));
+      world.dispose();
+    });
+  });
+
+  group('in every app', () {
+    testWidgets('a message comes over the page once', (tester) async {
+      final app = await open(tester);
+      app.world.hear(said('a', drawing: drawing));
+      await tester.pump();
+      await tester.pump();
+      expect(fromRuler, findsOneWidget);
+      expect(find.byType(GoldWriting), findsOneWidget);
+
+      // A press that was meant for the page does nothing yet.
+      await tester.tap(find.byKey(const Key('ruler-close')));
+      await tester.pump();
+      expect(fromRuler, findsOneWidget);
+      await close(tester);
+      expect(fromRuler, findsNothing);
+
+      app.world.hear(said('a', drawing: drawing));
+      await tester.pumpAndSettle();
+      expect(fromRuler, findsNothing);
+      app.world.hear(said('b', text: 'And again'));
+      await tester.pump();
+      expect(fromRuler, findsOneWidget);
+      await close(tester);
+      await shut(tester, app);
+    });
+
+    testWidgets('a TV closes it with OK or Back', (tester) async {
+      final app = await open(tester, tv: true);
+      for (final (id, key) in [
+        ('a', LogicalKeyboardKey.select),
+        ('b', LogicalKeyboardKey.escape),
+      ]) {
+        app.world.hear(said(id));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(fromRuler, findsOneWidget);
+        if (id == 'b') {
+          await tester.binding.handlePopRoute();
+        } else {
+          await tester.sendKeyEvent(key);
+        }
+        await tester.pumpAndSettle();
+        expect(fromRuler, findsNothing);
+      }
+      await shut(tester, app);
+    });
+
+    testWidgets('it waits for the player', (tester) async {
+      final app = await open(tester);
+      app.playerStatus = () => {};
+      app.world.hear(said('a'));
+      await tester.pump(const Duration(minutes: 5));
+      expect(fromRuler, findsNothing);
+      app.playerStatus = null;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(fromRuler, findsOneWidget);
+      await close(tester);
+      await shut(tester, app);
+    });
+
+    testWidgets('it goes when it is taken back, and a new one follows', (
+      tester,
+    ) async {
+      final app = await open(tester);
+      app.world.hear(said('a', text: 'First'));
+      await tester.pump();
+      expect(fromRuler, findsOneWidget);
+      app.world.hear(said('b', text: 'Second'));
+      await tester.pumpAndSettle();
+      expect(fromRuler, findsOneWidget);
+      expect(app.world.unseen?.text, 'Second');
+      app.world.hear(said(null));
+      await tester.pumpAndSettle();
+      expect(fromRuler, findsNothing);
+      await shut(tester, app);
+    });
+
+    testWidgets('it fits every screen, with large text too', (tester) async {
+      final long = List.filled(18, 'everybody').join(' ');
+      for (final (size, scale) in [
+        (const Size(320, 480), 1.0),
+        (const Size(360, 640), 2.0),
+        (const Size(740, 360), 1.3),
+        (const Size(1280, 720), 1.0),
+      ]) {
+        setUpView(tester, size);
+        for (final message in [
+          RulerMessage(id: 'a', text: long),
+          RulerMessage(id: 'b', text: long, drawing: Drawing.read(drawing)),
+        ]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: MediaQuery(
+                data: MediaQueryData(
+                  size: size,
+                  textScaler: TextScaler.linear(scale),
+                  disableAnimations: true,
+                ),
+                child: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => showRulerMessage(context, message),
+                    child: const Text('Show'),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.tap(find.text('Show'));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '$size ${message.id}');
+          expect(
+            tester.getSize(find.byType(GoldWriting)).height,
+            greaterThan(40),
+            reason: '$size ${message.id}',
+          );
+          await close(tester);
+        }
+      }
+    });
+  });
+
+  group("the owner's side", () {
+    Future<FakeSession> page(WidgetTester tester) async {
+      setUpView(tester, const Size(412, 915));
+      final session = FakeSession();
+      await tester.pumpWidget(MaterialApp(home: RulerPage(Throne(session))));
+      await tester.pump();
+      return session;
+    }
+
+    Future<void> hold(WidgetTester tester, Finder what, Duration time) async {
+      final finger = await tester.startGesture(tester.getCenter(what));
+      await tester.pump();
+      await tester.pump(time);
+      await finger.up();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    const send = Key('ruler-send');
+
+    testWidgets('typed words go out once the button is held', (tester) async {
+      final session = await page(tester);
+      expect(find.text('12 apps are open now'), findsOneWidget);
+      await hold(tester, find.byKey(send), const Duration(seconds: 2));
+      expect(session.asked, hasLength(1), reason: 'nothing to send');
+
+      await tester.enterText(find.byKey(const Key('ruler-text')), 'Hello all');
+      await tester.pump();
+      await tester.tap(find.byKey(send));
+      await tester.pump(const Duration(seconds: 2));
+      expect(session.asked, hasLength(1), reason: 'a tap is not enough');
+
+      await tester.tap(find.text('3 days'));
+      await tester.pump();
+      await hold(tester, find.byKey(send), const Duration(seconds: 2));
+      final (method, path, body) = session.asked.last;
+      expect((method, path), ('POST', '/owner/world'));
+      expect(body, {'text': 'Hello all', 'hours': 72});
+      expect(find.text('12 open apps have your message'), findsOneWidget);
+      expect(find.text('0 of 200 letters'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('ruler-take-back')));
+      await tester.pump();
+      await tester.pump();
+      expect(session.asked.last.$1, 'DELETE');
+      expect(find.byKey(const Key('ruler-take-back')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a failure keeps what was written', (tester) async {
+      final session = await page(tester);
+      await tester.enterText(find.byKey(const Key('ruler-text')), 'Hello all');
+      session.failure = const AccountFailure('Only the owner can do this.');
+      await tester.pump();
+      await hold(tester, find.byKey(send), const Duration(seconds: 2));
+      expect(find.text('Only the owner can do this.'), findsOneWidget);
+      expect(find.text('Hello all'), findsOneWidget);
+      session.failure = null;
+      await hold(tester, find.byKey(send), const Duration(seconds: 2));
+      expect(find.text('Only the owner can do this.'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a drawing is drawn, undone, previewed and sent', (
+      tester,
+    ) async {
+      final session = await page(tester);
+      await tester.tap(find.text('Draw'));
+      await tester.pump();
+      final board = tester.getRect(find.byKey(const Key('ruler-board')));
+      Future<void> stroke(Offset from, Offset to) async {
+        final finger = await tester.startGesture(board.topLeft + from);
+        for (var i = 1; i <= 10; i++) {
+          await finger.moveTo(board.topLeft + Offset.lerp(from, to, i / 10)!);
+        }
+        await finger.up();
+        await tester.pump();
+      }
+
+      await stroke(const Offset(40, 40), const Offset(200, 40));
+      // Off the board it stops at the edge.
+      await stroke(const Offset(40, 100), const Offset(-90, 100));
+      await stroke(const Offset(40, 200), const Offset(90, 200));
+      await tester.tap(find.byKey(const Key('ruler-undo')));
+      await tester.pump();
+      await tester.enterText(find.byKey(const Key('ruler-words')), 'My hand');
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('ruler-preview')));
+      await tester.pumpAndSettle();
+      expect(fromRuler, findsOneWidget);
+      expect(session.asked, hasLength(1), reason: 'only this app shows it');
+      await close(tester);
+
+      await hold(tester, find.byKey(send), const Duration(seconds: 2));
+      final body = session.asked.last.$3! as Json;
+      expect(body['text'], 'My hand');
+      final sent = body['drawing'] as Json;
+      final strokes = sent['strokes'] as List<List<int>>;
+      expect(strokes, hasLength(2));
+      expect(strokes.first.first, closeTo(40 * 1000 / board.width, 1));
+      expect(strokes.last[strokes.last.length - 2], inInclusiveRange(0, 6));
+      expect(sent['brush'], inInclusiveRange(5, 400));
+      expect(find.text('Draw here'), findsOneWidget);
+      await tester.tap(find.text('Type'));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('only the owner gets in by holding the logo', (tester) async {
+      setUpView(tester, const Size(412, 915));
+      for (final (session, opens) in [
+        (null, false),
+        (FakeSession(role: 'user'), false),
+        (FakeSession(), true),
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            home: Scaffold(
+              body: Align(
+                child: RulerDoor(session: () => session, child: const Brand()),
+              ),
+            ),
+          ),
+        );
+        await hold(
+          tester,
+          find.byType(Brand),
+          const Duration(milliseconds: 500),
+        );
+        expect(find.byType(RulerPage), findsNothing);
+        await hold(tester, find.byType(Brand), const Duration(seconds: 2));
+        expect(
+          find.byType(RulerPage),
+          opens ? findsOneWidget : findsNothing,
+          reason: session?.role,
+        );
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  });
+}

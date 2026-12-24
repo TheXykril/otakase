@@ -11,11 +11,12 @@ import { getVault, putKeys, putCheck, restoreKey, putServerKey, putBlob, deleteB
 import { notices } from './notices.js';
 import { relay, relayRoute, news, botRoutes, backup } from './bot.js';
 import { takeReport } from './report.js';
+import { World, joinWorld, ownerWorld } from './world.js';
 import { sign } from './jwt.js';
 import { HttpError, json, errorResponse, readJSON, clip } from './util.js';
 import { page } from './pages.js';
 
-export { AccountHub };
+export { AccountHub, World };
 
 const prefix = '/account';
 
@@ -119,6 +120,8 @@ async function route(request, env, ctx, url, path, base) {
   if (path.startsWith('/bot/')) return botRoutes(request, env, path);
   if (path === '/v1/news' && method === 'GET') return news(request, env, ctx);
   if (path === '/v1/notices' && method === 'GET') return notices(request, env, ctx);
+  if (path === '/world' && method === 'GET') return joinWorld(request, env);
+  if (path === '/owner/world') return ownerWorld(request, env);
   const relayed = relayRoute(method, path);
   if (relayed) return relay(request, env, path, relayed);
 

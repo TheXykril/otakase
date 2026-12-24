@@ -33,11 +33,14 @@ import 'notices_page.dart';
 import 'rate_prompt.dart';
 import 'remote_end_picks.dart';
 import 'remote_now_playing.dart';
+import 'ruler_message.dart';
+import 'ruler_page.dart';
 import 'search_page.dart';
 import 'tv_remote_page.dart';
 import 'update_page.dart';
 import 'watch_party_page.dart';
 import '../data/tv_remote.dart';
+import '../data/world.dart';
 import '../desktop/desktop_core.dart';
 import '../desktop/top_bar.dart';
 import '../desktop/window_frame.dart';
@@ -193,7 +196,39 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       if (mounted && isDesktop && !desktopLauncher.value) {
         await offerSystemInstall(context, widget.services.store.preferences);
       }
+      if (mounted && noticesEnabled && !desktopLauncher.value) {
+        world
+          ..addListener(rulerSpeaks)
+          ..start();
+      }
     });
+  }
+
+  World get world => widget.services.world;
+  bool telling = false;
+
+  /// Shows what the ruler of Otakase says, over any page. It waits for a
+  /// player to close and for the tour to end.
+  Future<void> rulerSpeaks() async {
+    if (telling) return;
+    telling = true;
+    try {
+      while (mounted) {
+        final message = world.unseen;
+        if (message == null) return;
+        if (noting ||
+            desktopLauncher.value ||
+            widget.services.playerStatus != null) {
+          await Future<void>.delayed(const Duration(seconds: 1));
+          continue;
+        }
+        if (!mounted) return;
+        await showRulerMessage(context, message, world: world);
+        await world.saw(message);
+      }
+    } finally {
+      telling = false;
+    }
   }
 
   bool noting = false;
@@ -534,6 +569,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (widget.services.auth.openPage == openPage) {
       widget.services.auth.openPage = null;
     }
+    world.removeListener(rulerSpeaks);
     AppLinks.instance.removeListener(openLink);
     if (SystemPopups.instance.onOpen == openPopup) {
       SystemPopups.instance.onOpen = null;
@@ -1323,11 +1359,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     ),
   );
 
+  Widget logo() => RulerDoor(
+    session: () => widget.services.profiles?.accounts?.activeRun?.session,
+    child: const Brand(),
+  );
+
   /// Desktop and TV share one top bar: tabs on an island in the middle, the
   /// logo on the left corner island. A computer has its window buttons on
   /// the right one (macOS swaps them with the logo); a TV its clock.
   Widget header() => isDesktop
-      ? DesktopTopBar(brand: const Brand(), tabs: navTabs)
+      ? DesktopTopBar(brand: logo(), tabs: navTabs)
       : widget.isTV
       ? TVTopBar(tabs: navTabs)
       : Padding(
@@ -1346,7 +1387,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               heightFactor: 1,
               child: Row(
                 children: [
-                  MediaQuery.withNoTextScaling(child: const Brand()),
+                  MediaQuery.withNoTextScaling(child: logo()),
                   Expanded(
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.end,

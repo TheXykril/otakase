@@ -19,9 +19,15 @@
     }
   ],
   "durable_objects": {
-    "bindings": [{ "name": "HUB", "class_name": "AccountHub" }]
+    "bindings": [
+      { "name": "HUB", "class_name": "AccountHub" },
+      { "name": "WORLD", "class_name": "World" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AccountHub"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["AccountHub"] },
+    { "tag": "v2", "new_sqlite_classes": ["World"] }
+  ],
   "vars": {
     "DISCORD_CLIENT_ID": "",
     "GOOGLE_CLIENT_ID": "",
