@@ -259,10 +259,11 @@ void main() {
   ) async {
     await launchAudit(tester);
     await moreRow(tester, 'Profiles');
-    for (var i = 0; i < 24 && !focusedWithin(find.text('Add profile')); i++) {
+    final edit = find.byKey(const ValueKey('edit-profile-2'));
+    for (var i = 0; i < 24 && !focusedWithin(edit); i++) {
       await key(tester, LogicalKeyboardKey.arrowDown);
     }
-    expect(focusedWithin(find.text('Add profile')), isTrue);
+    expect(focusedWithin(edit), isTrue);
     await key(tester, LogicalKeyboardKey.select);
     final field = find.byType(TextField);
     for (var i = 0; i < 24 && !focusedWithin(field); i++) {

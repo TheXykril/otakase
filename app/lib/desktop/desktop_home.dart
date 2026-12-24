@@ -154,14 +154,19 @@ class DesktopHero extends StatelessWidget {
                               FrameOutdent(
                                 child: Row(
                                   children: [
-                                    AppButton(
-                                      key: const Key('desktop-hero-play'),
-                                      label: pick.action,
-                                      icon: LucideIcons.play,
-                                      filled: true,
-                                      isTV: true,
-                                      autofocus: remote,
-                                      onPressed: pick.onPlay,
+                                    NoteSpot(
+                                      pick.entry == null
+                                          ? 'covers'
+                                          : 'continue',
+                                      child: AppButton(
+                                        key: const Key('desktop-hero-play'),
+                                        label: pick.action,
+                                        icon: LucideIcons.play,
+                                        filled: true,
+                                        isTV: true,
+                                        autofocus: remote,
+                                        onPressed: pick.onPlay,
+                                      ),
                                     ),
                                     const SizedBox(width: 14),
                                     AppButton(

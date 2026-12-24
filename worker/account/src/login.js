@@ -80,7 +80,8 @@ export async function loginPage(url, env, base) {
       : ret === 'attach'
         ? `<h1>Add a sign-in</h1><p>Pick the login to add to the Otakase account <b>${escapeHTML(owner)}</b>. Close this page if that is not your account.</p>`
         : '<h1>Sign in to Otakase</h1><p>Your settings, profiles and logins follow you to every screen.</p>';
-  const only = ret === 'attach' && providers[q.get('provider')] ? [q.get('provider')] : Object.keys(providers);
+  // The app may already have asked which login to use.
+  const only = Object.hasOwn(providers, q.get('provider')) ? [q.get('provider')] : Object.keys(providers);
   const buttons = only
     .filter((p) => providers[p].clientId(env))
     .map((p) => `<button data-provider="${p}" class="${p}">Continue with ${providers[p].label}</button>`)

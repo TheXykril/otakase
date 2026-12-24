@@ -4,6 +4,26 @@
 
 ### Added
 
+- **A first start that asks what you like.** A new install no longer drops you
+  on an empty Home. Sign in with Discord or Google, or go on without an
+  account, then pick your name and kanji, the genres you like, AniList,
+  MyAnimeList or Trakt if you use them, and how you watch. Every question can
+  be skipped. On a TV you scan a code with your phone. If your account already
+  has profiles, they open right away.
+- **Adding a profile asks the same questions.** Someone can sign in with their
+  own account, join yours, or stay on this device only.
+- **Two accounts on one TV.** People who sign in with their own accounts on
+  the same device all get their profiles there. The first profile of the second
+  account used to be missing.
+- **Picked for you.** Home has a row of what is popular now in the genres you
+  like. Change them in More, Display, Genres you like.
+- **A short tour.** After the first start, a few notes on Home show where your
+  shows, your lists, Search and the phone remote are. Stop it any time, or see
+  it again with More, Show me around. A few more notes come up once, when you
+  first need them. If you already use Otakase, you see none of this unless you
+  ask for it.
+- **Your Discord or Google picture.** Pick it for your profile in place of a
+  kanji.
 - **A tidier Home.** Continue watching, Next episodes, your lists and Trending
   each have their own shape and a big kanji, and shows no longer repeat from
   row to row. Your lists stand on one shelf like books: press a spine and jump

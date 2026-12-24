@@ -71,6 +71,15 @@ class DemoCatalog extends Catalog {
   @override
   Future<List<String>> genres({required bool adult}) async => ['Action'];
   @override
+  Future<Map<String, List<Anime>>> popularByGenre(List<String> genres) async =>
+      {
+        for (final genre in genres)
+          genre: [...shows.where((a) => a.genres.contains(genre)), ...shows],
+      };
+  @override
+  Future<List<Anime>> picks(List<String> genres) async =>
+      others.where((a) => a.genres.any(genres.contains)).toList();
+  @override
   Future<Anime> detail(Anime anime, {required bool adult}) async {
     final a = shows.firstWhere((s) => s.id == anime.id, orElse: () => main);
     return Anime(

@@ -47,6 +47,9 @@ const sealPaper = Color(0xffefe5cf),
     sealFibre = Color(0xfffffaf0),
     sealRed = Color(0xffc23f27);
 
+/// Writing on that paper, in the notes that explain the app.
+const paperInk = Color(0xff181410), paperMuted = Color(0xff655847);
+
 /// The gold that mends its tears and the fire that burns it: the metal, its
 /// shine, the glow around it, and scorched paper.
 const sealGold = Color(0xffd9971f),
@@ -56,6 +59,18 @@ const sealGold = Color(0xffd9971f),
 
 /// The desktop header island, a step darker than [bgDeep].
 const islandFill = Color(0xff0b0a09);
+
+/// The sign-in buttons of Discord and Google, in their own colours.
+const discordFill = Color(0xff5865f2),
+    discordInk = Color(0xffffffff),
+    googleFill = Color(0xffffffff),
+    googleInk = Color(0xff1f1f1f);
+
+/// The badges of the trackers, and the letters on them.
+const aniListFill = Color(0xff1b6fb3),
+    malFill = Color(0xff2e51a2),
+    traktFill = Color(0xffc5202c),
+    trackerInk = Color(0xffffffff);
 
 /// White behind QR codes, which scanners need.
 const qrPaper = Color(0xffffffff);

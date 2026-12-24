@@ -97,26 +97,43 @@ class Profile {
     required this.name,
     this.color = 0xffd2492f,
     this.mark = '',
+    this.picture = false,
     this.avatar = '',
     this.lockHash = '',
     this.lockSalt = '',
     this.failures = 0,
     this.lockUntil = 0,
     this.account = '',
+    this.remote = '',
   });
   final String id, name, avatar, lockHash, lockSalt;
 
   /// One of [profileMarks], shown where there is no [avatar].
   final String mark;
 
+  /// Shows the Discord or Google picture of [account] rather than [mark]. A
+  /// tracker's picture goes before both.
+  final bool picture;
+
   /// The Otakase account this profile syncs with, '' for this device only.
   final String account;
+
+  /// "account/id" where the account knows this profile by another id than
+  /// this device does. Every account's first profile is number 1, so two
+  /// people's accounts on one TV both bring a 1.
+  final String remote;
+
+  /// The id the account knows this profile by.
+  String get syncId => remote.startsWith('$account/')
+      ? remote.substring(account.length + 1)
+      : id;
   final int color, failures, lockUntil;
   bool get locked => lockHash.isNotEmpty;
   Profile copyWith({
     String? name,
     int? color,
     String? mark,
+    bool? picture,
     String? avatar,
     String? lockHash,
     String? lockSalt,
@@ -128,36 +145,42 @@ class Profile {
     name: name ?? this.name,
     color: color ?? this.color,
     mark: mark ?? this.mark,
+    picture: picture ?? this.picture,
     avatar: avatar ?? this.avatar,
     lockHash: lockHash ?? this.lockHash,
     lockSalt: lockSalt ?? this.lockSalt,
     failures: failures ?? this.failures,
     lockUntil: lockUntil ?? this.lockUntil,
     account: account ?? this.account,
+    remote: remote,
   );
   Json toJson() => {
     'id': id,
     'name': name,
     'color': color,
     'mark': mark,
+    if (picture) 'picture': true,
     'avatar': avatar,
     'lockHash': lockHash,
     'lockSalt': lockSalt,
     'failures': failures,
     'lockUntil': lockUntil,
     if (account.isNotEmpty) 'account': account,
+    if (remote.isNotEmpty) 'remote': remote,
   };
   factory Profile.fromJson(Json j) => Profile(
     id: j['id'] as String,
     name: j['name'] as String,
     color: number(j['color']),
     mark: j['mark'] as String? ?? '',
+    picture: j['picture'] == true,
     avatar: j['avatar'] as String? ?? '',
     lockHash: j['lockHash'] as String? ?? '',
     lockSalt: j['lockSalt'] as String? ?? '',
     failures: number(j['failures']),
     lockUntil: number(j['lockUntil']),
     account: j['account'] as String? ?? '',
+    remote: j['remote'] as String? ?? '',
   );
 }
 
@@ -265,6 +288,7 @@ class ProfileManager extends ChangeNotifier {
     DateTime Function()? now,
     Future<String> Function(String, String)? hashLock,
     this.platformCallbacks = true,
+    this.setsUp = false,
   }) : clientFactory = clientFactory ?? (() => LoggedClient('http')),
        now = now ?? DateTime.now,
        hashLock = hashLock ?? deriveProfileLock;
@@ -272,6 +296,9 @@ class ProfileManager extends ChangeNotifier {
   final TokenStore tokens;
   final CoreClient core;
   final bool isTV, platformCallbacks;
+
+  /// Whether the first profile on a new device is asked the setup questions.
+  final bool setsUp;
   final http.Client Function() clientFactory;
   final DateTime Function() now;
   final Future<String> Function(String, String) hashLock;
@@ -319,7 +346,8 @@ class ProfileManager extends ChangeNotifier {
       if (raw != null) throw StateError('The saved profile list is empty.');
       _profiles.add(const Profile(id: '1', name: 'Profile 1'));
       activeId = '1';
-      await _migrate();
+      final used = await _migrate();
+      if (setsUp && !used) await setSetupStep('1', 0);
     }
     if (!_profiles.any((p) => p.id == activeId)) activeId = _profiles.first.id;
     if (_profiles.any((p) => p.mark.isEmpty)) {
@@ -342,10 +370,14 @@ class ProfileManager extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _migrate() async {
+  /// Moves what the app saved before it had profiles into the first one.
+  /// True when there was anything.
+  Future<bool> _migrate() async {
     final scoped = ProfileTokens(tokens, preferences, '1');
+    var used = false;
     for (final key in ['settings.v1', 'history.v1']) {
       final value = preferences.getString(key);
+      used |= value != null;
       if (value != null && !preferences.containsKey('profile.1.$key')) {
         if (!await preferences.setString('profile.1.$key', value)) {
           throw StateError('Unable to migrate profile settings.');
@@ -359,6 +391,7 @@ class ProfileManager extends ChangeNotifier {
       'discord.link',
     ]) {
       final value = await tokens.read(key);
+      used |= value != null;
       if (value != null && await scoped.read(key) == null) {
         await scoped.write(key, value);
       }
@@ -375,6 +408,7 @@ class ProfileManager extends ChangeNotifier {
     ]) {
       await tokens.write(key, null);
     }
+    return used;
   }
 
   Future<void> _save() async {
@@ -413,6 +447,63 @@ class ProfileManager extends ChangeNotifier {
     return p;
   }
 
+  // ---- Setup ------------------------------------------------------------
+
+  // Goes with the profile's other keys when it is deleted.
+  String _setupKey(String id) => 'profile.$id.setup';
+
+  /// The setup page profile [id] stopped at, null once it is through.
+  int? setupStep(String id) => preferences.getInt(_setupKey(id));
+
+  /// Whether the open profile still has setup questions to answer.
+  bool get settingUp => _profiles.isNotEmpty && setupStep(activeId) != null;
+
+  Future<void> setSetupStep(String id, int step) =>
+      preferences.setInt(_setupKey(id), step);
+
+  Future<void> finishSetup(String id) async {
+    await preferences.remove(_setupKey(id));
+    notifyListeners();
+  }
+
+  /// Who to go back to when a new profile is given up.
+  String? _beforeSetup;
+
+  /// Adds a profile and opens it at its first setup question.
+  Future<void> addForSetup() async {
+    final before = session == null ? null : activeId;
+    final p = await add('Profile ${_profiles.length + 1}');
+    await setSetupStep(p.id, 0);
+    await switchTo(p.id);
+    _beforeSetup = before;
+  }
+
+  /// Gives up the new profile that is open.
+  Future<void> cancelSetup() async {
+    final id = activeId;
+    // The app may have been closed since; with two profiles it is the other.
+    final before = _profiles
+        .where((p) => p.id == _beforeSetup || _profiles.length == 2)
+        .where((p) => p.id != id && !asks(p))
+        .firstOrNull;
+    if (before != null) await switchTo(before.id);
+    await delete(id);
+  }
+
+  /// The person setting up a profile signed in to an [account] that brought
+  /// profiles of its own: those are used, and the empty new one goes.
+  Future<void> openArrived(String account) async {
+    final id = activeId;
+    final theirs = boundTo(account);
+    final joined = profile(id).account == account;
+    if (theirs.length == 1 && !asks(theirs.single)) {
+      await switchTo(theirs.single.id);
+    } else {
+      await _closeSession();
+    }
+    await (joined ? finishSetup(id) : delete(id));
+  }
+
   String _name(String name) {
     final trimmed = name.trim();
     if (trimmed.isEmpty || trimmed.runes.length > 32) {
@@ -426,11 +517,18 @@ class ProfileManager extends ChangeNotifier {
     required String name,
     required int color,
     String? mark,
+    bool? picture,
     ProfileUnlock? unlock,
   }) async {
     final p = profile(id);
     if (asks(p)) _authorize(p, unlock, allowCurrent: true);
-    _replace(p.copyWith(name: _name(name), color: color, mark: mark));
+    _replace(
+      _withPicture(
+        p,
+        picture,
+      ).copyWith(name: _name(name), color: color, mark: mark),
+    );
+    _avatarChanged();
     await _save();
     notifyListeners();
   }
@@ -563,12 +661,7 @@ class ProfileManager extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      final previous = session;
-      if (previous != null) {
-        previous.auth.removeListener(_avatarChanged);
-        await previous.close();
-      }
-      session = null;
+      await _closeSession();
       activeId = id;
       final client = clientFactory();
       final auth = AuthService(
@@ -603,16 +696,41 @@ class ProfileManager extends ChangeNotifier {
     }
   }
 
+  Future<void> _closeSession() async {
+    final open = session;
+    if (open != null) {
+      open.auth.removeListener(_avatarChanged);
+      await open.close();
+    }
+    session = null;
+  }
+
+  /// The Discord or Google picture of the account [p] is in.
+  String accountPicture(Profile p) =>
+      accounts?.manager.account(p.account)?.avatar ?? '';
+
+  Profile _withPicture(Profile p, bool? on) {
+    final url = accountPicture(p);
+    return p.copyWith(
+      picture: on,
+      avatar: on == true && p.avatar.isEmpty
+          ? url
+          : on == false && p.avatar == url
+          ? ''
+          : null,
+    );
+  }
+
   void _avatarChanged() {
     final auth = session?.auth;
     if (auth == null) return;
-    final avatar =
-        ['AniList', 'MAL']
-            .map((s) => auth.account(s)?.avatar ?? '')
-            .where((s) => s.isNotEmpty)
-            .firstOrNull ??
-        '';
     final p = active;
+    final avatar =
+        [
+          for (final s in ['AniList', 'MAL']) auth.account(s)?.avatar ?? '',
+          if (p.picture) accountPicture(p),
+        ].where((s) => s.isNotEmpty).firstOrNull ??
+        '';
     if (p.avatar == avatar) return;
     _replace(p.copyWith(avatar: avatar));
     unawaited(_save());
@@ -628,14 +746,7 @@ class ProfileManager extends ChangeNotifier {
     if (_profiles.length == 1) throw StateError('Keep at least one profile.');
     final p = profile(id);
     _authorize(p, unlock);
-    if (activeId == id) {
-      final previous = session;
-      if (previous != null) {
-        previous.auth.removeListener(_avatarChanged);
-        await previous.close();
-      }
-      session = null;
-    }
+    if (activeId == id) await _closeSession();
     await ProfileTokens(tokens, preferences, id).clear();
     for (final key
         in preferences
@@ -649,7 +760,7 @@ class ProfileManager extends ChangeNotifier {
       final key = 'account.${p.account}.deleted';
       await preferences.setStringList(
         key,
-        {...preferences.getStringList(key) ?? <String>[], id}.toList(),
+        {...preferences.getStringList(key) ?? <String>[], p.syncId}.toList(),
       );
     }
     _profiles.removeWhere((p) => p.id == id);
@@ -676,6 +787,10 @@ class ProfileManager extends ChangeNotifier {
   /// Profiles that belong to an account.
   List<Profile> boundTo(String account) =>
       _profiles.where((p) => p.account == account).toList();
+
+  /// The profile here that [account] knows as [syncId].
+  Profile? inAccount(String account, String syncId) =>
+      boundTo(account).where((p) => p.syncId == syncId).firstOrNull;
 
   /// Ties a profile to an account, or back to this device with ''.
   Future<void> bind(String id, String account) async {
@@ -707,17 +822,39 @@ class ProfileManager extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// A profile from the account: made here if new, else updated.
-  Future<void> upsertSynced(String account, String id, Json fields) async {
-    final i = _profiles.indexWhere((p) => p.id == id);
+  /// A profile from the account: made here if new, else updated. [syncId] is
+  /// the account's id for it.
+  Future<void> upsertSynced(String account, String syncId, Json fields) async {
+    final remote = '$account/$syncId';
+    // Every device starts with profile 1: an unbound one on this device is
+    // the same profile and joins the account. Not while a new profile is
+    // being set up, when someone else may be signing in.
+    final i = _profiles.indexOf(
+      inAccount(account, syncId) ??
+          _profiles
+              .where((p) => p.account.isEmpty && p.remote == remote)
+              .firstOrNull ??
+          _profiles
+              .where(
+                (p) =>
+                    p.account.isEmpty &&
+                    p.id == syncId &&
+                    (!settingUp || p.id == activeId),
+              )
+              .firstOrNull ??
+          const Profile(id: '', name: ''),
+    );
     String text(String key, String fallback) =>
         fields.containsKey(key) ? fields[key] as String? ?? '' : fallback;
     if (i < 0) {
-      if (_profiles.length >= maxProfiles) return;
+      // The new profile makes room when the account brings its own.
+      final leaving = settingUp && active.account.isEmpty ? 1 : 0;
+      if (_profiles.length - leaving >= maxProfiles) return;
+      final taken = _profiles.any((p) => p.id == syncId);
       final name = text('name', '').trim();
       _profiles.add(
         Profile(
-          id: id,
+          id: taken ? _randomHex(8) : syncId,
           name: name.isEmpty ? 'Profile' : name,
           color: fields.containsKey('color')
               ? number(fields['color'])
@@ -726,13 +863,11 @@ class ProfileManager extends ChangeNotifier {
           lockHash: text('lock', ''),
           lockSalt: text('salt', ''),
           account: account,
+          remote: taken ? remote : '',
         ),
       );
     } else {
       final p = _profiles[i];
-      // Every device starts with profile 1: an unbound one on this device
-      // is the same profile and joins the account.
-      if (p.account.isNotEmpty && p.account != account) return;
       final name = text('name', p.name).trim();
       final lock = text('lock', p.lockHash);
       _profiles[i] = p.copyWith(
@@ -750,11 +885,17 @@ class ProfileManager extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// A profile's kanji from the account. One this version cannot draw is left
-  /// out.
-  Future<void> applyMark(String id, Object? mark) async {
-    if (!profileMarks.containsKey(mark)) return;
-    _replace(profile(id).copyWith(mark: mark! as String));
+  /// A profile's kanji and picture from the account. A kanji this version
+  /// cannot draw is left out.
+  Future<void> applyLook(String id, Json look) async {
+    final p = profile(id), mark = look['mark'];
+    _replace(
+      _withPicture(
+        p,
+        look.containsKey('picture') ? look['picture'] == true : null,
+      ).copyWith(mark: profileMarks.containsKey(mark) ? mark as String : null),
+    );
+    _avatarChanged();
     await _save();
     notifyListeners();
   }
@@ -770,14 +911,7 @@ class ProfileManager extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    if (activeId == id) {
-      final previous = session;
-      if (previous != null) {
-        previous.auth.removeListener(_avatarChanged);
-        await previous.close();
-      }
-      session = null;
-    }
+    if (activeId == id) await _closeSession();
     await ProfileTokens(tokens, preferences, id).clear();
     for (final key
         in preferences

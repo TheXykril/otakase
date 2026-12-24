@@ -26,6 +26,22 @@ describe('sign-in', () => {
     expect(r.headers.get('content-security-policy')).toContain('challenges.cloudflare.com');
   });
 
+  it('shows only the login the app asked for', async () => {
+    const { challenge } = await pkcePair();
+    const page = async (provider) => (await call(`/login?challenge=${challenge}&provider=${provider}`)).text();
+    const discord = await page('discord');
+    expect(discord).toContain('Continue with Discord');
+    expect(discord).not.toContain('Continue with Google');
+    const google = await page('google');
+    expect(google).toContain('Continue with Google');
+    expect(google).not.toContain('Continue with Discord');
+    for (const other of ['steam', 'constructor']) {
+      const both = await page(other);
+      expect(both).toContain('Continue with Discord');
+      expect(both).toContain('Continue with Google');
+    }
+  });
+
   it('refuses the login page without a challenge', async () => {
     expect((await call('/login')).status).toBe(400);
   });

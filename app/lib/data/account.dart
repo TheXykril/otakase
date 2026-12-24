@@ -389,10 +389,12 @@ class AccountManager extends ChangeNotifier {
 
   /// Starts a sign-in in the browser. The desktop app takes the answer on
   /// its local sign-in port; phones get it back as an otakase:// link.
+  /// [provider], discord or google, leaves only that button on the page.
   Future<Uri> begin({
     bool desktop = false,
     bool proof = false,
     String? base,
+    String? provider,
   }) async {
     await cancel();
     final verifier = _random(48);
@@ -425,6 +427,7 @@ class AccountManager extends ChangeNotifier {
         'challenge': challenge,
         'return': desktop ? 'desktop' : 'app',
         if (proof) 'verify': '1',
+        'provider': ?provider,
       },
     );
   }

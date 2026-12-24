@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/data/models.dart';
 import 'package:otakase/main.dart';
+import 'package:otakase/ui/first_start.dart';
 
 import 'goldens/screens_golden_test.dart' show Device, reach, screens, settle;
+import 'household.dart';
 import 'site_fixture.dart';
 
 Future<void> show(
@@ -64,6 +66,27 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
+  }
+
+  for (final (name, size, text, desktop) in [
+    ('phone', const Size(360, 640), 2.0, false),
+    ('computer', const Size(960, 600), 1.5, true),
+  ]) {
+    for (final (step, adding) in [
+      for (final step in SetupStep.values) (step, false),
+      (SetupStep.signIn, true),
+    ]) {
+      testWidgets('$name first start fits: ${step.name}'
+          '${adding ? ', one more profile' : ''}', (tester) async {
+        setUpView(tester, size, desktop: desktop);
+        tester.platformDispatcher.textScaleFactorTestValue = text;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final m = await showSetup(tester, step, isTV: desktop, adding: adding);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+        await m.close();
+      });
+    }
   }
 
   testWidgets('a narrow phone shows the show page words whole', (tester) async {

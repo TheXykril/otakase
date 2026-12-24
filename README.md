@@ -100,10 +100,12 @@ release replaces it.
 
 ## Getting started
 
-Sign in under **Accounts** to sync with AniList or MyAnimeList; you can sign in
-to both. Without an account, Home shows trending and seasonal anime and keeps
-your progress on the device. On a TV, scan the QR code with your phone to sign
-in, with both on the same home network.
+The first start asks a few questions, and you can skip any of them. Sign in with
+Discord or Google to keep your profiles on all your devices, or go on without an
+account and keep everything on this one. On a TV, scan the code with your phone.
+
+To sync with AniList, MyAnimeList or Trakt, sign in there when it asks, or later
+under **Accounts**.
 
 Pick a show, pick an episode, and it plays. **Sub/Dub** and the **Tracks**
 button in the player (the subtitles icon on phones and TVs) choose the audio

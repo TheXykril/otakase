@@ -26,6 +26,7 @@ import 'home_page.dart';
 import 'more_page.dart';
 import 'seal.dart';
 import 'show_page.dart';
+import 'tour.dart';
 import 'community_page.dart';
 import 'movie_page.dart';
 import 'movies_pages.dart';
@@ -110,6 +111,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         }
       });
     }
+    if (current && !rootIsCurrent) unawaited(homeNote());
     rootIsCurrent = current;
   }
 
@@ -117,6 +119,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     widget.services.selectRoot = choose;
+    widget.services.startTour = () => unawaited(tour());
     widget.services.availability.titleOf = (card) =>
         titleCardsOf(widget.services).title(card);
     // A little after start, so the first pages load first.
@@ -169,6 +172,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     AppLinks.instance.addListener(openLink);
     SystemPopups.instance.onOpen = openPopup;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final toured = widget.services.store.flag('Tour') ? tour() : null;
       if (Host.android) await AppLinks.instance.fetch(AuthService.platform);
       unawaited(openLink());
       await widget.services.discord.initialize();
@@ -177,6 +181,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         unawaited(openedFromNotice());
       }
       unawaited(widget.services.extras.refreshClub());
+      await toured;
       if (mounted) await askContent();
       if (mounted && widget.services.store.flag('NoticePopups')) {
         await widget.services.notices.askPermission();
@@ -188,6 +193,72 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         await offerSystemInstall(context, widget.services.store.preferences);
       }
     });
+  }
+
+  bool noting = false;
+
+  /// The tour of Home, once there is something on it: after setup, and
+  /// again from More, Help & app.
+  Future<void> tour() async {
+    if (noting) return;
+    noting = true;
+    try {
+      final store = widget.services.store;
+      if (!store.flag('Tour')) {
+        await store.bringNotes();
+        await store.set('Tour', true);
+      }
+      if (!mounted) return;
+      if (selected != 0) choose(0);
+      BuildContext? home, first;
+      for (var wait = 0; wait < 40; wait++) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        if (!mounted || selected != 0 || !rootIsCurrent) return;
+        home = scopes[0].context;
+        if (home == null || !home.mounted) continue;
+        first =
+            NoteSpot.find(home, 'continue') ?? NoteSpot.find(home, 'covers');
+        if (first != null && NoteSpot.find(home, 'loading') == null) break;
+      }
+      if (!mounted || home == null || !home.mounted) return;
+      await showNotes(
+        context,
+        widget.services,
+        tourNotes(home, context, widget.services, widget.isTV),
+      );
+      if (mounted && first != null && first.mounted) {
+        final page = Scrollable.maybeOf(first, axis: Axis.vertical)?.position;
+        if (MediaQuery.disableAnimationsOf(context)) {
+          page?.jumpTo(0);
+        } else {
+          unawaited(
+            page?.animateTo(
+              0,
+              duration: KageMotion.slow,
+              curve: KageMotion.move,
+            ),
+          );
+        }
+      }
+      await store.set('Tour', false);
+    } finally {
+      noting = false;
+    }
+  }
+
+  /// Back on Home, what turned up there for the first time says what it is.
+  Future<void> homeNote() async {
+    if (noting || selected != 0) return;
+    noting = true;
+    try {
+      for (final note in [continueNote, listsNote]) {
+        if (!mounted || await showNoteOnce(context, widget.services, note)) {
+          return;
+        }
+      }
+    } finally {
+      noting = false;
+    }
   }
 
   /// A profile that never picked shows anime only, so movies and shows
@@ -1229,19 +1300,25 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
   }
 
-  Widget get navTabs => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      for (var i = 0; i < rootTabs.length; i++) ...[
-        nav(i),
-        if (i < rootTabs.length - 1) const SizedBox(width: 14),
+  Widget get navTabs => NoteSpot(
+    'tabs',
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < rootTabs.length; i++) ...[
+          if (rootTabs[i] == 'More')
+            NoteSpot('more', child: nav(i))
+          else
+            nav(i),
+          if (i < rootTabs.length - 1) const SizedBox(width: 14),
+        ],
+        if (widget.isTV) ...[const SizedBox(width: 14), bellTab()],
+        if (widget.isTV && updateShown != null) ...[
+          const SizedBox(width: 14),
+          updateTab(),
+        ],
       ],
-      if (widget.isTV) ...[const SizedBox(width: 14), bellTab()],
-      if (widget.isTV && updateShown != null) ...[
-        const SizedBox(width: 14),
-        updateTab(),
-      ],
-    ],
+    ),
   );
 
   /// Desktop and TV share one top bar: tabs on an island in the middle, the
@@ -1273,7 +1350,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         bellButton(),
-                        tvButton(),
+                        NoteSpot('remote', child: tvButton()),
                         const Flexible(
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
@@ -1325,25 +1402,28 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           MediaQuery.paddingOf(context).bottom,
         ) +
         _navBottom,
-    child: Container(
-      key: const Key('phone-bottom-bar'),
-      height: _navHeight,
-      padding: const EdgeInsets.all(_navPad),
-      decoration: BoxDecoration(
-        color: panel,
-        borderRadius: BorderRadius.circular(KageRadius.navBar),
-        border: Border.all(color: line),
-        boxShadow: const [
-          BoxShadow(color: scrim, offset: Offset(0, 8), blurRadius: 24),
-        ],
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < rootTabs.length; i++) ...[
-            if (i > 0) const SizedBox(width: 4),
-            Expanded(child: nav(i)),
+    child: NoteSpot(
+      'tabs',
+      child: Container(
+        key: const Key('phone-bottom-bar'),
+        height: _navHeight,
+        padding: const EdgeInsets.all(_navPad),
+        decoration: BoxDecoration(
+          color: panel,
+          borderRadius: BorderRadius.circular(KageRadius.navBar),
+          border: Border.all(color: line),
+          boxShadow: const [
+            BoxShadow(color: scrim, offset: Offset(0, 8), blurRadius: 24),
           ],
-        ],
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < rootTabs.length; i++) ...[
+              if (i > 0) const SizedBox(width: 4),
+              Expanded(child: nav(i)),
+            ],
+          ],
+        ),
       ),
     ),
   );

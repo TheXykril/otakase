@@ -270,33 +270,36 @@ class _ListShelfState extends State<ListShelf> {
                       height: spineHeight,
                       child: Semantics(
                         sortKey: const OrdinalSortKey(0),
-                        child: RemoteFocusItem(
-                          index: spineSlot(i),
-                          child: FocusBox(
-                            key: spines.putIfAbsent(l.status, GlobalKey.new),
-                            isTV: widget.isTV,
-                            outsideFrame: true,
-                            radius: KageRadius.poster,
-                            semanticLabel:
-                                '${l.name}, ${l.titles.length} '
-                                '${l.titles.length == 1 ? 'title' : 'titles'}',
-                            autofocus: widget.autofocus && i == 0,
-                            onFocused: () {
-                              final x = spinesAt()[i];
-                              if (x < 0 || x + spineWidth > box.maxWidth) {
-                                unawaited(jump(i));
-                              }
-                            },
-                            semanticHint: widget.lists.length > 1
-                                ? 'Choose a list'
-                                : null,
-                            onPressed: () => unawaited(openMenu(i)),
-                            child: _Spine(
-                              l,
-                              height: spineHeight,
-                              menu: widget.lists.length > 1,
-                              current: i == here,
-                              open: opened == i,
+                        child: NoteSpot(
+                          i == here ? 'lists' : '',
+                          child: RemoteFocusItem(
+                            index: spineSlot(i),
+                            child: FocusBox(
+                              key: spines.putIfAbsent(l.status, GlobalKey.new),
+                              isTV: widget.isTV,
+                              outsideFrame: true,
+                              radius: KageRadius.poster,
+                              semanticLabel:
+                                  '${l.name}, ${l.titles.length} '
+                                  '${l.titles.length == 1 ? 'title' : 'titles'}',
+                              autofocus: widget.autofocus && i == 0,
+                              onFocused: () {
+                                final x = spinesAt()[i];
+                                if (x < 0 || x + spineWidth > box.maxWidth) {
+                                  unawaited(jump(i));
+                                }
+                              },
+                              semanticHint: widget.lists.length > 1
+                                  ? 'Choose a list'
+                                  : null,
+                              onPressed: () => unawaited(openMenu(i)),
+                              child: _Spine(
+                                l,
+                                height: spineHeight,
+                                menu: widget.lists.length > 1,
+                                current: i == here,
+                                open: opened == i,
+                              ),
                             ),
                           ),
                         ),

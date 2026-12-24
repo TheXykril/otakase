@@ -14,6 +14,25 @@ More, a computer has Settings.
 shows on and Trakt signed in, it also lists new episodes of the series you
 watch or have on your Trakt watchlist.
 
+## First start
+
+A new install asks a few questions before it opens Home. You can skip any of
+them and change the answers later under More.
+
+1. **Sign in** with Discord or Google and your profiles come along to every
+   device. **Continue without account** keeps everything on this one; you can
+   sign in later. On a TV, scan the code with your phone. If your account
+   already has profiles, they open and the questions are left out.
+2. **Who is watching**: a name, a colour and a kanji for your profile.
+3. **What do you want to watch**: anime, movies & shows or both, and the genres
+   you like.
+4. **Your lists**: sign in to AniList, MyAnimeList or Trakt if you use one.
+5. **How do you watch**: subtitles or dub, the subtitle language, skipping
+   openings, and a few more.
+
+After that, a short tour shows where things are on Home. **More > Show me
+around** starts it again.
+
 ## Home
 
 - **Continue watching**: what you are in the middle of. To remove a show, long
@@ -25,6 +44,8 @@ watch or have on your Trakt watchlist.
   like a book. Press a spine to pick another list, or scroll along the shelf.
   It opens at the list you picked last. What stands higher up on Home is left
   out of Watching.
+- **Picked for you**: what is popular now in the genres you like. Choose them in
+  **More > Display > Genres you like**.
 - **Trending**: what is popular now, without the shows you already have.
 
 ## Notifications

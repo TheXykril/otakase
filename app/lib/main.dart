@@ -31,6 +31,7 @@ import 'ui/rate_prompt.dart';
 import 'ui/app_keys.dart';
 import 'ui/app_shell.dart';
 import 'ui/components.dart';
+import 'ui/first_start.dart';
 import 'ui/theme.dart';
 import 'ui/profile_chooser.dart';
 
@@ -105,6 +106,7 @@ Future<void> main([List<String> args = const []]) async {
     // Desktop starts from the wide TV layout (shelves, top navigation) and
     // adds mouse and window controls on top.
     isTV: isDesktop || androidTV,
+    setsUp: true,
   );
   // Otakase accounts start first, so a sign-in link that opened the app
   // finds them ready.
@@ -370,8 +372,22 @@ class _OtakaseAppState extends State<OtakaseApp> {
               )
             : desktopLauncher.value
             ? LauncherPage(services: widget.services, onOpenApp: openFullApp)
-            : AppShell(services: widget.services, isTV: widget.isTV),
+            : home(widget.services),
       ),
+    );
+  }
+
+  /// The app, or the questions its profile still has to answer first.
+  Widget home(AppServices services) {
+    final app = AppShell(services: services, isTV: widget.isTV);
+    final profiles = services.profiles;
+    if (profiles == null) return app;
+    return ListenableBuilder(
+      listenable: profiles,
+      builder: (context, app) => profiles.setupStep(services.profileId) == null
+          ? app!
+          : SetupPage(services: services, isTV: widget.isTV),
+      child: app,
     );
   }
 }

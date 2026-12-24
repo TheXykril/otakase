@@ -135,7 +135,9 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
 
   AccountRun _start(AccountSession session) {
     final existing = runs[session.id];
-    if (existing != null) return existing;
+    if (identical(existing?.session, session)) return existing!;
+    // Signed in again here: the run goes on with the new session.
+    unawaited(existing?.close());
     final sync = AccountSync(
       session: session,
       profiles: profiles,
@@ -145,9 +147,18 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
       session: session,
       keys: keys,
       preferences: preferences,
-      profileTokens: (id) => ProfileTokens(profiles.tokens, preferences, id),
-      boundProfiles: () => [for (final p in profiles.boundTo(session.id)) p.id],
-      onLoginsChanged: _loginsArrived,
+      profileTokens: (id) => ProfileTokens(
+        profiles.tokens,
+        preferences,
+        profiles.inAccount(session.id, id)?.id ?? id,
+      ),
+      boundProfiles: () => [
+        for (final p in profiles.boundTo(session.id)) p.syncId,
+      ],
+      onLoginsChanged: (id) async {
+        final p = profiles.inAccount(session.id, id);
+        if (p != null) await _loginsArrived(p.id);
+      },
     );
     final live = AccountLive(session: session, connect: connect);
     final run = AccountRun(session, sync, vault, live);
@@ -176,7 +187,8 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _signedIn(AccountSession session, {required bool first}) async {
     final run = _start(session);
-    if (!first) return;
+    // During setup the page decides whose profiles are used.
+    if (!first || profiles.settingUp) return;
     var upload = true;
     try {
       final r = await session.request('GET', '/sync?since=0');
@@ -199,6 +211,25 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
     await run.sync.start(upload: upload);
     if (run.sync.switches.on(SyncPart.logins)) await run.vault.sync();
     _wire(run);
+  }
+
+  /// Ends a sign-in made while a profile is being set up. True when the
+  /// account brought profiles of its own, which are open now. Otherwise the
+  /// new profile joins it, as it does when the account was [known] here.
+  Future<bool> settleSetup(
+    AccountSession session, {
+    required bool known,
+  }) async {
+    final run = _start(session);
+    if (!known) {
+      await run.sync.start(upload: false);
+      if (run.sync.lastError case final problem?) throw AccountFailure(problem);
+    }
+    final brought = !known && profiles.boundTo(session.id).isNotEmpty;
+    if (!brought) await profiles.bind(profiles.activeId, session.id);
+    if (run.sync.switches.on(SyncPart.logins)) unawaited(run.vault.sync());
+    if (brought) await profiles.openArrived(session.id);
+    return brought;
   }
 
   Future<void> _signedOut(AccountSession session) async {
@@ -339,7 +370,7 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
     final p = profiles.profiles.where((p) => p.id == profile).firstOrNull;
     final run = p == null ? null : runs[p.account];
     if (run == null || !run.sync.switches.on(SyncPart.logins)) return;
-    run.vault.changed(profile, key, value);
+    run.vault.changed(p!.syncId, key, value);
   }
 
   Future<void> _loginsArrived(String profile) async {

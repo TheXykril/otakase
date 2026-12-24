@@ -60,10 +60,16 @@ lists and playback settings. A TV or computer asks who is watching when there
 is more than one: every person is a book on a shelf, with the cover of the last
 show they watched. Phones ask too once you turn on **Ask on start**.
 
+**Add profile** asks the new person the same questions as the
+[first start](Home#first-start). They can sign in with their own Discord or
+Google, go under your account (for kids or family, and it syncs), or stay on
+this device only.
+
 Each profile has its own colour and kanji. Pick them with **Edit**, in More >
-Profiles or under **Edit profiles** where Otakase asks who is watching. With an
-AniList or MyAnimeList account connected, your picture from there shows instead
-of the kanji.
+Profiles or under **Edit profiles** where Otakase asks who is watching. In an
+Otakase account you can pick your Discord or Google picture instead of the
+kanji. With an AniList or MyAnimeList account connected, your picture from there
+shows instead of both.
 
 ### Lock a profile
 

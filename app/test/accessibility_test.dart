@@ -17,11 +17,14 @@ import 'package:otakase/data/trakt.dart';
 import 'package:otakase/desktop/player_bar.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/first_start.dart';
 import 'package:otakase/ui/movies_pages.dart';
+import 'package:otakase/ui/paper_note.dart';
 import 'package:otakase/ui/phone_player.dart';
 
 import 'goldens/screens_golden_test.dart'
     show Device, reach, screens, settle, sizes;
+import 'household.dart';
 import 'site_fixture.dart';
 
 // A kanji accent: one or two kanji standing alone on a line of a label.
@@ -146,6 +149,59 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       });
     }
+  }
+
+  for (final (step, adding) in [
+    for (final step in SetupStep.values) (step, false),
+    (SetupStep.signIn, true),
+  ]) {
+    final page = '${step.name}${adding ? ', one more profile' : ''}';
+    testWidgets('phone first start is accessible at 1.3x text: $page', (
+      tester,
+    ) async {
+      phoneView(tester);
+      final semantics = tester.ensureSemantics();
+      final m = await showSetup(tester, step, isTV: false, adding: adding);
+      await check(tester);
+      // The kanji on a new book is a faint picture.
+      if (!adding) await expectReadable(tester);
+      semantics.dispose();
+      await tester.pumpWidget(const SizedBox());
+      await m.close();
+    });
+    for (final device in [Device.tv, Device.desktop]) {
+      testWidgets('${device.name} first start names every control: $page', (
+        tester,
+      ) async {
+        setUpView(tester, sizes[device]!, desktop: device == Device.desktop);
+        final semantics = tester.ensureSemantics();
+        final m = await showSetup(tester, step, isTV: true, adding: adding);
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        expect(find.bySemanticsLabel(kanjiOnly), findsNothing);
+        await expectReadable(tester);
+        semantics.dispose();
+        await tester.pumpWidget(const SizedBox());
+        await m.close();
+      });
+    }
+  }
+
+  for (final device in Device.values) {
+    testWidgets('${device.name} tour names every control', (tester) async {
+      setUpView(tester, sizes[device]!, desktop: device == Device.desktop);
+      final semantics = tester.ensureSemantics();
+      final app = await services(main);
+      await app.store.set('Tour', true);
+      await tester.pumpWidget(
+        art(OtakaseApp(services: app, isTV: device != Device.phone)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await settle(tester);
+      expect(find.byType(PaperNote), findsOneWidget);
+      await check(tester);
+      semantics.dispose();
+      await tester.pumpWidget(const SizedBox());
+    });
   }
 
   /// The player's controls as each device draws them, over [picture].

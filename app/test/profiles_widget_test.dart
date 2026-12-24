@@ -28,6 +28,29 @@ Future<ProfileManager> prepare(WidgetTester tester, {bool tv = false}) async {
   return m;
 }
 
+/// From Home to More, Profiles.
+Future<void> openProfiles(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('nav-More')));
+  await tester.pumpAndSettle();
+  await tester.scrollUntilVisible(
+    find.byKey(const ValueKey('more-Profiles')),
+    150,
+    scrollable: find
+        .descendant(
+          of: find.byKey(const PageStorageKey('more-scroll')),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await Scrollable.ensureVisible(
+    tester.element(find.byKey(const ValueKey('more-Profiles'))),
+    alignment: .5,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('more-Profiles')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets(
     'TV startup grid unlocks the chosen profile using D-pad directions',
@@ -78,25 +101,7 @@ void main() {
       final m = await prepare(tester);
       await tester.pumpWidget(ProfileHost(manager: m));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('nav-More')));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('more-Profiles')),
-        150,
-        scrollable: find
-            .descendant(
-              of: find.byKey(const PageStorageKey('more-scroll')),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      await Scrollable.ensureVisible(
-        tester.element(find.byKey(const ValueKey('more-Profiles'))),
-        alignment: .5,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('more-Profiles')));
-      await tester.pumpAndSettle();
+      await openProfiles(tester);
       await tester.tap(find.byKey(const ValueKey('lock-profile-1')));
       await tester.pumpAndSettle();
       for (var pass = 0; pass < 2; pass++) {
@@ -112,11 +117,22 @@ void main() {
       await tester.ensureVisible(find.text('Add profile'));
       await tester.tap(find.text('Add profile'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'Family');
-      await tester.tap(find.text('Save'));
+      expect(find.text('Who is it for?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('setup-guest')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('setup-name')), 'Family');
+      await tester.tap(find.byKey(const Key('setup-next')));
       await tester.pumpAndSettle();
       final second = m.profiles.last;
       expect(second.name, 'Family');
+      for (var question = 0; question < 3; question++) {
+        await tester.tap(find.byKey(const Key('setup-skip')));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byKey(const Key('setup-home')));
+      await tester.pumpAndSettle();
+      expect(m.activeId, second.id);
+      await openProfiles(tester);
       final remove = find.byKey(ValueKey('delete-profile-${second.id}'));
       await tester.ensureVisible(remove);
       await tester.tap(remove);
@@ -150,25 +166,7 @@ void main() {
       final second = await m.add('Other');
       await tester.pumpWidget(ProfileHost(manager: m));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('nav-More')));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('more-Profiles')),
-        150,
-        scrollable: find
-            .descendant(
-              of: find.byKey(const PageStorageKey('more-scroll')),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      await Scrollable.ensureVisible(
-        tester.element(find.byKey(const ValueKey('more-Profiles'))),
-        alignment: .5,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('more-Profiles')));
-      await tester.pumpAndSettle();
+      await openProfiles(tester);
       await tester.tap(find.text('Switch profile'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(ValueKey('profile-${second.id}')));

@@ -14,6 +14,7 @@ import 'community_extras_page.dart';
 import 'components.dart';
 import 'device_status.dart';
 import 'app_updates.dart';
+import 'genre_grid.dart';
 import 'update_page.dart';
 import '../desktop/desktop_core.dart';
 import '../desktop/launcher_shortcut.dart';
@@ -75,10 +76,26 @@ const settingLabels = <String, String>{
   'RemoteAnywhere': 'Phone remote from anywhere',
   'DiscordWatchWithMe': 'Watch with me',
   'Content': 'This profile shows',
+  'Genres': 'Genres you like',
   'MovieLanguages': 'Movie & show languages',
 };
 
 String settingLabel(String key) => settingLabels[key] ?? key;
+
+/// Subtitle languages to pick from, with their setting value.
+const subtitleLanguages = {
+  'Off': 'off',
+  'English': 'english',
+  'Spanish': 'spanish',
+  'Portuguese': 'portuguese',
+  'French': 'french',
+  'German': 'german',
+  'Italian': 'italian',
+  'Russian': 'russian',
+  'Arabic': 'arabic',
+  'Indonesian': 'indonesian',
+  'Lithuanian': 'lithuanian',
+};
 
 /// Plain names for stored values the viewer picks from a list. The stored
 /// value stays the same; only what the viewer reads changes.
@@ -409,6 +426,20 @@ class _SettingsPageState extends State<SettingsPage> {
           value: contentLabels[store.text('Content')] ?? store.text('Content'),
           onTap: chooseContent,
         ),
+        row(
+          'Genres',
+          'Home has a row picked from these.',
+          value: switch (store.strings('Genres')) {
+            [] => 'None',
+            [final only] => only,
+            final several => '${several.length} picked',
+          },
+          onTap: () => openSubPage<void>(
+            context,
+            GenresPage(services: widget.services, isTV: widget.isTV),
+            isTV: widget.isTV,
+          ),
+        ),
         if (Host.android)
           toggle(
             'KeepScreenOn',
@@ -421,19 +452,7 @@ class _SettingsPageState extends State<SettingsPage> {
           'SubsLanguage',
           'Language to show subtitles in. Custom takes several in order.',
           value: languageListLabel(store.text('SubsLanguage')),
-          onTap: () => chooseLanguages('SubsLanguage', const {
-            'Off': 'off',
-            'English': 'english',
-            'Spanish': 'spanish',
-            'Portuguese': 'portuguese',
-            'French': 'french',
-            'German': 'german',
-            'Italian': 'italian',
-            'Russian': 'russian',
-            'Arabic': 'arabic',
-            'Indonesian': 'indonesian',
-            'Lithuanian': 'lithuanian',
-          }),
+          onTap: () => chooseLanguages('SubsLanguage', subtitleLanguages),
         ),
         row(
           'AudioLanguages',

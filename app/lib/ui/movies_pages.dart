@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -26,6 +27,7 @@ import 'episode_controls.dart';
 import '../data/availability.dart';
 import 'more_page.dart' show openDetail;
 import 'rate_prompt.dart';
+import 'tour.dart';
 
 /// Poster rows and cards are drawn for anime; a film or series is shown in
 /// them under an id no AniList entry can have, and mapped back on open.
@@ -191,6 +193,32 @@ class MovieShelves {
     }();
   }
 
+  (String, Future<List<MediaTitle>>)? _picks;
+  DateTime _picked = DateTime(0);
+
+  /// Films and series trending in any of [genres], taking turns.
+  Future<List<MediaTitle>> picks(List<String> genres) {
+    final wanted = genres.map(traktGenre).nonNulls.join(',');
+    if (wanted.isEmpty) return Future.value(const []);
+    final (asked, loading) = _picks ?? ('', null);
+    if (loading != null &&
+        asked == wanted &&
+        DateTime.now().difference(_picked) < const Duration(hours: 3)) {
+      return loading;
+    }
+    _picked = DateTime.now();
+    final found = Future.wait([
+      for (final kind in ['movie', 'show'])
+        trakt.list(kind, 'trending', filters: {'genres': wanted}),
+    ]).then((rows) => dealt(rows).where((t) => !t.isAnime).toList());
+    _picks = (wanted, found);
+    // A failed look is not kept.
+    unawaited(
+      found.then<void>((_) {}, onError: (Object _) => _picked = DateTime(0)),
+    );
+    return found;
+  }
+
   Future<(List<MediaTitle>, bool)> _row(String kind, String order) async {
     try {
       return (await trakt.list(kind, order), false);
@@ -224,6 +252,8 @@ class MoviesHome extends StatefulWidget {
 class _MoviesHomeState extends State<MoviesHome> {
   final cards = TitleCards();
   late Future<Map<String, List<MediaTitle>>> shelves;
+  List<MediaTitle> picked = [];
+  List<String> genres = const [];
   MovieService get movies => widget.services.movies;
   late final AppLifecycleListener lifecycle = AppLifecycleListener(
     onResume: () => unawaited(movies.syncIfStale()),
@@ -242,6 +272,26 @@ class _MoviesHomeState extends State<MoviesHome> {
     poll;
     shelves = shelvesOf(widget.services).load();
     unawaited(widget.services.trakt.load().then((_) => movies.sync()));
+    unawaited(loadPicks());
+  }
+
+  @override
+  void didUpdateWidget(MoviesHome old) {
+    super.didUpdateWidget(old);
+    if (!listEquals(genres, widget.services.store.strings('Genres'))) {
+      unawaited(loadPicks());
+    }
+  }
+
+  Future<void> loadPicks() async {
+    genres = widget.services.store.strings('Genres');
+    try {
+      final found = await shelvesOf(widget.services).picks(genres);
+      if (mounted) setState(() => picked = found);
+    } catch (caught) {
+      logCaught('movies_pages', caught);
+      // The other rows say when Trakt cannot be reached.
+    }
   }
 
   @override
@@ -308,6 +358,9 @@ class _MoviesHomeState extends State<MoviesHome> {
           },
           child: ListView(
             key: const PageStorageKey('movies-home'),
+            scrollCacheExtent: widget.services.store.flag('Tour')
+                ? tourExtent
+                : null,
             // On TV and desktop the page starts under the floating top bar.
             padding: EdgeInsets.only(
               top: ScrollClearance.topOf(context),
@@ -415,6 +468,10 @@ class _MoviesHomeState extends State<MoviesHome> {
                 },
               ),
               row('Your watchlist', movies.watchlist),
+              row(
+                'Picked for you',
+                widget.services.availability.visibleTitles(picked),
+              ),
               FutureBuilder(
                 future: shelves,
                 builder: (context, snap) {
@@ -906,7 +963,12 @@ class _TitlePageState extends State<TitlePage> {
   @override
   void initState() {
     super.initState();
-    unawaited(load());
+    unawaited(
+      load().then((_) async {
+        if (!mounted) return;
+        await showNoteOnce(context, widget.services, titleListNote);
+      }),
+    );
     unawaited(loadRelated());
     unawaited(widget.services.availability.checkTitle(widget.title));
   }
@@ -1124,17 +1186,22 @@ class _TitlePageState extends State<TitlePage> {
                         ? null
                         : () => play(next),
                   ),
-                  AppButton(
-                    key: const Key('title-watchlist'),
-                    label: movies.onWatchlist(title)
-                        ? 'On watchlist'
-                        : 'Watchlist',
-                    icon: movies.onWatchlist(title)
-                        ? LucideIcons.bookmarkCheck
-                        : LucideIcons.bookmarkPlus,
-                    isTV: widget.isTV,
-                    onPressed: () =>
-                        movies.setWatchlist(title, !movies.onWatchlist(title)),
+                  NoteSpot(
+                    'title-list',
+                    child: AppButton(
+                      key: const Key('title-watchlist'),
+                      label: movies.onWatchlist(title)
+                          ? 'On watchlist'
+                          : 'Watchlist',
+                      icon: movies.onWatchlist(title)
+                          ? LucideIcons.bookmarkCheck
+                          : LucideIcons.bookmarkPlus,
+                      isTV: widget.isTV,
+                      onPressed: () => movies.setWatchlist(
+                        title,
+                        !movies.onWatchlist(title),
+                      ),
+                    ),
                   ),
                   AppButton(
                     key: const Key('title-rate'),
@@ -1247,14 +1314,17 @@ class _TitlePageState extends State<TitlePage> {
         Row(
           children: [
             Expanded(
-              child: AppButton(
-                key: const Key('title-watchlist'),
-                label: listed ? 'On watchlist' : 'Watchlist',
-                icon: listed
-                    ? LucideIcons.bookmarkCheck
-                    : LucideIcons.bookmarkPlus,
-                size: ButtonSize.sm,
-                onPressed: () => movies.setWatchlist(title, !listed),
+              child: NoteSpot(
+                'title-list',
+                child: AppButton(
+                  key: const Key('title-watchlist'),
+                  label: listed ? 'On watchlist' : 'Watchlist',
+                  icon: listed
+                      ? LucideIcons.bookmarkCheck
+                      : LucideIcons.bookmarkPlus,
+                  size: ButtonSize.sm,
+                  onPressed: () => movies.setWatchlist(title, !listed),
+                ),
               ),
             ),
             const SizedBox(width: KageSpace.s2),

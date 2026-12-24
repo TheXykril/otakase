@@ -17,6 +17,8 @@ import 'components.dart';
 import 'discovery_home.dart';
 import 'list_shelf.dart';
 import 'next_episodes.dart';
+import 'taste.dart';
+import 'tour.dart';
 import '../data/trakt.dart' show MediaTitle;
 import 'movies_pages.dart' show shelvesOf, titleCardsOf, titleCaption;
 
@@ -34,14 +36,6 @@ List<WatchEntry> mergeRecent(List<WatchEntry> a, List<WatchEntry> b) {
   }
   return out;
 }
-
-/// Two lists as one, taking turns.
-List<T> _turns<T>(List<T> a, List<T> b) => [
-  for (var i = 0; i < math.max(a.length, b.length); i++) ...[
-    if (i < a.length) a[i],
-    if (i < b.length) b[i],
-  ],
-];
 
 class NativeTitle extends StatelessWidget {
   const NativeTitle(this.title, {super.key});
@@ -333,12 +327,20 @@ class _HomePageState extends State<HomePage> {
   /// Trending films and series, alternating.
   List<MediaTitle> featuredTitles = [];
 
+  /// Shows, films and series in the genres the profile likes.
+  List<Anime> picked = [];
+
   /// Whether trending picks were asked for: always on computers, and once
   /// signed in on phones and TVs.
   bool featureRequested = false;
 
   Future<void> loadFeatured() async {
     featureRequested = true;
+    unawaited(
+      pickedForYou(widget.services).then((found) {
+        if (mounted) setState(() => picked = found);
+      }),
+    );
     if (showsTitles) {
       unawaited(
         shelvesOf(widget.services)
@@ -347,7 +349,7 @@ class _HomePageState extends State<HomePage> {
               final films = rows['Trending movies'] ?? const <MediaTitle>[];
               final shows = rows['Trending shows'] ?? const <MediaTitle>[];
               if (mounted) {
-                setState(() => featuredTitles = _turns(films, shows));
+                setState(() => featuredTitles = dealt([films, shows]));
               }
             })
             .catchError((Object _) {}),
@@ -423,7 +425,7 @@ class _HomePageState extends State<HomePage> {
       if (showsTitles)
         for (final t in featuredTitles) cards.card(t),
     ];
-    return widget.services.availability.visible(_turns(anime, films));
+    return widget.services.availability.visible(dealt([anime, films]));
   }
 
   Future<void> refresh({bool forceSync = false}) async {
@@ -652,7 +654,7 @@ class _HomePageState extends State<HomePage> {
                       final v = d.primaryVelocity ?? 0;
                       if (v.abs() > 200) moveBanner(v < 0 ? 1 : -1);
                     },
-              child: card,
+              child: NoteSpot('continue', child: card),
             ),
           ),
           if (picks.length > 1)
@@ -697,6 +699,8 @@ class _HomePageState extends State<HomePage> {
       color: shu,
       child: ListView(
         key: const PageStorageKey('home-scroll'),
+        // The tour looks for what it explains further down too.
+        scrollCacheExtent: store.flag('Tour') ? tourExtent : null,
         padding: EdgeInsets.only(bottom: contentBottom(context)),
         children: [
           if (isDesktop)
@@ -800,11 +804,18 @@ class _HomePageState extends State<HomePage> {
                 id: 'device',
                 lists: [
                   if (onDevice.isNotEmpty || planned.isNotEmpty)
-                    ShelfList('PLANNING', _turns(onDevice, planned)),
+                    ShelfList('PLANNING', dealt([onDevice, planned])),
                 ],
                 isTV: widget.isTV,
                 onOpen: widget.onOpen,
               ),
+            ),
+          if (configured.isNotEmpty)
+            PickedRow(
+              items: s.availability.visible(picked),
+              known: {...known, for (final a in trendingNow) a.key},
+              isTV: widget.isTV,
+              onOpen: widget.onOpen,
             ),
           PosterRow(
             title: 'Trending',
@@ -1027,7 +1038,7 @@ class _AccountBlockState extends State<AccountBlock> {
             ),
           );
     }
-    titles['PLANNING'] = _turns(titles['PLANNING'] ?? [], widget.planned);
+    titles['PLANNING'] = dealt([titles['PLANNING'] ?? [], widget.planned]);
     return [
       for (final status in ShelfList.names.keys)
         if (titles[status] case final t? when t.isNotEmpty)
@@ -1052,9 +1063,12 @@ class _AccountBlockState extends State<AccountBlock> {
           ),
       ],
       child: busy && entries.isEmpty
-          ? const Padding(
-              padding: EdgeInsets.all(20),
-              child: SkeletonBlock(height: 184),
+          ? const NoteSpot(
+              'loading',
+              child: Padding(
+                padding: EdgeInsets.all(20),
+                child: SkeletonBlock(height: 184),
+              ),
             )
           : error != null
           ? FailureView(message: error!, onRetry: load, isTV: widget.isTV)

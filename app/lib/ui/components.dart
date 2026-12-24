@@ -15,10 +15,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../data/availability.dart';
 import '../data/models.dart';
+import 'note_spot.dart';
 import 'tokens.dart';
 
 export 'package:lucide_icons_flutter/lucide_icons.dart';
 
+export 'note_spot.dart';
 export 'tokens.dart';
 
 const mono = TextStyle(
@@ -464,6 +466,7 @@ class FocusBox extends StatefulWidget {
     this.outsideFrame = false,
     this.showFocusBorder = true,
     this.focusFill = Colors.transparent,
+    this.ringColor = fgBright,
     this.hoverColor,
     this.onHover,
     this.onFocusChanged,
@@ -493,7 +496,7 @@ class FocusBox extends StatefulWidget {
   /// Cover art: on a computer it rises a little, with a deeper shadow and a
   /// touch of light, while the mouse is over it.
   final bool lift;
-  final Color focusFill;
+  final Color focusFill, ringColor;
   final Color? hoverColor;
   final ValueChanged<bool>? onHover;
   final ValueChanged<bool>? onFocusChanged;
@@ -680,7 +683,7 @@ class _FocusBoxState extends State<FocusBox>
         borderRadius: BorderRadius.circular(widget.radius + widget.frameGap),
         border: Border.all(
           color: visible && widget.showFocusBorder
-              ? fgBright
+              ? widget.ringColor
               : Colors.transparent,
           width: 2,
         ),
@@ -1668,6 +1671,7 @@ class AppSegmented<T> extends StatelessWidget {
     this.isTV = false,
     this.keyOf,
     this.expand = false,
+    this.byLength = false,
     this.columns,
   });
   final List<(T, String)> options;
@@ -1682,8 +1686,9 @@ class AppSegmented<T> extends StatelessWidget {
   /// Key for each segment, for tests and focus.
   final Key Function(T value)? keyOf;
 
-  /// Segments share the full width instead of hugging their labels.
-  final bool expand;
+  /// Segments share the full width instead of hugging their labels: equally,
+  /// or [byLength] with more of it for a longer label.
+  final bool expand, byLength;
 
   @override
   Widget build(BuildContext context) {
@@ -1695,7 +1700,9 @@ class AppSegmented<T> extends StatelessWidget {
         isTV: isTV,
         onPressed: () => onChanged(value),
       );
-      return expand ? Expanded(child: child) : child;
+      return expand
+          ? Expanded(flex: byLength ? label.length + 4 : 1, child: child)
+          : child;
     }
 
     return Container(
@@ -3215,20 +3222,23 @@ class _PosterRowState extends State<PosterRow> {
                 itemBuilder: (_, i) => RemoteFocusItem(
                   key: ValueKey('shelf-${widget.items[i].key}'),
                   index: i,
-                  child: PosterCard(
-                    key: ValueKey('${widget.title}-${widget.items[i].key}'),
-                    anime: widget.items[i],
-                    onOpen: () => widget.onOpen(widget.items[i]),
-                    isTV: widget.isTV,
-                    width: width,
-                    landscape: widget.landscape,
-                    cropped: !widget.landscape,
-                    progress: widget.progress?.call(widget.items[i]),
-                    caption: widget.captions?.call(widget.items[i]),
-                    rank: widget.ranked ? i + 1 : null,
-                    onMenu: widget.onMenu == null
-                        ? null
-                        : () => widget.onMenu!(widget.items[i]),
+                  child: _firstCover(
+                    i,
+                    PosterCard(
+                      key: ValueKey('${widget.title}-${widget.items[i].key}'),
+                      anime: widget.items[i],
+                      onOpen: () => widget.onOpen(widget.items[i]),
+                      isTV: widget.isTV,
+                      width: width,
+                      landscape: widget.landscape,
+                      cropped: !widget.landscape,
+                      progress: widget.progress?.call(widget.items[i]),
+                      caption: widget.captions?.call(widget.items[i]),
+                      rank: widget.ranked ? i + 1 : null,
+                      onMenu: widget.onMenu == null
+                          ? null
+                          : () => widget.onMenu!(widget.items[i]),
+                    ),
                   ),
                 ),
               ),
@@ -3238,6 +3248,14 @@ class _PosterRowState extends State<PosterRow> {
       ),
     );
   }
+
+  /// The tour of Home points at the first cover it finds.
+  Widget _firstCover(int i, Widget card) => i > 0
+      ? card
+      : NoteSpot(
+          widget.title == 'Continue watching' ? 'continue' : 'covers',
+          child: card,
+        );
 }
 
 /// Opens [onMenu] from a right click, or the remote's Info or Menu key while

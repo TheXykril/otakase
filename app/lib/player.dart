@@ -35,6 +35,7 @@ import 'ui/components.dart';
 import 'ui/screen_orientation.dart';
 import 'ui/seal.dart';
 import 'ui/skip_marker.dart';
+import 'ui/tour.dart';
 import 'ui/player_keys.dart';
 import 'ui/phone_player.dart';
 import 'ui/playback_report.dart';
@@ -1752,6 +1753,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   void showControls() {
     hideTimer?.cancel();
     if (!mounted || endStage != null) return;
+    // On a computer it waits for its button, which a mouse has to reach.
+    if (!isDesktop) closeJumpNote();
     setState(() => overlay = true);
     hideTimer = Timer(const Duration(seconds: 5), () {
       if (mounted &&
@@ -1765,11 +1768,22 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           // takes longer than this.
           !MediaQuery.accessibleNavigationOf(context) &&
           player.state.playing) {
-        setState(() => overlay = false);
+        setState(() {
+          overlay = false;
+          jumpNote = widget.services.store.noteWaits('player');
+        });
         // Loading and error buttons stay on screen and keep the remote.
         if (!busy && error.isEmpty) surface.requestFocus();
       }
     });
+  }
+
+  /// The first video says how to jump in it once its controls are gone.
+  bool jumpNote = false;
+  void closeJumpNote() {
+    if (!jumpNote) return;
+    setState(() => jumpNote = false);
+    unawaited(widget.services.store.noteSeen('player'));
   }
 
   /// Adds up quick repeated skips for [skipBy].
@@ -2878,6 +2892,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
     // The end screen's buttons take the keys; Back leaves the player.
     if (endStage != null) return KeyEventResult.ignored;
+    if (jumpNote) {
+      closeJumpNote();
+      if ([
+        LogicalKeyboardKey.select,
+        LogicalKeyboardKey.enter,
+        LogicalKeyboardKey.escape,
+      ].contains(event.logicalKey)) {
+        return KeyEventResult.handled;
+      }
+    }
     if (isDesktop) {
       final action = playerActionForEvent(event);
       if (action != null && desktopKey(action, event is KeyRepeatEvent)) {
@@ -3447,6 +3471,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (at == null || busy || error.isNotEmpty || width <= 0) return;
     final side = doubleTapSeconds(at, width);
     if (side == 0) return;
+    closeJumpNote();
     unawaited(skipBy(side));
   }
 
@@ -3982,12 +4007,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Widget build(BuildContext context) => PopScope(
     canPop:
         endStage != null ||
-        marking == null && (!overlay || busy || error.isNotEmpty),
+        marking == null && !jumpNote && (!overlay || busy || error.isNotEmpty),
     onPopInvokedWithResult: (popped, result) {
       if (popped && endStage != null) {
         endScoreAsked();
       } else if (!popped && marking != null) {
         closeMarker();
+      } else if (!popped && jumpNote) {
+        closeJumpNote();
       } else if (!popped) {
         setState(() => overlay = false);
         surface.requestFocus();
@@ -4277,6 +4304,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     ],
                   ),
                 ),
+              if (jumpNote && !busy && error.isEmpty && endStage == null)
+                JumpNote(isTV: widget.isTV, onDone: closeJumpNote),
               if (endStage case final stage?) endScreen(stage),
             ],
           ),

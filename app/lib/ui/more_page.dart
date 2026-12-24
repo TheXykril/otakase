@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 import '../core.dart';
 import '../data/auth.dart';
@@ -14,6 +13,7 @@ import 'catalog_pages.dart';
 import 'components.dart';
 import 'device_status.dart';
 import 'seal.dart';
+import 'tracker_sign_in.dart';
 import 'update_page.dart';
 import 'settings.dart';
 import 'downloads_page.dart';
@@ -376,6 +376,13 @@ List<(String, List<MoreDestination>)> moreDestinations(
     (
       'Help & app',
       [
+        if (services.startTour case final start?)
+          MoreDestination(
+            'Show me around',
+            LucideIcons.signpost,
+            subtitle: 'A short tour of Home',
+            open: start,
+          ),
         MoreDestination(
           'Diagnostics',
           LucideIcons.activity,
@@ -693,36 +700,7 @@ class _AccountsPageState extends State<AccountsPage> {
   Future<void> login(String service) async {
     setState(() => error = null);
     try {
-      final auth = widget.services.auth;
-      // Desktop signs in through the browser on the same computer; only a
-      // real TV needs a phone.
-      final phone = widget.isTV && !isDesktop;
-      final url = await auth.begin(service, tv: phone, desktop: isDesktop);
-      if (!mounted) {
-        await auth.cancelLogin();
-        return;
-      }
-      var opened = true;
-      if (!phone) {
-        try {
-          await auth.launch(url);
-        } on LoginFailure {
-          // The dialog offers the link to copy into any browser instead.
-          opened = false;
-        }
-      }
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (context) => _LoginDialog(
-          auth: auth,
-          url: url,
-          service: service,
-          isTV: phone,
-          opened: opened,
-        ),
-      );
-      await auth.cancelLogin();
+      await signInTracker(context, widget.services, service, widget.isTV);
     } catch (e) {
       if (mounted) setState(() => error = errorMessage(e));
     } finally {
@@ -944,123 +922,6 @@ class _AccountsPageState extends State<AccountsPage> {
         ),
       ),
     ),
-  );
-}
-
-class _LoginDialog extends StatefulWidget {
-  const _LoginDialog({
-    required this.auth,
-    required this.url,
-    required this.service,
-    required this.isTV,
-    this.opened = true,
-  });
-  final AuthService auth;
-  final Uri url;
-  final String service;
-  final bool isTV;
-
-  /// False when the browser did not open; the link is offered to copy.
-  final bool opened;
-  @override
-  State<_LoginDialog> createState() => _LoginDialogState();
-}
-
-class _LoginDialogState extends State<_LoginDialog> {
-  bool copied = false;
-  StreamSubscription<String>? subscription;
-  @override
-  void initState() {
-    super.initState();
-    subscription = widget.auth.completed.listen((s) {
-      if (mounted && s == widget.service) Navigator.pop(context);
-    });
-  }
-
-  @override
-  void dispose() {
-    subscription?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text('Sign in to ${widget.service}'),
-    content: SizedBox(
-      width: 360,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (widget.isTV)
-              Container(
-                color: qrPaper,
-                padding: const EdgeInsets.all(12),
-                child: QrImageView(
-                  data: widget.url.toString(),
-                  size: 260,
-                  backgroundColor: qrPaper,
-                ),
-              ),
-            if (widget.isTV && widget.auth.loginCode != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                'Check code ${widget.auth.loginCode}',
-                key: const Key('login-check-code'),
-                style: mono.copyWith(fontSize: 26, color: fgBright),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Only finish on your phone if its page shows this same code.',
-                style: uiStyle(context, size: 15, color: muted),
-              ),
-              const SizedBox(height: 8),
-            ],
-            Text(
-              widget.isTV
-                  ? 'Scan with your phone. Keep both devices on the same home network, then finish sign in on the page.'
-                  : widget.opened
-                  ? 'Finish sign in in your browser. Return here after approval.'
-                  : "Your browser didn't open. Copy the link, paste it into a "
-                        'browser on this computer and finish sign in there.',
-              style: uiStyle(context),
-            ),
-            if (!widget.isTV)
-              Wrap(
-                spacing: 8,
-                children: [
-                  TextButton(
-                    onPressed: () async {
-                      try {
-                        await widget.auth.launch(widget.url);
-                      } on LoginFailure {
-                        /* Copy link still works. */
-                      }
-                    },
-                    child: const Text('Open browser'),
-                  ),
-                  TextButton(
-                    onPressed: () async {
-                      await Clipboard.setData(
-                        ClipboardData(text: widget.url.toString()),
-                      );
-                      if (mounted) setState(() => copied = true);
-                    },
-                    child: Text(copied ? 'Copied' : 'Copy link'),
-                  ),
-                ],
-              ),
-          ],
-        ),
-      ),
-    ),
-    actions: [
-      TextButton(
-        autofocus: true,
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-    ],
   );
 }
 

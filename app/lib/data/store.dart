@@ -99,6 +99,13 @@ const settingDefaults = <String, dynamic>{
   // What the profile shows: anime, movies (films and series) or both.
   // Anime until the viewer picks, so an existing profile looks the same.
   'Content': 'anime',
+  // Genres the profile likes; Home has a row of shows, films and series
+  // from them.
+  'Genres': <String>[],
+  // Notes that explain a part of the app and were not seen yet, and whether
+  // the tour of Home comes next.
+  'Notes': <String>[],
+  'Tour': false,
   'MovieLanguages': ['english', 'lithuanian'],
   'DiscordWatchWithMe': false,
 };

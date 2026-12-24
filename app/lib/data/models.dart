@@ -411,6 +411,13 @@ class SkipSpan {
   };
 }
 
+/// One of each list, then the second of each, and so on.
+List<T> dealt<T>(List<List<T>> lists) => [
+  for (var i = 0; lists.any((list) => i < list.length); i++)
+    for (final list in lists)
+      if (i < list.length) list[i],
+];
+
 /// AniList reads an explicit null variable as a filter on null, so a search
 /// with format: null finds nothing and Media(idMal: null) finds no show.
 /// Unset variables are left out instead.

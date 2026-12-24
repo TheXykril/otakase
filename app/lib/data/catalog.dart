@@ -209,6 +209,45 @@ class Catalog {
     );
   }
 
+  /// The first shows of each of [genres] in [sort] order. AniList takes a
+  /// list of genres to mean all of them at once, so each is its own lookup.
+  Future<Map<String, List<Anime>>> _byGenre(
+    List<String> genres,
+    String sort, {
+    required int each,
+  }) async {
+    final lookups = [
+      for (final (i, genre) in genres.indexed)
+        'g$i:Page(perPage:$each){media(type:ANIME,genre:${jsonEncode(genre)},isAdult:false,format_not_in:[MUSIC],sort:$sort){$mediaFields}}',
+    ];
+    final data = await graph(
+      'query{${lookups.join()}}',
+      {},
+      ttl: const Duration(hours: 6),
+    );
+    return {
+      for (final (i, genre) in genres.indexed)
+        genre: _media((data['g$i'] as Map?)?['media'], false),
+    };
+  }
+
+  /// Shows trending now in any of [genres], those in more of them first.
+  Future<List<Anime>> picks(List<String> genres) async {
+    final found = await _byGenre(genres, 'TRENDING_DESC', each: 10);
+    final shows = {
+      for (final a in found.values.expand((shows) => shows)) a.key: a,
+    }.values;
+    int shared(Anime a) => a.genres.where(genres.contains).length;
+    return [
+      for (var n = genres.length; n > 0; n--)
+        ...shows.where((a) => shared(a) == n),
+    ];
+  }
+
+  /// The best-known shows of each of [genres].
+  Future<Map<String, List<Anime>>> popularByGenre(List<String> genres) =>
+      _byGenre(genres, 'POPULARITY_DESC', each: genres.length);
+
   Future<List<String>> genres({required bool adult}) async {
     final d = await graph('query {GenreCollection}', {});
     return (d['GenreCollection'] as List)

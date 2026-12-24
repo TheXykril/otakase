@@ -24,6 +24,7 @@ import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/device_status.dart';
+import 'package:otakase/ui/first_start.dart';
 import 'package:otakase/ui/list_shelf.dart';
 import 'package:otakase/ui/next_episodes.dart';
 import 'package:otakase/ui/phone_player.dart';
@@ -89,8 +90,10 @@ Future<void> settle(WidgetTester tester) async {
 Future<void> capture(WidgetTester tester, Device device, String name) async {
   await settle(tester);
   final root = tester.getTopLeft(find.byKey(const Key('site-render')));
+  final clocks = find.byType(DeviceStatus);
   masks.value = [
-    for (final e in find.byType(DeviceStatus).hitTestable().evaluate())
+    // Behind a tour note the clock still shows, but takes no touches.
+    for (final e in (name == 'tour' ? clocks : clocks.hitTestable()).evaluate())
       tester.getRect(find.byWidget(e.widget)).shift(-root).inflate(2),
     // Its days are counted from today.
     for (final e in find.byType(NextEpisodes).evaluate())
@@ -285,6 +288,50 @@ void main() {
       code.ignore();
       await tester.pumpWidget(const SizedBox());
       await m.close();
+    });
+
+    /// Focus as a new viewer sees it: a TV shows where its remote is, a
+    /// computer shows nothing until a key is used. Earlier pictures leave
+    /// the keyboard flag set.
+    void rings() {
+      DesktopInput.keyboardMode.value = false;
+      if (device != Device.tv) return;
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(
+        () => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic,
+      );
+    }
+
+    for (final step in [SetupStep.signIn, SetupStep.taste]) {
+      final name = 'setup-${step.name.toLowerCase()}';
+      testWidgets('${device.name} $name', skip: skip, (tester) async {
+        view(tester);
+        rings();
+        final m = await showSetup(
+          tester,
+          step,
+          isTV: device != Device.phone,
+          frame: framed,
+        );
+        await capture(tester, device, name);
+        await tester.pumpWidget(const SizedBox());
+        await m.close();
+      });
+    }
+
+    testWidgets('${device.name} tour', skip: skip, (tester) async {
+      view(tester);
+      rings();
+      final app = await services(main);
+      await app.store.set('Tour', true);
+      await tester.pumpWidget(
+        framed(OtakaseApp(services: app, isTV: device != Device.phone)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await capture(tester, device, 'tour');
+      await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('${device.name} player', skip: skip, (tester) async {

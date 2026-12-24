@@ -46,6 +46,9 @@ class FakeServer {
   /// Whose account a sign-in for a forgotten code shows.
   String proves = 'acc-1';
 
+  /// The Discord or Google picture of the account.
+  String avatar = '';
+
   /// The account a phone approved the TV's code with.
   String? paired;
 
@@ -80,7 +83,12 @@ class FakeServer {
       'expires_in': 3600,
       'refresh_token': refresh,
       'device_id': dev,
-      'account': {'id': 'acc-1', 'name': 'Alice', 'avatar': '', 'role': 'user'},
+      'account': {
+        'id': 'acc-1',
+        'name': 'Alice',
+        'avatar': avatar,
+        'role': 'user',
+      },
     };
   }
 
@@ -128,7 +136,9 @@ class FakeServer {
         });
       case 'POST /pair/poll':
         if (paired == null) return ok({'pending': true}, 202);
-        expect(body['secret'], 'verify');
+        if (body['secret'] == 'device') {
+          return ok(tokens('dev-${++devicesMade}'));
+        }
         return ok({
           'account': {'id': paired},
         });

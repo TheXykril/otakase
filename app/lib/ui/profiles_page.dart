@@ -8,6 +8,7 @@ import '../data/profiles.dart';
 import 'components.dart';
 import 'profile_chooser.dart';
 import 'profile_lock.dart';
+import 'profile_look.dart';
 import 'device_status.dart';
 
 /// One kanji from the profile marks font, or 誰. Decoration: it does not grow
@@ -91,38 +92,30 @@ class _ProfilesPageState extends State<ProfilesPage> {
 
   Future<ProfileUnlock?> authorize(Profile p) async =>
       p.locked ? requestProfileUnlock(context, widget.manager, p.id) : null;
-  Future<void> edit(Profile? profile) async {
+  Future<void> edit(Profile profile) async {
     ProfileUnlock? unlock;
-    if (profile != null && widget.manager.asks(profile)) {
+    if (widget.manager.asks(profile)) {
       unlock = await authorize(profile);
       if (unlock == null || !mounted) return;
     }
     if (!mounted) return;
-    final value = await showDialog<({String name, int color, String mark})>(
+    final value = await showDialog<_ProfileEdit>(
       context: context,
       builder: (_) => _EditProfileDialog(
         profile: profile,
-        index: widget.manager.profiles.length,
-        mark: profile?.mark ?? widget.manager.nextMark,
+        picture: widget.manager.accountPicture(profile),
         isTV: widget.manager.isTV,
       ),
     );
     if (value == null) return;
-    if (profile == null) {
-      await widget.manager.add(
-        value.name,
-        color: value.color,
-        mark: value.mark,
-      );
-    } else {
-      await widget.manager.edit(
-        profile.id,
-        name: value.name,
-        color: value.color,
-        mark: value.mark,
-        unlock: unlock,
-      );
-    }
+    await widget.manager.edit(
+      profile.id,
+      name: value.name,
+      color: value.color,
+      mark: value.mark,
+      picture: value.picture,
+      unlock: unlock,
+    );
   }
 
   Future<void> setLock(Profile p) async {
@@ -297,7 +290,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
               label: 'Add profile',
               isTV: widget.manager.isTV,
               onPressed: widget.manager.profiles.length < maxProfiles
-                  ? () => action(() => edit(null))
+                  ? () => action(widget.manager.addForSetup)
                   : null,
             ),
           ),
@@ -311,37 +304,28 @@ class _ProfilesPageState extends State<ProfilesPage> {
   );
 }
 
+typedef _ProfileEdit = ({String name, int color, String mark, bool picture});
+
 class _EditProfileDialog extends StatefulWidget {
   const _EditProfileDialog({
-    this.profile,
-    required this.index,
-    required this.mark,
+    required this.profile,
+    required this.picture,
     required this.isTV,
   });
-  final Profile? profile;
-  final int index;
+  final Profile profile;
 
-  /// The kanji it opens with.
-  final String mark;
+  /// The Discord or Google picture of the profile's account.
+  final String picture;
   final bool isTV;
   @override
   State<_EditProfileDialog> createState() => _EditProfileDialogState();
 }
 
 class _EditProfileDialogState extends State<_EditProfileDialog> {
-  late final TextEditingController name;
-  late int color;
-  late String mark = widget.mark;
-  @override
-  void initState() {
-    super.initState();
-    name = TextEditingController(
-      text: widget.profile?.name ?? 'Profile ${widget.index + 1}',
-    );
-    color =
-        widget.profile?.color ??
-        profileColors[widget.index % profileColors.length];
-  }
+  late final name = TextEditingController(text: widget.profile.name);
+  late int color = widget.profile.color;
+  late String mark = widget.profile.mark;
+  late bool picture = widget.profile.picture;
 
   @override
   void dispose() {
@@ -351,7 +335,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.profile == null ? 'Add profile' : 'Edit profile'),
+    title: const Text('Edit profile'),
     content: SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -367,75 +351,22 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
             ),
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
+          ProfileLook(
+            isTV: widget.isTV,
             alignment: WrapAlignment.center,
-            children: [
-              for (var i = 0; i < profileColors.length; i++)
-                FocusBox(
-                  isTV: widget.isTV,
-                  onPressed: () => setState(() => color = profileColors[i]),
-                  radius: KageRadius.full,
-                  selected: color == profileColors[i],
-                  semanticLabel: 'Profile colour ${i + 1}',
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Color(profileColors[i]),
-                      border: Border.all(
-                        color: color == profileColors[i]
-                            ? fgBright
-                            : Colors.transparent,
-                        width: 3,
-                      ),
-                    ),
-                    child: color == profileColors[i]
-                        ? const Icon(LucideIcons.check, color: bgDeep)
-                        : null,
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text(
-            widget.profile?.avatar.isNotEmpty == true
+            color: color,
+            mark: mark,
+            picture: widget.picture,
+            pictured: picture,
+            note: widget.profile.avatar.isNotEmpty && !widget.profile.picture
                 ? 'Your AniList or MAL picture shows instead of the kanji.'
-                : 'Kanji: ${profileMarks[mark] ?? ''}',
-            textAlign: TextAlign.center,
-            style: uiStyle(context, color: muted),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            alignment: WrapAlignment.center,
-            children: [
-              for (final MapEntry(key: kanji, value: meaning)
-                  in profileMarks.entries)
-                FocusBox(
-                  key: ValueKey('mark-$kanji'),
-                  isTV: widget.isTV,
-                  radius: KageRadius.tag,
-                  frameGap: 1,
-                  onPressed: () => setState(() => mark = kanji),
-                  selected: mark == kanji,
-                  semanticLabel: meaning,
-                  child: Container(
-                    width: 48,
-                    height: 48,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: mark == kanji ? Color(color) : panelRaised,
-                      borderRadius: BorderRadius.circular(KageRadius.tag),
-                    ),
-                    child: ProfileKanji(
-                      kanji,
-                      size: 28,
-                      color: mark == kanji ? bgDeep : fg,
-                    ),
-                  ),
-                ),
-            ],
+                : null,
+            onColor: (value) => setState(() => color = value),
+            onMark: (value) => setState(() {
+              mark = value;
+              picture = false;
+            }),
+            onPicture: () => setState(() => picture = true),
           ),
         ],
       ),
@@ -453,6 +384,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
               name: name.text.trim(),
               color: color,
               mark: mark,
+              picture: picture,
             ));
           }
         },

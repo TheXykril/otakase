@@ -41,6 +41,8 @@ const deviceOnlySettings = {
   'CheckUpdates',
   'DevBuilds',
   'ContentAsked',
+  'Notes',
+  'Tour',
   'DownloadSpots',
   'DiscordInbox',
   'DiscordNews',
@@ -146,12 +148,16 @@ class AccountSync extends ChangeNotifier {
 
   // ---- What the device has now ------------------------------------------
 
-  Json _settings(String profile) {
-    final store = profiles.storeOf(profile);
+  // Profiles go by the account's id for them from here on; this device can
+  // have another one.
+  Profile? _here(String profile) => profiles.inAccount(session.id, profile);
+
+  Json _settings(Profile p) {
+    final store = profiles.storeOf(p.id);
     if (store != null) return store.syncedValues();
     try {
       return (jsonDecode(
-        preferences.getString('profile.$profile.settings.v1') ?? '{}',
+        preferences.getString('profile.${p.id}.settings.v1') ?? '{}',
       ) as Map).cast<String, dynamic>();
     } catch (caught) {
       logCaught('account_sync', caught);
@@ -159,13 +165,13 @@ class AccountSync extends ChangeNotifier {
     }
   }
 
-  List<WatchEntry> _history(String profile) {
-    final store = profiles.storeOf(profile);
+  List<WatchEntry> _history(Profile p) {
+    final store = profiles.storeOf(p.id);
     if (store != null) return store.allHistory;
     try {
       return [
         for (final e in jsonDecode(
-          preferences.getString('profile.$profile.history.v1') ?? '[]',
+          preferences.getString('profile.${p.id}.history.v1') ?? '[]',
         ) as List)
           WatchEntry.fromJson((e as Map).cast<String, dynamic>()),
       ];
@@ -177,32 +183,29 @@ class AccountSync extends ChangeNotifier {
 
   /// The fields of one kind for a profile, as they are on this device.
   Json current(String profile, String kind) {
+    final p = _here(profile);
+    if (p == null) return {if (kind == 'profile') '_deleted': true};
     switch (kind) {
       case 'profile':
-        final list = profiles.profiles;
-        final i = list.indexWhere((p) => p.id == profile);
-        if (i < 0) return {'_deleted': true};
-        final p = list[i];
         return {
           'name': p.name,
           'color': p.color,
           'lock': p.lockHash,
           'salt': p.lockSalt,
-          'order': i,
+          'order': profiles.profiles.indexOf(p),
         };
       // Its own kind: an older app sends an unknown field of 'profile' back
       // as deleted, but skips a kind it does not know.
       case 'look':
-        final p = profiles.profiles.where((p) => p.id == profile).firstOrNull;
-        return {if (p != null) 'mark': p.mark};
+        return {'mark': p.mark, if (p.picture) 'picture': true};
       case 'settings':
       case 'shows':
         return {
-          for (final MapEntry(:key, :value) in _settings(profile).entries)
+          for (final MapEntry(:key, :value) in _settings(p).entries)
             if (settingKind(key) == kind) key: value,
         };
       case 'resume':
-        final list = _history(profile)
+        final list = _history(p)
           ..sort((a, b) => b.updated.compareTo(a.updated));
         return {
           for (final e in list.take(resumeShows)) e.anime.key: e.toJson(),
@@ -362,15 +365,13 @@ class AccountSync extends ChangeNotifier {
     Json fields,
     Json times,
   ) async {
-    final bound = profiles.profiles.any(
-      (p) => p.id == profile && p.account == session.id,
-    );
-    if (kind != 'profile' && !bound) return;
+    final here = _here(profile);
+    if (kind != 'profile' && here == null) return;
     // A profile that is not here was passed over while this device was full,
     // or by an older app that held fewer. Its times say nothing then.
     final missing =
         kind == 'profile' &&
-        !profiles.profiles.any((p) => p.id == profile) &&
+        here == null &&
         !profiles.deletedSynced(session.id).contains(profile);
     final known = missing ? <String, dynamic>{} : _times(profile, kind);
     final sent = _sent(profile, kind);
@@ -397,18 +398,18 @@ class AccountSync extends ChangeNotifier {
     switch (kind) {
       case 'profile':
         if (fields['_deleted'] == true) {
-          if (bound) await profiles.removeSynced(profile);
+          if (here != null) await profiles.removeSynced(here.id);
           await _remember(profile, kind, sent, known);
           return;
         }
         await profiles.upsertSynced(session.id, profile, fields);
       case 'look':
-        await profiles.applyMark(profile, take['mark']);
+        await profiles.applyLook(here!.id, take);
       case 'settings':
       case 'shows':
-        await profiles.applySettings(profile, take);
+        await profiles.applySettings(here!.id, take);
       case 'resume':
-        await profiles.applyResume(profile, [
+        await profiles.applyResume(here!.id, [
           for (final v in take.values)
             if (v is Map) WatchEntry.fromJson(v.cast<String, dynamic>()),
         ]);
@@ -424,8 +425,7 @@ class AccountSync extends ChangeNotifier {
     final docs = <Json>[];
     final pending = <(String, String, Json, Json)>[];
     final ids = {
-      for (final p in profiles.profiles)
-        if (p.account == session.id) p.id,
+      for (final p in profiles.boundTo(session.id)) p.syncId,
       ...profiles.deletedSynced(session.id),
     };
     for (final profile in ids) {

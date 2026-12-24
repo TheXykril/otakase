@@ -20,6 +20,7 @@ import 'episode_controls.dart';
 import 'more_page.dart' show openDetail;
 import 'home_page.dart';
 import 'status_editor.dart';
+import 'tour.dart';
 import 'play_on.dart';
 import 'progress_thread.dart';
 import 'remote_now_playing.dart';
@@ -298,6 +299,7 @@ class _ShowPageState extends State<ShowPage> {
         remote = p;
         loading = false;
       });
+      await showNoteOnce(context, widget.services, titleListNote);
     }
   }
 
@@ -469,12 +471,15 @@ class _ShowPageState extends State<ShowPage> {
               ? null
               : () => playOn(last),
         ),
-      AppButton(
-        key: const Key('show-status'),
-        label: label,
-        isTV: widget.isTV,
-        onPressed: () =>
-            editListStatus(context, widget.services, anime, widget.isTV),
+      NoteSpot(
+        'title-list',
+        child: AppButton(
+          key: const Key('show-status'),
+          label: label,
+          isTV: widget.isTV,
+          onPressed: () =>
+              editListStatus(context, widget.services, anime, widget.isTV),
+        ),
       ),
       // Downloads are for phones and computers; a TV streams.
       if (!widget.isTV || isDesktop)
@@ -542,16 +547,19 @@ class _ShowPageState extends State<ShowPage> {
         Row(
           children: [
             Expanded(
-              child: AppButton(
-                key: const Key('show-status'),
-                label: listLabel,
-                trailingIcon: LucideIcons.chevronDown,
-                size: ButtonSize.sm,
-                onPressed: () => editListStatus(
-                  context,
-                  widget.services,
-                  anime,
-                  widget.isTV,
+              child: NoteSpot(
+                'title-list',
+                child: AppButton(
+                  key: const Key('show-status'),
+                  label: listLabel,
+                  trailingIcon: LucideIcons.chevronDown,
+                  size: ButtonSize.sm,
+                  onPressed: () => editListStatus(
+                    context,
+                    widget.services,
+                    anime,
+                    widget.isTV,
+                  ),
                 ),
               ),
             ),

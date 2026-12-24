@@ -143,6 +143,9 @@ class AppServices {
   );
   int root = 0;
   void Function(int)? selectRoot;
+
+  /// Shows the tour of Home, once the app's pages are up.
+  VoidCallback? startTour;
   final AuthService auth;
   late final TrackingService tracking;
   late final ListSync listSync;

@@ -10,6 +10,7 @@ import '../data/trakt.dart' show MediaTitle;
 import '../services.dart';
 import 'components.dart';
 import 'movies_pages.dart' show shelvesOf, titleCardsOf;
+import 'taste.dart';
 
 class DiscoveryHome extends StatefulWidget {
   const DiscoveryHome({
@@ -42,6 +43,7 @@ class DiscoveryHome extends StatefulWidget {
 class DiscoveryHomeState extends State<DiscoveryHome> {
   HomeData? data;
   Map<String, List<MediaTitle>> titleRows = {};
+  List<Anime> picked = [];
   String? error;
   bool busy = true;
   int generation = 0;
@@ -71,6 +73,11 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
 
   Future<void> load({bool refresh = false}) async {
     unawaited(loadTitles(refresh: refresh));
+    unawaited(
+      pickedForYou(widget.services).then((found) {
+        if (mounted) setState(() => picked = found);
+      }),
+    );
     final request = ++generation;
     setState(() {
       busy = true;
@@ -219,6 +226,12 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
               style: uiStyle(context, color: muted),
             ),
           ),
+        PickedRow(
+          items: shown(picked),
+          known: {for (final a in trending) a.key},
+          isTV: widget.isTV,
+          onOpen: widget.onOpen,
+        ),
         PosterRow(
           title: 'Trending',
           kanji: '熱',

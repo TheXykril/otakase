@@ -1211,6 +1211,9 @@ const _traktGenres = {
   'Western': 'western',
 };
 
+/// Trakt's name for [genre], null when it has none.
+String? traktGenre(String genre) => _traktGenres[genre];
+
 /// The genres movie and show search can filter by.
 final traktGenreNames = _traktGenres.keys.toList();
 

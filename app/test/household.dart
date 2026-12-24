@@ -1,14 +1,23 @@
 // People for the "Who's watching?" screen, with a last show each.
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/core.dart';
+import 'package:otakase/data/account.dart';
+import 'package:otakase/data/account_center.dart';
 import 'package:otakase/data/models.dart';
 import 'package:otakase/data/profiles.dart';
+import 'package:otakase/data/store.dart';
+import 'package:otakase/main.dart';
+import 'package:otakase/services.dart';
+import 'package:otakase/ui/first_start.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'account_test.dart' show FakeServer, device;
 import 'auth_test.dart' show MemoryTokens;
 import 'profiles_test.dart' show fastLock, profileClient;
-import 'site_fixture.dart' show shows;
+import 'site_fixture.dart' show SiteCatalog, art, shows;
 
 const householdNames = [
   'Mika',
@@ -73,5 +82,72 @@ Future<ProfileManager> household({
     platformCallbacks: false,
   );
   await m.initialize();
+  return m;
+}
+
+/// The app on a new device, with its profile at [step] of the questions.
+/// With [adding] it is a second profile, next to Mika's.
+Future<ProfileManager> newcomer({
+  required bool isTV,
+  SetupStep step = SetupStep.signIn,
+  bool adding = false,
+  FakeServer? server,
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  final m = ProfileManager(
+    preferences: await SharedPreferences.getInstance(),
+    tokens: MemoryTokens(),
+    core: CoreClient(),
+    isTV: isTV,
+    clientFactory: profileClient,
+    hashLock: fastLock,
+    platformCallbacks: false,
+    setsUp: true,
+  );
+  m.accounts = AccountCenter(
+    profiles: m,
+    preferences: m.preferences,
+    tokens: m.tokens,
+    device: device,
+    observeLifecycle: false,
+    manager: AccountManager(
+      tokens: m.tokens,
+      device: device,
+      client: (server ?? FakeServer()).client(),
+    ),
+  );
+  await m.accounts!.initialize();
+  await m.initialize();
+  if (adding) {
+    await m.edit('1', name: 'Mika', color: profileColors[0], mark: '狐');
+    await m.finishSetup('1');
+    await m.addForSetup();
+  }
+  await m.setSetupStep(m.activeId, step.index);
+  return m;
+}
+
+/// [m]'s open profile with the shows of the website fixture to pick from.
+AppServices withShows(ProfileManager m) => AppServices(
+  catalog: SiteCatalog(shows.first),
+  store: AppStore(m.preferences, namespace: 'profile.${m.activeId}.'),
+  core: CoreClient(),
+  profiles: m,
+  profileId: m.activeId,
+);
+
+/// Puts [step] of the first start on screen; [adding] as for [newcomer].
+Future<ProfileManager> showSetup(
+  WidgetTester tester,
+  SetupStep step, {
+  required bool isTV,
+  bool adding = false,
+  Widget Function(Widget app) frame = art,
+}) async {
+  final m = await newcomer(isTV: isTV, step: step, adding: adding);
+  await tester.pumpWidget(
+    frame(OtakaseApp(services: withShows(m), isTV: isTV)),
+  );
+  await tester.pumpAndSettle();
   return m;
 }
