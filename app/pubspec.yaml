@@ -37,6 +37,7 @@ flutter:
     - assets/otakase.png
     - assets/mark.png
     - assets/brand/
+    - assets/world/
     - assets/probe/
     - assets/spike.ass
     - assets/fonts/

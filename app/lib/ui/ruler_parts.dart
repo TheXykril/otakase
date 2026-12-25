@@ -4,9 +4,71 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core.dart' show errorMessage;
 import '../data/watch_party.dart' show partyStartLabel;
+import '../data/world.dart';
 import 'components.dart';
 import 'gold_fire.dart';
+
+/// What the ruler's pages know of the world, and what they do to it.
+class Reign extends ChangeNotifier {
+  Reign(this.throne) {
+    unawaited(ask(throne.look));
+    // Apps come and go meanwhile.
+    _watch = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (!busy) unawaited(ask(throne.look, quiet: true));
+    });
+  }
+  final Throne throne;
+  WorldState? world;
+  String? failure;
+  bool busy = false;
+  int _asked = 0;
+  bool _over = false;
+  late final Timer _watch;
+
+  /// Whether the server did it. A [quiet] ask fails without a word.
+  Future<bool> ask(
+    Future<WorldState> Function() what, {
+    bool quiet = false,
+  }) async {
+    if (!quiet) {
+      busy = true;
+      failure = null;
+      notifyListeners();
+    }
+    final asked = ++_asked;
+    try {
+      final answer = await what();
+      // A slow count must not undo what was sent after it.
+      if (asked == _asked) world = answer;
+      return true;
+    } catch (e) {
+      if (!quiet) failure = errorMessage(e);
+      return false;
+    } finally {
+      if (!quiet) busy = false;
+      if (!_over) notifyListeners();
+    }
+  }
+
+  /// Forgets what went wrong on another page.
+  void clear() {
+    failure = null;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _over = true;
+    _watch.cancel();
+    super.dispose();
+  }
+}
+
+/// When something that lasts [until] these milliseconds is over.
+String untilLabel(int until) =>
+    partyStartLabel(DateTime.fromMillisecondsSinceEpoch(until), DateTime.now());
 
 /// Fills up while it is held and calls [onHeld] once full. Letting go or
 /// sliding off empties it.
@@ -145,7 +207,7 @@ class StandsNow extends StatelessWidget {
                 style: uiStyle(context, weight: FontWeight.w600),
               ),
               Text(
-                '$where until ${partyStartLabel(DateTime.fromMillisecondsSinceEpoch(until), DateTime.now())}',
+                '$where until ${untilLabel(until)}',
                 style: uiStyle(context, size: 14, color: muted),
               ),
             ],

@@ -1,12 +1,10 @@
-// The ruler's side: what they write, draw or summon here is in every open
-// app a second later. Only the owner's account finds the way in.
+// The ruler's powers: what they write, draw or summon here is in every open
+// app a second later.
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
-import '../core.dart' show errorMessage;
-import '../data/account.dart' show AccountSession;
 import '../data/search.dart' show SearchHit;
 import '../data/world.dart';
 import 'components.dart';
@@ -17,51 +15,6 @@ import 'profile_books.dart';
 import 'ruler_message.dart';
 import 'ruler_parts.dart';
 import 'summon_side.dart';
-
-/// The logo in the top bar. Held on the owner's account it fills with gold
-/// and opens their side; for everybody else it is just the logo.
-class RulerDoor extends StatelessWidget {
-  const RulerDoor({
-    super.key,
-    required this.session,
-    required this.find,
-    required this.child,
-  });
-
-  /// The account signed in here, asked as the logo is pressed.
-  final AccountSession? Function() session;
-  final TitleFinder find;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => HoldToFill(
-    canHold: () => session()?.owner ?? false,
-    onHeld: () {
-      final owner = session();
-      if (owner == null) return;
-      unawaited(
-        Navigator.push(
-          context,
-          OtakaseRoute<void>(
-            builder: (_) => RulerPage(Throne(owner), find: find),
-          ),
-        ),
-      );
-    },
-    builder: (context, filled, _) => filled == 0
-        ? child
-        : ShaderMask(
-            blendMode: BlendMode.srcATop,
-            shaderCallback: (box) => LinearGradient(
-              begin: Alignment.bottomCenter,
-              end: Alignment.topCenter,
-              colors: const [sealGold, sealGold, sealGlint, shadeClear],
-              stops: [0, filled * .8, filled, filled],
-            ).createShader(box),
-            child: child,
-          ),
-  );
-}
 
 /// What is on the board. It outlives the page, so that a wrong Back loses
 /// nothing, and goes once it is sent.
@@ -86,97 +39,87 @@ class _Draft {
 
 var _draft = _Draft();
 
-/// Where the owner writes to everybody and puts a title on every Home.
+/// Where the ruler writes to everybody, or puts a title on every Home. It
+/// closes with true once the world has it.
 class RulerPage extends StatefulWidget {
-  const RulerPage(this.throne, {super.key, required this.find});
-  final Throne throne;
-  final TitleFinder find;
+  /// [words] are on the board already, or it is ready to be drawn on.
+  const RulerPage.message(
+    this.reign, {
+    super.key,
+    this.words = '',
+    this.draw = false,
+  }) : find = null;
+
+  /// [words] are looked for at once.
+  const RulerPage.summon(
+    this.reign, {
+    super.key,
+    required TitleFinder this.find,
+    this.words = '',
+  }) : draw = false;
+
+  final Reign reign;
+  final TitleFinder? find;
+  final String words;
+  final bool draw;
   @override
   State<RulerPage> createState() => _RulerPageState();
 }
 
 class _RulerPageState extends State<RulerPage> {
-  WorldState? world;
-  String? failure;
-  bool busy = false;
-  int asked = 0, summonHours = 24;
+  Reign get reign => widget.reign;
+  WorldState? get world => reign.world;
+  bool get busy => reign.busy;
+  int summonHours = 24;
 
-  /// What is looked for to summon, or null on the message side.
-  SummonSearch? search;
-  void searched() => setState(() {});
-
-  void choose(bool summons) {
-    if (summons == (search != null)) return;
-    setState(() {
-      failure = null;
-      search?.dispose();
-      search = summons
-          ? (SummonSearch(widget.find)..addListener(searched))
-          : null;
-    });
-  }
-
-  late final Timer watch;
+  /// What is looked for to summon, or null for a message.
+  late final SummonSearch? search = switch (widget.find) {
+    final find? => SummonSearch(find, name: widget.words),
+    null => null,
+  };
 
   @override
   void initState() {
     super.initState();
-    unawaited(ask(widget.throne.look));
-    // Apps come and go while the page is open.
-    watch = Timer.periodic(const Duration(seconds: 20), (_) {
-      if (!busy) unawaited(ask(widget.throne.look, quiet: true));
-    });
+    if (search != null) return;
+    if (widget.draw) _draft.drawing = true;
+    if (widget.words.isNotEmpty) {
+      _draft
+        ..drawing = false
+        ..text.text = widget.words.characters.take(rulerWords).string;
+    }
   }
 
   @override
   void dispose() {
-    watch.cancel();
     search?.dispose();
     super.dispose();
   }
 
-  /// Whether the server did it. A [quiet] ask fails without a word.
-  Future<bool> ask(
-    Future<WorldState> Function() what, {
-    bool quiet = false,
-  }) async {
-    if (!quiet) {
-      setState(() {
-        busy = true;
-        failure = null;
-      });
-    }
-    final ask = ++asked;
-    try {
-      final answer = await what();
-      // A slow count must not undo what was sent after it.
-      if (mounted && ask == asked) setState(() => world = answer);
-      return true;
-    } catch (e) {
-      if (mounted && !quiet) setState(() => failure = errorMessage(e));
-      return false;
-    } finally {
-      if (mounted && !quiet) setState(() => busy = false);
-    }
-  }
-
   Future<void> send() async {
     final draft = _draft, message = draft.message;
-    if (await ask(
-      () => widget.throne.say(
+    if (await reign.ask(
+      () => reign.throne.say(
         text: message.text,
         drawing: message.drawing,
         hours: draft.hours,
       ),
     )) {
       _draft = _Draft()..drawing = draft.drawing;
-      if (mounted) setState(() {});
+      done();
+    }
+  }
+
+  /// Back to the room, unless Back was pressed meanwhile.
+  void done() {
+    if (mounted && ModalRoute.of(context)!.isCurrent) {
+      Navigator.pop(context, true);
     }
   }
 
   Future<void> summon(SearchHit hit) async {
-    if (await ask(() => widget.throne.summon(hit, hours: summonHours))) {
-      search?.pick(null);
+    if (await reign.ask(() => reign.throne.summon(hit, hours: summonHours))) {
+      done();
     }
   }
 
@@ -193,7 +136,7 @@ class _RulerPageState extends State<RulerPage> {
   );
 
   List<Widget> get problem => [
-    if (failure case final failure?) ...[
+    if (reign.failure case final failure?) ...[
       Semantics(
         liveRegion: true,
         child: Text(failure, style: uiStyle(context, color: danger)),
@@ -215,7 +158,9 @@ class _RulerPageState extends State<RulerPage> {
         where: 'Out',
         until: message.until,
         isTV: isTV,
-        onTakeBack: busy ? null : () => unawaited(ask(widget.throne.takeBack)),
+        onTakeBack: busy
+            ? null
+            : () => unawaited(reign.ask(reign.throne.takeBack)),
       ),
     ],
     const SizedBox(height: KageSpace.s4),
@@ -322,7 +267,9 @@ class _RulerPageState extends State<RulerPage> {
         where: 'On every Home',
         until: summoned.until,
         isTV: isTV,
-        onTakeBack: busy ? null : () => unawaited(ask(widget.throne.release)),
+        onTakeBack: busy
+            ? null
+            : () => unawaited(reign.ask(reign.throne.release)),
       ),
     ],
     if (search.picked == null) ...[
@@ -369,7 +316,12 @@ class _RulerPageState extends State<RulerPage> {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([reign, search]),
+    builder: (context, _) => page(context),
+  );
+
+  Widget page(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final isTV = AppLayout.tvOf(context);
     final search = this.search;
@@ -379,17 +331,9 @@ class _RulerPageState extends State<RulerPage> {
         : picking
         ? CustomScrollView(slivers: [SummonResults(search, isTV: isTV)])
         : Center(child: SummonPreview(search));
-    final above = [
-      AppSegmented<bool>(
-        options: const [(false, 'Message'), (true, 'Summon')],
-        selected: search != null,
-        isTV: isTV,
-        expand: true,
-        onChanged: choose,
-      ),
-      const SizedBox(height: KageSpace.s4),
-      ...search == null ? aboveMessage(isTV) : aboveSummon(search, isTV),
-    ];
+    final above = search == null
+        ? aboveMessage(isTV)
+        : aboveSummon(search, isTV);
     final below = search == null
         ? belowMessage(isTV)
         : belowSummon(search, isTV);
@@ -399,7 +343,7 @@ class _RulerPageState extends State<RulerPage> {
         const SizedBox(width: KageSpace.s3),
         Flexible(
           child: Text(
-            'Shihaisha',
+            search == null ? 'Message' : 'Summon',
             style: isTV ? roleStyle(context, TextRole.title) : null,
           ),
         ),

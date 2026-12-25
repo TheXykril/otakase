@@ -8,13 +8,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/data/account.dart';
 import 'package:otakase/data/models.dart';
 import 'package:otakase/data/notices.dart';
-import 'package:otakase/data/search.dart';
 import 'package:otakase/data/world.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/app_shell.dart';
 import 'package:otakase/ui/ruler_message.dart';
 import 'package:otakase/ui/ruler_page.dart';
+import 'package:otakase/ui/summon_side.dart';
+import 'package:otakase/ui/throne_room.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'site_fixture.dart';
@@ -113,6 +114,51 @@ Future<void> hold(WidgetTester tester, Finder what, Duration time) async {
   await finger.up();
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
+}
+
+/// The ruler's room, on a device that takes down what is [said] if it can.
+Future<FakeSession> room(
+  WidgetTester tester, {
+  Size size = const Size(412, 915),
+  double scale = 1,
+  bool desktop = false,
+  bool still = true,
+  double keyboard = 0,
+  String? said,
+  TitleFinder? find,
+}) async {
+  setUpView(tester, size, desktop: desktop);
+  if (said != null) {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('otakase/device'),
+      (_) async => {'voiceAvailable': true},
+    );
+  }
+  final session = FakeSession();
+  await tester.pumpWidget(
+    art(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQueryData(
+            size: size,
+            textScaler: TextScaler.linear(scale),
+            disableAnimations: still,
+            viewInsets: EdgeInsets.only(bottom: keyboard),
+          ),
+          child: child!,
+        ),
+        home: ThroneRoom(
+          Throne(session),
+          key: UniqueKey(),
+          find: find ?? (_) async => const [],
+          hear: () async => said,
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 3));
+  return session;
 }
 
 void main() {
@@ -262,6 +308,34 @@ void main() {
       await shut(tester, app);
     });
 
+    testWidgets('it waits for its ruler to leave the room', (tester) async {
+      final app = await open(tester);
+      unawaited(
+        tester
+            .state<NavigatorState>(find.byType(Navigator).first)
+            .push(
+              MaterialPageRoute<void>(
+                builder: (_) => ThroneRoom(
+                  Throne(FakeSession()),
+                  find: (_) async => const [],
+                  hear: () async => null,
+                ),
+              ),
+            ),
+      );
+      await tester.pumpAndSettle();
+      app.world.hear(said('a'));
+      await tester.pump(const Duration(seconds: 5));
+      expect(fromRuler, findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(fromRuler, findsOneWidget);
+      await close(tester);
+      await shut(tester, app);
+    });
+
     testWidgets('it waits for the player', (tester) async {
       final app = await open(tester);
       app.playerStatus = () => {};
@@ -338,27 +412,32 @@ void main() {
   });
 
   group("the owner's side", () {
-    Future<List<SearchHit>> look(String _) async => const [];
+    final board = find.byKey(const Key('ruler-text'));
+    final command = find.byKey(const Key('throne-command'));
 
     Future<FakeSession> page(WidgetTester tester) async {
-      setUpView(tester, const Size(412, 915));
-      final session = FakeSession();
-      await tester.pumpWidget(
-        MaterialApp(home: RulerPage(Throne(session), find: look)),
-      );
-      await tester.pump();
+      final session = await room(tester);
+      await tester.tap(find.byKey(const Key('power-message')));
+      await tester.pumpAndSettle();
       return session;
+    }
+
+    Future<void> obey(WidgetTester tester, String line) async {
+      await tester.enterText(command, line);
+      await tester.testTextInput.receiveAction(TextInputAction.go);
+      await tester.pumpAndSettle();
     }
 
     const send = Key('ruler-send');
 
-    testWidgets('typed words go out once the button is held', (tester) async {
+    testWidgets('typed words go out once the button is held, and the room '
+        'says how far they got', (tester) async {
       final session = await page(tester);
       expect(find.text('12 apps are open now'), findsOneWidget);
       await hold(tester, find.byKey(send), const Duration(seconds: 2));
       expect(session.asked, hasLength(1), reason: 'nothing to send');
 
-      await tester.enterText(find.byKey(const Key('ruler-text')), 'Hello all');
+      await tester.enterText(board, 'Hello all');
       await tester.pump();
       await tester.tap(find.byKey(send));
       await tester.pump(const Duration(seconds: 2));
@@ -370,9 +449,14 @@ void main() {
       final (method, path, body) = session.asked.last;
       expect((method, path), ('POST', '/owner/world'));
       expect(body, {'text': 'Hello all', 'hours': 72});
-      expect(find.text('12 open apps have your message'), findsOneWidget);
-      expect(find.text('0 of 200 letters'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.byType(RulerPage), findsNothing);
+      expect(find.text('apps have your message'), findsOneWidget);
 
+      await tester.tap(find.byKey(const Key('power-message')));
+      await tester.pumpAndSettle();
+      expect(find.text('0 of 200 letters'), findsOneWidget);
+      expect(find.text('12 open apps have your message'), findsOneWidget);
       await tester.tap(find.byKey(const Key('ruler-take-back')));
       await tester.pump();
       await tester.pump();
@@ -383,7 +467,7 @@ void main() {
 
     testWidgets('a failure keeps what was written', (tester) async {
       final session = await page(tester);
-      await tester.enterText(find.byKey(const Key('ruler-text')), 'Hello all');
+      await tester.enterText(board, 'Hello all');
       session.failure = const AccountFailure('Only the owner can do this.');
       await tester.pump();
       await hold(tester, find.byKey(send), const Duration(seconds: 2));
@@ -391,16 +475,17 @@ void main() {
       expect(find.text('Hello all'), findsOneWidget);
       session.failure = null;
       await hold(tester, find.byKey(send), const Duration(seconds: 2));
+      await tester.pumpAndSettle();
       expect(find.text('Only the owner can do this.'), findsNothing);
+      expect(find.text('apps have your message'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('a drawing is drawn, undone, previewed and sent', (
       tester,
     ) async {
-      final session = await page(tester);
-      await tester.tap(find.text('Draw'));
-      await tester.pump();
+      final session = await room(tester);
+      await obey(tester, 'draw');
       final board = tester.getRect(find.byKey(const Key('ruler-board')));
       Future<void> stroke(Offset from, Offset to) async {
         final finger = await tester.startGesture(board.topLeft + from);
@@ -427,6 +512,7 @@ void main() {
       await close(tester);
 
       await hold(tester, find.byKey(send), const Duration(seconds: 2));
+      await tester.pumpAndSettle();
       final body = session.asked.last.$3! as Json;
       expect(body['text'], 'My hand');
       final sent = body['drawing'] as Json;
@@ -435,18 +521,140 @@ void main() {
       expect(strokes.first.first, closeTo(40 * 1000 / board.width, 1));
       expect(strokes.last[strokes.last.length - 2], inInclusiveRange(0, 6));
       expect(sent['brush'], inInclusiveRange(5, 400));
+
+      await tester.tap(find.byKey(const Key('power-message')));
+      await tester.pumpAndSettle();
       expect(find.text('Draw here'), findsOneWidget);
       await tester.tap(find.text('Type'));
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('a command opens its power with the words in it', (
+      tester,
+    ) async {
+      final session = await room(tester);
+      await obey(tester, 'destroy everything');
+      expect(find.textContaining('No such power'), findsOneWidget);
+      expect(find.text('destroy everything'), findsOneWidget);
+      await obey(tester, '  Say Merry Christmas ');
+      expect(find.text('Merry Christmas'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('No such power'), findsNothing);
+      expect(find.text('apps are open'), findsOneWidget);
+      await obey(tester, 'say ${'a' * 300}');
+      expect(find.text('200 of 200 letters'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await obey(tester, 'SUMMON inter');
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('summon-search')))
+            .controller!
+            .text,
+        'inter',
+      );
+      expect(session.asked, hasLength(1), reason: 'nothing goes out unheld');
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a command can be said where the device listens', (
+      tester,
+    ) async {
+      await room(tester, said: 'Say hi');
+      await tester.tap(find.byKey(const Key('throne-listen')));
+      await tester.pumpAndSettle();
+      expect(find.byType(RulerPage), findsOneWidget);
+      expect(find.text('hi'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('the seal comes down on the island and the count climbs', (
+      tester,
+    ) async {
+      await room(tester, still: false);
+      tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+      expect(find.text('12'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('power-message')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.enterText(board, 'Hello all');
+      await tester.pump();
+      final felt = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'HapticFeedback.vibrate') felt.add(call.arguments);
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byKey(send)),
+      );
+      await tester.pump();
+      while (felt.isEmpty) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await finger.up();
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.byType(RulerPage), findsNothing);
+      expect(felt, hasLength(1), reason: 'the seal is still falling');
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(felt, hasLength(2), reason: 'the seal hit once');
+      expect(find.text('12'), findsWidgets);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('the room fits every screen, with large text too', (
+      tester,
+    ) async {
+      for (final (size, scale, keyboard) in [
+        (const Size(320, 480), 1.0, 0.0),
+        (const Size(360, 640), 2.0, 280.0),
+        (const Size(740, 360), 1.3, 0.0),
+        (const Size(915, 412), 1.0, 220.0),
+        (const Size(1000, 640), 1.0, 0.0),
+        (const Size(1600, 900), 1.6, 0.0),
+      ]) {
+        final session = await room(
+          tester,
+          size: size,
+          scale: scale,
+          keyboard: keyboard,
+        );
+        await tester.ensureVisible(command);
+        await tester.enterText(command, 'nonsense');
+        await tester.testTextInput.receiveAction(TextInputAction.go);
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: '$size x$scale');
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        for (final power in Power.values) {
+          await tester.ensureVisible(find.byKey(Key('power-${power.name}')));
+        }
+        await tester.pump();
+        expect(session.asked, hasLength(1));
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
     testWidgets('only the owner gets in by holding the logo', (tester) async {
       setUpView(tester, const Size(412, 915));
-      for (final (session, opens) in [
-        (null, false),
-        (FakeSession(owner: false), false),
-        (FakeSession(), true),
+      for (final (session, still, opens) in [
+        (null, true, false),
+        (FakeSession(owner: false), true, false),
+        (FakeSession(), true, true),
+        (FakeSession(), false, true),
       ]) {
+        if (!still) {
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+        }
         await tester.pumpWidget(
           MaterialApp(
             key: UniqueKey(),
@@ -454,7 +662,8 @@ void main() {
               body: Align(
                 child: RulerDoor(
                   session: () => session,
-                  find: look,
+                  find: (_) async => const [],
+                  hear: () async => null,
                   child: const Brand(),
                 ),
               ),
@@ -466,13 +675,22 @@ void main() {
           find.byType(Brand),
           const Duration(milliseconds: 500),
         );
-        expect(find.byType(RulerPage), findsNothing);
+        expect(find.byType(ThroneRoom), findsNothing);
         await hold(tester, find.byType(Brand), const Duration(seconds: 2));
+        await tester.pump(const Duration(seconds: 1));
         expect(
-          find.byType(RulerPage),
+          find.byType(ThroneRoom),
           opens ? findsOneWidget : findsNothing,
           reason: '${session?.owner}',
         );
+        expect(tester.takeException(), isNull);
+        if (opens) {
+          await tester.pageBack();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.byType(ThroneRoom), findsNothing);
+        }
         await tester.pumpWidget(const SizedBox());
       }
     });

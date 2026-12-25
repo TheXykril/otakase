@@ -1,0 +1,710 @@
+// The ruler's room: the world of Otakase floats in it, and every power
+// starts here. Only the owner's account finds the way in.
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../data/account.dart' show AccountSession;
+import '../data/world.dart';
+import '../desktop/desktop_core.dart' show isDesktop;
+import '../desktop/window_frame.dart';
+import 'components.dart';
+import 'device_status.dart';
+import 'floating_world.dart';
+import 'gold.dart';
+import 'gold_fire.dart';
+import 'ruler_page.dart';
+import 'ruler_parts.dart';
+import 'summon_side.dart';
+
+double _part(double v, double from, double to) =>
+    ((v - from) / (to - from)).clamp(0.0, 1.0);
+
+/// The logo in the top bar. Held on the owner's account it fills with gold,
+/// the page breaks, and behind it is the room; for everybody else it is just
+/// the logo.
+class RulerDoor extends StatelessWidget {
+  const RulerDoor({
+    super.key,
+    required this.session,
+    required this.find,
+    required this.hear,
+    required this.child,
+  });
+
+  /// The account signed in here, asked as the logo is pressed.
+  final AccountSession? Function() session;
+  final TitleFinder find;
+  final CommandListener hear;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => HoldToFill(
+    canHold: () => session()?.owner ?? false,
+    onHeld: () {
+      final owner = session();
+      if (owner == null) return;
+      final navigator = Navigator.of(context);
+      final logo = context.findRenderObject()! as RenderBox;
+      unawaited(
+        navigator.push(
+          _BreakIn(
+            ThroneRoom(Throne(owner), find: find, hear: hear),
+            // The kanji is at its left end.
+            from: logo.localToGlobal(
+              Offset(logo.size.height / 2, logo.size.height / 2),
+              ancestor: navigator.context.findRenderObject(),
+            ),
+            still: MediaQuery.disableAnimationsOf(context),
+          ),
+        ),
+      );
+    },
+    builder: (context, filled, _) => filled == 0
+        ? child
+        : ShaderMask(
+            blendMode: BlendMode.srcATop,
+            shaderCallback: (box) => LinearGradient(
+              begin: Alignment.bottomCenter,
+              end: Alignment.topCenter,
+              colors: const [sealGold, sealGold, sealGlint, shadeClear],
+              stops: [0, filled * .8, filled, filled],
+            ).createShader(box),
+            child: child,
+          ),
+  );
+}
+
+/// Takes down what is said, or null.
+typedef CommandListener = Future<String?> Function();
+
+/// What the ruler can do from the room.
+enum Power {
+  message('告', 'Message', 'Write to everybody'),
+  summon('召', 'Summon', 'Title on every Home');
+
+  const Power(this.kanji, this.label, this.what);
+  final String kanji, label, what;
+}
+
+class ThroneRoom extends StatefulWidget {
+  const ThroneRoom(
+    this.throne, {
+    super.key,
+    required this.find,
+    required this.hear,
+  });
+  final Throne throne;
+  final TitleFinder find;
+  final CommandListener hear;
+
+  /// Whether its ruler is in. Their own message waits for them outside.
+  static bool taken = false;
+
+  @override
+  State<ThroneRoom> createState() => _ThroneRoomState();
+}
+
+class _ThroneRoomState extends State<ThroneRoom>
+    with SingleTickerProviderStateMixin {
+  late final reign = Reign(widget.throne);
+  late final strike = AnimationController(
+    vsync: this,
+    duration: KageMotion.strike,
+  )..addListener(land);
+  final command = TextEditingController();
+  Animation<double> rise = kAlwaysCompleteAnimation;
+
+  /// The power that every open app has just felt.
+  Power? felt;
+  bool landed = false, misheard = false, hears = false;
+
+  @override
+  void initState() {
+    super.initState();
+    ThroneRoom.taken = true;
+    unawaited(
+      const MethodChannel('otakase/device')
+          .invokeMapMethod<dynamic, dynamic>('status')
+          .then((status) {
+            if (mounted) {
+              setState(() => hears = status?['voiceAvailable'] == true);
+            }
+          })
+          .catchError((Object _) {}),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ModalRoute.of(context) case final _BreakIn route) {
+      rise = route.animation!.drive(
+        CurveTween(curve: const Interval(.5, 1, curve: KageMotion.enter)),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    ThroneRoom.taken = false;
+    strike.dispose();
+    reign.dispose();
+    command.dispose();
+    super.dispose();
+  }
+
+  void land() {
+    if (landed || strike.value < FloatingWorld.hit) return;
+    landed = true;
+    unawaited(HapticFeedback.heavyImpact());
+  }
+
+  /// Opens a power. Once the world has felt it, the seal comes down.
+  Future<void> use(Power power, {String words = '', bool draw = false}) async {
+    // A phone's keyboard would come back with the room.
+    if (!isDesktop) FocusManager.instance.primaryFocus?.unfocus();
+    command.clear();
+    reign.clear();
+    setState(() {
+      felt = null;
+      misheard = false;
+    });
+    final sent = await Navigator.push(
+      context,
+      OtakaseRoute<bool>(
+        builder: (_) => switch (power) {
+          Power.message => RulerPage.message(reign, words: words, draw: draw),
+          Power.summon => RulerPage.summon(
+            reign,
+            find: widget.find,
+            words: words,
+          ),
+        },
+      ),
+    );
+    if (sent != true || !mounted) return;
+    landed = false;
+    setState(() => felt = power);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      strike.value = 1;
+    } else {
+      unawaited(strike.forward(from: 0));
+    }
+  }
+
+  void obey(String line) {
+    final said = line.trim(), end = said.indexOf(' ');
+    final verb = end < 0 ? said : said.substring(0, end);
+    final words = end < 0 ? '' : said.substring(end).trim();
+    switch (verb.toLowerCase()) {
+      case '':
+        return;
+      case 'say' || 'write' || 'message':
+        unawaited(use(Power.message, words: words));
+      case 'draw':
+        unawaited(use(Power.message, draw: true));
+      case 'summon':
+        unawaited(use(Power.summon, words: words));
+      default:
+        setState(() => misheard = true);
+    }
+  }
+
+  Future<void> listen() async {
+    final said = await widget.hear();
+    if (said == null || !mounted) return;
+    command.text = said;
+    obey(said);
+  }
+
+  Widget count({required bool wide}) => AnimatedBuilder(
+    animation: Listenable.merge([reign, strike]),
+    builder: (context, _) {
+      final apps = reign.world?.apps;
+      if (apps == null) {
+        return Semantics(
+          liveRegion: true,
+          child: Text(
+            reign.failure ?? 'Counting open apps…',
+            textAlign: TextAlign.center,
+            style: uiStyle(
+              context,
+              color: reign.failure == null ? muted : danger,
+            ),
+          ),
+        );
+      }
+      final one = apps == 1;
+      final words = switch (felt) {
+        null => one ? 'app is open' : 'apps are open',
+        Power.message =>
+          one ? 'app has your message' : 'apps have your message',
+        Power.summon => one ? 'app has it on Home' : 'apps have it on Home',
+      };
+      final reached = felt == null
+          ? 1.0
+          : KageMotion.enter.transform(
+              _part(strike.value, FloatingWorld.hit, 1),
+            );
+      return Semantics(
+        liveRegion: true,
+        label: '$apps $words',
+        child: ExcludeSemantics(
+          child: Opacity(
+            opacity: _part(reached, 0, .1),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                MoltenMark(
+                  '${(apps * reached).round()}',
+                  lasting: true,
+                  style: display.copyWith(fontSize: wide ? 76 : 56, height: 1),
+                ),
+                const SizedBox(height: KageSpace.s1),
+                Text(
+                  words,
+                  textAlign: TextAlign.center,
+                  style: uiStyle(
+                    context,
+                    weight: FontWeight.w600,
+                    color: fgBright,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget line({required bool wide}) {
+    OutlineInputBorder edge(Color color, double width) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(KageRadius.tile),
+      borderSide: BorderSide(color: color, width: width),
+    );
+    final hint = hears ? 'Say or type a command' : 'Type a command';
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListenableBuilder(
+          listenable: command,
+          builder: (context, _) => FieldName(
+            hint,
+            controller: command,
+            child: TextField(
+              key: const Key('throne-command'),
+              controller: command,
+              autofocus: isDesktop,
+              textInputAction: TextInputAction.go,
+              cursorColor: sealGold,
+              style: display.copyWith(
+                fontSize: wide ? 24 : 18,
+                color: sealGold,
+              ),
+              decoration: InputDecoration(
+                hintText: hint,
+                fillColor: bgDeep80,
+                contentPadding: const EdgeInsets.all(18),
+                enabledBorder: edge(sealGold.withValues(alpha: .5), 1),
+                focusedBorder: edge(sealGold, 2),
+                suffixIcon: command.text.isNotEmpty
+                    ? IconButton(
+                        key: const Key('throne-go'),
+                        tooltip: 'Do it',
+                        icon: const Icon(LucideIcons.arrowRight),
+                        color: sealGold,
+                        onPressed: () => obey(command.text),
+                      )
+                    : hears
+                    ? IconButton(
+                        key: const Key('throne-listen'),
+                        tooltip: 'Say a command',
+                        icon: const Icon(LucideIcons.mic),
+                        onPressed: () => unawaited(listen()),
+                      )
+                    : null,
+              ),
+              onChanged: (_) {
+                if (misheard) setState(() => misheard = false);
+              },
+              // The words stay when they were not understood.
+              onEditingComplete: () {},
+              onSubmitted: obey,
+            ),
+          ),
+        ),
+        if (misheard) ...[
+          const SizedBox(height: KageSpace.s2),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              'No such power. Try "summon Frieren" or "say Hello".',
+              textAlign: TextAlign.center,
+              style: uiStyle(context, color: warn),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget power(Power power, {required bool wide}) => ListenableBuilder(
+    listenable: reign,
+    builder: (context, _) {
+      final stands = switch (power) {
+        Power.message => reign.world?.message?.until,
+        Power.summon => reign.world?.summoned?.until,
+      };
+      return FocusBox(
+        key: Key('power-${power.name}'),
+        isTV: wide,
+        padding: const EdgeInsets.all(8),
+        hoverColor: fgBright.withValues(alpha: .06),
+        onPressed: () => unawaited(use(power)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ExcludeSemantics(
+              child: MoltenMark.kanji(power.kanji, size: wide ? 52 : 38),
+            ),
+            const SizedBox(height: KageSpace.s2),
+            Text(
+              power.label,
+              textAlign: TextAlign.center,
+              style: uiStyle(context, weight: FontWeight.w600, color: fgBright),
+            ),
+            Text(
+              stands == null ? power.what : 'Until ${untilLabel(stands)}',
+              textAlign: TextAlign.center,
+              style: uiStyle(
+                context,
+                size: 14,
+                color: stands == null ? muted : sealGold,
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+
+  Widget header({required bool wide}) {
+    final safe = MediaQuery.viewPaddingOf(context);
+    return WindowDragArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          math.max(wide ? 32 : 8, safe.left) + windowButtonsLeading,
+          math.max(wide ? 16 : 25, safe.top),
+          math.max(wide ? 24 : 20, safe.right),
+          0,
+        ),
+        child: SizedBox(
+          height: wide ? 72 : 56,
+          child: NavigationToolbar(
+            leading: const Align(widthFactor: 1, child: AppBackButton()),
+            middle: MediaQuery.withNoTextScaling(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ExcludeSemantics(
+                    child: MoltenMark.kanji('支配者', size: wide ? 28 : 22),
+                  ),
+                  const SizedBox(height: KageSpace.s1),
+                  Heading(
+                    child: Text(
+                      rulerName,
+                      style: display.copyWith(fontSize: wide ? 24 : 18),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            trailing: TopBarEnd(isTV: wide),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final now = DateTime.now();
+    final world = ListenableBuilder(
+      listenable: reign,
+      builder: (context, _) => FloatingWorld(
+        lights: reign.world?.apps ?? 0,
+        hour: now.hour + now.minute / 60,
+        rise: rise,
+        strike: strike,
+      ),
+    );
+    return Scaffold(
+      backgroundColor: bgDeep,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const NightSky(),
+          CustomScrollView(
+            slivers: [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    header(wide: wide),
+                    if (wide) ...[
+                      Expanded(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 180),
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
+                                left: 240,
+                                right: 240,
+                                child: world,
+                              ),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: SizedBox(
+                                  width: 240,
+                                  child: count(wide: true),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(48, 0, 48, 32),
+                        child: Row(
+                          children: [
+                            for (final it in Power.values) ...[
+                              Expanded(
+                                child: Center(child: power(it, wide: true)),
+                              ),
+                              if (it == Power.message)
+                                Expanded(flex: 2, child: line(wide: true)),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ] else ...[
+                      Expanded(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 200),
+                          child: world,
+                        ),
+                      ),
+                      SafeArea(
+                        top: false,
+                        minimum: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            count(wide: false),
+                            const SizedBox(height: KageSpace.s4),
+                            line(wide: false),
+                            const SizedBox(height: KageSpace.s3),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (final it in Power.values)
+                                  Expanded(child: power(it, wide: false)),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The page breaks open along gold cracks that start [from] the logo, and
+/// the room rises out of the dark behind it.
+class _BreakIn extends PageRouteBuilder<void> {
+  _BreakIn(Widget room, {required Offset from, required bool still})
+    : super(
+        pageBuilder: (_, _, _) => room,
+        transitionDuration: still ? KageMotion.slow : KageMotion.throne,
+        reverseTransitionDuration: KageMotion.slow,
+        transitionsBuilder: (_, way, _, child) => still
+            ? FadeTransition(opacity: way, child: child)
+            : _Breaking(way, from: from, child: child),
+      );
+}
+
+class _Breaking extends StatefulWidget {
+  const _Breaking(this.way, {required this.from, required this.child});
+  final Animation<double> way;
+  final Offset from;
+  final Widget child;
+  @override
+  State<_Breaking> createState() => _BreakingState();
+}
+
+class _BreakingState extends State<_Breaking> {
+  Size size = Size.zero;
+  List<_Crack> cracks = const [];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final now = MediaQuery.sizeOf(context);
+    if (now == size) return;
+    size = now;
+    cracks = _Crack.over(size, widget.from);
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: widget.way,
+    child: widget.child,
+    builder: (context, room) {
+      final way = widget.way.value;
+      final leaving = widget.way.status == AnimationStatus.reverse;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          CustomPaint(
+            painter: leaving || way == 1 ? null : _Cracks(cracks, way),
+          ),
+          Opacity(opacity: leaving ? way : _part(way, .5, .75), child: room),
+        ],
+      );
+    },
+  );
+}
+
+/// A crack and the smaller ones that leave it, each from its share of the
+/// way on.
+class _Crack {
+  const _Crack(this.line, this.forks);
+  final List<Offset> line;
+  final List<(double, List<Offset>)> forks;
+
+  /// From [from] past every edge of a page of this [size].
+  static List<_Crack> over(Size size, Offset from) {
+    const count = 11;
+    final chance = math.Random(11);
+    double some(double most) => (chance.nextDouble() - .5) * most;
+    final far = size.bottomRight(Offset.zero).distance;
+    List<Offset> run(Offset at, double way, int steps, double step) => [
+      at,
+      for (var i = 0; i < steps; i++)
+        at += Offset.fromDirection(
+          way + some(.85),
+          step * (.6 + chance.nextDouble()),
+        ),
+    ];
+    return [
+      for (var i = 0; i < count; i++)
+        () {
+          final way = (i + .5 + some(.55)) / count * 2 * math.pi;
+          final line = run(from, way, far ~/ 44, 46);
+          return _Crack(line, [
+            for (var j = 2; j < line.length - 1; j++)
+              if (chance.nextDouble() < .34)
+                (
+                  j / line.length,
+                  run(
+                    line[j],
+                    way + (chance.nextBool() ? 1 : -1) * (.8 + some(.6)),
+                    2 + chance.nextInt(3),
+                    28,
+                  ),
+                ),
+          ]);
+        }(),
+    ];
+  }
+}
+
+class _Cracks extends CustomPainter {
+  _Cracks(this.cracks, this.way);
+  final List<_Crack> cracks;
+  final double way;
+
+  /// The first [share] of [line] as a blade that is [wide] where it starts
+  /// and ends in a point.
+  static void _blade(Path path, List<Offset> line, double share, double wide) {
+    final reach = (line.length - 1) * share, whole = reach.floor();
+    if (reach < .05) return;
+    final points = [
+      ...line.take(whole + 1),
+      if (whole + 1 < line.length)
+        Offset.lerp(line[whole], line[whole + 1], reach - whole)!,
+    ];
+    final left = <Offset>[], right = <Offset>[];
+    for (final (i, point) in points.indexed) {
+      final along =
+          points[math.min(i + 1, points.length - 1)] -
+          points[math.max(i - 1, 0)];
+      if (along == Offset.zero) continue;
+      final across = Offset(-along.dy, along.dx) / along.distance;
+      final half = wide / 2 * (1 - .8 * i / line.length);
+      left.add(point + across * half);
+      right.add(point - across * half);
+    }
+    path.addPolygon([...left, points.last, ...right.reversed], true);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final page = Offset.zero & size;
+    final grown = KageMotion.enter.transform(_part(way, 0, .4));
+    canvas.drawRect(
+      page,
+      Paint()
+        ..color = bgDeep.withValues(
+          alpha: .72 * _part(way, 0, .3) + .28 * _part(way, .4, .55),
+        ),
+    );
+    final light = 1 - _part(way, .5, .7);
+    if (light == 0) return;
+    final gold = Path();
+    final wide = size.shortestSide / 90;
+    for (final crack in cracks) {
+      _blade(gold, crack.line, grown, wide);
+      for (final (from, fork) in crack.forks) {
+        _blade(gold, fork, _part(grown, from, from + .15), wide * .45);
+      }
+    }
+    canvas
+      ..saveLayer(page, Paint()..color = fgBright.withValues(alpha: light))
+      ..drawPath(
+        gold,
+        Paint()
+          ..color = sealEmber.withValues(alpha: .7)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
+      )
+      ..drawPath(
+        gold,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = sealChar,
+      )
+      ..drawPath(
+        gold,
+        Paint()..shader = MoltenGold.shader(page, seconds: way * 2, grain: 90),
+      )
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_Cracks old) => old.way != way || old.cracks != cracks;
+}

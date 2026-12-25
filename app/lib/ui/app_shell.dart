@@ -35,8 +35,8 @@ import 'rate_prompt.dart';
 import 'remote_end_picks.dart';
 import 'remote_now_playing.dart';
 import 'ruler_message.dart';
-import 'ruler_page.dart';
 import 'search_page.dart';
+import 'throne_room.dart';
 import 'tv_remote_page.dart';
 import 'update_page.dart';
 import 'watch_party_page.dart';
@@ -209,7 +209,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   bool telling = false;
 
   /// Shows what the ruler of Otakase says, over any page. It waits for a
-  /// player to close and for the tour to end.
+  /// player or the ruler's own room to close and for the tour to end.
   Future<void> rulerSpeaks() async {
     if (telling) return;
     telling = true;
@@ -218,6 +218,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         final message = world.unseen;
         if (message == null) return;
         if (noting ||
+            ThroneRoom.taken ||
             desktopLauncher.value ||
             widget.services.playerStatus != null) {
           await Future<void>.delayed(const Duration(seconds: 1));
@@ -1087,9 +1088,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
   }
 
-  Future<String?> voice() async {
+  /// What is said, after asking for it with [prompt].
+  Future<String?> voice([String prompt = 'Search Otakase']) async {
     try {
-      return await CoreClient.channel.invokeMethod<String>('voiceSearch');
+      return await CoreClient.channel.invokeMethod<String>(
+        'voiceSearch',
+        prompt,
+      );
     } on PlatformException {
       return null;
     } on MissingPluginException {
@@ -1369,6 +1374,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       adult: false,
       query: name,
     ).next(),
+    hear: () => voice('What do you command?'),
     child: const Brand(),
   );
 

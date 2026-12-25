@@ -9,14 +9,14 @@ import 'package:otakase/desktop/desktop_core.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/home_page.dart';
-import 'package:otakase/ui/ruler_page.dart';
 import 'package:otakase/ui/summoned.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'site_fixture.dart';
 import 'tv_focus_test.dart' show key;
 import 'tv_navigation_audit_test.dart' show focusedWithin;
-import 'world_test.dart' show FakeSession, hold, nowhere, open, said, shut;
+import 'world_test.dart'
+    show FakeSession, hold, nowhere, open, room, said, shut;
 
 /// A title as the server hands it out.
 Json summons(
@@ -345,24 +345,11 @@ void main() {
       Size size = const Size(412, 915),
       double scale = 1,
     }) async {
-      setUpView(tester, size);
-      final session = FakeSession();
-      await tester.pumpWidget(
-        art(
-          MaterialApp(
-            home: MediaQuery(
-              data: MediaQueryData(
-                size: size,
-                textScaler: TextScaler.linear(scale),
-                disableAnimations: true,
-              ),
-              child: RulerPage(Throne(session), key: UniqueKey(), find: look),
-            ),
-          ),
-        ),
-      );
+      final session = await room(tester, size: size, scale: scale, find: look);
+      final power = find.byKey(const Key('power-summon'));
+      await tester.ensureVisible(power);
       await tester.pump();
-      await tester.tap(find.text('Summon'));
+      await tester.tap(power);
       await tester.pumpAndSettle();
       return session;
     }
@@ -390,8 +377,12 @@ void main() {
       final (method, path, body) = session.asked.last;
       expect((method, path), ('POST', '/owner/world/summon'));
       expect(body, {'title': film.toJson(), 'hours': 168});
-      expect(find.text('On Home in 12 open apps'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('apps have it on Home'), findsOneWidget);
 
+      await tester.tap(find.byKey(const Key('power-summon')));
+      await tester.pumpAndSettle();
+      expect(find.text('On Home in 12 open apps'), findsOneWidget);
       await tester.tap(find.byKey(const Key('ruler-take-back')));
       await tester.pump();
       await tester.pump();

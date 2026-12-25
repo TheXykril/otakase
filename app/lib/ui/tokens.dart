@@ -54,6 +54,15 @@ const sealGold = Color(0xffd9971f),
     sealEmber = Color(0xffff7a24),
     sealChar = Color(0xff2b160b);
 
+/// The night over the ruler's world from high up to the horizon, and what
+/// shines in it.
+const nightHigh = Color(0xff07080d),
+    nightDeep = Color(0xff12151f),
+    nightLow = Color(0xff241c2a),
+    moonFace = Color(0xfff8efd8),
+    moonLight = Color(0xff9fc4f0),
+    sunFace = Color(0xffff9a4a);
+
 /// The desktop header island, a step darker than [bgDeep].
 const islandFill = Color(0xff0b0a09);
 
@@ -173,6 +182,12 @@ abstract final class KageMotion {
 
   /// How long the logo and "Hold to send" are held.
   static const hold = Duration(milliseconds: 1100);
+
+  /// The page breaking open and the ruler's world rising behind it.
+  static const throne = Duration(milliseconds: 1900);
+
+  /// The ruler's big seal coming down on their world, and the wave it sends.
+  static const strike = Duration(milliseconds: 2600);
 
   /// Moving something already on screen, such as scrolling it into view.
   static const move = Curves.ease;

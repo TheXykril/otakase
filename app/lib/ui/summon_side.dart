@@ -18,11 +18,12 @@ typedef TitleFinder = Future<List<SearchHit>> Function(String name);
 
 /// What the ruler looks for and has picked.
 class SummonSearch extends ChangeNotifier {
-  SummonSearch(this.finder) {
+  SummonSearch(this.finder, {String name = ''})
+    : name = TextEditingController(text: name) {
     unawaited(look());
   }
   final TitleFinder finder;
-  final name = TextEditingController();
+  final TextEditingController name;
   final _cards = TitleCards();
   List<SearchHit> found = const [];
   SearchHit? picked;

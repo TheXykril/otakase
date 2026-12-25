@@ -393,7 +393,7 @@ class MainActivity : FlutterActivity() {
                         voiceResult = result
                         startActivityForResult(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                            putExtra(RecognizerIntent.EXTRA_PROMPT, "Search Otakase")
+                            putExtra(RecognizerIntent.EXTRA_PROMPT, call.arguments as? String ?: "Search Otakase")
                         }, voiceRequest)
                     } catch (_: Exception) {
                         voiceResult = null
