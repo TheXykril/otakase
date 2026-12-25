@@ -55,14 +55,20 @@
   Watched episodes carry a gold stamp. Everything else for an episode is
   behind its three dots, a long press, or holding OK on a TV.
 - **More pages in the new look.** Manage profiles, Accounts, Discord, Watch
-  parties, Phone remote, Notifications and Play on list things as books. Every
-  page under More says its name once, beside its own kanji. Downloads shows a
+  parties, Phone remote, Notifications and Play on list things as books, and
+  so does More: every row there has its icon at one end and the kanji of its
+  page at the other. Every page says its name once. Downloads shows a
   picture for each film and episode and keeps a show's episodes together. Your
   score is one big golden number, in List status too.
 - **Gold for what you watch.** How far you got shows in gold, and what is going
   on now flows like molten gold: the last thing you watched, a running
   download, your score, and the 任 while an episode gets ready. Finish a show
   and gold mends its cover before the stamp lands.
+- **A last page for what you finish.** After the last episode the show lies
+  there as a book: molten gold runs through the cracks in its cover, 完 lands
+  on the corner, and your numbers stand beside it. Your score is one golden
+  number with − and +. When you are caught up, the time to the next episode
+  stands there in flowing gold.
 - **The same Home if you only watch films and series.** It has the tidy
   shelves too.
 - **One Search for everything.** Anime, movies and series come in one list,

@@ -169,14 +169,7 @@ class _StatusEditorState extends State<_StatusEditor> {
             ),
             Row(
               children: [
-                SizedBox.square(
-                  dimension: 72,
-                  child: score == 0
-                      ? const Center(
-                          child: KanjiMark('評', size: 44, color: lineStrong),
-                        )
-                      : ScoreNumber(score, height: 72),
-                ),
+                ScoreNumber(score, height: 72),
                 const Spacer(),
                 step(-1),
                 step(1),

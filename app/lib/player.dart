@@ -174,6 +174,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// went back to watching them full screen.
   bool endStamped = false, creditsDismissed = false;
   int endScore = 0;
+  Timer? scorePicked;
 
   /// The phone remote's part in the end screen's score: asked and waiting,
   /// skipped (nothing within ten seconds), or null when the TV asks itself.
@@ -3257,6 +3258,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     startTimer?.cancel();
     cast.dispose();
     if (!profileStopped) {
+      unawaited(keepScore());
       final close = request?.onClose;
       // Saved first: a title left near its end is done, not paused.
       final saved = save(leaving: true);
@@ -3350,6 +3352,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     playRequested = false;
     await player.pause();
     if (casting) await stopCast(resumeHere: false);
+    await keepScore();
     await save(leaving: true);
     if (!busy) scrobble('pause');
     await watchProgress.flush().timeout(
@@ -3784,7 +3787,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
     setState(() {
       endInfo = info;
-      endScore = currentScore();
+      // One picked beside the credits may still be on its way.
+      if (!endStamped) endScore = currentScore();
       endStage = stage;
       overlay = false;
     });
@@ -3837,8 +3841,23 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     return item == null ? 0 : widget.services.movies.score(item);
   }
 
+  /// − or + on the end screen. The score is kept once the presses stop, or as
+  /// the player closes.
+  void stepScore(int by) {
+    setState(() => endScore = scoreAfter(endScore, by));
+    scorePicked?.cancel();
+    scorePicked = Timer(const Duration(seconds: 1), keepScore);
+  }
+
+  Future<void> keepScore() async {
+    if (scorePicked == null) return;
+    scorePicked?.cancel();
+    scorePicked = null;
+    await scoreAtEnd(endScore);
+  }
+
   Future<void> scoreAtEnd(int score) async {
-    setState(() => endScore = score);
+    if (mounted && score != endScore) setState(() => endScore = score);
     try {
       if (!isTitle) {
         await saveAnimeScore(widget.services, anime, score);
@@ -3970,7 +3989,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               info: info,
               isTV: isTV,
               score: endScore,
-              onScore: (s) => unawaited(scoreAtEnd(s)),
+              onStep: stepScore,
               scoreNote: phoneScore == 'waiting'
                   ? 'Rate it on your phone'
                   : null,
@@ -3982,7 +4001,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               info: info,
               isTV: isTV,
               score: endScore,
-              onScore: (s) => unawaited(scoreAtEnd(s)),
+              onStep: stepScore,
               scoreNote: phoneScore == 'waiting'
                   ? 'Rate it on your phone'
                   : null,

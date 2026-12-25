@@ -102,6 +102,41 @@ void main() {
     });
   }
 
+  testWidgets('a book on More has its own icon and the kanji of its page', (
+    tester,
+  ) async {
+    final kanji = <String, String>{};
+    for (final MapEntry(key: name, value: page) in pages.entries) {
+      await open(tester, (s) => page(s, false));
+      kanji[name] = tester.widget<PageHeading>(find.byType(PageHeading)).kanji;
+      await tester.pumpWidget(const SizedBox());
+    }
+    await open(
+      tester,
+      (s) => MorePage(services: s, isTV: false, onOpen: (_) {}),
+    );
+    // The list builds what is on screen, so look all the way down.
+    final books = <String, MoreDestination>{};
+    for (var i = 0; i < 12; i++) {
+      for (final book in tester.widgetList<MoreBook>(find.byType(MoreBook))) {
+        books[book.to.title] = book.to;
+      }
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+      await tester.pump();
+    }
+    expect(books.keys, containsAll(['Playback', 'Discord', 'Diagnostics']));
+    expect(
+      books.values.map((book) => book.icon).toSet(),
+      hasLength(books.length),
+    );
+    for (final book in books.values) {
+      if (kanji[book.title] case final page?) {
+        expect(book.kanji, page, reason: book.title);
+      }
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a long value goes below its row on a phone', (tester) async {
     const long = 'Anime, movies & shows', short = '85%';
     Widget row(String value) =>
@@ -135,7 +170,8 @@ void main() {
     );
     unawaited(editListStatus(context, s, shows.first, false));
     await tester.pumpAndSettle();
-    expect(find.byType(ScoreNumber), findsNothing);
+    ScoreNumber number() => tester.widget(find.byType(ScoreNumber));
+    expect(number().score, 0);
     expect(find.text('No score'), findsOneWidget);
     for (var i = 0; i < 7; i++) {
       final more = find.byTooltip('Increase score');
@@ -143,7 +179,7 @@ void main() {
       await tester.tap(more);
       await tester.pumpAndSettle();
     }
-    expect(tester.widget<ScoreNumber>(find.byType(ScoreNumber)).score, 7);
+    expect(number().score, 7);
     expect(find.text('Score · ${scoreWords[6]}'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });

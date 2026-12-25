@@ -131,10 +131,7 @@ void main() {
         home: Scaffold(body: AccountSyncStatus(services: services)),
       ),
     );
-    expect(
-      find.text('Progress saved on this device · view sync status'),
-      findsOneWidget,
-    );
+    expect(find.text('Progress saved on this device'), findsOneWidget);
     final update = services.tracking.update(
       const Anime(id: 42, title: 'Story'),
       progress: 2,

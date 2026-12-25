@@ -108,116 +108,91 @@ class MorePage extends StatelessWidget {
       return DesktopMore(services: services, onOpen: onOpen);
     }
     final identity = accountNames(services).join(' · ');
-    Widget row(
-      String title,
-      String value,
-      IconData icon,
-      VoidCallback action, {
-      bool autofocus = false,
-    }) => AppRow(
-      key: ValueKey('more-$title'),
-      autofocus: autofocus,
-      isTV: isTV,
-      icon: icon,
-      title: title,
-      subtitle: value,
-      divider: true,
-      onTap: action,
-    );
     // The About row says when an update is waiting.
     return ListenableBuilder(
       listenable: services.updates,
       builder: (context, _) => ListView(
         key: const PageStorageKey('more-scroll'),
-        padding: EdgeInsets.only(top: 12, bottom: contentBottom(context)),
+        padding: EdgeInsets.fromLTRB(20, 12, 20, contentBottom(context)),
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const PageHeading('More', '設'),
-                const SizedBox(height: 16),
-                FrameOutdent(
-                  child: FocusBox(
-                    key: const Key('more-Accounts'),
-                    autofocus: true,
-                    isTV: isTV,
-                    radius: KageRadius.tile,
-                    onPressed: () => openAccounts(context, services, isTV),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 84),
-                      padding: const EdgeInsets.all(13),
-                      decoration: BoxDecoration(
-                        color: panel,
-                        border: Border.all(color: line),
-                        borderRadius: BorderRadius.circular(KageRadius.tile),
-                      ),
-                      child: Row(
+          const PageHeading('More', '設'),
+          const SizedBox(height: 16),
+          FrameOutdent(
+            child: FocusBox(
+              key: const Key('more-Accounts'),
+              autofocus: true,
+              isTV: isTV,
+              radius: KageRadius.tile,
+              onPressed: () => openAccounts(context, services, isTV),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 84),
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: panel,
+                  border: Border.all(color: line),
+                  borderRadius: BorderRadius.circular(KageRadius.tile),
+                ),
+                child: Row(
+                  children: [
+                    if (services.profiles case final manager?)
+                      ProfileAvatar(
+                        manager.active,
+                        size: 38,
+                        gold: manager.golden(manager.active),
+                      )
+                    else
+                      const OtakaseSeal(size: 38),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (services.profiles case final manager?)
-                            ProfileAvatar(
-                              manager.active,
-                              size: 38,
-                              gold: manager.golden(manager.active),
-                            )
-                          else
-                            const OtakaseSeal(size: 38),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  identity.isEmpty ? 'Your accounts' : identity,
-                                  style: uiStyle(
-                                    context,
-                                    weight: FontWeight.w600,
-                                  ),
-                                ),
-                                AccountSyncStatus(services: services),
-                              ],
-                            ),
+                          Text(
+                            identity.isEmpty ? 'Your accounts' : identity,
+                            style: uiStyle(context, weight: FontWeight.w600),
                           ),
-                          // Large text needs the whole width for the names.
-                          if (MediaQuery.textScalerOf(context).scale(1) <= 1.5)
-                            Text(
-                              'Accounts',
-                              style: uiStyle(
-                                context,
-                                size: 15,
-                                color: context.accentText,
-                              ),
-                            ),
+                          AccountSyncStatus(services: services),
                         ],
                       ),
                     ),
-                  ),
+                    // Large text needs the whole width for the names.
+                    if (MediaQuery.textScalerOf(context).scale(1) <= 1.5) ...[
+                      const SizedBox(width: 12),
+                      Text(
+                        'Accounts',
+                        style: uiStyle(
+                          context,
+                          size: 15,
+                          color: context.accentText,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-                // Nothing mentions 18+ unless the viewer's AniList allows it.
-                if (services.store.adultAllowed) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    '18+ follows your AniList setting',
-                    style: uiStyle(context, size: 15, color: muted),
-                  ),
-                ],
-              ],
+              ),
             ),
           ),
+          // Nothing mentions 18+ unless the viewer's AniList allows it.
+          if (services.store.adultAllowed) ...[
+            const SizedBox(height: 12),
+            Text(
+              '18+ follows your AniList setting',
+              style: uiStyle(context, size: 15, color: muted),
+            ),
+          ],
           for (final (heading, items) in moreDestinations(
             context,
             services,
             isTV: isTV,
             onOpen: onOpen,
           )) ...[
-            MoreGroupHeading(heading),
+            _GroupName(heading),
             for (final d in items)
-              row(
-                d.title,
-                d.subtitle,
-                d.icon,
-                d.open ??
+              MoreBook(
+                d,
+                caption: d.subtitle,
+                onOpen:
+                    d.open ??
                     () => openSettings(
                       context,
                       services,
@@ -232,12 +207,13 @@ class MorePage extends StatelessWidget {
   }
 }
 
-/// One place a More page row leads: a settings section ([section]) or a
-/// page of its own ([open]).
+/// Where one of the books on the More page leads: a settings section
+/// ([section]) or a page of its own ([open]).
 class MoreDestination {
   const MoreDestination(
     this.title,
-    this.icon, {
+    this.icon,
+    this.kanji, {
     this.subtitle = '',
     this.section,
     this.open,
@@ -245,8 +221,75 @@ class MoreDestination {
   final String title;
   final String subtitle;
   final IconData icon;
+
+  /// The one before the name of the page it leads to.
+  final String kanji;
   final String? section;
   final VoidCallback? open;
+}
+
+/// One of the books lying on the More page. Its icon is on the band, which is
+/// red for the settings shown beside the list.
+class MoreBook extends StatelessWidget {
+  const MoreBook(
+    this.to, {
+    super.key,
+    required this.onOpen,
+    this.isTV = false,
+    this.caption,
+    this.chosen = false,
+    this.focusNode,
+  });
+  final MoreDestination to;
+  final VoidCallback onOpen;
+  final bool isTV, chosen;
+  final String? caption;
+  final FocusNode? focusNode;
+
+  @override
+  Widget build(BuildContext context) {
+    // A computer shows the TV's list, but is read up close.
+    final size = isDesktop ? 48.0 : 62.0;
+    return FrameOutdent(
+      by: 3,
+      child: FocusBox(
+        key: ValueKey('more-${to.title}'),
+        focusNode: focusNode,
+        isTV: isTV,
+        radius: KageRadius.spine,
+        // The books lie on each other, so the ring sits close.
+        frameGap: 1,
+        selected: chosen ? true : null,
+        onPressed: onOpen,
+        child: BookTile(
+          isTV: isTV,
+          height: size,
+          bandWidth: size,
+          bandColor: chosen ? context.accent : panelRaised,
+          edge: chosen ? context.accent : lineStrong,
+          band: Icon(
+            to.icon,
+            size: isDesktop ? 20 : 26,
+            color: chosen ? bgDeep : fg,
+          ),
+          title: to.title,
+          caption: caption,
+          trailing: KanjiMark(to.kanji, size: isDesktop ? 20 : 26),
+        ),
+      ),
+    );
+  }
+}
+
+/// The name over some of the books.
+class _GroupName extends StatelessWidget {
+  const _GroupName(this.title);
+  final String title;
+  @override
+  Widget build(BuildContext context) => GroupHeading(
+    title,
+    padding: const EdgeInsets.only(top: KageSpace.s5, bottom: KageSpace.s2),
+  );
 }
 
 /// Every More destination, in groups. The phone and TV list and the
@@ -270,7 +313,8 @@ List<(String, List<MoreDestination>)> moreDestinations(
         [
           MoreDestination(
             'Update Otakase',
-            LucideIcons.download,
+            LucideIcons.circleArrowUp,
+            '版',
             subtitle: '${updates.update!.name} is out',
             open: () => unawaited(openUpdate(context, services, isTV)),
           ),
@@ -282,12 +326,14 @@ List<(String, List<MoreDestination>)> moreDestinations(
         const MoreDestination(
           'Playback',
           LucideIcons.circlePlay,
+          '再',
           subtitle: 'Resume, skips & quality',
           section: 'Playback',
         ),
         MoreDestination(
           'Subtitles & languages',
           LucideIcons.captions,
+          '字',
           subtitle:
               '${languageListLabel(store.text('SubsLanguage'))} · '
               '${settingValue(store, 'SubOrDub')}',
@@ -298,6 +344,7 @@ List<(String, List<MoreDestination>)> moreDestinations(
           MoreDestination(
             'Downloads',
             LucideIcons.download,
+            '蔵',
             subtitle: 'Watch offline',
             open: () => openDownloads(context, services, isTV),
           ),
@@ -305,6 +352,7 @@ List<(String, List<MoreDestination>)> moreDestinations(
           MoreDestination(
             'Schedule',
             LucideIcons.calendarDays,
+            '暦',
             subtitle: 'This week · ${Host.timeZoneName}',
             open: () => openSchedule(context, services, isTV),
           ),
@@ -317,12 +365,14 @@ List<(String, List<MoreDestination>)> moreDestinations(
           MoreDestination(
             'Profiles',
             LucideIcons.users,
+            '人',
             subtitle: manager.active.name,
             open: () => push(ProfilesPage(manager: manager)),
           ),
         MoreDestination(
           'Display',
           LucideIcons.palette,
+          '色',
           subtitle: contentLabels[store.text('Content')] ?? '',
           section: 'Display',
         ),
@@ -330,6 +380,7 @@ List<(String, List<MoreDestination>)> moreDestinations(
           const MoreDestination(
             'Notifications',
             LucideIcons.bell,
+            '鈴',
             subtitle: 'New episodes, news & versions',
             section: 'Notifications',
           ),
@@ -341,6 +392,7 @@ List<(String, List<MoreDestination>)> moreDestinations(
         MoreDestination(
           isTV ? 'Phone remote' : 'Control TV',
           LucideIcons.tv,
+          '繋',
           subtitle: 'Pair on your local network',
           open: () => detail(TVRemotePage(services: services, isTV: isTV)),
         ),
@@ -352,6 +404,7 @@ List<(String, List<MoreDestination>)> moreDestinations(
         MoreDestination(
           'Discord',
           LucideIcons.messagesSquare,
+          '縁',
           subtitle: services.discord.linked
               ? services.discord.name
               : 'Link this profile',
@@ -360,6 +413,7 @@ List<(String, List<MoreDestination>)> moreDestinations(
         MoreDestination(
           'Watch parties',
           LucideIcons.partyPopper,
+          '宴',
           subtitle: services.party.active
               ? 'In ${services.party.show}'
               : 'Planned in the Discord · watch in sync',
@@ -369,6 +423,7 @@ List<(String, List<MoreDestination>)> moreDestinations(
           MoreDestination(
             'Server club',
             LucideIcons.flag,
+            '友',
             subtitle: clubLabel(club),
             open: () => onOpen(Anime(id: club.anilistId, title: club.title)),
           ),
@@ -381,24 +436,28 @@ List<(String, List<MoreDestination>)> moreDestinations(
           MoreDestination(
             'Show me around',
             LucideIcons.signpost,
+            '道',
             subtitle: 'A short tour of Home',
             open: start,
           ),
         MoreDestination(
           'Diagnostics',
           LucideIcons.activity,
+          '診',
           subtitle: 'Playback checks',
           open: () => push(DiagnosticsHub(services: services, isTV: isTV)),
         ),
         MoreDestination(
           'Report a problem',
           LucideIcons.lifeBuoy,
+          '報',
           subtitle: 'Tell the team what broke',
           open: () => detail(ReportPage(services: services, isTV: isTV)),
         ),
         MoreDestination(
           'About & updates',
           LucideIcons.info,
+          '版',
           subtitle: updates.available
               ? 'Update available · ${updates.update!.label}'
               : 'Otakase · Android phone and TV',
@@ -482,25 +541,15 @@ class _DesktopMoreState extends State<DesktopMore> {
     super.dispose();
   }
 
-  Widget item(String title, IconData icon, {VoidCallback? open}) {
-    final selected = open == null && section == title;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: AppRow(
-        key: ValueKey('more-$title'),
-        focusNode: open == null
-            ? rows.putIfAbsent(title, () => FocusNode(debugLabel: title))
-            : null,
-        isTV: true,
-        icon: icon,
-        title: title,
-        selected: selected,
-        external: open != null,
-        trailing: open == null ? const SizedBox.shrink() : null,
-        onTap: open ?? () => choose(title),
-      ),
-    );
-  }
+  Widget item(MoreDestination to) => MoreBook(
+    to,
+    isTV: true,
+    chosen: to.section == section,
+    focusNode: to.open == null
+        ? rows.putIfAbsent(to.title, () => FocusNode(debugLabel: to.title))
+        : null,
+    onOpen: to.open ?? () => choose(to.title),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -520,55 +569,55 @@ class _DesktopMoreState extends State<DesktopMore> {
       children: [
         const PageHeading('More', '設'),
         const SizedBox(height: 16),
-        FocusBox(
-          key: const Key('more-Accounts'),
-          isTV: true,
-          radius: KageRadius.tile,
-          onPressed: () => openAccounts(context, services, true),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: panel,
-              border: Border.all(color: line),
-              borderRadius: BorderRadius.circular(KageRadius.tile),
-            ),
-            child: Row(
-              children: [
-                if (services.profiles case final manager?)
-                  ProfileAvatar(
-                    manager.active,
-                    size: 38,
-                    gold: manager.golden(manager.active),
-                  )
-                else
-                  const OtakaseSeal(size: 38),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        identity.isEmpty ? 'Your accounts' : identity,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: uiStyle(context, weight: FontWeight.w600),
-                      ),
-                      AccountSyncStatus(services: services),
-                    ],
+        FrameOutdent(
+          child: FocusBox(
+            key: const Key('more-Accounts'),
+            isTV: true,
+            radius: KageRadius.tile,
+            onPressed: () => openAccounts(context, services, true),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: panel,
+                border: Border.all(color: line),
+                borderRadius: BorderRadius.circular(KageRadius.tile),
+              ),
+              child: Row(
+                children: [
+                  if (services.profiles case final manager?)
+                    ProfileAvatar(
+                      manager.active,
+                      size: 38,
+                      gold: manager.golden(manager.active),
+                    )
+                  else
+                    const OtakaseSeal(size: 38),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          identity.isEmpty ? 'Your accounts' : identity,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: uiStyle(context, weight: FontWeight.w600),
+                        ),
+                        AccountSyncStatus(services: services),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
         // The settings shown beside the list first, then the rows that open
         // a page of their own, so the two kinds never mix.
-        MoreGroupHeading('Settings'),
-        for (final d in destinations.where((d) => d.open == null))
-          item(d.title, d.icon),
-        MoreGroupHeading('Go to'),
-        for (final d in destinations.where((d) => d.open != null))
-          item(d.title, d.icon, open: d.open),
+        const _GroupName('Settings'),
+        for (final d in destinations.where((d) => d.open == null)) item(d),
+        const _GroupName('Go to'),
+        for (final d in destinations.where((d) => d.open != null)) item(d),
       ],
     );
     return Row(
@@ -576,7 +625,7 @@ class _DesktopMoreState extends State<DesktopMore> {
       children: [
         // Tab goes down the list before it goes into the settings.
         SizedBox(
-          width: 400,
+          width: 432,
           child: FocusTraversalGroup(
             policy: TVViewport.traversal,
             child: sidebar,
@@ -910,11 +959,4 @@ class _AccountsPageState extends State<AccountsPage> {
       ),
     ),
   );
-}
-
-class MoreGroupHeading extends StatelessWidget {
-  const MoreGroupHeading(this.title, {super.key});
-  final String title;
-  @override
-  Widget build(BuildContext context) => GroupHeading(title);
 }

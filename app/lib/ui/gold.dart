@@ -144,6 +144,7 @@ class GoldBar extends StatelessWidget {
     this.height = 3,
     this.track = line,
     this.burning = false,
+    this.lasting = false,
     this.round = 0,
   });
 
@@ -155,12 +156,16 @@ class GoldBar extends StatelessWidget {
   /// The gold is molten: this is the one that is going on now.
   final bool burning;
 
+  /// It flows on instead of sinking to a glow after a while.
+  final bool lasting;
+
   /// How round its ends are.
   final double round;
 
   @override
-  Widget build(BuildContext context) =>
-      burning ? Burning(builder: (clock) => bar(clock)) : bar(null);
+  Widget build(BuildContext context) => burning
+      ? Burning(lasting: lasting, builder: (clock) => bar(clock))
+      : bar(null);
 
   Widget bar(FireClock? clock) => SizedBox(
     width: double.infinity,
@@ -346,8 +351,87 @@ class LoadingMark extends StatelessWidget {
   );
 }
 
+/// A mark in its frame, both of molten gold: 完 on a finished show.
+class GoldStamp extends StatelessWidget {
+  const GoldStamp(this.mark, {super.key, required this.size});
+  final String mark;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: bgDeep90,
+        borderRadius: BorderRadius.circular(size * _Stamp.round),
+      ),
+      child: Burning(
+        lasting: true,
+        builder: (clock) => CustomPaint(painter: _Stamp(mark, clock)),
+      ),
+    ),
+  );
+}
+
+class _Stamp extends CustomPainter {
+  _Stamp(this.mark, this.clock) : super(repaint: clock);
+  final String mark;
+  final FireClock clock;
+  static const round = .13, _frame = .035;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = Offset.zero & size;
+    final tall = size.height, frame = tall * _frame;
+    final text = TextPainter(
+      text: TextSpan(
+        text: mark,
+        style: TextStyle(
+          fontFamily: 'NotoSerifJPStamp',
+          fontFamilyFallback: const ['NotoSansJP'],
+          fontWeight: FontWeight.w700,
+          fontSize: tall * .72,
+          height: 1,
+          color: sealGold,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    canvas
+      ..saveLayer(box, Paint())
+      ..drawRRect(
+        RRect.fromRectAndRadius(
+          box,
+          Radius.circular(tall * round),
+        ).deflate(frame / 2),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = frame
+          ..color = sealGold,
+      );
+    text.paint(canvas, box.center - Offset(text.width / 2, text.height / 2));
+    canvas
+      ..drawRect(
+        box,
+        Paint()
+          ..blendMode = BlendMode.srcIn
+          ..shader = MoltenGold.shader(
+            box,
+            seconds: clock.seconds,
+            grain: tall * .36,
+            heat: clock.heat,
+          ),
+      )
+      ..restore();
+    text.dispose();
+  }
+
+  @override
+  bool shouldRepaint(_Stamp old) => old.mark != mark || old.clock != clock;
+}
+
 /// The cover of a finished show: it was broken, and gold holds it together.
-/// The gold runs through as [mend] goes from 0 to 1.
+/// The gold runs through as [mend] goes from 0 to 1, and stays molten.
 class MendedCover extends StatelessWidget {
   const MendedCover(
     this.cover, {
@@ -362,16 +446,25 @@ class MendedCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(KageRadius.poster),
-    child: CustomPaint(
-      foregroundPainter: _Seams(mend),
-      child: CoverImage(cover, width: height * 2 / 3, height: height),
+    child: Stack(
+      children: [
+        CoverImage(cover, width: height * 2 / 3, height: height),
+        Positioned.fill(
+          child: Burning(
+            lasting: true,
+            builder: (clock) => CustomPaint(painter: _Seams(mend, clock)),
+          ),
+        ),
+      ],
     ),
   );
 }
 
 class _Seams extends CustomPainter {
-  _Seams(this.mend) : super(repaint: mend);
+  _Seams(this.mend, this.clock)
+    : super(repaint: Listenable.merge([mend, clock]));
   final Animation<double> mend;
+  final FireClock clock;
 
   /// From where to where on the cover, when the gold is there and how wide
   /// it lies.
@@ -398,11 +491,12 @@ class _Seams extends CustomPainter {
     for (final (path, _, _, share) in lines) {
       canvas.drawPath(path, line(wide * share + 1.5)..color = sealChar);
     }
-    final gold = const LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [sealGlint, sealGold, sealGlint, sealGold],
-    ).createShader(Offset.zero & size);
+    final gold = MoltenGold.shader(
+      Offset.zero & size,
+      seconds: clock.seconds,
+      grain: size.height * .12,
+      heat: clock.heat,
+    );
     for (final (path, start, end, share) in lines) {
       final ran = ((mend.value - start) / (end - start)).clamp(0.0, 1.0);
       if (ran == 0) continue;
@@ -424,5 +518,5 @@ class _Seams extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Seams old) => old.mend != mend;
+  bool shouldRepaint(_Seams old) => old.mend != mend || old.clock != clock;
 }

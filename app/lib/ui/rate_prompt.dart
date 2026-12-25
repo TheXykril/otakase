@@ -223,31 +223,7 @@ class _RateDialogState extends State<RateDialog> {
     super.dispose();
   }
 
-  void step(int by) => setState(() => score = (score + by).clamp(1, 10));
-
-  /// Left and Right change the score while the remote is on it.
-  KeyEventResult key(FocusNode _, KeyEvent event) {
-    if (!number.hasFocus ||
-        (event is! KeyDownEvent && event is! KeyRepeatEvent)) {
-      return KeyEventResult.ignored;
-    }
-    final by = switch (event.logicalKey) {
-      LogicalKeyboardKey.arrowLeft => -1,
-      LogicalKeyboardKey.arrowRight => 1,
-      _ => 0,
-    };
-    if (by == 0) return KeyEventResult.ignored;
-    step(by);
-    return KeyEventResult.handled;
-  }
-
-  Widget button(int by) => AppButton(
-    label: by < 0 ? 'Lower' : 'Higher',
-    icon: by < 0 ? LucideIcons.minus : LucideIcons.plus,
-    iconOnly: true,
-    isTV: widget.isTV,
-    onPressed: (by < 0 ? score > 1 : score < 10) ? () => step(by) : null,
-  );
+  void step(int by) => setState(() => score = scoreAfter(score, by));
 
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -267,28 +243,15 @@ class _RateDialogState extends State<RateDialog> {
             Text(note, style: uiStyle(context, color: muted)),
           Row(
             children: [
-              Semantics(
-                container: true,
-                label: 'Score',
-                value: '$score of 10, ${scoreWords[score - 1]}',
-                increasedValue: '${(score + 1).clamp(1, 10)} of 10',
-                decreasedValue: '${(score - 1).clamp(1, 10)} of 10',
-                onIncrease: () => step(1),
-                onDecrease: () => step(-1),
-                excludeSemantics: true,
-                child: Focus(
-                  skipTraversal: true,
-                  canRequestFocus: false,
-                  onKeyEvent: key,
-                  child: FocusBox(
-                    key: const Key('score'),
-                    isTV: widget.isTV,
-                    focusNode: number,
-                    autofocus: widget.isTV,
-                    onPressed: save.requestFocus,
-                    child: ScoreNumber(score, height: widget.isTV ? 150 : 124),
-                  ),
-                ),
+              ScoreDial(
+                key: const Key('score'),
+                score: score,
+                height: widget.isTV ? 150 : 124,
+                isTV: widget.isTV,
+                focusNode: number,
+                autofocus: widget.isTV,
+                onStep: step,
+                onPressed: save.requestFocus,
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -312,7 +275,17 @@ class _RateDialogState extends State<RateDialog> {
                     ExcludeFocus(
                       excluding: widget.isTV,
                       child: FrameOutdent(
-                        child: Row(children: [button(-1), button(1)]),
+                        child: Row(
+                          children: [
+                            for (final by in [-1, 1])
+                              ScoreStep(
+                                by,
+                                score: score,
+                                isTV: widget.isTV,
+                                onStep: step,
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -363,11 +336,114 @@ const scoreWords = [
   'Masterpiece',
 ];
 
-/// A score as a big golden number.
-class ScoreNumber extends StatelessWidget {
-  const ScoreNumber(this.score, {super.key, required this.height});
+/// [score] after − or +. The first press of either starts in the middle of
+/// the good ones.
+int scoreAfter(int score, int by) => score == 0 ? 7 : (score + by).clamp(1, 10);
+
+/// The golden score. Left and Right of a remote or a keyboard change it.
+class ScoreDial extends StatelessWidget {
+  const ScoreDial({
+    super.key,
+    required this.score,
+    required this.height,
+    required this.isTV,
+    required this.onStep,
+    required this.onPressed,
+    this.focusNode,
+    this.autofocus = false,
+    this.lasting = false,
+  });
+
+  /// From 1 to 10, or 0 without one.
   final int score;
   final double height;
+  final bool isTV, autofocus;
+
+  /// Gets -1 or 1.
+  final ValueChanged<int> onStep;
+  final VoidCallback onPressed;
+  final FocusNode? focusNode;
+
+  /// The gold flows on instead of sinking to a glow after a while.
+  final bool lasting;
+
+  KeyEventResult turn(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final by = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowLeft => -1,
+      LogicalKeyboardKey.arrowRight => 1,
+      _ => 0,
+    };
+    if (by == 0) return KeyEventResult.ignored;
+    onStep(by);
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: 'Score',
+    value: score == 0 ? 'No score' : '$score of 10, ${scoreWords[score - 1]}',
+    increasedValue: '${scoreAfter(score, 1)} of 10',
+    decreasedValue: '${scoreAfter(score, -1)} of 10',
+    onIncrease: () => onStep(1),
+    onDecrease: () => onStep(-1),
+    excludeSemantics: true,
+    child: Focus(
+      skipTraversal: true,
+      canRequestFocus: false,
+      onKeyEvent: turn,
+      child: FocusBox(
+        isTV: isTV,
+        focusNode: focusNode,
+        autofocus: autofocus,
+        onPressed: onPressed,
+        child: ScoreNumber(score, height: height, lasting: lasting),
+      ),
+    ),
+  );
+}
+
+/// − or + beside a [ScoreDial].
+class ScoreStep extends StatelessWidget {
+  const ScoreStep(
+    this.by, {
+    super.key,
+    required this.score,
+    required this.isTV,
+    required this.onStep,
+  });
+  final int by, score;
+  final bool isTV;
+
+  /// Gets -1 or 1.
+  final ValueChanged<int> onStep;
+
+  @override
+  Widget build(BuildContext context) => AppButton(
+    label: by < 0 ? 'Lower' : 'Higher',
+    icon: by < 0 ? LucideIcons.minus : LucideIcons.plus,
+    iconOnly: true,
+    isTV: isTV,
+    onPressed: scoreAfter(score, by) == score ? null : () => onStep(by),
+  );
+}
+
+/// A score as a big golden number, or a dim 評 without one.
+class ScoreNumber extends StatelessWidget {
+  const ScoreNumber(
+    this.score, {
+    super.key,
+    required this.height,
+    this.lasting = false,
+  });
+  final int score;
+  final double height;
+
+  /// The gold flows on instead of sinking to a glow after a while.
+  final bool lasting;
   @override
   Widget build(BuildContext context) => SizedBox(
     // Room for both digits of 10, so nothing moves on the way there.
@@ -376,10 +452,13 @@ class ScoreNumber extends StatelessWidget {
     child: Center(
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: MoltenMark(
-          '$score',
-          style: display.copyWith(fontSize: height * .8, height: 1),
-        ),
+        child: score == 0
+            ? KanjiMark('評', size: height * .6, color: lineStrong)
+            : MoltenMark(
+                '$score',
+                style: display.copyWith(fontSize: height * .8, height: 1),
+                lasting: lasting,
+              ),
       ),
     ),
   );

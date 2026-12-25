@@ -2,16 +2,19 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/models.dart';
 import '../data/trakt.dart' show MediaTitle;
 import 'components.dart';
 import 'gold.dart';
+import 'open_book.dart';
+import 'rate_prompt.dart';
 
 /// What the player shows once a film, a show's last episode or the newest
 /// episode out has been watched.
 enum EndStage {
-  /// 完 lands on the picture: the show or film is complete.
+  /// Gold mends the book and 完 lands on it: the show or film is complete.
   stamp,
 
   /// The credits of a finale play small in a corner, beside the stats.
@@ -66,6 +69,7 @@ class EndStat {
 class EndingInfo {
   const EndingInfo({
     required this.title,
+    this.nativeTitle = '',
     this.caughtUp = false,
     this.kicker = '',
     this.tracker = '',
@@ -82,10 +86,13 @@ class EndingInfo {
   });
   final String title;
 
+  /// Down the spine of the book, as on the show's own page.
+  final String nativeTitle;
+
   /// The newest episode out was watched; more are coming.
   final bool caughtUp;
 
-  /// The line above the title, such as "Series complete · 24 / 24".
+  /// What happened, such as "Series complete".
   final String kicker;
 
   /// Where the finish was recorded, such as "Marked completed on AniList".
@@ -99,7 +106,7 @@ class EndingInfo {
   final DateTime? nextAt;
   final int nextEpisode, aired, total;
 
-  /// The big number of the stats, and the rest.
+  /// How long it was watched, and the rest of the stats.
   final EndStat? hero;
   final List<EndStat> stats;
 
@@ -111,25 +118,18 @@ class EndingInfo {
 
 /// Text sizes scale with the screen, so one layout fits a phone held
 /// sideways, a computer and a TV.
-double _scale(BoxConstraints c) =>
-    (math.min(c.maxWidth / 1280, c.maxHeight / 720)).clamp(.5, 1.6);
+double _scaleOf(Size size) =>
+    math.min(size.width / 1280, size.height / 720).clamp(.5, 1.6);
 
-TextStyle _kicker(BuildContext context, double s) => mono.copyWith(
-  fontSize: math.max(12, 13 * s),
-  letterSpacing: 2,
-  color: context.accentText,
-);
+/// A phone held sideways.
+bool _low(double s) => s < .7;
 
-TextStyle _label(BuildContext context, double s) =>
-    mono.copyWith(fontSize: math.max(11, 12 * s), letterSpacing: 1.6);
-
-TextStyle _heading(BuildContext context, double s, double size) => uiStyle(
-  context,
-  size: size * s,
-  weight: FontWeight.w700,
-  color: fgBright,
-  height: 1.15,
-);
+TextStyle _words(
+  BuildContext context,
+  double size, {
+  Color color = muted,
+  FontWeight weight = FontWeight.w400,
+}) => uiStyle(context, size: size, color: color, weight: weight, height: 1.35);
 
 /// The picture behind an end screen: the art, darkened, or plain black.
 class EndBackdrop extends StatelessWidget {
@@ -156,8 +156,181 @@ class EndBackdrop extends StatelessWidget {
   );
 }
 
-/// Over the last frame gold mends the cover and 完 lands on it: the show or
-/// film is complete.
+/// The last page of the book: the book itself on the left, and beside it
+/// [children].
+class _LastPage extends StatelessWidget {
+  const _LastPage({
+    super.key,
+    required this.behind,
+    required this.book,
+    required this.children,
+  });
+  final Widget behind;
+  final Widget Function(double height) book;
+  final List<Widget> Function(double scale) children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final s = _scaleOf(c.biggest), notch = MediaQuery.viewPaddingOf(context);
+      final edge = 72 * s;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          behind,
+          Padding(
+            padding: EdgeInsets.only(
+              left: math.max(edge, notch.left + 8),
+              right: math.max(edge, notch.right + 8),
+            ),
+            child: Row(
+              children: [
+                ExcludeSemantics(
+                  child: book(
+                    math.min(
+                      c.maxHeight * .73,
+                      c.maxWidth * .4 / OpenBook.aspect,
+                    ),
+                  ),
+                ),
+                SizedBox(width: edge),
+                Expanded(child: _Middle(children: children(s))),
+              ],
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+/// [children] halfway down the screen, or scrolling where they are too many.
+class _Middle extends StatelessWidget {
+  const _Middle({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) => SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: c.maxHeight),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: KageSpace.s2),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: children,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The show as an open book. A finished one is mended with gold, and 完 lies
+/// on its corner.
+class _Book extends StatelessWidget {
+  const _Book(this.info, {required this.height, this.land});
+  final EndingInfo info;
+  final double height;
+
+  /// From nothing to a mended and stamped book, or null for one that is not
+  /// finished.
+  final Animation<double>? land;
+
+  static const done = AlwaysStoppedAnimation(1.0);
+
+  @override
+  Widget build(BuildContext context) {
+    final book = OpenBook(
+      title: info.title,
+      nativeTitle: info.nativeTitle,
+      cover: info.cover,
+      height: height,
+    );
+    final land = this.land;
+    if (land == null) return book;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        book,
+        Positioned(
+          right: 0,
+          top: 0,
+          child: MendedCover(
+            info.cover,
+            height: height,
+            mend: land.drive(CurveTween(curve: const Interval(0, .75))),
+          ),
+        ),
+        Positioned(
+          right: height * -.03,
+          bottom: height * -.03,
+          child: AnimatedBuilder(
+            animation: land,
+            builder: (context, child) {
+              final late = const Interval(.55, 1).transform(land.value);
+              final t = KageMotion.stampLand.transform(late);
+              return Opacity(
+                opacity: late,
+                child: Transform.rotate(
+                  angle: (-25 + 16 * t) * math.pi / 180,
+                  child: Transform.scale(scale: 2.4 - 1.4 * t, child: child),
+                ),
+              );
+            },
+            child: GoldStamp('完', size: height * .27),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The name of the show beside a big red [kanji], and [note] under it.
+class _Head extends StatelessWidget {
+  const _Head(
+    this.title, {
+    required this.kanji,
+    required this.note,
+    required this.scale,
+  });
+  final String title, kanji, note;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      KanjiMark(kanji, size: 60 * scale),
+      SizedBox(width: 18 * scale),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Heading(
+              child: Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: uiStyle(
+                  context,
+                  size: math.max(20, 38 * scale),
+                  weight: FontWeight.w700,
+                  color: fgBright,
+                  height: 1.15,
+                ),
+              ),
+            ),
+            if (note.isNotEmpty) Text(note, style: _words(context, 20 * scale)),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+/// Over the last frame gold mends the book and 完 lands on it: the show or
+/// film is complete. The page with the stats has the book in the same place.
 class EndStamp extends StatefulWidget {
   const EndStamp({super.key, required this.info});
   final EndingInfo info;
@@ -177,158 +350,32 @@ class _EndStampState extends State<EndStamp>
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, c) {
-      final s = _scale(c);
-      final cover = widget.info.cover, tall = 420 * s;
-      final box = (cover.isEmpty ? 260 : 170) * s;
-      return Stack(
-        key: const Key('end-stamp'),
-        fit: StackFit.expand,
-        children: [
-          const ColoredBox(color: bg60),
-          Positioned(
-            left: 80 * s,
-            top: 0,
-            bottom: 0,
-            width: c.maxWidth * .5,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (widget.info.kicker.isNotEmpty)
-                  Text(
-                    widget.info.kicker.toUpperCase(),
-                    style: _kicker(context, s),
-                  ),
-                SizedBox(height: 10 * s),
-                Text(
-                  widget.info.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: _heading(context, s, 50),
-                ),
-                if (widget.info.tracker.isNotEmpty) ...[
-                  SizedBox(height: 10 * s),
-                  Text(
-                    widget.info.tracker,
-                    style: uiStyle(context, size: 18 * s, color: muted),
-                  ),
-                ],
-              ],
-            ),
+  Widget build(BuildContext context) => _LastPage(
+    key: const Key('end-stamp'),
+    behind: const ColoredBox(color: bg60),
+    book: (height) => _Book(widget.info, height: height, land: land),
+    children: (s) => [
+      Text(
+        widget.info.title,
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+        style: display.copyWith(fontSize: 54 * s),
+      ),
+      SizedBox(height: 14 * s),
+      if (widget.info.kicker.isNotEmpty)
+        Text(
+          widget.info.kicker,
+          style: _words(
+            context,
+            24 * s,
+            color: fgBright,
+            weight: FontWeight.w600,
           ),
-          if (cover.isNotEmpty)
-            Positioned(
-              right: c.maxWidth * .12,
-              top: (c.maxHeight - tall) / 2,
-              child: ExcludeSemantics(
-                child: MendedCover(
-                  cover,
-                  height: tall,
-                  mend: land.drive(CurveTween(curve: const Interval(0, .75))),
-                ),
-              ),
-            ),
-          Positioned(
-            // On the corner of the cover, or alone in its place.
-            right:
-                c.maxWidth * .12 + (cover.isEmpty ? 0 : tall * 2 / 3 - box / 2),
-            top: cover.isEmpty
-                ? (c.maxHeight - box) / 2
-                : (c.maxHeight + tall) / 2 - box * .8,
-            child: AnimatedBuilder(
-              animation: land,
-              builder: (context, child) {
-                final late = const Interval(.55, 1).transform(land.value);
-                final t = KageMotion.stampLand.transform(late);
-                return Opacity(
-                  opacity: late,
-                  child: Transform.rotate(
-                    angle: (-25 + 16 * t) * math.pi / 180,
-                    child: Transform.scale(scale: 2.4 - 1.4 * t, child: child),
-                  ),
-                );
-              },
-              child: Container(
-                width: box,
-                height: box,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: bgDeep90,
-                  border: Border.all(color: sealGold, width: box * .035),
-                  borderRadius: BorderRadius.circular(KageRadius.stamp * s),
-                ),
-                child: Text(
-                  '完',
-                  style: TextStyle(
-                    fontFamily: 'NotoSerifJPStamp',
-                    fontFamilyFallback: const ['NotoSansJP'],
-                    fontWeight: FontWeight.w700,
-                    fontSize: box * .72,
-                    height: 1,
-                    color: sealGold,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      );
-    },
+        ),
+      if (widget.info.tracker.isNotEmpty)
+        Text(widget.info.tracker, style: _words(context, 20 * s)),
+    ],
   );
-}
-
-/// The score from 1 to 10, one press each.
-class EndScoreRow extends StatelessWidget {
-  const EndScoreRow({
-    super.key,
-    required this.score,
-    required this.onScore,
-    required this.isTV,
-    this.scale = 1,
-  });
-  final int score;
-  final ValueChanged<int> onScore;
-  final bool isTV;
-  final double scale;
-  @override
-  Widget build(BuildContext context) {
-    // With its frame, 48 across on a phone.
-    final size = math.max(isTV ? 44.0 : 34.0, 38 * scale);
-    return Wrap(
-      spacing: 6 * scale,
-      runSpacing: 6 * scale,
-      children: [
-        for (var i = 1; i <= 10; i++)
-          FocusBox(
-            selected: i == score,
-            semanticLabel: 'Score $i of 10',
-            key: Key('end-score-$i'),
-            isTV: isTV,
-            radius: KageRadius.button,
-            onPressed: () => onScore(i),
-            child: Container(
-              width: size,
-              height: size,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: i <= score ? context.accent : panel,
-                border: Border.all(color: i <= score ? context.accent : line),
-                borderRadius: BorderRadius.circular(KageRadius.button),
-              ),
-              child: Text(
-                '$i',
-                style: mono.copyWith(
-                  fontSize: math.max(12, 14 * scale),
-                  color: i <= score ? fgBright : muted,
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
 }
 
 /// Holds an end screen's buttons in a focus scope of their own. The
@@ -343,124 +390,223 @@ class EndFocus extends StatelessWidget {
       FocusScope(debugLabel: 'End screen', child: child);
 }
 
-/// A line in place of the score buttons, such as "Rate it on your phone".
-class EndScoreNote extends StatelessWidget {
-  const EndScoreNote(this.text, {super.key, this.scale = 1});
-  final String text;
-  final double scale;
-  @override
-  Widget build(BuildContext context) => Row(
-    key: const Key('end-score-note'),
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(LucideIcons.smartphone, size: 18 * scale, color: context.accent),
-      SizedBox(width: 8 * scale),
-      Flexible(
-        child: Text(
-          text,
-          style: uiStyle(
-            context,
-            size: math.max(13, 15 * scale),
-            weight: FontWeight.w600,
-            color: fgBright,
-          ),
-        ),
-      ),
-    ],
-  );
-}
-
-/// The stats as tiles: the big number in Shu, the rest beside it.
-class EndStatsGrid extends StatelessWidget {
-  const EndStatsGrid({
-    super.key,
+/// The stats as lines in the book, and the score under them.
+class _Stats extends StatelessWidget {
+  const _Stats({
     required this.info,
     required this.scale,
-    this.compact = false,
+    required this.isTV,
+    required this.score,
+    required this.onStep,
+    required this.scoreNote,
+    required this.scoreShown,
   });
   final EndingInfo info;
   final double scale;
+  final bool isTV, scoreShown;
+  final int score;
+  final ValueChanged<int> onStep;
+  final String? scoreNote;
 
-  /// Smaller, beside the credits.
-  final bool compact;
   @override
   Widget build(BuildContext context) {
-    final s = scale * (compact ? (scale > .8 ? .72 : .9) : 1);
-    Widget tile(EndStat stat) => Container(
-      constraints: BoxConstraints(minWidth: 150 * s),
-      padding: EdgeInsets.all(18 * s),
-      decoration: BoxDecoration(
-        color: panel,
-        border: Border.all(color: line),
-        borderRadius: BorderRadius.circular(KageRadius.tile),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(stat.label.toUpperCase(), style: _label(context, s)),
-          SizedBox(height: 4 * s),
-          Text(
-            stat.value,
-            style: display.copyWith(fontSize: 40 * s, color: fgBright),
-          ),
-          if (stat.note.isNotEmpty)
-            Text(
-              stat.note,
-              style: uiStyle(context, size: 14 * s, color: muted),
-            ),
-        ],
-      ),
-    );
-    final hero = info.hero;
-    return Wrap(
-      spacing: 14 * s,
-      runSpacing: 14 * s,
-      crossAxisAlignment: WrapCrossAlignment.start,
-      children: [
-        if (hero != null)
-          Container(
-            key: const Key('end-stats-hero'),
-            constraints: BoxConstraints(minWidth: 220 * s),
-            padding: EdgeInsets.all(24 * s),
-            decoration: BoxDecoration(
-              color: context.accent,
-              borderRadius: BorderRadius.circular(KageRadius.tile),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  hero.label.toUpperCase(),
-                  style: _label(context, s).copyWith(color: fgBright),
-                ),
-                SizedBox(height: 8 * s),
-                Text(
-                  hero.value,
-                  style: display.copyWith(
-                    fontSize: 76 * s,
-                    height: 1,
-                    color: fgBright,
-                  ),
-                ),
-                if (hero.note.isNotEmpty) ...[
-                  SizedBox(height: 10 * s),
-                  Text(
-                    hero.note,
-                    style: uiStyle(context, size: 15 * s, color: fgBright),
-                  ),
+    final s = scale, size = math.max(20 * s, AppLayout.minTextOf(context));
+    // Room for "Everyone's score", the longest of the names.
+    final names = MediaQuery.textScalerOf(context).scale(size) * 9.2;
+    Widget line(String name, Widget child) {
+      final said = Text(name, style: _words(context, size));
+      return LayoutBuilder(
+        // Large text has no room for two columns.
+        builder: (context, c) => names > c.maxWidth * .5
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [said, child],
+              )
+            : Row(
+                children: [
+                  SizedBox(width: names, child: said),
+                  Expanded(child: child),
                 ],
-              ],
+              ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final stat in [?info.hero, ...info.stats])
+          MergeSemantics(
+            child: Container(
+              padding: EdgeInsets.symmetric(vertical: _low(s) ? 4 : 11 * s),
+              decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: hairline)),
+              ),
+              child: line(
+                stat.label,
+                Text.rich(
+                  TextSpan(
+                    text: stat.value,
+                    style: _words(
+                      context,
+                      24 * s,
+                      color: fgBright,
+                      weight: FontWeight.w700,
+                    ),
+                    children: [
+                      if (stat.note.isNotEmpty)
+                        TextSpan(
+                          text: '   ${stat.note}',
+                          style: _words(context, 18 * s),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
-        for (final stat in info.stats) tile(stat),
+        if (info.canScore && scoreShown) ...[
+          SizedBox(height: 8 * s),
+          line('Your score', switch (scoreNote) {
+            final note? => EndScoreNote(note, scale: s),
+            null => EndScoreRow(
+              score: score,
+              onStep: onStep,
+              isTV: isTV,
+              scale: s,
+            ),
+          }),
+        ],
       ],
     );
   }
 }
 
-/// A row of buttons the remote moves along.
+/// The score as a golden number between − and +, and what it says.
+class EndScoreRow extends StatelessWidget {
+  const EndScoreRow({
+    super.key,
+    required this.score,
+    required this.onStep,
+    required this.isTV,
+    this.scale = 1,
+  });
+
+  /// From 1 to 10, or 0 without one.
+  final int score;
+  final ValueChanged<int> onStep;
+  final bool isTV;
+  final double scale;
+
+  /// Left and Right change the score, so Up and Down lead away from it even
+  /// where the buttons are beside it.
+  KeyEventResult leave(BuildContext context, KeyEvent event) {
+    final way = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowUp => TraversalDirection.up,
+      LogicalKeyboardKey.arrowDown => TraversalDirection.down,
+      _ => null,
+    };
+    if (way == null || event is KeyUpEvent) return KeyEventResult.ignored;
+    if (!FocusScope.of(context).focusInDirection(way)) {
+      FocusScope.of(context).nextFocus();
+    }
+    return KeyEventResult.handled;
+  }
+
+  Widget step(int by) => ExcludeFocus(
+    // The arrows of a remote and a keyboard do this from the number itself.
+    excluding: isTV,
+    child: ScoreStep(
+      by,
+      key: Key(by < 0 ? 'end-score-lower' : 'end-score-higher'),
+      score: score,
+      isTV: isTV,
+      onStep: onStep,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => FrameOutdent(
+    child: Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            step(-1),
+            Focus(
+              skipTraversal: true,
+              canRequestFocus: false,
+              onKeyEvent: (_, event) => leave(context, event),
+              child: ScoreDial(
+                key: const Key('end-score'),
+                score: score,
+                height: math.max(48, 92 * scale),
+                isTV: isTV,
+                lasting: true,
+                onStep: onStep,
+                // Scored: on to the buttons.
+                onPressed: () =>
+                    score == 0 ? onStep(1) : FocusScope.of(context).nextFocus(),
+              ),
+            ),
+            step(1),
+          ],
+        ),
+        ExcludeSemantics(
+          child: Padding(
+            // Starts where the frames of the buttons do.
+            padding: const EdgeInsets.symmetric(horizontal: 7),
+            child: Text(
+              score == 0 ? 'Not scored yet' : scoreWords[score - 1],
+              style: _words(
+                context,
+                24 * scale,
+                color: score == 0 ? muted : fgBright,
+                weight: score == 0 ? FontWeight.w400 : FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// A line in place of the score, such as "Rate it on your phone".
+class EndScoreNote extends StatelessWidget {
+  const EndScoreNote(this.text, {super.key, this.scale = 1});
+  final String text;
+  final double scale;
+  @override
+  Widget build(BuildContext context) => Padding(
+    key: const Key('end-score-note'),
+    padding: EdgeInsets.symmetric(vertical: 11 * scale),
+    child: Row(
+      children: [
+        Icon(
+          LucideIcons.smartphone,
+          size: math.max(18, 24 * scale),
+          color: context.accent,
+        ),
+        SizedBox(width: 12 * scale),
+        Expanded(
+          child: Text(
+            text,
+            style: _words(
+              context,
+              24 * scale,
+              color: fgBright,
+              weight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The buttons of an end screen: the way on first.
 class _Buttons extends StatelessWidget {
   const _Buttons({required this.isTV, required this.children});
   final bool isTV;
@@ -468,7 +614,7 @@ class _Buttons extends StatelessWidget {
   @override
   Widget build(BuildContext context) => RemoteButtonRow(
     isTV: isTV,
-    child: Wrap(spacing: 12, runSpacing: 12, children: children),
+    child: FrameOutdent(child: Wrap(runSpacing: 4, children: children)),
   );
 }
 
@@ -480,7 +626,7 @@ class EndCreditsPanel extends StatelessWidget {
     required this.info,
     required this.isTV,
     required this.score,
-    required this.onScore,
+    required this.onStep,
     this.scoreNote,
     this.scoreShown = true,
     required this.onSkip,
@@ -489,27 +635,32 @@ class EndCreditsPanel extends StatelessWidget {
   final EndingInfo info;
   final bool isTV;
   final int score;
-  final ValueChanged<int> onScore;
+  final ValueChanged<int> onStep;
 
-  /// Said in place of the score buttons, such as while a phone remote
-  /// asks for the score.
+  /// Said in place of the score, such as while a phone remote asks for it.
   final String? scoreNote;
 
   /// False leaves the score out, once a phone skipped it.
   final bool scoreShown;
   final VoidCallback onSkip, onFullScreen;
 
-  /// Where the picture goes while the credits play: the top left.
+  /// Where the picture goes while the credits play: on the left, with room
+  /// for the buttons under it.
   static Rect creditsPicture(Size size) {
-    final s = (math.min(size.width / 1280, size.height / 720)).clamp(.5, 1.6);
-    final width = size.width * .44;
-    return Rect.fromLTWH(48 * s, 56 * s, width, width * 9 / 16);
+    final s = _scaleOf(size);
+    final width = size.width * .44, height = width * 9 / 16;
+    return Rect.fromLTWH(
+      math.max(40, 72 * s),
+      math.max(8, (size.height - height - 80) / 2),
+      width,
+      height,
+    );
   }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
-      final s = _scale(c);
+      final s = _scaleOf(c.biggest);
       final picture = creditsPicture(c.biggest);
       return Stack(
         key: const Key('end-credits'),
@@ -517,79 +668,50 @@ class EndCreditsPanel extends StatelessWidget {
         children: [
           Positioned(
             left: picture.left,
-            top: picture.bottom + 22 * s,
+            top: picture.bottom + 10,
             width: picture.width,
-            bottom: 16,
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    (info.kicker.isEmpty ? 'Finished' : info.kicker)
-                        .toUpperCase(),
-                    style: _kicker(context, s),
-                  ),
-                  SizedBox(height: 6 * s),
-                  Text(
-                    info.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: _heading(context, s, 34),
-                  ),
-                  SizedBox(height: 18 * s),
-                  _Buttons(
-                    isTV: isTV,
-                    children: [
-                      AppButton(
-                        key: const Key('end-skip-credits'),
-                        label: 'Skip credits',
-                        icon: LucideIcons.chevronsRight,
-                        variant: ButtonVariant.primary,
-                        autofocus: true,
-                        onPressed: onSkip,
-                        isTV: isTV,
-                      ),
-                      AppButton(
-                        label: 'Full screen',
-                        icon: LucideIcons.maximize,
-                        variant: ButtonVariant.secondary,
-                        onPressed: onFullScreen,
-                        isTV: isTV,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+            child: _Buttons(
+              // Right goes on to the score beside them.
+              isTV: false,
+              children: [
+                AppButton(
+                  key: const Key('end-skip-credits'),
+                  label: 'Skip credits',
+                  variant: ButtonVariant.primary,
+                  autofocus: true,
+                  onPressed: onSkip,
+                  isTV: isTV,
+                ),
+                AppButton(
+                  label: 'Full screen',
+                  icon: LucideIcons.maximize,
+                  variant: ButtonVariant.secondary,
+                  onPressed: onFullScreen,
+                  isTV: isTV,
+                ),
+              ],
             ),
           ),
           Positioned(
-            left: picture.right + 40 * s,
-            right: 40 * s,
-            top: picture.top,
-            bottom: 16,
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('YOUR STATS', style: _label(context, s)),
-                  SizedBox(height: 12 * s),
-                  EndStatsGrid(info: info, scale: s, compact: true),
-                  if (info.canScore && scoreShown) ...[
-                    SizedBox(height: 20 * s),
-                    Text('YOUR SCORE', style: _label(context, s)),
-                    SizedBox(height: 8 * s),
-                    if (scoreNote case final note?)
-                      EndScoreNote(note, scale: s)
-                    else
-                      EndScoreRow(
-                        score: score,
-                        onScore: onScore,
-                        isTV: isTV,
-                        scale: s,
-                      ),
-                  ],
-                ],
-              ),
+            left: picture.right + 48 * s,
+            right: math.max(24, 48 * s),
+            top: 0,
+            bottom: 0,
+            child: _Middle(
+              children: [
+                _Head(info.title, kanji: '完', note: info.tracker, scale: s),
+                SizedBox(height: 14 * s),
+                _Stats(
+                  info: info,
+                  // Half a screen wide, so a TV shows it a little smaller.
+                  scale: math.min(s, .5 + s * .35),
+                  isTV: isTV,
+                  score: score,
+                  onStep: onStep,
+                  scoreNote: scoreNote,
+                  scoreShown: scoreShown,
+                ),
+              ],
             ),
           ),
         ],
@@ -605,7 +727,7 @@ class EndStatsView extends StatelessWidget {
     required this.info,
     required this.isTV,
     required this.score,
-    required this.onScore,
+    required this.onStep,
     this.scoreNote,
     this.scoreShown = true,
     required this.onNext,
@@ -614,10 +736,9 @@ class EndStatsView extends StatelessWidget {
   final EndingInfo info;
   final bool isTV;
   final int score;
-  final ValueChanged<int> onScore;
+  final ValueChanged<int> onStep;
 
-  /// Said in place of the score buttons, such as while a phone remote
-  /// asks for the score.
+  /// Said in place of the score, such as while a phone remote asks for it.
   final String? scoreNote;
 
   /// False leaves the score out, once a phone skipped it.
@@ -627,71 +748,48 @@ class EndStatsView extends StatelessWidget {
   final VoidCallback? onNext;
   final VoidCallback onBack;
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, c) {
-      final s = _scale(c);
-      return Stack(
-        key: const Key('end-stats'),
-        fit: StackFit.expand,
+  Widget build(BuildContext context) => _LastPage(
+    key: const Key('end-stats'),
+    behind: EndBackdrop(art: info.art, shade: .88),
+    book: (height) => _Book(info, height: height, land: _Book.done),
+    children: (s) => [
+      _Head(info.title, kanji: '記', note: info.tracker, scale: s),
+      SizedBox(height: 14 * s),
+      _Stats(
+        info: info,
+        scale: s,
+        isTV: isTV,
+        score: score,
+        onStep: onStep,
+        scoreNote: scoreNote,
+        scoreShown: scoreShown,
+      ),
+      SizedBox(height: 18 * s),
+      _Buttons(
+        isTV: isTV,
         children: [
-          EndBackdrop(art: info.art, shade: .86),
-          SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(64 * s, 56 * s, 64 * s, 32 * s),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${info.title} · your stats'.toUpperCase(),
-                  style: _kicker(context, s),
-                ),
-                SizedBox(height: 18 * s),
-                EndStatsGrid(info: info, scale: s),
-                if (info.canScore && scoreShown) ...[
-                  SizedBox(height: 26 * s),
-                  Text('YOUR SCORE', style: _label(context, s)),
-                  SizedBox(height: 8 * s),
-                  if (scoreNote case final note?)
-                    EndScoreNote(note, scale: s)
-                  else
-                    EndScoreRow(
-                      score: score,
-                      onScore: onScore,
-                      isTV: isTV,
-                      scale: s,
-                    ),
-                ],
-                SizedBox(height: 30 * s),
-                _Buttons(
-                  isTV: isTV,
-                  children: [
-                    if (onNext != null)
-                      AppButton(
-                        key: const Key('end-where-next'),
-                        label: 'Where to next',
-                        trailingIcon: LucideIcons.arrowRight,
-                        variant: ButtonVariant.primary,
-                        autofocus: true,
-                        onPressed: onNext,
-                        isTV: isTV,
-                      ),
-                    AppButton(
-                      key: const Key('end-back'),
-                      label: 'Back',
-                      variant: onNext == null
-                          ? ButtonVariant.primary
-                          : ButtonVariant.secondary,
-                      autofocus: onNext == null,
-                      onPressed: onBack,
-                      isTV: isTV,
-                    ),
-                  ],
-                ),
-              ],
+          if (onNext != null)
+            AppButton(
+              key: const Key('end-where-next'),
+              label: 'Where to next',
+              variant: ButtonVariant.primary,
+              autofocus: true,
+              onPressed: onNext,
+              isTV: isTV,
             ),
+          AppButton(
+            key: const Key('end-back'),
+            label: 'Back',
+            variant: onNext == null
+                ? ButtonVariant.primary
+                : ButtonVariant.secondary,
+            autofocus: onNext == null,
+            onPressed: onBack,
+            isTV: isTV,
           ),
         ],
-      );
-    },
+      ),
+    ],
   );
 }
 
@@ -713,91 +811,97 @@ class EndPicksView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
-      final s = _scale(c);
+      final s = _scaleOf(c.biggest), notch = MediaQuery.viewPaddingOf(context);
+      final edge = math.max(72 * s, notch.left + 8);
       final picks = info.picks;
-      final first = picks.isNotEmpty && picks.first.note == 'Sequel';
+      final first =
+          !_low(s) && picks.isNotEmpty && picks.first.note == 'Sequel';
+      // The covers take what the heading and their own two lines leave, and
+      // stay wide enough for a word of the title.
+      final double large = MediaQuery.textScalerOf(context).scale(1);
+      final double least = 124 * math.max(1.0, large * .85);
+      final widest = math.max(
+        least * .8,
+        (c.maxHeight - large * 170 - 64 * s) / 1.5,
+      );
       return Stack(
         key: const Key('end-picks'),
         fit: StackFit.expand,
         children: [
-          EndBackdrop(art: info.art),
-          SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(64 * s, 52 * s, 0, 24 * s),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: EdgeInsets.only(right: 64 * s),
-                  child: Wrap(
-                    spacing: 24,
-                    runSpacing: 16,
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.end,
-                    children: [
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${info.caughtUp ? 'Caught up' : 'Finished'} · ${info.title}'
-                                .toUpperCase(),
-                            style: _kicker(context, s),
-                          ),
-                          SizedBox(height: 8 * s),
-                          Text(heading, style: _heading(context, s, 42)),
-                        ],
+          EndBackdrop(art: info.art, shade: .85),
+          _Middle(
+            children: [
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: edge),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _Head(
+                        heading,
+                        kanji: '次',
+                        note:
+                            '${info.caughtUp ? 'All caught up with' : 'You finished'} '
+                            '${info.title}',
+                        scale: s,
                       ),
-                      _Buttons(
-                        isTV: isTV,
-                        children: [
-                          if (onAgain != null)
-                            AppButton(
-                              label: 'Watch again',
-                              icon: LucideIcons.rotateCcw,
-                              variant: ButtonVariant.secondary,
-                              onPressed: onAgain,
-                              isTV: isTV,
-                            ),
+                    ),
+                    _Buttons(
+                      isTV: isTV,
+                      children: [
+                        if (onAgain != null)
                           AppButton(
-                            key: const Key('end-back'),
-                            label: 'Back',
+                            label: 'Watch again',
+                            icon: LucideIcons.rotateCcw,
                             variant: ButtonVariant.secondary,
-                            onPressed: onBack,
+                            onPressed: onAgain,
                             isTV: isTV,
                           ),
-                        ],
-                      ),
-                    ],
-                  ),
+                        AppButton(
+                          key: const Key('end-back'),
+                          label: 'Back',
+                          variant: ButtonVariant.secondary,
+                          onPressed: onBack,
+                          isTV: isTV,
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                SizedBox(height: 30 * s),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: EdgeInsets.only(right: 64 * s, top: 8, bottom: 8),
-                  clipBehavior: Clip.none,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      for (var i = 0; i < picks.length; i++)
-                        Padding(
-                          padding: EdgeInsets.only(right: 20 * s),
-                          child: PosterCard(
-                            key: Key('end-pick-$i'),
-                            anime: picks[i].card,
-                            caption: picks[i].note,
-                            onOpen: picks[i].open,
-                            isTV: isTV,
-                            autofocus: i == 0,
-                            width: i == 0 && first
-                                ? math.max(150, 230 * s)
-                                : math.max(112, 160 * s),
+              ),
+              SizedBox(height: 24 * s),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.symmetric(horizontal: edge),
+                clipBehavior: Clip.none,
+                child: Row(
+                  // A phone breaks long titles, so there the covers line up at
+                  // the top.
+                  crossAxisAlignment: _low(s)
+                      ? CrossAxisAlignment.start
+                      : CrossAxisAlignment.end,
+                  children: [
+                    for (final (i, pick) in picks.indexed)
+                      Padding(
+                        padding: EdgeInsets.only(right: 20 * s),
+                        child: PosterCard(
+                          key: Key('end-pick-$i'),
+                          anime: pick.card,
+                          caption: pick.note,
+                          onOpen: pick.open,
+                          isTV: isTV,
+                          autofocus: i == 0,
+                          width: math.min(
+                            widest,
+                            i == 0 && first
+                                ? 230 * s
+                                : math.max(least, 160 * s),
                           ),
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       );
@@ -850,134 +954,143 @@ class _EndCaughtUpViewState extends State<EndCaughtUpView> {
     super.dispose();
   }
 
+  List<Widget> next(BuildContext context, double s) {
+    final info = widget.info, at = info.nextAt;
+    final left = at?.difference(widget.now());
+    if (at == null || left == null || left.isNegative) {
+      return [
+        Text(
+          at == null
+              ? 'The next episode has no date yet.'
+              : 'Episode ${info.nextEpisode} should be out now.',
+          style: _words(context, 24 * s),
+        ),
+      ];
+    }
+    final (short, spoken) = timeLeft(left);
+    return [
+      Text(
+        'Episode ${info.nextEpisode} comes in',
+        style: _words(context, 24 * s),
+      ),
+      SizedBox(height: 4 * s),
+      Semantics(
+        label: spoken,
+        excludeSemantics: true,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: MoltenMark(
+            short,
+            style: display.copyWith(fontSize: 128 * s, height: 1.02),
+            lasting: true,
+          ),
+        ),
+      ),
+      SizedBox(height: 8 * s),
+      Text(
+        airingLine(at),
+        style: _words(
+          context,
+          24 * s,
+          color: fgBright,
+          weight: FontWeight.w600,
+        ),
+      ),
+    ];
+  }
+
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, c) {
-      final s = _scale(c);
-      final info = widget.info;
-      final at = info.nextAt;
-      final left = at?.difference(widget.now());
-      Widget box(String value, String unit, {bool accent = false}) => Container(
-        padding: EdgeInsets.symmetric(horizontal: 20 * s, vertical: 12 * s),
-        decoration: BoxDecoration(
-          color: panel,
-          border: Border.all(color: line),
-          borderRadius: BorderRadius.circular(KageRadius.tile),
+  Widget build(BuildContext context) {
+    final info = widget.info;
+    return _LastPage(
+      key: const Key('end-caught-up'),
+      behind: EndBackdrop(art: info.art, shade: .88),
+      book: (height) => _Book(info, height: height),
+      children: (s) => [
+        _Head(
+          info.title,
+          kanji: '次',
+          note: info.total > 0
+              ? 'All caught up, ${info.aired} of ${info.total} episodes are out'
+              : 'All caught up',
+          scale: s,
         ),
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: display.copyWith(
-                fontSize: 50 * s,
-                color: accent ? context.accent : fgBright,
-              ),
-            ),
-            Text(unit.toUpperCase(), style: _label(context, s)),
-          ],
-        ),
-      );
-      String two(int v) => v.toString().padLeft(2, '0');
-      return Stack(
-        key: const Key('end-caught-up'),
-        fit: StackFit.expand,
-        children: [
-          EndBackdrop(art: info.art, shade: .8),
-          SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(80 * s, 70 * s, 80 * s, 32 * s),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  (info.total > 0
-                          ? 'Caught up · ${info.aired} / ${info.total} out'
-                          : 'Caught up')
-                      .toUpperCase(),
-                  style: _kicker(context, s),
-                ),
-                SizedBox(height: 10 * s),
-                Text(info.title, style: _heading(context, s, 46)),
-                SizedBox(height: 28 * s),
-                if (left != null && !left.isNegative) ...[
-                  Text(
-                    'EPISODE ${info.nextEpisode} IN',
-                    style: _label(context, s),
-                  ),
-                  SizedBox(height: 10 * s),
-                  Wrap(
-                    spacing: 12 * s,
-                    runSpacing: 12 * s,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      box(two(left.inDays), 'days'),
-                      box(two(left.inHours % 24), 'hrs'),
-                      box(two(left.inMinutes % 60), 'min'),
-                      box(two(left.inSeconds % 60), 'sec', accent: true),
-                      Text(
-                        airingLine(at!),
-                        style: uiStyle(context, size: 18 * s, color: muted),
-                      ),
-                    ],
-                  ),
-                ] else
-                  Text(
-                    left == null
-                        ? 'The next episode has no date yet.'
-                        : 'Episode ${info.nextEpisode} should be out now.',
-                    style: uiStyle(context, size: 20 * s, color: muted),
-                  ),
-                SizedBox(height: 18 * s),
-                if (widget.alertsOn)
-                  Text(
-                    'You will get an alert when it is out.',
-                    style: uiStyle(context, size: 16 * s, color: muted),
-                  ),
-                SizedBox(height: 22 * s),
-                _Buttons(
-                  isTV: widget.isTV,
-                  children: [
-                    if (widget.onWait != null)
-                      AppButton(
-                        key: const Key('end-wait'),
-                        label: 'While you wait',
-                        trailingIcon: LucideIcons.arrowRight,
-                        variant: ButtonVariant.primary,
-                        autofocus: true,
-                        onPressed: widget.onWait,
-                        isTV: widget.isTV,
-                      ),
-                    if (!widget.alertsOn && widget.onAlerts != null)
-                      AppButton(
-                        key: const Key('end-alerts'),
-                        label: 'Alert me',
-                        icon: LucideIcons.bell,
-                        variant: ButtonVariant.secondary,
-                        autofocus: widget.onWait == null,
-                        onPressed: widget.onAlerts,
-                        isTV: widget.isTV,
-                      ),
-                    AppButton(
-                      key: const Key('end-back'),
-                      label: 'Back',
-                      variant: ButtonVariant.secondary,
-                      autofocus:
-                          widget.onWait == null &&
-                          (widget.alertsOn || widget.onAlerts == null),
-                      onPressed: widget.onBack,
-                      isTV: widget.isTV,
-                    ),
-                  ],
-                ),
-              ],
-            ),
+        SizedBox(height: 26 * s),
+        ...next(context, s),
+        if (info.total > 0) ...[
+          SizedBox(height: 22 * s),
+          GoldBar(
+            info.aired / info.total,
+            height: math.max(5, 8 * s),
+            burning: true,
+            lasting: true,
           ),
         ],
-      );
-    },
+        if (widget.alertsOn) ...[
+          SizedBox(height: 18 * s),
+          Text(
+            'You get an alert when it is out.',
+            style: _words(context, 20 * s),
+          ),
+        ],
+        SizedBox(height: 24 * s),
+        _Buttons(
+          isTV: widget.isTV,
+          children: [
+            if (widget.onWait != null)
+              AppButton(
+                key: const Key('end-wait'),
+                label: 'While you wait',
+                variant: ButtonVariant.primary,
+                autofocus: true,
+                onPressed: widget.onWait,
+                isTV: widget.isTV,
+              ),
+            if (!widget.alertsOn && widget.onAlerts != null)
+              AppButton(
+                key: const Key('end-alerts'),
+                label: 'Alert me',
+                icon: LucideIcons.bell,
+                variant: ButtonVariant.secondary,
+                autofocus: widget.onWait == null,
+                onPressed: widget.onAlerts,
+                isTV: widget.isTV,
+              ),
+            AppButton(
+              key: const Key('end-back'),
+              label: 'Back',
+              variant: ButtonVariant.secondary,
+              autofocus:
+                  widget.onWait == null &&
+                  (widget.alertsOn || widget.onAlerts == null),
+              onPressed: widget.onBack,
+              isTV: widget.isTV,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// How long until the next episode in its two largest units, to show and to
+/// read out: "3d 4h" and "3 days 4 hours".
+(String, String) timeLeft(Duration left) {
+  final units = [
+    (left.inDays, 'day'),
+    (left.inHours % 24, 'hour'),
+    (left.inMinutes % 60, 'minute'),
+    (left.inSeconds % 60, 'second'),
+  ];
+  final from = units.indexWhere((unit) => unit.$1 > 0).clamp(0, 2);
+  final two = units.sublist(from, from + 2);
+  return (
+    [for (final (n, unit) in two) '$n${unit[0]}'].join(' '),
+    [for (final (n, unit) in two) '$n $unit${n == 1 ? '' : 's'}'].join(' '),
   );
 }
 
-/// "Thu 2 Dec · 18:00" in the viewer's own time.
+/// "Thu 2 Dec at 18:00" in the viewer's own time.
 String airingLine(DateTime at) {
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const months = [
@@ -995,7 +1108,7 @@ String airingLine(DateTime at) {
     'Dec',
   ];
   final l = at.toLocal();
-  return '${days[l.weekday - 1]} ${l.day} ${months[l.month - 1]} · '
+  return '${days[l.weekday - 1]} ${l.day} ${months[l.month - 1]} at '
       '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
 }
 
@@ -1039,52 +1152,63 @@ class _EndQuietViewState extends State<EndQuietView>
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
-      final s = _scale(c);
+      final s = _scaleOf(c.biggest);
       return ColoredBox(
         key: const Key('end-quiet'),
         color: bgDeep,
         child: Center(
           child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(horizontal: 72 * s),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                MoltenMark(
+                  '完',
+                  style: TextStyle(
+                    fontFamily: 'NotoSerifJPStamp',
+                    fontFamilyFallback: const ['NotoSansJP'],
+                    fontWeight: FontWeight.w700,
+                    fontSize: 120 * s,
+                    height: 1,
+                  ),
+                  lasting: true,
+                ),
+                SizedBox(height: 18 * s),
                 Text(
                   widget.title,
                   textAlign: TextAlign.center,
                   style: uiStyle(
                     context,
-                    size: 30 * s,
-                    weight: FontWeight.w600,
+                    size: math.max(20, 38 * s),
+                    weight: FontWeight.w700,
                     color: fgBright,
+                    height: 1.15,
                   ),
                 ),
-                SizedBox(height: 10 * s),
-                Text('FINISHED', style: _label(context, s)),
-                SizedBox(height: 22 * s),
+                SizedBox(height: 18 * s),
                 if (!stayed)
                   AnimatedBuilder(
                     animation: run,
-                    builder: (context, _) => Column(
-                      children: [
-                        Container(
-                          width: 200 * s,
-                          height: 3,
-                          color: line,
-                          alignment: Alignment.centerLeft,
-                          child: FractionallySizedBox(
-                            widthFactor: run.value,
-                            child: Container(color: context.accent),
+                    builder: (context, _) {
+                      final left =
+                          (KageMotion.quietEnd.inSeconds * (1 - run.value))
+                              .ceil();
+                      return Column(
+                        children: [
+                          SizedBox(
+                            width: math.max(160, 280 * s),
+                            child: GoldBar(run.value, height: 4),
                           ),
-                        ),
-                        SizedBox(height: 10 * s),
-                        Text(
-                          'BACK TO THE PAGE IN ${(KageMotion.quietEnd.inSeconds * (1 - run.value)).ceil()}',
-                          style: _label(context, s),
-                        ),
-                      ],
-                    ),
+                          SizedBox(height: 12 * s),
+                          Text(
+                            'Back to the page in $left',
+                            style: _words(context, 20 * s),
+                          ),
+                        ],
+                      );
+                    },
                   ),
-                SizedBox(height: 34 * s),
+                SizedBox(height: 26 * s),
                 _Buttons(
                   isTV: widget.isTV,
                   children: [

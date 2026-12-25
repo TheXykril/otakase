@@ -6,6 +6,8 @@ import 'package:otakase/data/store.dart';
 import 'package:otakase/data/watch_stats.dart';
 import 'package:otakase/player/ending.dart';
 import 'package:otakase/ui/end_screen.dart';
+import 'package:otakase/ui/gold.dart';
+import 'package:otakase/ui/rate_prompt.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Anime show(int id, {String status = 'FINISHED', int episodes = 12}) =>
@@ -199,9 +201,9 @@ void main() {
       await tester.pumpWidget(
         host(EndQuietView(title: 'Film', isTV: false, onDone: () => done++)),
       );
-      expect(find.text('BACK TO THE PAGE IN 6'), findsOneWidget);
+      expect(find.text('Back to the page in 6'), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
-      expect(find.text('BACK TO THE PAGE IN 3'), findsOneWidget);
+      expect(find.text('Back to the page in 3'), findsOneWidget);
       await tester.pump(const Duration(seconds: 4));
       expect(done, 1);
     });
@@ -217,29 +219,137 @@ void main() {
       expect(find.byKey(const Key('end-stay')), findsNothing);
     });
 
-    testWidgets('a score is one press', (tester) async {
+    testWidgets('− and + move the score, as Left and Right do', (tester) async {
       var score = 0;
       await tester.pumpWidget(
         host(
-          EndStatsView(
-            info: const EndingInfo(
-              title: 'Show 1',
-              hero: EndStat('You watched', '4h 48m', '12 episodes'),
-              canScore: true,
+          StatefulBuilder(
+            builder: (context, set) => EndStatsView(
+              info: const EndingInfo(
+                title: 'Show 1',
+                hero: EndStat('You watched', '4h 48m', '12 episodes'),
+                canScore: true,
+              ),
+              isTV: true,
+              score: score,
+              onStep: (by) => set(() => score = scoreAfter(score, by)),
+              onNext: null,
+              onBack: () {},
             ),
-            isTV: false,
-            score: 0,
-            onScore: (s) => score = s,
-            onNext: null,
-            onBack: () {},
           ),
         ),
       );
-      await tester.tap(find.byKey(const Key('end-score-7')));
-      expect(score, 7);
-      expect(find.text('4h 48m'), findsOneWidget);
+      await tester.pump();
+      expect(find.textContaining('4h 48m'), findsOneWidget);
+      expect(find.text('Not scored yet'), findsOneWidget);
       // Nothing to offer next: Back is the way on.
       expect(find.byKey(const Key('end-where-next')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('end-score-higher')));
+      await tester.pump();
+      expect(score, 7);
+      expect(find.text('Good'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('end-score-lower')));
+      await tester.pump();
+      expect(score, 6);
+
+      // From Back up to the score, and down again.
+      bool on(Key key) => find
+          .ancestor(
+            of: find.byWidget(
+              FocusManager.instance.primaryFocus!.context!.widget,
+            ),
+            matching: find.byKey(key),
+          )
+          .evaluate()
+          .isNotEmpty;
+      expect(on(const Key('end-back')), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect(on(const Key('end-score')), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(score, 8);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(score, 7);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(on(const Key('end-back')), isTrue);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a remote gets from the credits to the score and back', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      var score = 0, skipped = 0;
+      await tester.pumpWidget(
+        host(
+          StatefulBuilder(
+            builder: (context, set) => EndCreditsPanel(
+              info: const EndingInfo(
+                title: 'Show 1',
+                hero: EndStat('You watched', '4h 48m', '12 episodes'),
+                canScore: true,
+              ),
+              isTV: true,
+              score: score,
+              onStep: (by) => set(() => score = scoreAfter(score, by)),
+              onSkip: () => skipped++,
+              onFullScreen: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      Future<void> press(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pump();
+      }
+
+      await press(LogicalKeyboardKey.arrowRight);
+      await press(LogicalKeyboardKey.arrowRight);
+      await press(LogicalKeyboardKey.arrowRight);
+      expect(score, 7);
+      await press(LogicalKeyboardKey.arrowLeft);
+      expect(score, 6);
+      // Left lowers the score here, so Down is the way back.
+      await press(LogicalKeyboardKey.arrowDown);
+      await press(LogicalKeyboardKey.arrowLeft);
+      expect(score, 6);
+      await press(LogicalKeyboardKey.select);
+      expect(skipped, 1);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    test('the first press gives a 7, and the ends hold', () {
+      expect(scoreAfter(0, 1), 7);
+      expect(scoreAfter(0, -1), 7);
+      expect(scoreAfter(10, 1), 10);
+      expect(scoreAfter(1, -1), 1);
+    });
+
+    test('the time left reads short, and in full for screen readers', () {
+      expect(timeLeft(const Duration(days: 3, hours: 4, minutes: 27)), (
+        '3d 4h',
+        '3 days 4 hours',
+      ));
+      expect(timeLeft(const Duration(hours: 1, minutes: 7)), (
+        '1h 7m',
+        '1 hour 7 minutes',
+      ));
+      expect(timeLeft(const Duration(minutes: 27, seconds: 9)), (
+        '27m 9s',
+        '27 minutes 9 seconds',
+      ));
+      expect(timeLeft(const Duration(seconds: 40)), (
+        '0m 40s',
+        '0 minutes 40 seconds',
+      ));
     });
 
     testWidgets('with a phone remote the score waits on the phone', (
@@ -254,7 +364,7 @@ void main() {
           ),
           isTV: true,
           score: 0,
-          onScore: (_) {},
+          onStep: (_) {},
           scoreNote: note,
           scoreShown: shown,
           onNext: null,
@@ -263,11 +373,11 @@ void main() {
       );
       await tester.pumpWidget(view(note: 'Rate it on your phone'));
       expect(find.text('Rate it on your phone'), findsOneWidget);
-      expect(find.byKey(const Key('end-score-7')), findsNothing);
+      expect(find.byKey(const Key('end-score')), findsNothing);
       // Skipped on the phone: no score on the TV either.
       await tester.pumpWidget(view(shown: false));
-      expect(find.text('YOUR SCORE'), findsNothing);
-      expect(find.byKey(const Key('end-score-7')), findsNothing);
+      expect(find.text('Your score'), findsNothing);
+      expect(find.byKey(const Key('end-score')), findsNothing);
     });
 
     testWidgets('a TV remote reaches the end screen over the playing picture', (
@@ -299,7 +409,7 @@ void main() {
                         ),
                         isTV: true,
                         score: 0,
-                        onScore: (_) {},
+                        onStep: (_) {},
                         onNext: null,
                         onBack: () => backs++,
                       ),
@@ -344,11 +454,12 @@ void main() {
           ),
         ),
       );
-      expect(find.text('CAUGHT UP · 9 / 12 OUT'), findsOneWidget);
-      expect(find.text('EPISODE 10 IN'), findsOneWidget);
-      expect(find.text('03'), findsOneWidget);
-      expect(find.text('04'), findsOneWidget);
-      expect(find.text('27'), findsOneWidget);
+      expect(
+        find.text('All caught up, 9 of 12 episodes are out'),
+        findsOneWidget,
+      );
+      expect(find.text('Episode 10 comes in'), findsOneWidget);
+      expect(find.bySemanticsLabel('3 days 4 hours'), findsOneWidget);
       expect(find.byKey(const Key('end-alerts')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
@@ -390,7 +501,7 @@ void main() {
       );
       await tester.pumpWidget(host(const EndStamp(info: info), size: phone));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('完'), findsOneWidget);
+      expect(find.byType(GoldStamp), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(
         host(
@@ -398,7 +509,7 @@ void main() {
             info: info,
             isTV: false,
             score: 8,
-            onScore: (_) {},
+            onStep: (_) {},
             onSkip: () {},
             onFullScreen: () {},
           ),

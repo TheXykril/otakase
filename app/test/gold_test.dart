@@ -132,11 +132,9 @@ void main() {
         ),
       );
       await tester.pump(KageMotion.stamp);
-      expect(
-        find.byType(MendedCover),
-        cover.isEmpty ? findsNothing : findsOneWidget,
-      );
-      expect(find.text('完'), findsOneWidget);
+      // Without a cover the seams run over an empty page.
+      expect(find.byType(MendedCover), findsOneWidget);
+      expect(find.byType(GoldStamp), findsOneWidget);
     }
     await tester.pumpWidget(const SizedBox());
   });

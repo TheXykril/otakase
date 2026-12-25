@@ -52,8 +52,8 @@ String accountSyncSummary(AppServices services) {
   if (sent.isNotEmpty) return 'Last update sent to ${sent.join(' & ')}';
   // The Otakase account carries progress between devices, so its state is
   // the one to show; Accounts says the same.
-  if (account != null) return '$account · view sync status';
-  return 'Progress saved on this device · view sync status';
+  if (account != null) return account;
+  return 'Progress saved on this device';
 }
 
 /// A live, non-interactive subtitle inside the existing Accounts card.

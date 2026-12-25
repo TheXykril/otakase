@@ -67,9 +67,9 @@ String _screen(String kind) => switch (kind) {
   _ => '',
 };
 
-/// The stats tiles for a show: watch time as the big number, then the
-/// longest night, how long it took and what was skipped. Episodes finished
-/// before stats were kept count at the show's usual length.
+/// The stats of a show: how long it was watched, then the longest night, how
+/// long it took and what was skipped. Episodes finished before stats were
+/// kept count at the show's usual length.
 ({EndStat? hero, List<EndStat> stats}) showStats(
   ShowStats? kept, {
   required int episodes,
@@ -86,7 +86,7 @@ String _screen(String kind) => switch (kind) {
     stats.add(
       EndStat(
         'Longest night',
-        '${night.count} eps',
+        '${night.count} episodes',
         '${_day(night.night)}, until ${_clock(night.until)}',
       ),
     );
@@ -121,7 +121,7 @@ String _screen(String kind) => switch (kind) {
         ? EndStat(
             'You watched',
             watchTime(seconds),
-            episodes == 1 ? '1 episode' : '$episodes episodes, start to end.',
+            episodes == 1 ? '1 episode' : '$episodes episodes',
           )
         : null,
     stats: stats,
@@ -160,11 +160,14 @@ Future<EndingInfo> animeEnding(
       EndPick(card: a, note: 'Similar', open: () => open(a)),
   ];
   final art = show.banner.isNotEmpty ? show.banner : show.coverLarge;
+  final cover = show.coverLarge.isNotEmpty ? show.coverLarge : show.cover;
   if (!finished) {
     return EndingInfo(
       title: show.title,
+      nativeTitle: show.nativeTitle,
       caughtUp: true,
       art: art,
+      cover: cover,
       picks: picks,
       nextAt: show.nextAiringAt > 0
           ? DateTime.fromMillisecondsSinceEpoch(show.nextAiringAt * 1000)
@@ -190,16 +193,13 @@ Future<EndingInfo> animeEnding(
   ];
   return EndingInfo(
     title: show.title,
-    kicker: film
-        ? 'Film complete'
-        : show.episodes > 0
-        ? 'Series complete · $episode / ${show.episodes}'
-        : 'Series complete',
+    nativeTitle: show.nativeTitle,
+    kicker: film ? 'Film complete' : 'Series complete',
     tracker: trackers.isEmpty
         ? 'Marked completed'
         : 'Marked completed on ${trackers.join(' and ')}',
     art: art,
-    cover: show.coverLarge.isNotEmpty ? show.coverLarge : show.cover,
+    cover: cover,
     picks: picks,
     hero: numbers.hero,
     stats: numbers.stats,
@@ -239,6 +239,7 @@ Future<EndingInfo> titleEnding(
       title: item.title,
       caughtUp: true,
       art: art,
+      cover: item.poster,
       picks: picks,
     );
   }
@@ -258,7 +259,7 @@ Future<EndingInfo> titleEnding(
       hero: EndStat(
         'Runtime',
         watchTime(item.runtime * 60),
-        item.year > 0 ? '${item.title}, ${item.year}' : item.title,
+        item.year > 0 ? '${item.year}' : '',
       ),
       stats: [
         if (item.rating > 0)
