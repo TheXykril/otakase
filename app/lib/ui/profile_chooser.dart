@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../core.dart';
 import '../data/profiles.dart';
 import 'components.dart';
+import 'gold.dart';
 import 'profile_books.dart';
 import 'profile_lock.dart';
 import 'profiles_page.dart';
@@ -82,31 +83,35 @@ class _ProfilesChooserState extends State<ProfilesChooser> {
     Profile p, {
     required double gap,
     required Widget child,
+    BorderRadius corners = bookCorners,
     double radius = KageRadius.spine,
     bool opens = false,
   }) {
-    final watched = shown(p);
-    return FocusBox(
-      key: ValueKey('profile-${p.id}'),
-      isTV: manager.isTV,
-      autofocus: p.id == manager.activeId,
-      frameGap: gap,
-      radius: radius,
-      selected: p.id == manager.activeId,
-      semanticLabel: [
-        p.name,
-        if (manager.asks(p)) 'locked',
-        if (watched != null) 'last watched ${watched.title}',
-        if (watched != null && watched.progress.isNotEmpty) watched.progress,
-      ].join(', '),
-      onFocused: opens ? () => setState(() => open = p.id) : null,
-      onHover: opens
-          ? (over) {
-              if (over) setState(() => open = p.id);
-            }
-          : null,
-      onPressed: () => choose(p),
-      child: child,
+    final watched = shown(p), golden = manager.golden(p);
+    return BoundInGold(
+      golden,
+      child: FocusBox(
+        key: ValueKey('profile-${p.id}'),
+        isTV: manager.isTV,
+        autofocus: p.id == manager.activeId,
+        frameGap: gap,
+        radius: radius,
+        selected: p.id == manager.activeId,
+        semanticLabel: [
+          p.name,
+          if (manager.asks(p)) 'locked',
+          if (watched != null) 'last watched ${watched.title}',
+          if (watched != null && watched.progress.isNotEmpty) watched.progress,
+        ].join(', '),
+        onFocused: opens ? () => setState(() => open = p.id) : null,
+        onHover: opens
+            ? (over) {
+                if (over) setState(() => open = p.id);
+              }
+            : null,
+        onPressed: () => choose(p),
+        child: golden ? GoldFrame(corners: corners, child: child) : child,
+      ),
     );
   }
 
@@ -172,8 +177,7 @@ class _ProfilesChooserState extends State<ProfilesChooser> {
               last: shown(p),
               sealed: manager.asks(p),
               open: p.id == opened,
-              height:
-                  fit.tallest * ShelfFit.heights[i % ShelfFit.heights.length],
+              height: fit.heightOf(i, gold: manager.golden(p)),
               spine: fit.spine,
               cover: fit.cover,
             ),
@@ -332,6 +336,9 @@ class _ProfilesChooserState extends State<ProfilesChooser> {
                               child: book(
                                 p,
                                 gap: frame - 2,
+                                corners: BorderRadius.circular(
+                                  KageRadius.spine,
+                                ),
                                 child: LyingBook(
                                   profile: p,
                                   last: shown(p),

@@ -33,13 +33,16 @@ const householdNames = [
 
 /// [people] profiles with ids from 1, waiting for one to be chosen. The
 /// second has a tracker picture, the third is locked, the seventh is new.
-/// [code] is the third one's code and [account] the account it is in.
+/// [code] is the third one's code and [account] the account it is in. With
+/// [ruler] the first and the fourth are in the account of the owner of
+/// Otakase.
 /// Call [readShows] first.
 Future<ProfileManager> household({
   required bool isTV,
   int people = 4,
   String code = 'UDLRUD',
   String account = '',
+  bool ruler = false,
 }) async {
   final hash = await fastLock('salt', code);
   SharedPreferences.setMockInitialValues({
@@ -53,10 +56,11 @@ Future<ProfileManager> household({
             'name': householdNames[i],
             'color': profileColors[i],
             if (i == 1) 'avatar': shows[4].cover,
+            if (ruler && (i == 0 || i == 3)) 'account': 'ruler',
             if (i == 2 || people == 1) ...{
               'lockHash': hash,
               'lockSalt': 'salt',
-              'account': account,
+              if (account.isNotEmpty) 'account': account,
             },
           },
       ],
@@ -82,6 +86,22 @@ Future<ProfileManager> household({
     hashLock: fastLock,
     platformCallbacks: false,
   );
+  if (ruler) {
+    await m.tokens.write(
+      'otakase.accounts',
+      jsonEncode([
+        {'id': 'ruler', 'owner': true},
+      ]),
+    );
+    m.accounts = AccountCenter(
+      profiles: m,
+      preferences: m.preferences,
+      tokens: m.tokens,
+      device: device,
+      observeLifecycle: false,
+    );
+    await m.accounts!.manager.initialize();
+  }
   await m.initialize();
   return m;
 }

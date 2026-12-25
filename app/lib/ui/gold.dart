@@ -40,6 +40,102 @@ class _BurningState extends State<Burning> with SingleTickerProviderStateMixin {
       RepaintBoundary(child: widget.builder(clock));
 }
 
+/// Molten gold behind [child].
+class GoldCloth extends StatelessWidget {
+  const GoldCloth({super.key, this.child});
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => Burning(
+    builder: (clock) => CustomPaint(
+      painter: _Cloth(clock),
+      child: child == null ? null : RepaintBoundary(child: child),
+    ),
+  );
+}
+
+class _Cloth extends CustomPainter {
+  _Cloth(this.clock) : super(repaint: clock);
+  final FireClock clock;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = Offset.zero & size;
+    canvas.drawRect(
+      box,
+      Paint()
+        ..shader = MoltenGold.shader(
+          box,
+          seconds: clock.seconds,
+          grain: 110,
+          heat: clock.heat,
+        ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Cloth old) => old.clock != clock;
+}
+
+/// An edge of molten gold around [child], with its light on the page.
+class GoldFrame extends StatelessWidget {
+  const GoldFrame({super.key, required this.corners, required this.child});
+  final BorderRadius corners;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.passthrough,
+    children: [
+      Positioned.fill(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: corners,
+            boxShadow: [
+              BoxShadow(color: sealGold.withValues(alpha: .45), blurRadius: 18),
+            ],
+          ),
+        ),
+      ),
+      child,
+      Positioned.fill(
+        child: IgnorePointer(
+          child: Burning(
+            builder: (clock) => CustomPaint(painter: _Edge(corners, clock)),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+class _Edge extends CustomPainter {
+  _Edge(this.corners, this.clock) : super(repaint: clock);
+  final BorderRadius corners;
+  final FireClock clock;
+  static const _width = 2.5;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = Offset.zero & size;
+    canvas.drawRRect(
+      corners.toRRect(box).deflate(_width / 2),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = _width
+        ..shader = MoltenGold.shader(
+          box,
+          seconds: clock.seconds,
+          grain: 90,
+          heat: clock.heat,
+        ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Edge old) => old.corners != corners || old.clock != clock;
+}
+
 /// How far something got, in gold.
 class GoldBar extends StatelessWidget {
   const GoldBar(

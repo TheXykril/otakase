@@ -402,11 +402,7 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
       busy: busy,
       books: [
         for (final (i, p) in manager.profiles.indexed)
-          book(
-            p,
-            fit,
-            fit.tallest * ShelfFit.heights[i % ShelfFit.heights.length],
-          ),
+          book(p, fit, fit.heightOf(i, gold: manager.golden(p))),
       ],
       lead: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -479,14 +475,17 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
               child: IgnorePointer(
                 child: Opacity(
                   opacity: .34,
-                  child: StandingBook(
-                    profile: p,
-                    last: null,
-                    sealed: manager.asks(p),
-                    open: false,
-                    height: height,
-                    spine: fit.spine,
-                    cover: fit.cover,
+                  child: BoundInGold(
+                    manager.golden(p),
+                    child: StandingBook(
+                      profile: p,
+                      last: null,
+                      sealed: manager.asks(p),
+                      open: false,
+                      height: height,
+                      spine: fit.spine,
+                      cover: fit.cover,
+                    ),
                   ),
                 ),
               ),
@@ -499,17 +498,20 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
     liveRegion: true,
     label: '${code.length} ${code.length == 1 ? 'arrow' : 'arrows'} in',
     child: ExcludeSemantics(
-      child: _SealedBook(
-        profile: profile,
-        last: widget.opening ? manager.lastWatched(profile.id) : null,
-        width: width,
-        height: height,
-        band: band,
-        tears: code.length,
-        sealed: sealed,
-        opening: widget.opening,
-        open: unlock != null,
-        onOpened: opened,
+      child: BoundInGold(
+        manager.golden(profile),
+        child: _SealedBook(
+          profile: profile,
+          last: widget.opening ? manager.lastWatched(profile.id) : null,
+          width: width,
+          height: height,
+          band: band,
+          tears: code.length,
+          sealed: sealed,
+          opening: widget.opening,
+          open: unlock != null,
+          onOpened: opened,
+        ),
       ),
     ),
   );
@@ -782,7 +784,7 @@ class _SealedBookState extends State<_SealedBook>
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: Color.lerp(
-                          clothOf(widget.profile),
+                          clothOf(context, widget.profile),
                           bgDeep,
                           math.sin(t * math.pi / 2) * .6,
                         ),

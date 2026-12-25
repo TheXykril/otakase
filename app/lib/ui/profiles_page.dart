@@ -7,6 +7,8 @@ import '../core.dart';
 import '../data/profiles.dart';
 import '../desktop/desktop_core.dart';
 import 'components.dart';
+import 'gold.dart';
+import 'profile_books.dart' show BoundInGold;
 import 'profile_chooser.dart';
 import 'profile_lock.dart';
 import 'profile_look.dart';
@@ -41,7 +43,7 @@ class ProfileKanji extends StatelessWidget {
 }
 
 /// A person's square: their AniList or MAL picture, else their kanji on
-/// their colour.
+/// their colour, or on the gold that a golden book has under all of it.
 class ProfileMark extends StatelessWidget {
   const ProfileMark(this.profile, {super.key, required this.size});
   final Profile profile;
@@ -52,7 +54,7 @@ class ProfileMark extends StatelessWidget {
       : Container(
           width: size,
           height: size,
-          color: Color(profile.color),
+          color: BoundInGold.of(context) ? null : Color(profile.color),
           alignment: Alignment.center,
           child: ProfileKanji(profile.mark, size: size * .62, color: bgDeep),
         );
@@ -60,14 +62,23 @@ class ProfileMark extends StatelessWidget {
 
 /// [ProfileMark] on its own, away from a book.
 class ProfileAvatar extends StatelessWidget {
-  const ProfileAvatar(this.profile, {super.key, this.size = 64});
+  const ProfileAvatar(
+    this.profile, {
+    super.key,
+    this.size = 64,
+    this.gold = false,
+  });
   final Profile profile;
   final double size;
+  final bool gold;
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(KageRadius.tag),
-    child: ProfileMark(profile, size: size),
-  );
+  Widget build(BuildContext context) {
+    final mark = ProfileMark(profile, size: size);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(KageRadius.tag),
+      child: gold ? BoundInGold(true, child: GoldCloth(child: mark)) : mark,
+    );
+  }
 }
 
 class ProfilesPage extends StatefulWidget {
@@ -236,7 +247,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
 
   /// A profile as a lying book. Pressing it opens its pages below.
   Widget _book(Profile p) {
-    final opened = p.id == open;
+    final opened = p.id == open, golden = widget.manager.golden(p);
     final size = tv && !isDesktop ? 84.0 : 72.0;
     final caption = [
       if (p.id == widget.manager.activeId) 'Current',
@@ -258,14 +269,15 @@ class _ProfilesPageState extends State<ProfilesPage> {
             isTV: tv,
             height: size,
             bandWidth: size,
-            band: ProfileMark(p, size: size),
+            band: BoundInGold(golden, child: ProfileMark(p, size: size)),
             bandColor: Color(p.color),
             edge: Color(p.color),
+            gold: golden,
             title: p.name,
             caption: caption,
             trailing: Icon(
               opened ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-              color: muted,
+              color: golden ? bgDeep : muted,
             ),
           ),
         ),
@@ -275,7 +287,12 @@ class _ProfilesPageState extends State<ProfilesPage> {
             padding: const EdgeInsets.symmetric(vertical: 4),
             decoration: BoxDecoration(
               color: panel,
-              border: Border(left: BorderSide(color: Color(p.color), width: 3)),
+              border: Border(
+                left: BorderSide(
+                  color: golden ? sealGold : Color(p.color),
+                  width: 3,
+                ),
+              ),
               borderRadius: const BorderRadius.only(
                 bottomRight: Radius.circular(KageRadius.thumb),
               ),

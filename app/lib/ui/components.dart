@@ -3626,9 +3626,13 @@ class BookTile extends StatelessWidget {
     this.bandWidth = 64,
     this.height = 64,
     this.isTV = false,
+    this.gold = false,
     this.trailing,
     this.children = const [],
   });
+
+  /// Bound in molten gold with black words, in place of its colours.
+  final bool gold;
 
   /// Shown in the middle of the band, or all of it for a picture as wide.
   final Widget band;
@@ -3648,25 +3652,15 @@ class BookTile extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Container(
-    clipBehavior: Clip.antiAlias,
-    constraints: BoxConstraints(minHeight: height),
-    decoration: BoxDecoration(
-      color: panel,
-      borderRadius: BorderRadius.circular(KageRadius.spine),
-    ),
-    foregroundDecoration: BoxDecoration(
-      border: Border.all(color: line),
-      borderRadius: BorderRadius.circular(KageRadius.spine),
-    ),
-    child: IntrinsicHeight(
+  Widget build(BuildContext context) {
+    final book = IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
             width: bandWidth,
             child: ColoredBox(
-              color: bandColor,
+              color: gold ? Colors.transparent : bandColor,
               child: Center(child: band),
             ),
           ),
@@ -3688,7 +3682,7 @@ class BookTile extends StatelessWidget {
                       context,
                       size: 18,
                       weight: FontWeight.w700,
-                      color: fgBright,
+                      color: gold ? bgDeep : fgBright,
                       height: 1.25,
                     ),
                   ),
@@ -3701,7 +3695,7 @@ class BookTile extends StatelessWidget {
                       style: uiStyle(
                         context,
                         size: 15,
-                        color: captionColor,
+                        color: gold ? bgDeep : captionColor,
                         height: 1.3,
                       ),
                     ),
@@ -3716,12 +3710,28 @@ class BookTile extends StatelessWidget {
               padding: const EdgeInsets.only(right: 12),
               child: Center(child: trailing),
             ),
-          ColoredBox(color: edge, child: const SizedBox(width: 3)),
+          ColoredBox(
+            color: gold ? bgDeep : edge,
+            child: const SizedBox(width: 3),
+          ),
           const SizedBox(width: 9),
         ],
       ),
-    ),
-  );
+    );
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      constraints: BoxConstraints(minHeight: height),
+      decoration: BoxDecoration(
+        color: panel,
+        borderRadius: BorderRadius.circular(KageRadius.spine),
+      ),
+      foregroundDecoration: BoxDecoration(
+        border: Border.all(color: line),
+        borderRadius: BorderRadius.circular(KageRadius.spine),
+      ),
+      child: gold ? GoldCloth(child: book) : book,
+    );
+  }
 }
 
 /// A short mono heading over a group of rows, with a hairline to the edge.

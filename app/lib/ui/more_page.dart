@@ -160,7 +160,11 @@ class MorePage extends StatelessWidget {
                     child: Row(
                       children: [
                         if (services.profiles case final manager?)
-                          ProfileAvatar(manager.active, size: 38)
+                          ProfileAvatar(
+                            manager.active,
+                            size: 38,
+                            gold: manager.golden(manager.active),
+                          )
                         else
                           const OtakaseSeal(size: 38),
                         const SizedBox(width: 16),
@@ -554,7 +558,11 @@ class _DesktopMoreState extends State<DesktopMore> {
             child: Row(
               children: [
                 if (services.profiles case final manager?)
-                  ProfileAvatar(manager.active, size: 38)
+                  ProfileAvatar(
+                    manager.active,
+                    size: 38,
+                    gold: manager.golden(manager.active),
+                  )
                 else
                   const OtakaseSeal(size: 38),
                 const SizedBox(width: 14),

@@ -34,65 +34,6 @@ class SummonedLine extends StatelessWidget {
   );
 }
 
-/// An edge of molten gold around [child], with its light on the page.
-class GoldFrame extends StatelessWidget {
-  const GoldFrame({super.key, required this.radius, required this.child});
-  final double radius;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.passthrough,
-    children: [
-      Positioned.fill(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius),
-            boxShadow: [
-              BoxShadow(color: sealGold.withValues(alpha: .45), blurRadius: 18),
-            ],
-          ),
-        ),
-      ),
-      child,
-      Positioned.fill(
-        child: IgnorePointer(
-          child: Burning(
-            builder: (clock) => CustomPaint(painter: _Edge(radius, clock)),
-          ),
-        ),
-      ),
-    ],
-  );
-}
-
-class _Edge extends CustomPainter {
-  _Edge(this.radius, this.clock) : super(repaint: clock);
-  final double radius;
-  final FireClock clock;
-  static const _width = 2.5;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final box = Offset.zero & size;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(box, Radius.circular(radius)).deflate(_width / 2),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = _width
-        ..shader = MoltenGold.shader(
-          box,
-          seconds: clock.seconds,
-          grain: 90,
-          heat: clock.heat,
-        ),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_Edge old) => old.radius != radius || old.clock != clock;
-}
-
 /// Molten gold along the foot of a picture as wide as the screen, and its
 /// light on it.
 class GoldHorizon extends StatelessWidget {

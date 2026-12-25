@@ -8,6 +8,7 @@ import '../desktop/window_frame.dart';
 import 'app_shell.dart';
 import 'components.dart';
 import 'device_status.dart';
+import 'gold.dart';
 import 'paper_seal.dart';
 import 'profiles_page.dart';
 
@@ -36,6 +37,11 @@ class ShelfFit {
   /// The question stands left of the books, else in a row [above] them.
   final bool beside;
   final double margin, question, above, kanji, floor, tallest, spine, cover;
+
+  /// How tall the book at [i] on the shelf is. No book is taller than a
+  /// golden one.
+  double heightOf(int i, {required bool gold}) =>
+      gold ? tallest : tallest * heights[i % heights.length];
 
   static ShelfFit? of(BuildContext context, Size size, int people) {
     final tv = AppLayout.screenOf(context) == TypeScreen.tv;
@@ -249,6 +255,19 @@ const bookCorners = BorderRadius.horizontal(
   right: Radius.circular(KageRadius.thumb),
 );
 
+/// Whether the books in it are bound in molten gold in place of the person's
+/// colour: the owner's own.
+class BoundInGold extends InheritedWidget {
+  const BoundInGold(this.gold, {super.key, required super.child});
+  final bool gold;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<BoundInGold>()?.gold ?? false;
+
+  @override
+  bool updateShouldNotify(BoundInGold old) => old.gold != gold;
+}
+
 /// A book on the shelf: its spine, or its cover while [open].
 class StandingBook extends StatelessWidget {
   const StandingBook({
@@ -341,48 +360,65 @@ class _Spine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tv = AppLayout.screenOf(context) == TypeScreen.tv;
+    final gold = BoundInGold.of(context);
+    // A golden one has a black line inside its edge.
+    const margin = 6.0, edge = 1.5;
+    final room = gold ? width - (margin + edge) * 2 : width;
+    final spine = Column(
+      children: [
+        ProfileMark(profile, size: room),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 20, 4, 0),
+            child: Text(
+              profile.name,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: wholeWords(
+                context,
+                profile.name,
+                uiStyle(
+                  context,
+                  size: tv ? 25 : 26,
+                  weight: FontWeight.w700,
+                  color: gold ? bgDeep : fgBright,
+                  height: 1.2,
+                ),
+                room - 8,
+              ),
+            ),
+          ),
+        ),
+        if (sealed)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            child: PaperSeal(width: width * .44, height: width * .74),
+          ),
+        if (!gold)
+          ColoredBox(
+            color: Color(profile.color),
+            child: SizedBox(width: width, height: 8),
+          ),
+      ],
+    );
+    if (gold) {
+      return GoldCloth(
+        child: Container(
+          margin: const EdgeInsets.all(margin),
+          decoration: BoxDecoration(
+            border: Border.all(color: bgDeep, width: edge),
+          ),
+          child: spine,
+        ),
+      );
+    }
     return Container(
       foregroundDecoration: BoxDecoration(
         border: Border.all(color: line),
         borderRadius: bookCorners,
       ),
-      child: Column(
-        children: [
-          ProfileMark(profile, size: width),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(4, 20, 4, 0),
-              child: Text(
-                profile.name,
-                maxLines: 4,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: wholeWords(
-                  context,
-                  profile.name,
-                  uiStyle(
-                    context,
-                    size: tv ? 25 : 26,
-                    weight: FontWeight.w700,
-                    color: fgBright,
-                    height: 1.2,
-                  ),
-                  width - 8,
-                ),
-              ),
-            ),
-          ),
-          if (sealed)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 20),
-              child: PaperSeal(width: width * .44, height: width * .74),
-            ),
-          ColoredBox(
-            color: Color(profile.color),
-            child: SizedBox(width: width, height: 8),
-          ),
-        ],
-      ),
+      child: spine,
     );
   }
 }
@@ -413,6 +449,7 @@ class LyingBook extends StatelessWidget {
       band: ProfileMark(profile, size: tall),
       bandColor: Color(profile.color),
       edge: Color(profile.color),
+      gold: BoundInGold.of(context),
       title: profile.name,
       caption: sealed ? 'Locked' : last?.title ?? 'Nothing watched yet',
       lines: 1,
@@ -445,8 +482,13 @@ class _Caption extends StatelessWidget {
 /// How wide the cloth band along a cover of [width] is.
 double bandOf(double width) => (width * .185).roundToDouble();
 
-/// The cloth a locked book is bound in: a dark shade of the person's colour.
-Color clothOf(Profile profile) => Color.lerp(bg, Color(profile.color), .26)!;
+/// The person's colour, or gold on the owner's book.
+Color _colorOf(BuildContext context, Profile profile) =>
+    BoundInGold.of(context) ? sealGold : Color(profile.color);
+
+/// The cloth a locked book is bound in: a dark shade of its colour.
+Color clothOf(BuildContext context, Profile profile) =>
+    Color.lerp(bg, _colorOf(context, profile), .26)!;
 
 /// The band in the person's colour along a cover, with their mark.
 class CoverBand extends StatelessWidget {
@@ -454,25 +496,27 @@ class CoverBand extends StatelessWidget {
   final Profile profile;
   final double width;
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: width,
-    child: ColoredBox(
-      color: Color(profile.color),
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: profile.avatar.isNotEmpty
-            ? ProfileMark(profile, size: width)
-            : Padding(
-                padding: EdgeInsets.only(top: width * .22),
-                child: ProfileKanji(
-                  profile.mark,
-                  size: width * .7,
-                  color: bgDeep,
-                ),
+  Widget build(BuildContext context) {
+    final mark = Align(
+      alignment: Alignment.topCenter,
+      child: profile.avatar.isNotEmpty
+          ? ProfileMark(profile, size: width)
+          : Padding(
+              padding: EdgeInsets.only(top: width * .22),
+              child: ProfileKanji(
+                profile.mark,
+                size: width * .7,
+                color: bgDeep,
               ),
-      ),
-    ),
-  );
+            ),
+    );
+    return SizedBox(
+      width: width,
+      child: BoundInGold.of(context)
+          ? GoldCloth(child: mark)
+          : ColoredBox(color: Color(profile.color), child: mark),
+    );
+  }
 }
 
 /// The words at the foot of a cover.
@@ -568,7 +612,7 @@ class BookCover extends StatelessWidget {
                       child: ProfileKanji(
                         profile.mark,
                         size: box.biggest.shortestSide * .55,
-                        color: Color(profile.color).withValues(alpha: .3),
+                        color: _colorOf(context, profile).withValues(alpha: .3),
                       ),
                     ),
                   ),
@@ -642,7 +686,7 @@ class SealedCover extends StatelessWidget {
     return Stack(
       alignment: Alignment.bottomLeft,
       children: [
-        Positioned.fill(child: ColoredBox(color: clothOf(profile))),
+        Positioned.fill(child: ColoredBox(color: clothOf(context, profile))),
         if (lying)
           Positioned(
             top: 0,
@@ -651,7 +695,8 @@ class SealedCover extends StatelessWidget {
             width: strip,
             child: seal(.86),
           ),
-        Padding(
+        Container(
+          width: width,
           padding: EdgeInsets.fromLTRB(band + inset, 0, inset, inset),
           child: lying
               ? Padding(

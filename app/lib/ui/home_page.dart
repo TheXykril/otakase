@@ -198,7 +198,12 @@ class ResumeCard extends StatelessWidget {
         ),
       ),
     );
-    return summoned ? GoldFrame(radius: KageRadius.panel, child: card) : card;
+    return summoned
+        ? GoldFrame(
+            corners: BorderRadius.circular(KageRadius.panel),
+            child: card,
+          )
+        : card;
   }
 }
 

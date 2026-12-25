@@ -705,6 +705,12 @@ class ProfileManager extends ChangeNotifier {
     session = null;
   }
 
+  /// Whether [p] is the owner of Otakase: the first profile in their account.
+  /// It hangs on the login, so a newly made account has it again.
+  bool golden(Profile p) =>
+      (accounts?.manager.account(p.account)?.owner ?? false) &&
+      boundTo(p.account).first.id == p.id;
+
   /// The Discord or Google picture of the account [p] is in.
   String accountPicture(Profile p) =>
       accounts?.manager.account(p.account)?.avatar ?? '';

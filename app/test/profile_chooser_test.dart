@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/data/profiles.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/gold.dart';
+import 'package:otakase/ui/paper_seal.dart';
 import 'package:otakase/ui/profiles_page.dart';
 
 import 'accessibility_test.dart' as a11y;
@@ -19,9 +21,14 @@ Future<ProfileManager> show(
   Device device, {
   int people = 4,
   Size? size,
+  bool ruler = false,
 }) async {
   setUpView(tester, size ?? sizes[device]!, desktop: device == Device.desktop);
-  final m = await household(isTV: device != Device.phone, people: people);
+  final m = await household(
+    isTV: device != Device.phone,
+    people: people,
+    ruler: ruler,
+  );
   await tester.pumpWidget(art(ProfileHost(manager: m)));
   await tester.pumpAndSettle();
   return m;
@@ -92,6 +99,49 @@ void main() {
       semantics.dispose();
       await leave(tester, m);
     }
+  });
+
+  testWidgets('only the owner has a golden book', (tester) async {
+    Finder gold(int id) =>
+        find.descendant(of: book(id), matching: find.byType(GoldCloth));
+    for (final device in Device.values) {
+      final owner = await show(tester, device, ruler: true);
+      expect(gold(1), findsWidgets);
+      for (final other in [2, 3, 4]) {
+        expect(gold(other), findsNothing, reason: 'book $other');
+      }
+      await leave(tester, owner);
+      final anyone = await show(tester, device);
+      expect(find.byType(GoldCloth), findsNothing);
+      await leave(tester, anyone);
+    }
+  });
+
+  testWidgets('a golden book is locked like any other', (tester) async {
+    for (final device in Device.values) {
+      final m = await show(tester, device, people: 1, ruler: true);
+      expect(
+        find.descendant(of: book(1), matching: find.byType(PaperSeal)),
+        findsWidgets,
+      );
+      await tester.tap(book(1));
+      await tester.pumpAndSettle();
+      expect(find.byType(GoldCloth), findsWidgets);
+      expect(tester.takeException(), isNull);
+      await leave(tester, m);
+    }
+  });
+
+  testWidgets('a locked book is as wide as an open one on a phone', (
+    tester,
+  ) async {
+    double wide() => tester.getSize(book(1)).width;
+    final locked = await show(tester, Device.phone, people: 1);
+    final width = wide();
+    await leave(tester, locked);
+    final open = await show(tester, Device.phone);
+    expect(width, wide());
+    await leave(tester, open);
   });
 
   testWidgets('the TV remote opens one cover at a time', (tester) async {
