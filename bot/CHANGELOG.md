@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The bot's version number is now the app's. A bot update between two app releases adds a number at the end, like 27.1.0.1.
+
 ## 1.32.10
 
 - Updating no longer stops with "An unknown error occurred while trying to build the image" when git trips over its own clean-up ("shallow file has changed since we read it"). The build downloads only the source it needs, about 0.5 MB instead of about 70.

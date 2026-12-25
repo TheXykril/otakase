@@ -22,13 +22,18 @@ func TestCompareVersions(t *testing.T) {
 		{"2.2.2", "26.0.0", -1},
 		{"junk", "1.0.0", -1},
 		{"1.13.0", "1.12.3", 1},
+		{"26.7.0", "1.32.10", 1},
+		{"26.7.0.1", "26.7.0", 1},
+		{"26.7.0.10", "26.7.0.9", 1},
+		{"26.7.1", "26.7.0.2", 1},
+		{"26.7.0.0", "26.7.0", 0},
 	}
 	for _, c := range cases {
 		if got := compareVersions(c.a, c.b); got != c.want {
 			t.Errorf("compareVersions(%q, %q) = %d, want %d", c.a, c.b, got, c.want)
 		}
 	}
-	for _, bad := range []string{"", "v", "1.2.3.4", "1.x.0", "-1.0.0"} {
+	for _, bad := range []string{"", "v", "1.2.3.4.5", "1.x.0", "-1.0.0"} {
 		if _, ok := parseVersion(bad); ok {
 			t.Errorf("parseVersion(%q) ok", bad)
 		}
@@ -217,6 +222,10 @@ func TestUpdateEmbed(t *testing.T) {
 	}
 	if e := updateEmbed(testChangelog, "1.13.0", "1.12.0"); e.Title != "Bot changed back to 1.12.0" {
 		t.Errorf("downgrade title %q", e.Title)
+	}
+	e = updateEmbed("## 26.7.0.1\n\n- Fix.\n\n## 26.7.0\n\n- New numbers.\n\n## 1.13.0\n\n- Old.\n", "1.13.0", "26.7.0.1")
+	if want := "**26.7.0.1**\n- Fix.\n\n**26.7.0**\n- New numbers."; e.Title != "Bot updated to 26.7.0.1" || e.Description != want {
+		t.Errorf("app version: %q %q", e.Title, e.Description)
 	}
 	if e := updateEmbed(testChangelog, "1.13.0", "1.14.0"); e.Description != "No changelog notes for this version." {
 		t.Errorf("no notes: %q", e.Description)

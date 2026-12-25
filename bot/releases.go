@@ -63,12 +63,13 @@ func sortReleases(list []ghRelease) {
 	slices.SortStableFunc(list, func(a, b ghRelease) int { return compareVersions(b.version(), a.version()) })
 }
 
-// parseVersion reads "26.7.0" or "v26.7" into numbers; missing parts are 0.
-func parseVersion(s string) ([3]int, bool) {
-	var v [3]int
+// parseVersion reads "26.7.0", "v26.7" or a bot update's "26.7.0.1" into
+// numbers; missing parts are 0.
+func parseVersion(s string) ([4]int, bool) {
+	var v [4]int
 	s = strings.TrimPrefix(strings.TrimSpace(strings.ToLower(s)), "v")
 	parts := strings.Split(s, ".")
-	if s == "" || len(parts) > 3 {
+	if s == "" || len(parts) > len(v) {
 		return v, false
 	}
 	for k, p := range parts {
@@ -94,7 +95,7 @@ func compareVersions(a, b string) int {
 	case !okb:
 		return 1
 	}
-	for k := range 3 {
+	for k := range va {
 		if va[k] != vb[k] {
 			if va[k] < vb[k] {
 				return -1

@@ -1,5 +1,7 @@
 # Home Assistant add-on for the Discord bot.
 name: Otakase Bot
+# The bot follows the app's version: the newest app release, like "27.1.0",
+# then "27.1.0.1", "27.1.0.2" for bot updates before the next app release.
 version: "1.32.10"
 slug: otakase_bot
 description: Discord bot for the Otakase community server
