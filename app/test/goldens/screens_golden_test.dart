@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/data/models.dart';
+import 'package:otakase/data/your_year.dart';
 import 'package:otakase/desktop/player_bar.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
@@ -30,9 +31,12 @@ import 'package:otakase/ui/next_episodes.dart';
 import 'package:otakase/ui/phone_player.dart';
 import 'package:otakase/ui/profile_lock.dart';
 import 'package:otakase/ui/show_page.dart';
+import 'package:otakase/ui/theme.dart';
+import 'package:otakase/ui/your_year.dart';
 
 import '../household.dart';
 import '../site_fixture.dart';
+import '../year_fixture.dart';
 
 enum Device { phone, tv, desktop }
 
@@ -332,6 +336,38 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await capture(tester, device, 'tour');
       await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('${device.name} year', skip: skip, (tester) async {
+      view(tester);
+      rings();
+      final before = yearClock;
+      yearClock = () => DateTime(2026, 12, 31, 20);
+      addTearDown(() => yearClock = before);
+      final tv = device != Device.phone;
+      final app = await services(
+        main,
+        profiles: (_) => household(isTV: tv, people: 2),
+      );
+      await watchThrough2026(app);
+      await tester.pumpWidget(
+        framed(
+          AppLayout(
+            isTV: tv,
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: buildOtakaseTheme(isTV: tv),
+              home: YourYearPage(services: app, isTV: tv),
+            ),
+          ),
+        ),
+      );
+      await capture(tester, device, 'year');
+      await open(tester, const Key('open-year'));
+      if (!tv) await open(tester, const Key('year-next-page'));
+      await capture(tester, device, 'year-open');
+      await tester.pumpWidget(const SizedBox());
+      await app.profiles!.close();
     });
 
     testWidgets('${device.name} player', skip: skip, (tester) async {

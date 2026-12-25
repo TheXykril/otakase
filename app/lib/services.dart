@@ -23,6 +23,7 @@ import 'data/watch_party.dart';
 import 'data/community_extras.dart';
 import 'data/tv_remote.dart';
 import 'data/world.dart';
+import 'data/your_year.dart';
 import 'data/app_updates.dart';
 import 'data/downloads.dart';
 import 'data/availability.dart';
@@ -86,6 +87,13 @@ class AppServices {
     listSync = ListSync(tracking: tracking, store: store);
     trakt = Trakt(client: catalog.client, storage: this.auth.storage);
     movies = MovieService(trakt: trakt, core: core, store: store);
+    year = YearReader(
+      auth: this.auth,
+      tracking: tracking,
+      trakt: trakt,
+      movies: movies,
+      store: store,
+    );
     availability = Availability(
       store: store,
       resolver: resolver,
@@ -153,6 +161,7 @@ class AppServices {
   late final Trakt trakt;
   late final MovieService movies;
   late final Availability availability;
+  late final YearReader year;
   late final DownloadManager downloads;
   late final DiscordService discord;
   late final SkipTimes skipTimes;

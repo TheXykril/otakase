@@ -238,6 +238,9 @@ void main() {
           )
           .first,
     );
+    // Clear of the bar with the tabs, which floats over the list.
+    await Scrollable.ensureVisible(tester.element(row), alignment: .5);
+    await tester.pumpAndSettle();
     await tester.tap(row);
     await wait(tester);
     expect(note(tester), 'Continue watching');

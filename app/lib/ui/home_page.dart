@@ -30,6 +30,7 @@ import 'summoned.dart';
 import 'taste.dart';
 import 'tour.dart';
 import 'vote_page.dart';
+import 'your_year.dart';
 import '../data/trakt.dart' show MediaTitle;
 import 'movies_pages.dart' show shelvesOf, titleCardsOf, titleCaption;
 
@@ -1050,6 +1051,18 @@ class _HomePageState extends State<HomePage>
                 answer: asked.answers[s.world.pickedFor(asked.id)!],
                 until: asked.until,
                 onOpen: answerQuestion,
+              ),
+            ),
+          if (YearStrip.shown(s))
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                wide ? desktopSide : 20,
+                20,
+                wide ? desktopSide : 20,
+                wide ? 12 : 0,
+              ),
+              child: YearStrip(
+                onOpen: () => unawaited(openYourYear(context, s, widget.isTV)),
               ),
             ),
           if (wide)

@@ -1,3 +1,4 @@
+import 'package:otakase/data/your_year.dart';
 import 'package:otakase/host.dart';
 
 /// Variables a desktop session sets that change how the app looks or acts:
@@ -30,4 +31,6 @@ Map<String, String> testEnvironment(Map<String, String> env) => {
 void pinTestHost(Map<String, String> env) {
   Host.debugEnvironment = testEnvironment(env);
   Host.debugTimeZoneName = 'UTC';
+  // Home points at the book of the year only around New Year.
+  yearClock = () => DateTime(2026, 6, 15, 20);
 }

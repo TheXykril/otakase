@@ -341,6 +341,29 @@ class MainActivity : FlutterActivity() {
                     keepAwake(call.argument<Boolean>("screen") == true, call.argument<String>("work"))
                     result.success(null)
                 }
+                "sharePicture", "savePicture" -> {
+                    val png = call.argument<ByteArray>("png")
+                    val name = call.argument<String>("name")
+                    if (png == null || name == null) result.error("invalid_request", "Picture required", null)
+                    else workers.execute {
+                        try {
+                            if (call.method == "savePicture") {
+                                val saved = Pictures.save(applicationContext, name, png)
+                                main.post { if (!detached) result.success(saved) }
+                            } else {
+                                val sheet = Pictures.share(applicationContext, name, png)
+                                main.post {
+                                    if (!detached) {
+                                        startActivity(sheet)
+                                        result.success(null)
+                                    }
+                                }
+                            }
+                        } catch (_: Exception) {
+                            main.post { if (!detached) result.error("unavailable", "Picture not written", null) }
+                        }
+                    }
+                }
                 "launchUri" -> try {
                     val uri = android.net.Uri.parse(call.arguments as String)
                     require(uri.scheme == "https" && uri.host in listOf("anilist.co", "myanimelist.net", "otakase.com", "account.otakase.com", "otakase.xyverion.com", "bot.xyverion.com", "discord.com", "discord.gg", "trakt.tv", "auth.trakt.tv"))

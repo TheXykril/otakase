@@ -141,6 +141,9 @@ class WatchStats {
 
   ShowStats? show(String key) => _stats[key];
 
+  /// The stats of everything finished on this device.
+  Map<String, ShowStats> get shows => Map.unmodifiable(_stats);
+
   /// An episode or film of [key] was finished: [seconds] long, on [screen].
   Future<void> finished(
     String key, {

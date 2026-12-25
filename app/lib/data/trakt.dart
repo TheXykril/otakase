@@ -210,6 +210,10 @@ class MediaTitle {
   };
 }
 
+/// One film or episode someone watched, by Trakt. [bulk] ones were added to
+/// Trakt together, so the time says nothing about when they were watched.
+typedef TraktWatch = ({MediaTitle title, DateTime at, int minutes, bool bulk});
+
 class TitleEpisode {
   const TitleEpisode({
     required this.season,
@@ -1029,6 +1033,64 @@ class Trakt extends ChangeNotifier {
     };
     return parts.isEmpty ? '' : jsonEncode(parts);
   }
+
+  /// Every film and episode watched from [start] to [end], the newest first.
+  Future<List<TraktWatch>> watchedBetween(DateTime start, DateTime end) async {
+    final rows = await _getAll(
+      '/sync/history?extended=full,images'
+      '&start_at=${start.toUtc().toIso8601String()}'
+      '&end_at=${end.toUtc().toIso8601String()}',
+      auth: true,
+    );
+    final at = <String, int>{};
+    for (final row in rows.whereType<Map>()) {
+      final when = '${row['watched_at']}';
+      at[when] = (at[when] ?? 0) + 1;
+    }
+    return [
+      for (final row in rows.whereType<Map>())
+        if (DateTime.tryParse('${row['watched_at']}') case final time?)
+          if (row['type'] == 'movie' && row['movie'] is Map)
+            _watch(row, 'movie', time, bulk: at['${row['watched_at']}']! > 2)
+          else if (row['show'] is Map)
+            _watch(row, 'show', time, bulk: at['${row['watched_at']}']! > 2),
+    ];
+  }
+
+  TraktWatch _watch(
+    Map<dynamic, dynamic> row,
+    String kind,
+    DateTime time, {
+    required bool bulk,
+  }) {
+    final title = MediaTitle.fromTrakt(
+      (row[kind] as Map).cast<String, dynamic>(),
+      kind,
+    );
+    final episode = row['episode'] is Map
+        ? number((row['episode'] as Map)['runtime'])
+        : 0;
+    return (
+      title: title,
+      at: time.toLocal(),
+      minutes: episode > 0 ? episode : title.runtime,
+      bulk: bulk,
+    );
+  }
+
+  /// The films and series the viewer scored, with their score out of ten.
+  Future<List<(MediaTitle, int)>> ratings() async => [
+    for (final kind in ['movie', 'show'])
+      for (final row in (await _getAll(
+        '/sync/ratings/${kind}s?extended=full,images',
+        auth: true,
+      )).whereType<Map>())
+        if (row[kind] case final Map title)
+          (
+            MediaTitle.fromTrakt(title.cast<String, dynamic>(), kind),
+            number(row['rating']),
+          ),
+  ];
 
   /// Drops a paused spot from Trakt; one already gone counts as dropped.
   Future<void> removePlayback(int id) async {

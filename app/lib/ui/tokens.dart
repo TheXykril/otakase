@@ -400,6 +400,10 @@ abstract final class KageMotion {
   /// Everybody's windows around that world, until they are gone again.
   static const windows = Duration(milliseconds: 7200);
 
+  /// A page of the book of someone's year turning over, and how it does.
+  static const pageTurn = Duration(milliseconds: 750);
+  static const pageSwing = Curves.easeInOutCubic;
+
   /// A look coming into an open app, from the first tile to the last.
   static const arrival = Duration(milliseconds: 4800);
 

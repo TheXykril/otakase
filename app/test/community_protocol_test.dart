@@ -461,6 +461,39 @@ void main() {
       auth.dispose();
     },
   );
+  test('a phone page shows a picture drawn for it', () async {
+    final page = LanPage(
+      findAddress: () async => '127.0.0.1',
+      allowLoopback: true,
+    );
+    final client = http.Client();
+    addTearDown(client.close);
+    addTearDown(page.close);
+    var drawn = 0;
+    final url = await page.open(
+      title: 'Your year',
+      message: 'Hold the picture to save it.',
+      picture: () async {
+        if (++drawn > 1) throw StateError('gone');
+        return [137, 80, 78, 71];
+      },
+    );
+    final view = await client.get(url);
+    expect(view.body, contains('<img alt="" src="${url.path}.png">'));
+    expect(view.headers['content-security-policy'], contains("img-src 'self'"));
+    expect(drawn, 0);
+    final png = await client.get(url.replace(path: '${url.path}.png'));
+    expect(png.headers['content-type'], 'image/png');
+    expect(png.bodyBytes, [137, 80, 78, 71]);
+    expect(
+      (await client.get(url.replace(path: '${url.path}.png'))).statusCode,
+      404,
+    );
+    expect(
+      (await client.get(url.replace(path: '/input/wrong.png'))).statusCode,
+      403,
+    );
+  });
   test('phone text page keeps nonce local, accepts top-level form, escapes and expires', () async {
     final page = LanPage(
       findAddress: () async => '127.0.0.1',

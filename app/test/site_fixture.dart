@@ -72,6 +72,7 @@ Future<void> fonts() async {
 Future<AppServices> services(
   Anime main, {
   bool signedIn = false,
+  AuthService? auth,
   Future<ProfileManager> Function(SharedPreferences preferences)? profiles,
 }) async {
   SharedPreferences.setMockInitialValues({});
@@ -95,7 +96,7 @@ Future<AppServices> services(
             storage: MemoryTokens(),
             client: MockClient((_) async => _list()),
           )..accounts['AniList'] = account('AniList'))
-        : null,
+        : auth,
   );
 }
 

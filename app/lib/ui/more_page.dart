@@ -27,6 +27,7 @@ import 'watch_party_page.dart';
 import 'tv_remote_page.dart';
 import 'account_sync_status.dart';
 import 'account_page.dart';
+import 'your_year.dart';
 
 Future<void> openAccounts(
   BuildContext context,
@@ -369,6 +370,13 @@ List<(String, List<MoreDestination>)> moreDestinations(
             subtitle: manager.active.name,
             open: () => push(ProfilesPage(manager: manager)),
           ),
+        MoreDestination(
+          'Your year',
+          LucideIcons.bookOpen,
+          '年',
+          subtitle: 'A book of what you watched',
+          open: () => unawaited(openYourYear(context, services, isTV)),
+        ),
         MoreDestination(
           'Display',
           LucideIcons.palette,

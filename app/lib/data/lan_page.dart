@@ -70,6 +70,9 @@ class LanPage {
   Uri? url;
   final _input = StreamController<String>.broadcast();
   Stream<String> get input => _input.stream;
+
+  /// Opens a page on the home network. With a [picture] that is what it shows,
+  /// drawn when a phone asks for it.
   Future<Uri> open({
     required String title,
     required String message,
@@ -77,6 +80,7 @@ class LanPage {
     String initial = '',
     int maxLength = 500,
     Duration lifetime = const Duration(minutes: 10),
+    Future<List<int>> Function()? picture,
   }) async {
     await closeServer();
     final address = await findAddress();
@@ -101,7 +105,8 @@ class LanPage {
       final origin = r.headers.value('origin');
       if (peer == null ||
           !(privateAddress(peer) || allowLoopback && peer.isLoopback) ||
-          r.uri.path != path ||
+          r.uri.path != path &&
+              (picture == null || r.uri.path != '$path.png') ||
           origin != null && origin != url?.origin) {
         r.response.statusCode = 403;
         await r.response.close();
@@ -111,8 +116,19 @@ class LanPage {
       r.response.headers.set('X-Content-Type-Options', 'nosniff');
       r.response.headers.set(
         'Content-Security-Policy',
-        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+        "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
       );
+      if (picture != null && r.uri.path == '$path.png') {
+        try {
+          final png = await picture();
+          r.response.headers.contentType = ContentType('image', 'png');
+          r.response.add(png);
+        } catch (_) {
+          r.response.statusCode = 404;
+        }
+        await r.response.close();
+        return;
+      }
       String body;
       if (r.method == 'POST' && textInput) {
         if ((r.contentLength > maxLength * 16 + 1024) ||
@@ -143,6 +159,8 @@ class LanPage {
           r.response.statusCode = 400;
           body = '<p>Check your text and try again.</p>';
         }
+      } else if (r.method == 'GET' && picture != null) {
+        body = '<img alt="" src="$path.png"><p>${htmlText(message)}</p>';
       } else if (r.method == 'GET') {
         body =
             '<p>${htmlText(message)}</p>${textInput ? '<form method="post"><textarea name="text" rows="9" maxlength="$maxLength" autofocus>${htmlText(initial)}</textarea><button>Send to TV</button></form>' : '<a href="https://otakase.com/discord/">Open the Otakase Discord</a>'}';
@@ -153,7 +171,7 @@ class LanPage {
       }
       r.response.headers.contentType = ContentType.html;
       r.response.write(
-        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Otakase · ${htmlText(title)}</title><style>body{background:#151411;color:#e9e2d4;font:18px system-ui;margin:0;padding:7vh 7vw;max-width:620px}h1{font-family:serif}p{line-height:1.6;white-space:pre-wrap}a{color:#e78b71}textarea{box-sizing:border-box;width:100%;padding:14px;background:#211e19;color:inherit;font:inherit;border:1px solid #5f5144;border-radius:8px}button{margin-top:18px;background:#d2492f;color:white;border:0;padding:14px 24px;border-radius:8px;font:inherit}</style><small>OTAKASE</small><h1>${htmlText(title)}</h1>$body</html>',
+        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Otakase · ${htmlText(title)}</title><style>body{background:#151411;color:#e9e2d4;font:18px system-ui;margin:0;padding:7vh 7vw;max-width:620px}h1{font-family:serif}p{line-height:1.6;white-space:pre-wrap}img{width:100%;border-radius:12px}a{color:#e78b71}textarea{box-sizing:border-box;width:100%;padding:14px;background:#211e19;color:inherit;font:inherit;border:1px solid #5f5144;border-radius:8px}button{margin-top:18px;background:#d2492f;color:white;border:0;padding:14px 24px;border-radius:8px;font:inherit}</style><small>OTAKASE</small><h1>${htmlText(title)}</h1>$body</html>',
       );
       await r.response.close();
     });

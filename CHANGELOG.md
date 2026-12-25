@@ -39,6 +39,12 @@
   street with lanterns and stalls. Scoop a show out of a pond, shoot one off
   a shelf, draw your show for the coming year, or put on a mask that stays on
   your profile when the street is gone. New tries come every night.
+- **Your year as a small gold book.** Around New Year Home leads to it, and
+  it stays under More. Turn its pages: how much you watched, what each month
+  was about, your longest night, what took the most time, and your weekday. It
+  is written from AniList, MyAnimeList, Trakt and what you watched on this
+  device, and nobody else gets it. The last page is a picture to save or
+  share; on a TV you fetch it with your phone.
 - **Fireworks for everybody at once.** Every open app counts down from ten and
   lights up on the same second. They never interrupt a video.
 - **You vote on what comes next.** The Shihaisha can ask everybody a question.

@@ -1,15 +1,14 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 
+import '../data/pictures.dart';
 import '../player/track_labels.dart';
 import 'components.dart';
 import 'mpv.dart';
-import '../host.dart';
 
 /// What a key does in the desktop player. The keys are mpv's own, so muscle
 /// memory from mpv keeps working.
@@ -537,22 +536,7 @@ extension PlayerKeyOps on Player {
   Future<String> saveScreenshot(String name) async {
     final shot = await screenshot(format: 'image/png');
     if (shot == null) return 'No picture to save';
-    final home =
-        Host.environment['HOME'] ?? Host.environment['USERPROFILE'] ?? '.';
-    final dir = Directory(
-      '$home${Host.pathSeparator}Pictures'
-      '${Host.pathSeparator}Otakase',
-    );
-    await dir.create(recursive: true);
-    final safe = name.replaceAll(RegExp(r'[^\w\- ]+'), '').trim();
-    final stamp = DateTime.now()
-        .toIso8601String()
-        .replaceAll(RegExp(r'[:.]'), '-')
-        .substring(0, 19);
-    final file = File(
-      '${dir.path}${Host.pathSeparator}${safe.isEmpty ? 'otakase' : safe} $stamp.png',
-    );
-    await file.writeAsBytes(shot);
+    await savePicture(name, shot);
     return 'Screenshot saved in Pictures/Otakase';
   }
 }
