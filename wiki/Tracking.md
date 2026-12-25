@@ -105,3 +105,12 @@ devices.
 
 Whether 18+ titles show up follows the adult content setting of your AniList
 account.
+
+## Story so far
+
+Leave an anime or a series for three weeks or longer and its page has a card
+**Story so far**. It opens one manga page with a picture and a line from
+episodes you have seen, never from later ones. Press a picture to read about
+that episode. Below you go on where you stopped or start again from the
+beginning. The card needs three watched episodes that have a picture and a
+description.

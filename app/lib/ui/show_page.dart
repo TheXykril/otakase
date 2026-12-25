@@ -7,6 +7,7 @@ import '../core.dart';
 import '../data/app_log.dart';
 import '../data/episode_metadata.dart';
 import '../data/models.dart';
+import '../data/story.dart';
 import '../data/synced_resume.dart';
 import '../data/tracking.dart';
 import '../player.dart';
@@ -18,6 +19,7 @@ import 'episode_controls.dart';
 import 'more_page.dart' show openDetail;
 import 'open_book.dart';
 import 'status_editor.dart';
+import 'story_page.dart';
 import 'tour.dart';
 import 'play_on.dart';
 import 'remote_now_playing.dart';
@@ -108,7 +110,8 @@ class _ShowPageState extends State<ShowPage> {
   String get cover =>
       anime.coverLarge.isNotEmpty ? anime.coverLarge : anime.cover;
 
-  Future<void> episodeInfo(int ep) async {
+  /// [leaving] closes a page that stands between this one and the player.
+  Future<void> episodeInfo(int ep, {VoidCallback? leaving}) async {
     await openDetail(
       context,
       StatefulBuilder(
@@ -128,6 +131,7 @@ class _ShowPageState extends State<ShowPage> {
           artwork: episodeArtwork(ep),
           onPlay: () {
             Navigator.pop(context);
+            leaving?.call();
             unawaited(play(ep));
           },
           // Downloads are for phones and computers; a TV streams.
@@ -222,7 +226,7 @@ class _ShowPageState extends State<ShowPage> {
     super.dispose();
   }
 
-  Future<void> play(int ep) {
+  Future<void> play(int ep, {int startAt = 0}) {
     askedEpisode = null;
     return Navigator.push(
       context,
@@ -233,7 +237,56 @@ class _ShowPageState extends State<ShowPage> {
           episode: ep,
           isTV: widget.isTV,
           mode: mode,
+          startAt: startAt,
         ),
+      ),
+    );
+  }
+
+  /// What happened before [next], once the show was left alone for weeks.
+  StoryDetails? story(int next) {
+    final entry = widget.services.store.entry(anime);
+    final listed = widget.services.tracking.mergedCached(anime);
+    final since = max(
+      entry?.updated ?? 0,
+      listed?.updatedAt?.millisecondsSinceEpoch ?? 0,
+    );
+    if (since == 0 || next >= anime.airedEpisodes && seenEpisode(next)) {
+      return null;
+    }
+    final last = DateTime.fromMillisecondsSinceEpoch(since);
+    if (!StorySoFar.forgotten(last)) return null;
+    final seen = [
+      for (var ep = max(1, next - StorySoFar.reach * 2); ep < next; ep++)
+        if (seenEpisode(ep)) ep,
+    ];
+    final story = StorySoFar.of([
+      for (final ep in seen)
+        if (art(ep) case final art?)
+          Scene(
+            episode: ep,
+            still: art['thumbnail'] as String? ?? '',
+            words: art['description'] as String? ?? '',
+          ),
+    ], last);
+    if (story == null) return null;
+    final resumed = resumeEpisode(next) > 0;
+    void leaveFor(int ep, [int startAt = 0]) {
+      Navigator.pop(context);
+      unawaited(play(ep, startAt: startAt));
+    }
+
+    return StoryDetails(
+      story: story,
+      title: anime.title,
+      last: 'episode ${seen.last}',
+      unfinished: resumed ? 'episode $next' : '',
+      play: '${resumed ? 'Resume' : 'Play'} episode $next',
+      onPlay: () => leaveFor(next),
+      again: resumed ? 'Episode $next from its start' : 'From episode 1',
+      onAgain: () => resumed ? leaveFor(next, 1) : leaveFor(1, 1),
+      onScene: (scene) => unawaited(
+        episodeInfo(scene.episode, leaving: () => Navigator.pop(context)),
       ),
     );
   }
@@ -650,6 +703,10 @@ class _ShowPageState extends State<ShowPage> {
               if (anime.score > 0) '★ ${anime.score.toStringAsFixed(1)}',
             ],
             actions: actions(next),
+            story: switch (story(next)) {
+              final story? => StoryStrip(story),
+              null => null,
+            },
             sections: [
               SizedBox(height: wide ? 24 : 16),
               if (loading)

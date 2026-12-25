@@ -11,6 +11,7 @@ import '../data/movies.dart';
 import '../data/models.dart';
 import '../data/search_filters.dart';
 import '../data/store.dart';
+import '../data/story.dart';
 import '../data/trakt.dart';
 import '../desktop/desktop_core.dart';
 import '../services.dart';
@@ -26,6 +27,7 @@ import 'more_page.dart' show openDetail;
 import 'open_book.dart';
 import 'rate_prompt.dart';
 import 'show_page.dart' show episodeName;
+import 'story_page.dart';
 import 'tour.dart';
 
 /// Poster rows and cards are drawn for anime; a film or series is shown in
@@ -473,12 +475,13 @@ class _TitlePageState extends State<TitlePage> {
     }
   }
 
-  Future<void> play([TitleEpisode? episode]) => Navigator.push(
+  Future<void> play([TitleEpisode? episode, int startAt = 0]) => Navigator.push(
     context,
     OtakaseRoute<void>(
       builder: (_) => PlayerPage.title(
         services: widget.services,
         isTV: widget.isTV,
+        startAt: startAt,
         request: titlePlay(
           widget.services,
           title,
@@ -556,6 +559,55 @@ class _TitlePageState extends State<TitlePage> {
   /// The episode to carry on with: the one stopped in, else the one after
   /// the last watched.
   TitleEpisode? get upNext => titleUpNext(movies, title, episodes);
+
+  /// What happened before the next episode, once the series was left alone
+  /// for weeks.
+  StoryDetails? get story {
+    final entry = movies.entry(title), next = upNext;
+    if (entry == null || next == null || seen(next)) return null;
+    final last = DateTime.fromMillisecondsSinceEpoch(entry.updated);
+    if (!StorySoFar.forgotten(last)) return null;
+    final before = [
+      for (final e in episodes.takeWhile((e) => e.code != next.code))
+        if (seen(e)) e,
+    ];
+    final story = StorySoFar.of([
+      for (final e in before)
+        Scene(
+          season: e.season,
+          episode: e.number,
+          still: e.thumbnail,
+          words: e.overview,
+        ),
+    ], last);
+    if (story == null) return null;
+    final resumed = resumeOf(next) > 0;
+    void leaveFor(TitleEpisode e, [int startAt = 0]) {
+      Navigator.pop(context);
+      unawaited(play(e, startAt));
+    }
+
+    return StoryDetails(
+      story: story,
+      title: title.title,
+      last: before.last.code,
+      unfinished: resumed ? next.code : '',
+      play: '${resumed ? 'Resume' : 'Play'} ${next.code}',
+      onPlay: () => leaveFor(next),
+      again: resumed
+          ? '${next.code} from its start'
+          : 'From ${episodes.first.code}',
+      onAgain: () => resumed ? leaveFor(next, 1) : leaveFor(episodes.first, 1),
+      onScene: (scene) => unawaited(
+        episodeInfo(
+          before.firstWhere(
+            (e) => e.season == scene.season && e.number == scene.episode,
+          ),
+          leaving: () => Navigator.pop(context),
+        ),
+      ),
+    );
+  }
 
   Future<void> download([TitleEpisode? episode]) =>
       downloadTitle(context, widget.services, title, episode: episode);
@@ -877,46 +929,49 @@ class _TitlePageState extends State<TitlePage> {
       : '${e.aired!.year}-${e.aired!.month.toString().padLeft(2, '0')}-${e.aired!.day.toString().padLeft(2, '0')}';
 
   /// The episode's still, name, date and summary, with Play.
-  Future<void> episodeInfo(TitleEpisode e) => openDetail(
-    context,
-    StatefulBuilder(
-      builder: (context, update) => EpisodeInfo(
-        episode: e.number,
-        heading: e.code,
-        title: e.title.isEmpty ? 'Episode ${e.number}' : e.title,
-        airdate: airdate(e),
-        description: e.overview,
-        duration: e.runtime > 0 ? e.runtime : title.runtime,
-        position: resumeOf(e),
-        seen: seen(e),
-        hidden: hiddenEpisode(e),
-        isTV: widget.isTV,
-        artwork: episodeArt(e),
-        onPlay: () {
-          Navigator.pop(context);
-          unawaited(play(e));
-        },
-        onWatched: () async {
-          await movies.markWatched(
-            title,
-            !seen(e),
-            season: e.season,
+  /// [leaving] closes a page that stands between this one and the player.
+  Future<void> episodeInfo(TitleEpisode e, {VoidCallback? leaving}) =>
+      openDetail(
+        context,
+        StatefulBuilder(
+          builder: (context, update) => EpisodeInfo(
             episode: e.number,
-          );
-          if (context.mounted) update(() {});
-        },
-        // Downloads are for phones and computers; a TV streams.
-        onDownload: widget.isTV && !isDesktop
-            ? null
-            : () => unawaited(download(e)),
-        onReveal: () {
-          setState(() => revealed.add(e.code));
-          update(() {});
-        },
-      ),
-    ),
-    widget.isTV,
-  );
+            heading: e.code,
+            title: e.title.isEmpty ? 'Episode ${e.number}' : e.title,
+            airdate: airdate(e),
+            description: e.overview,
+            duration: e.runtime > 0 ? e.runtime : title.runtime,
+            position: resumeOf(e),
+            seen: seen(e),
+            hidden: hiddenEpisode(e),
+            isTV: widget.isTV,
+            artwork: episodeArt(e),
+            onPlay: () {
+              Navigator.pop(context);
+              leaving?.call();
+              unawaited(play(e));
+            },
+            onWatched: () async {
+              await movies.markWatched(
+                title,
+                !seen(e),
+                season: e.season,
+                episode: e.number,
+              );
+              if (context.mounted) update(() {});
+            },
+            // Downloads are for phones and computers; a TV streams.
+            onDownload: widget.isTV && !isDesktop
+                ? null
+                : () => unawaited(download(e)),
+            onReveal: () {
+              setState(() => revealed.add(e.code));
+              update(() {});
+            },
+          ),
+        ),
+        widget.isTV,
+      );
 
   Widget jumpButton({bool iconOnly = false}) => AppButton(
     key: const Key('title-episode-jump'),
@@ -1069,6 +1124,10 @@ class _TitlePageState extends State<TitlePage> {
             if (title.rating > 0) '★ ${title.rating.toStringAsFixed(1)}',
           ],
           actions: actions(context),
+          story: switch (story) {
+            final story? => StoryStrip(story),
+            null => null,
+          },
           sections: [
             SizedBox(height: wide ? 24 : 16),
             if (movies.lastError case final problem?)

@@ -3147,6 +3147,17 @@ class _PosterCardState extends State<PosterCard> {
 
 const kanjiNumerals = '一二三四五六七八九十';
 
+/// [n] in kanji, as 二十四, or nothing from a hundred on.
+String kanjiNumber(int n) {
+  if (n < 1 || n > 99) return '';
+  final tens = n ~/ 10, ones = n % 10;
+  return [
+    if (tens > 1) kanjiNumerals[tens - 1],
+    if (tens > 0) '十',
+    if (ones > 0) kanjiNumerals[ones - 1],
+  ].join();
+}
+
 class _RankMark extends StatelessWidget {
   const _RankMark(this.rank, {required this.size});
   final int rank;

@@ -38,6 +38,7 @@ class OpenBookPage extends StatelessWidget {
     this.facts = const [],
     this.overview = '',
     this.state = '',
+    this.story,
     this.heroTag,
   });
   final AppServices services;
@@ -54,6 +55,10 @@ class OpenBookPage extends StatelessWidget {
   /// The cover a card on the page before turns into.
   final Object? heroTag;
   final Widget actions;
+
+  /// The way to what happened so far, for someone who comes back. It stands
+  /// in place of the overview, or under the actions on a phone.
+  final Widget? story;
   final List<Widget> sections;
 
   bool get wide => isTV || isDesktop;
@@ -196,6 +201,10 @@ class OpenBookPage extends StatelessWidget {
               ],
               const SizedBox(height: 16),
               actions,
+              if (story case final story?) ...[
+                const SizedBox(height: KageSpace.s2),
+                story,
+              ],
             ],
           ),
         ),
@@ -245,7 +254,13 @@ class OpenBookPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 14),
                     _Facts(facts, state: state),
-                    if (overview.isNotEmpty) ...[
+                    if (story case final story?) ...[
+                      const SizedBox(height: 14),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: story,
+                      ),
+                    ] else if (overview.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 860),

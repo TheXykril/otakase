@@ -66,6 +66,10 @@
   It plays through by itself, says "Kitchen is closed" and turns the screen
   dark. A phone can serve it on your TV. It is under More, and in the evening
   on Home.
+- **The story so far.** Come back to a show after three weeks or more and its
+  page offers one manga page of what happened: pictures and a line from the
+  episodes you have seen, and nothing from later ones. Go on where you stopped
+  or start over. Works for anime and series.
 - **Fireworks for everybody at once.** Every open app counts down from ten and
   lights up on the same second. They never interrupt a video.
 - **You vote on what comes next.** The Shihaisha can ask everybody a question.
