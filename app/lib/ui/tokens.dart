@@ -64,6 +64,14 @@ const nightHigh = Color(0xff07080d),
     moonLight = Color(0xff9fc4f0),
     sunFace = Color(0xffff9a4a);
 
+/// The tiles that cover the app while the ruler changes it: their red from
+/// the middle to the rim, darkest and lightest, and what is cut into them.
+const tileHeart = [Color(0xff78100c), Color(0xffa0100c)],
+    tileRim = [Color(0xff420606), Color(0xff580606)],
+    tileGround = Color(0xff280202),
+    tileSeam = Color(0xffff5a3c),
+    tileInk = Color(0xffffb09a);
+
 /// The looks the ruler gives the whole app for some days. In each one the
 /// sky from the top down, what stands in for [shu], [accentText] and
 /// [accentDeep], and what the things in it are made of.
@@ -321,6 +329,12 @@ abstract final class KageMotion {
 
   /// The ruler's big seal coming down on their world, and the wave it sends.
   static const strike = Duration(milliseconds: 2600);
+
+  /// Everybody's windows around that world, until they are gone again.
+  static const windows = Duration(milliseconds: 7200);
+
+  /// A look coming into an open app, from the first tile to the last.
+  static const arrival = Duration(milliseconds: 4800);
 
   /// How long snow and the like come down after the last touch, and how they
   /// thin out.

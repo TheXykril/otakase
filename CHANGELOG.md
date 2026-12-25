@@ -30,6 +30,11 @@
 - **A title the Shihaisha puts on your Home.** Now and then one anime, film or
   series stands on top of everybody's Home, framed in molten gold. What you
   were watching is right below, in Continue watching.
+- **Looks for seasons and holidays.** On some days the whole app dresses up:
+  snow and icicles in winter, blossoms in spring, a first sunrise at New Year,
+  and four more. You see the Shihaisha turn your page over when one starts. It
+  never interrupts a video, and your phone's setting for less motion stops
+  everything that falls.
 - **A tidier Home.** Continue watching, Next episodes, your lists and Trending
   each have their own shape and a big kanji, and shows no longer repeat from
   row to row. Your lists stand on one shelf like books: press a spine and jump

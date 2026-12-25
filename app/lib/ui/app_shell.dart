@@ -1388,10 +1388,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   String? trying;
 
   void tryLook(AppLook look, String days) {
-    widget.services.world.trying = look.name;
     choose(0);
     setState(() => trying = days);
     Navigator.of(context).popUntil((route) => route.isFirst);
+    // Last, as it comes in over the page.
+    widget.services.world.trying = look.name;
   }
 
   void stopTrying() {

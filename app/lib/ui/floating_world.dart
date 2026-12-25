@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'components.dart';
 import 'gold.dart';
 import 'gold_fire.dart';
+import 'world_windows.dart';
 
 double _part(double v, double from, double to) =>
     ((v - from) / (to - from)).clamp(0.0, 1.0);
@@ -79,6 +80,7 @@ class FloatingWorld extends StatefulWidget {
     required this.hour,
     required this.rise,
     required this.strike,
+    required this.windows,
   });
 
   /// How many apps are open. The sky has room for [mostLights] of them.
@@ -92,6 +94,12 @@ class FloatingWorld extends StatefulWidget {
 
   /// The big seal coming down, and everything after it.
   final Animation<double> strike;
+
+  /// Everybody's windows around it. The world steps back for them.
+  final Animation<double> windows;
+
+  /// Where the middle of the island is in a box of [size].
+  static Offset middleOf(Size size) => _Place(size).center;
 
   static const mostLights = 240;
 
@@ -170,7 +178,14 @@ class _Place {
 
 class _World extends CustomPainter {
   _World(this.world, this.isle, this.clock)
-    : super(repaint: Listenable.merge([clock, world.rise, world.strike]));
+    : super(
+        repaint: Listenable.merge([
+          clock,
+          world.rise,
+          world.strike,
+          world.windows,
+        ]),
+      );
   final FloatingWorld world;
   final ui.Image? isle;
   final FireClock clock;
@@ -181,19 +196,46 @@ class _World extends CustomPainter {
   /// How long ago the seal hit, from 0 to 1.
   double get since => _part(strike, FloatingWorld.hit, 1);
 
+  /// How far everybody's windows are up.
+  double get up => WindowTimes.up(WindowTimes.at(world.windows));
+
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final at = _Place(size);
-    _warmth(canvas, at);
-    _heavens(canvas, at);
+    final up = this.up, small = 1 - (size.width >= 600 ? .2 : .26) * up;
+    // What goes out as the windows come.
+    void fading(VoidCallback draw) {
+      if (up == 1) return;
+      if (up > 0) {
+        canvas.saveLayer(
+          null,
+          Paint()..color = bgDeep.withValues(alpha: 1 - up),
+        );
+      }
+      draw();
+      if (up > 0) canvas.restore();
+    }
+
+    canvas
+      ..save()
+      ..translate(at.middle, at.ground)
+      ..scale(small)
+      ..translate(-at.middle, -at.ground);
+    fading(() {
+      _warmth(canvas, at);
+      _heavens(canvas, at);
+    });
     _ring(canvas, at, front: false);
     _island(canvas, at);
-    _clouds(canvas, at);
+    fading(() => _clouds(canvas, at));
     _ring(canvas, at, front: true);
+    canvas.restore();
     _wave(canvas, at);
-    _bead(canvas, at);
-    _lights(canvas, at);
+    fading(() {
+      _bead(canvas, at);
+      _lights(canvas, at);
+    });
     _seal(canvas, at);
   }
 
@@ -282,6 +324,7 @@ class _World extends CustomPainter {
     canvas,
     at.ring,
     width: 1.5 + 3.4 * at.scale,
+    strength: 1 - .55 * up,
     from: front ? 0 : math.pi,
   );
 
@@ -535,5 +578,6 @@ class _World extends CustomPainter {
       old.world.lights != world.lights ||
       old.world.hour != world.hour ||
       old.world.rise != world.rise ||
-      old.world.strike != world.strike;
+      old.world.strike != world.strike ||
+      old.world.windows != world.windows;
 }

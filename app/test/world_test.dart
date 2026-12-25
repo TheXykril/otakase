@@ -15,9 +15,11 @@ import 'package:otakase/ui/app_shell.dart';
 import 'package:otakase/ui/looks.dart';
 import 'package:otakase/ui/ruler_message.dart';
 import 'package:otakase/ui/ruler_page.dart';
+import 'package:otakase/ui/ruler_parts.dart';
 import 'package:otakase/ui/summon_side.dart';
 import 'package:otakase/ui/theme.dart';
 import 'package:otakase/ui/throne_room.dart';
+import 'package:otakase/ui/world_windows.dart';
 import 'package:otakase/ui/year_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -628,9 +630,35 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       expect(felt, hasLength(2), reason: 'the seal hit once');
+      expect(find.text('12'), findsNothing, reason: 'the wave is on its way');
+      expect(find.text('apps have your message'), findsOneWidget);
+      final wall = find.descendant(
+        of: find.byType(WorldWindows),
+        matching: find.byType(CustomPaint),
+      );
+      expect(wall, paints..drawImageRect());
+      for (var i = 0; i < 120; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
       expect(find.text('12'), findsWidgets);
+      expect(wall, paintsNothing, reason: 'the windows are gone again');
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
+    });
+
+    test('the number says what the apps have now', () {
+      AppLook.clock = () => DateTime(2026, 12, 25);
+      addTearDown(() => AppLook.clock = DateTime.now);
+      LookDays from(DateTime day) => LookDays(
+        'spring',
+        from: day.millisecondsSinceEpoch,
+        until: DateTime(2027, 6).millisecondsSinceEpoch,
+      );
+      final now = Decree(dressed: from(DateTime(2026, 12, 20)));
+      final later = Decree(dressed: from(DateTime(2027, 3)));
+      expect(now.onApps(12), 'apps have your theme');
+      expect(later.onApps(12), 'apps wear it from 1 Mar');
+      expect(later.onApps(1), 'app wears it from 1 Mar');
     });
 
     testWidgets('the room fits every screen, with large text too', (

@@ -104,20 +104,20 @@ class _RulerPageState extends State<RulerPage> {
       ),
     )) {
       _draft = _Draft()..drawing = draft.drawing;
-      done();
+      done(Decree(message: message));
     }
   }
 
   /// Back to the room, unless Back was pressed meanwhile.
-  void done() {
+  void done(Decree decree) {
     if (mounted && ModalRoute.of(context)!.isCurrent) {
-      Navigator.pop(context, true);
+      Navigator.pop(context, decree);
     }
   }
 
   Future<void> summon(SearchHit hit) async {
     if (await reign.ask(() => reign.throne.summon(hit, hours: summonHours))) {
-      done();
+      done(Decree(summoned: hit));
     }
   }
 

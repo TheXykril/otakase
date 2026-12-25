@@ -32,14 +32,12 @@ int _shift(int at, int days) {
 /// The last minute of a look that is over at [until].
 DateTime _last(int until) => _date(until).subtract(const Duration(minutes: 1));
 
-String _day(DateTime date) => '${date.day} ${monthNames[date.month - 1]}';
-
 String _moment(DateTime date) =>
-    '${_day(date)}, ${date.hour.toString().padLeft(2, '0')}'
+    '${dayLabel(date)}, ${date.hour.toString().padLeft(2, '0')}'
     ':${date.minute.toString().padLeft(2, '0')}';
 
 String _span(LookDays days) =>
-    '${_day(_date(days.from))} to ${_day(_last(days.until))}';
+    '${dayLabel(_date(days.from))} to ${dayLabel(_last(days.until))}';
 
 class YearPage extends StatefulWidget {
   const YearPage(this.reign, {super.key, this.look, required this.onTry});
@@ -126,7 +124,7 @@ class _YearPageState extends State<YearPage> {
     if (!await reign.ask(() => reign.throne.dress(sent))) return;
     _drafts.remove(sent.name);
     if (mounted && ModalRoute.of(context)!.isCurrent) {
-      Navigator.pop(context, true);
+      Navigator.pop(context, Decree(dressed: sent));
     }
   }
 

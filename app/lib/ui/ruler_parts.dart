@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core.dart' show errorMessage;
-import '../data/watch_party.dart' show partyStartLabel;
+import '../data/search.dart' show SearchHit;
+import '../data/watch_party.dart' show monthNames, partyStartLabel;
 import '../data/world.dart';
 import 'components.dart';
 import 'device_status.dart';
@@ -214,6 +215,32 @@ class RulerFrame extends StatelessWidget {
 /// When something that lasts [until] these milliseconds is over.
 String untilLabel(int until) =>
     partyStartLabel(DateTime.fromMillisecondsSinceEpoch(until), DateTime.now());
+
+String dayLabel(DateTime date) => '${date.day} ${monthNames[date.month - 1]}';
+
+/// What the ruler just sent to every app.
+class Decree {
+  const Decree({this.message, this.summoned, this.dressed});
+  final RulerMessage? message;
+  final SearchHit? summoned;
+  final LookDays? dressed;
+
+  /// What [apps] of them have now, to go under the number.
+  String onApps(int apps) {
+    final one = apps == 1;
+    if (message != null) {
+      return one ? 'app has your message' : 'apps have your message';
+    }
+    if (summoned != null) {
+      return one ? 'app has it on Home' : 'apps have it on Home';
+    }
+    final from = DateTime.fromMillisecondsSinceEpoch(dressed!.from);
+    if (from.isAfter(AppLook.clock())) {
+      return '${one ? 'app wears' : 'apps wear'} it from ${dayLabel(from)}';
+    }
+    return one ? 'app has your theme' : 'apps have your theme';
+  }
+}
 
 /// Fills up while it is held and calls [onHeld] once full. Letting go or
 /// sliding off empties it.

@@ -214,10 +214,12 @@ class World extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The name of the look that is on, or null. Of two at once it is the one
-  /// that began last, so New Year goes over winter.
-  String? get look {
-    if (_trying != null) return _trying;
+  /// The name of the look this app wears, or null.
+  String? get look => _trying ?? lookOn?.name;
+
+  /// The look that is on, or null. Of two at once it is the one that began
+  /// last, so New Year goes over winter.
+  LookDays? get lookOn {
     final now = _now;
     LookDays? on;
     for (final days in looks) {
@@ -227,7 +229,7 @@ class World extends ChangeNotifier {
         on = days;
       }
     }
-    return on?.name;
+    return on;
   }
 
   int get _now => DateTime.now().millisecondsSinceEpoch;

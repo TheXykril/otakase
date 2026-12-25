@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/data/models.dart';
 import 'package:otakase/data/world.dart';
 import 'package:otakase/main.dart';
+import 'package:otakase/services.dart';
 import 'package:otakase/ui/app_shell.dart';
 import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/look_arrival.dart';
+import 'package:otakase/ui/theme.dart';
 import 'package:otakase/ui/throne_room.dart';
 import 'package:otakase/ui/year_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -245,7 +250,7 @@ void main() {
       expect((body as Json)['until'], at(2027, 1, 8));
       await tester.pumpAndSettle();
       expect(find.byType(YearPage), findsNothing);
-      expect(find.text('apps have your theme'), findsOneWidget);
+      expect(find.text('apps wear it from 31 Dec'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('power-theme')));
       await tester.pumpAndSettle();
@@ -408,6 +413,197 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       }
     });
+  });
+
+  group('a look that starts', () {
+    final comes = find.byType(LookArrival);
+    Color accent(WidgetTester tester) =>
+        Theme.of(tester.element(find.byType(AppShell))).colorScheme.primary;
+
+    /// The whole app with its animations.
+    Future<AppServices> moving(WidgetTester tester, {bool tv = false}) async {
+      final app = await open(tester, tv: tv);
+      tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+      await tester.pump();
+      return app;
+    }
+
+    Future<void> pass(WidgetTester tester, int milliseconds) async {
+      for (var i = 0; i < milliseconds; i += 100) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    testWidgets('covers the page, dresses it and is gone', (tester) async {
+      final app = await moving(tester);
+      app.world.hear(said(null, looks: [days('winter', -hour, hour)]));
+      await pass(tester, 2900);
+      expect(comes, findsOneWidget);
+      expect(find.text('Winter is here.'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Winter is here. From the $rulerName. Close'),
+        findsOneWidget,
+      );
+      expect(accent(tester), shu);
+      await pass(tester, 1000);
+      expect(comes, findsOneWidget);
+      expect(accent(tester), WinterColors.accent);
+      await pass(tester, 1200);
+      expect(comes, findsNothing);
+
+      // The next one comes too. The one before it is back without a word.
+      app.world.hear(
+        said(
+          null,
+          looks: [
+            days('winter', -hour, hour),
+            days('newyear', -hour ~/ 2, hour),
+          ],
+        ),
+      );
+      await pass(tester, 1000);
+      expect(find.text('New Year is here.'), findsOneWidget);
+      await pass(tester, 4100);
+      expect(comes, findsNothing);
+      app.world.hear(said(null, looks: [days('winter', -hour, hour)]));
+      await pass(tester, 1000);
+      expect(comes, findsNothing);
+      expect(accent(tester), WinterColors.accent);
+      await shut(tester, app);
+    });
+
+    testWidgets('is closed with a tap, OK or Back', (tester) async {
+      for (final tv in [false, true]) {
+        final app = await moving(tester, tv: tv);
+        for (final (look, close) in [
+          ('winter', () => tester.tapAt(const Offset(200, 300))),
+          ('spring', () => tester.sendKeyEvent(LogicalKeyboardKey.select)),
+          ('autumn', tester.binding.handlePopRoute),
+        ]) {
+          app.world.hear(said(null, looks: [days(look, -hour, hour)]));
+          await pass(tester, 500);
+          await close();
+          await pass(tester, 100);
+          expect(comes, findsOneWidget, reason: 'meant for the page before');
+          expect(accent(tester), isNot(AppLook.named(look)!.accent));
+          await pass(tester, 400);
+          await close();
+          await pass(tester, 800);
+          expect(comes, findsNothing, reason: look);
+          expect(accent(tester), AppLook.named(look)!.accent);
+          app.world.hear(said(null));
+          await pass(tester, 800);
+          expect(accent(tester), shu);
+        }
+        await shut(tester, app);
+      }
+    });
+
+    testWidgets('changes the app and nothing more over a video, for its ruler '
+        'or without animations', (tester) async {
+      final app = await open(tester);
+      Future<void> quietly(String look) async {
+        app.world.hear(said(null, looks: [days(look, -hour, hour)]));
+        await pass(tester, 1000);
+        expect(comes, findsNothing);
+        expect(accent(tester), AppLook.named(look)!.accent);
+        app.world.hear(said(null));
+        await pass(tester, 800);
+      }
+
+      await quietly('winter');
+      tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+      await tester.pump();
+      app.playerStatus = () => {};
+      await quietly('spring');
+      app.playerStatus = null;
+      ThroneRoom.taken = true;
+      addTearDown(() => ThroneRoom.taken = false);
+      await quietly('autumn');
+      ThroneRoom.taken = false;
+      app.world.hear(said(null, looks: [days('winter', -hour, hour)]));
+      await pass(tester, 1000);
+      expect(comes, findsOneWidget);
+      await pass(tester, 4100);
+      await shut(tester, app);
+    });
+
+    testWidgets('may be over before it is seen', (tester) async {
+      final app = await moving(tester);
+      app.world.hear(said(null, looks: [days('winter', -hour, hour)]));
+      await pass(tester, 1000);
+      app.world.hear(said(null));
+      await pass(tester, 4800);
+      expect(comes, findsNothing);
+      expect(accent(tester), shu);
+      await shut(tester, app);
+    });
+
+    testWidgets('fits every screen, with large text too', (tester) async {
+      for (final (size, scale, wide) in [
+        (const Size(320, 480), 1.0, false),
+        (const Size(360, 640), 2.0, false),
+        (const Size(740, 360), 2.0, false),
+        (const Size(1000, 640), 1.0, true),
+        (const Size(1920, 1080), 1.6, true),
+      ]) {
+        setUpView(tester, size, desktop: wide);
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+        final navigator = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          art(
+            MaterialApp(
+              navigatorKey: navigator,
+              theme: buildOtakaseTheme(isTV: wide),
+              builder: (context, child) => MediaQuery.withClampedTextScaling(
+                minScaleFactor: scale,
+                maxScaleFactor: scale,
+                child: child!,
+              ),
+              home: const SizedBox(),
+            ),
+          ),
+        );
+        var covered = 0;
+        unawaited(
+          showLookArrival(
+            navigator.currentState!,
+            AppLook.named('halloween')!,
+            onCovered: () => covered++,
+          ),
+        );
+        await pass(tester, 2800);
+        final words = tester.getRect(find.text('Halloween is here.'));
+        expect((Offset.zero & size).deflate(16).contains(words.topLeft), true);
+        expect(
+          (Offset.zero & size).deflate(16).contains(words.bottomRight),
+          true,
+          reason: '$size x$scale',
+        );
+        await pass(tester, 2300);
+        expect(comes, findsNothing);
+        expect(covered, 1);
+        expect(tester.takeException(), isNull, reason: '$size x$scale');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  });
+
+  testWidgets('a tried look comes as everybody will see it', (tester) async {
+    final app = await open(tester);
+    tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+    await tester.pump();
+    tester
+        .widget<RulerDoor>(find.byType(RulerDoor).first)
+        .onTry(AppLook.named('spring')!, '20 Mar to 31 May');
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Spring is here.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump();
+    expect(find.byType(LookArrival), findsNothing);
+    expect(find.text('Only you see this'), findsOneWidget);
+    await shut(tester, app);
   });
 
   testWidgets('a tried look says that only its ruler sees it', (tester) async {

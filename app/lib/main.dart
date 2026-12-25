@@ -18,6 +18,7 @@ import 'data/tv_remote.dart' show localDeviceName;
 import 'data/memory.dart';
 import 'data/notices.dart' show noticesEnabled;
 import 'data/profiles.dart';
+import 'data/world.dart';
 import 'desktop/desktop_core.dart';
 import 'desktop/launcher.dart';
 import 'desktop/launcher_playback.dart';
@@ -33,8 +34,10 @@ import 'ui/app_shell.dart';
 import 'ui/components.dart';
 import 'ui/first_start.dart';
 import 'ui/gold_fire.dart';
+import 'ui/look_arrival.dart';
 import 'ui/theme.dart';
 import 'ui/profile_chooser.dart';
+import 'ui/throne_room.dart' show ThroneRoom;
 
 Future<void> main([List<String> args = const []]) async {
   // Any web page can open a link, so one never comes with other arguments.
@@ -343,22 +346,68 @@ class _OtakaseAppState extends State<OtakaseApp> {
 
   /// What the app wears today. The world says so much more that only a change
   /// of look builds everything again.
-  late String? _look = widget.services.world.look;
+  String? _look;
+
+  /// The one the ruler tries here, and when the one of all apps began.
+  String? _tried;
+  int _began = 0;
+  bool _arriving = false;
+  World get world => widget.services.world;
 
   void _dress() {
-    final look = widget.services.world.look;
-    if (look != _look) setState(() => _look = look);
+    if (_arriving) return;
+    final trying = world.trying, began = world.lookOn?.from ?? 0;
+    // One that was on before comes back without a word.
+    final starts = trying != null || (_tried == null && began > _began);
+    _tried = trying;
+    _began = began;
+    final name = world.look;
+    if (name == _look) return;
+    final look = AppLook.named(name), navigator = ratingPrompt.navigator;
+    if (look == null || navigator == null || !starts || !_mayArrive) {
+      setState(() => _look = name);
+    } else {
+      unawaited(_arrive(look, navigator));
+    }
+  }
+
+  /// Not over a video, the launcher, the first questions or the ruler, who
+  /// sees it from their own room.
+  bool get _mayArrive {
+    final services = widget.services, profiles = services.profiles;
+    return services.playerStatus == null &&
+        widget.playback == null &&
+        !desktopLauncher.value &&
+        (world.trying != null || !ThroneRoom.taken) &&
+        profiles?.setupStep(services.profileId) == null;
+  }
+
+  Future<void> _arrive(AppLook look, NavigatorState navigator) async {
+    _arriving = true;
+    await showLookArrival(
+      navigator,
+      look,
+      onCovered: () {
+        if (mounted) setState(() => _look = look.name);
+      },
+    );
+    _arriving = false;
+    // It may be another one by now.
+    if (mounted) _dress();
   }
 
   @override
   void initState() {
     super.initState();
-    widget.services.world.addListener(_dress);
+    _look = world.look;
+    _tried = world.trying;
+    _began = world.lookOn?.from ?? 0;
+    world.addListener(_dress);
   }
 
   @override
   void dispose() {
-    widget.services.world.removeListener(_dress);
+    world.removeListener(_dress);
     super.dispose();
   }
 

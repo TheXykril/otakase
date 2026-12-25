@@ -18,6 +18,7 @@ import 'gold_fire.dart';
 import 'ruler_page.dart';
 import 'ruler_parts.dart';
 import 'summon_side.dart';
+import 'world_windows.dart';
 import 'year_page.dart';
 
 double _part(double v, double from, double to) =>
@@ -135,18 +136,23 @@ class ThroneRoom extends StatefulWidget {
   State<ThroneRoom> createState() => _ThroneRoomState();
 }
 
-class _ThroneRoomState extends State<ThroneRoom>
-    with SingleTickerProviderStateMixin {
+class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
   late final reign = Reign(widget.throne);
   late final strike = AnimationController(
     vsync: this,
     duration: KageMotion.strike,
   )..addListener(land);
+  late final windows = AnimationController(
+    vsync: this,
+    duration: KageMotion.windows,
+  );
+  final island = GlobalKey();
   final command = TextEditingController();
   Animation<double> rise = kAlwaysCompleteAnimation;
 
-  /// The power that every open app has just felt.
-  Power? felt;
+  /// What every open app has just been given, and the look it wore before.
+  Decree? decree;
+  AppLook? wearing;
   bool landed = false, misheard = false, hears = false;
 
   @override
@@ -184,6 +190,7 @@ class _ThroneRoomState extends State<ThroneRoom>
   void dispose() {
     ThroneRoom.taken = false;
     strike.dispose();
+    windows.dispose();
     reign.dispose();
     command.dispose();
     super.dispose();
@@ -193,6 +200,7 @@ class _ThroneRoomState extends State<ThroneRoom>
     if (landed || strike.value < FloatingWorld.hit) return;
     landed = true;
     unawaited(HapticFeedback.heavyImpact());
+    if (strike.isAnimating) unawaited(windows.forward(from: 0));
   }
 
   /// Opens a power. Once the world has felt it, the seal comes down.
@@ -207,12 +215,13 @@ class _ThroneRoomState extends State<ThroneRoom>
     command.clear();
     reign.clear();
     setState(() {
-      felt = null;
+      decree = null;
       misheard = false;
     });
+    final wore = AppLook.of(context);
     final sent = await Navigator.push(
       context,
-      OtakaseRoute<bool>(
+      OtakaseRoute<Decree>(
         builder: (_) => switch (power) {
           Power.message => RulerPage.message(reign, words: words, draw: draw),
           Power.summon => RulerPage.summon(
@@ -224,9 +233,13 @@ class _ThroneRoomState extends State<ThroneRoom>
         },
       ),
     );
-    if (sent != true || !mounted) return;
+    if (sent == null || !mounted) return;
     landed = false;
-    setState(() => felt = power);
+    setState(() {
+      decree = sent;
+      wearing = wore;
+    });
+    windows.value = 0;
     if (MediaQuery.disableAnimationsOf(context)) {
       strike.value = 1;
     } else {
@@ -266,7 +279,7 @@ class _ThroneRoomState extends State<ThroneRoom>
   }
 
   Widget count({required bool wide}) => AnimatedBuilder(
-    animation: Listenable.merge([reign, strike]),
+    animation: Listenable.merge([reign, strike, windows]),
     builder: (context, _) {
       final apps = reign.world?.apps;
       if (apps == null) {
@@ -282,19 +295,13 @@ class _ThroneRoomState extends State<ThroneRoom>
           ),
         );
       }
-      final one = apps == 1;
-      final words = switch (felt) {
-        null => one ? 'app is open' : 'apps are open',
-        Power.message =>
-          one ? 'app has your message' : 'apps have your message',
-        Power.summon => one ? 'app has it on Home' : 'apps have it on Home',
-        Power.theme => one ? 'app has your theme' : 'apps have your theme',
-      };
-      final reached = felt == null
+      final words =
+          decree?.onApps(apps) ?? (apps == 1 ? 'app is open' : 'apps are open');
+      // Nothing moves where animations are off.
+      final reached =
+          decree == null || (strike.value == 1 && windows.value == 0)
           ? 1.0
-          : KageMotion.enter.transform(
-              _part(strike.value, FloatingWorld.hit, 1),
-            );
+          : WindowTimes.reached(WindowTimes.at(windows));
       return Semantics(
         liveRegion: true,
         label: '$apps $words',
@@ -424,10 +431,17 @@ class _ThroneRoomState extends State<ThroneRoom>
               child: MoltenMark.kanji(power.kanji, size: wide ? 52 : 38),
             ),
             const SizedBox(height: KageSpace.s2),
-            Text(
-              power.label,
-              textAlign: TextAlign.center,
-              style: uiStyle(context, weight: FontWeight.w600, color: fgBright),
+            // One word, which a narrow phone must not break.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                power.label,
+                style: uiStyle(
+                  context,
+                  weight: FontWeight.w600,
+                  color: fgBright,
+                ),
+              ),
             ),
             Text(
               stands ?? power.what,
@@ -489,10 +503,12 @@ class _ThroneRoomState extends State<ThroneRoom>
     final world = ListenableBuilder(
       listenable: reign,
       builder: (context, _) => FloatingWorld(
+        key: island,
         lights: reign.world?.apps ?? 0,
         hour: now.hour + now.minute / 60,
         rise: rise,
         strike: strike,
+        windows: windows,
       ),
     );
     return Scaffold(
@@ -501,6 +517,12 @@ class _ThroneRoomState extends State<ThroneRoom>
         fit: StackFit.expand,
         children: [
           const NightSky(),
+          WorldWindows(
+            way: windows,
+            decree: decree,
+            wearing: wearing,
+            around: island,
+          ),
           CustomScrollView(
             slivers: [
               SliverFillRemaining(
@@ -524,7 +546,10 @@ class _ThroneRoomState extends State<ThroneRoom>
                                 alignment: Alignment.centerRight,
                                 child: SizedBox(
                                   width: 240,
-                                  child: count(wide: true),
+                                  child: WindowShade(
+                                    way: windows,
+                                    child: count(wide: true),
+                                  ),
                                 ),
                               ),
                             ],
@@ -570,7 +595,10 @@ class _ThroneRoomState extends State<ThroneRoom>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            count(wide: false),
+                            WindowShade(
+                              way: windows,
+                              child: count(wide: false),
+                            ),
                             const SizedBox(height: KageSpace.s4),
                             line(wide: false),
                             const SizedBox(height: KageSpace.s3),
@@ -590,6 +618,7 @@ class _ThroneRoomState extends State<ThroneRoom>
               ),
             ],
           ),
+          SummonedCover(way: windows, decree: decree, around: island),
         ],
       ),
     );
