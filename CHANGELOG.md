@@ -35,6 +35,15 @@
   and four more. You see the Shihaisha turn your page over when one starts. It
   never interrupts a video, and your phone's setting for less motion stops
   everything that falls.
+- **A night market on your Home.** For a few nights Home can turn into a
+  street with lanterns and stalls. Scoop a show out of a pond, shoot one off
+  a shelf, draw your show for the coming year, or put on a mask that stays on
+  your profile when the street is gone. New tries come every night.
+- **Fireworks for everybody at once.** Every open app counts down from ten and
+  lights up on the same second. They never interrupt a video.
+- **You vote on what comes next.** The Shihaisha can ask everybody a question.
+  Every answer is a gate, and the votes push it open. You can change your vote
+  or write your own answer. Votes and answers are sent without your name.
 - **A tidier Home.** Continue watching, Next episodes, your lists and Trending
   each have their own shape and a big kanji, and shows no longer repeat from
   row to row. Your lists stand on one shelf like books: press a spine and jump
