@@ -7,9 +7,12 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../data/festival.dart';
 import '../data/question.dart';
 import '../data/world.dart';
 import 'components.dart';
+import 'festival_art.dart';
+import 'fireworks.dart';
 import 'floating_world.dart';
 import 'gate.dart';
 import 'gold_fire.dart';
@@ -227,18 +230,21 @@ enum _Device {
           0, 0, 0, 1, 0, //
         ]),
     );
-    _app(canvas, look);
+    _app(canvas, look, market: decree?.stalls != null);
     canvas.restore();
     if (decree?.message case final message?) _message(canvas, message);
     if (decree?.summoned != null) _summoned(canvas, picture);
     if (decree?.asked case final answers?) _asked(canvas, answers);
+    if (decree?.stalls case final stalls?) _market(canvas, stalls);
+    if (decree?.fireworks != null) _fireworks(canvas);
     return recorder.endRecording().toImageSync(
       (size.width * sharp).round(),
       (size.height * sharp).round(),
     );
   }
 
-  void _app(Canvas canvas, AppLook? look) {
+  /// What a [market] stands on is left out.
+  void _app(Canvas canvas, AppLook? look, {bool market = false}) {
     final scene = look?.scene;
     final sheet = LookPage(size, wide: wide, header: 72);
     canvas.drawRect(
@@ -257,7 +263,7 @@ enum _Device {
       RRect.fromRectXY(box, round, round),
       Paint()..color = color,
     );
-    if (!wide) box(hero, 20, fgBright.withValues(alpha: .09));
+    if (!wide && !market) box(hero, 20, fgBright.withValues(alpha: .09));
     for (final (line, light) in words) {
       box(line, 6, fgBright.withValues(alpha: light));
     }
@@ -265,6 +271,7 @@ enum _Device {
       box(card, 12, fgBright.withValues(alpha: .17));
     }
     for (final mark in marks) {
+      if (market && hero.overlaps(mark)) continue;
       box(mark, 8, look?.accent ?? shu);
     }
     if (!wide) box(const Rect.fromLTWH(40, 802, 332, 64), 16, bg);
@@ -334,6 +341,65 @@ enum _Device {
       );
     }
     _gold(canvas);
+  }
+
+  /// The street at the top of Home. A phone's has two of the stalls on it.
+  void _market(Canvas canvas, Set<Stall> stalls) {
+    final rope = LanternRope.heightOf(size.width);
+    canvas
+      ..save()
+      ..translate(0, 72);
+    LanternRope.paint(canvas, Size(size.width, rope));
+    canvas.restore();
+    final shown = [
+      for (final stall in Stall.values)
+        if (stalls.contains(stall)) stall,
+    ].take(wide ? 4 : 2).toList();
+    final front = wide ? size.width * .16 : 176.0;
+    final left = wide
+        ? hero.right - 38 - front * shown.length
+        : hero.center.dx - front * shown.length / 2;
+    final goods = Covers();
+    for (final (i, stall) in shown.indexed) {
+      canvas
+        ..save()
+        ..translate(left + front * i, 72 + rope + 8);
+      canvas
+        ..save()
+        ..translate(8, 20);
+      final box = Size(front - 16, (front - 16) * 142 / 166);
+      StallGoods(stall, goods, const []).paint(canvas, box);
+      canvas
+        ..translate(0, box.height)
+        ..drawRect(
+          Offset.zero & Size(box.width, front * .28),
+          Paint()..color = MarketColors.wood,
+        )
+        ..drawRect(
+          Rect.fromLTWH(12, front * .08, box.width * .5, 14),
+          Paint()..color = MarketColors.words.withValues(alpha: .6),
+        )
+        ..restore();
+      const Awning().paint(canvas, Size(front, front * 54 / 182));
+      canvas.restore();
+    }
+    goods.dispose();
+  }
+
+  /// Every sky while most of it is lit.
+  void _fireworks(Canvas canvas) {
+    canvas.drawRect(
+      page,
+      Paint()..color = MarketColors.fireSky.withValues(alpha: .94),
+    );
+    paintFireworks(canvas, size, fireworkShow(index), 34.2);
+    canvas.drawRRect(
+      RRect.fromRectXY(page, round, round),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 14
+        ..color = sealGold.withValues(alpha: .5),
+    );
   }
 
   RRect get _frame => RRect.fromRectXY(hero, wide ? 0 : 20, wide ? 0 : 20);

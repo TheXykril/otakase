@@ -3,10 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
-import '../data/question.dart';
 import '../ui/components.dart';
 import '../ui/gold.dart';
-import '../ui/home_question.dart';
 import '../ui/summoned.dart';
 
 /// Side margin of desktop pages, lined up with the logo in the top bar.
@@ -41,6 +39,16 @@ class HeroPick {
   final WatchEntry? entry;
 }
 
+/// A banner of the ruler's, as high as the hero and below what is at the top
+/// of the page. [playFocus] is for its first button, [dots] lead to the other
+/// banners.
+typedef RulerBanner = Widget Function({
+  required double height,
+  required double topInset,
+  FocusNode? playFocus,
+  Widget? dots,
+});
+
 /// The big banner at the top of the desktop home: the shows you are watching,
 /// or trending ones when there are none. It changes only when the viewer
 /// picks a dot.
@@ -54,14 +62,12 @@ class DesktopHero extends StatelessWidget {
     this.onPick,
     this.playFocus,
     this.onSummoned,
-    this.question,
-    this.onAnswer,
+    this.fronts = const [],
   });
   final List<HeroPick> picks;
 
-  /// What the ruler asks. It comes before the picks.
-  final Question? question;
-  final VoidCallback? onAnswer;
+  /// What the ruler put before the picks.
+  final List<RulerBanner> fronts;
   final double topInset;
 
   /// On a TV the first pick is what the remote last rested on, so there are
@@ -81,7 +87,7 @@ class DesktopHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final asks = question == null ? 0 : 1, count = picks.length + asks;
+    final asks = fronts.length, count = picks.length + asks;
     if (count == 0) return SizedBox(height: topInset);
     // A TV screen is short in logical pixels, so its hero leaves room for a
     // full row of Continue watching below it. Larger text needs a taller one.
@@ -101,9 +107,7 @@ class DesktopHero extends StatelessWidget {
             onPick: onPick!,
           );
     if (at < asks) {
-      return QuestionHero(
-        question: question!,
-        onAnswer: onAnswer!,
+      return fronts[at](
         height: height,
         topInset: topInset,
         playFocus: playFocus,

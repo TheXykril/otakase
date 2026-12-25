@@ -9,6 +9,7 @@ import '../cast/car_screen.dart';
 import '../core.dart';
 import '../data/models.dart';
 import '../data/continuation.dart';
+import '../data/festival.dart' show Stall;
 import '../data/movies.dart';
 import '../data/profiles.dart' show profileMarks;
 import '../data/question.dart';
@@ -19,9 +20,12 @@ import '../desktop/desktop_home.dart';
 import 'components.dart';
 import 'discovery_home.dart';
 import 'gold.dart';
+import 'home_market.dart';
 import 'home_question.dart';
 import 'list_shelf.dart';
+import 'market.dart';
 import 'next_episodes.dart';
+import 'stalls.dart' show coverOf;
 import 'summoned.dart';
 import 'taste.dart';
 import 'tour.dart';
@@ -288,6 +292,8 @@ class _HomePageState extends State<HomePage>
   );
   String? summonedId, askedId;
   int? answer;
+  late final market = HomeMarket(widget.services);
+  String marketStamp = '';
   final heroPlay = FocusNode();
 
   /// What the ruler asks and nobody answered here yet.
@@ -303,6 +309,9 @@ class _HomePageState extends State<HomePage>
     final world = widget.services.world, asked = world.asked;
     final summoned = world.summoned?.id;
     final picked = asked == null ? null : world.pickedFor(asked.id);
+    if (market.stamp != marketStamp) {
+      setState(() => marketStamp = market.stamp);
+    }
     if (summoned == summonedId && asked?.id == askedId && picked == answer) {
       return;
     }
@@ -389,6 +398,7 @@ class _HomePageState extends State<HomePage>
     summonedId = world.summoned?.id;
     askedId = world.asked?.id;
     answer = askedId == null ? null : world.pickedFor(askedId!);
+    marketStamp = market.stamp;
     widget.services.world.addListener(worldChanged);
     widget.services.store.addListener(storeChanged);
     if (isDesktop) unawaited(loadFeatured());
@@ -599,6 +609,25 @@ class _HomePageState extends State<HomePage>
     return widget.services.availability.visible(dealt([anime, films]));
   }
 
+  /// What the stalls of the night market have for this person: what isn't
+  /// [known] to them first, and their own lists when nothing else is there.
+  List<Anime> stalled(Set<String> known) {
+    final own = [
+      for (final e in snapshots.values.expand((e) => e))
+        if (e.status == 'PLANNING') e.anime,
+    ];
+    final found = <String, Anime>{};
+    for (final a in widget.services.availability.visible([
+      ...dealt([picked, trending()]).where((a) => !known.contains(a.key)),
+      ...own,
+      ...trending(),
+    ])) {
+      if (a.isAdult || coverOf(a).isEmpty) continue;
+      found.putIfAbsent(a.key, () => a);
+    }
+    return found.values.take(24).toList();
+  }
+
   Future<void> refresh({bool forceSync = false}) async {
     if (isDesktop || featureRequested) unawaited(loadFeatured());
     await Future.wait([
@@ -744,7 +773,9 @@ class _HomePageState extends State<HomePage>
     // Desktop and TV share one composition: a big hero, then wide Continue
     // watching cards. The phone keeps its banner and smaller cards.
     final wide = isDesktop || widget.isTV;
-    if ((isDesktop || configured.isNotEmpty) && !featureRequested) {
+    final street = market.on(context);
+    if ((isDesktop || configured.isNotEmpty || street != null) &&
+        !featureRequested) {
       featureRequested = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(loadFeatured());
@@ -791,7 +822,7 @@ class _HomePageState extends State<HomePage>
     ];
     final tvFocus = widget.isTV && focused != null && !focused!.anime.isAdult;
     final stage = tvFocus ? focused : pick?.entry;
-    final led = stage != null || question != null;
+    final led = stage != null || question != null || street != null;
     // Trending shows what is new to you: nothing from the rows above it.
     final known = <String>{
       for (final e in continuing) e.anime.key,
@@ -815,6 +846,52 @@ class _HomePageState extends State<HomePage>
       final t? => titleCaption(t),
       _ => episodeCaption(e),
     };
+    final goods = street == null ? const <Anime>[] : stalled(known);
+    void visit(Stall stall) => unawaited(
+      market.open(
+        context,
+        street!,
+        stall,
+        goods,
+        (show) => widget.onResume(WatchEntry(anime: show)),
+      ),
+    );
+    // Until this person was on the street tonight, all of it shows.
+    if (street != null) market.enter(street);
+    final fronts = <RulerBanner>[
+      if (question != null)
+        ({required height, required topInset, playFocus, dots}) => QuestionHero(
+          question: question,
+          onAnswer: answerQuestion,
+          height: height,
+          topInset: topInset,
+          playFocus: playFocus,
+          dots: dots,
+        ),
+      if (street != null)
+        ({required height, required topInset, playFocus, dots}) => MarketHero(
+          street: market.street(street, goods),
+          onStall: visit,
+          height: height,
+          topInset: topInset,
+          playFocus: playFocus,
+          dots: dots,
+        ),
+    ];
+    // On a phone the street comes first, but after what the ruler put on
+    // everybody's Home by hand.
+    final streetLater = question != null || summoned != null;
+    final phoneStreet = wide || street == null
+        ? null
+        : Padding(
+            padding: EdgeInsets.only(top: streetLater ? 20 : 0),
+            child: MarketStreet(
+              street: market.street(street, goods),
+              onStall: visit,
+              folded: market.folded,
+              onFold: () => setState(() => market.folded = !market.folded),
+            ),
+          );
     Widget bannerCard() {
       final entry = pick?.entry;
       const margin = EdgeInsets.symmetric(horizontal: 20);
@@ -911,8 +988,7 @@ class _HomePageState extends State<HomePage>
               arrival: arrival,
               child: DesktopHero(
                 picks: picks,
-                question: question,
-                onAnswer: answerQuestion,
+                fronts: fronts,
                 topInset: widget.topInset,
                 index: banner,
                 onPick: (i) => setState(() => banner = i),
@@ -927,14 +1003,13 @@ class _HomePageState extends State<HomePage>
               child: DesktopHero(
                 key: const Key('tv-home-hero'),
                 picks: tvFocus ? [focusPick(focused!, picks)] : picks,
-                question: tvFocus ? null : question,
-                onAnswer: answerQuestion,
+                fronts: tvFocus ? const [] : fronts,
                 topInset: widget.topInset,
                 remote: true,
                 playFocus: heroPlay,
                 onSummoned:
                     tvFocus &&
-                        (question != null ||
+                        (fronts.isNotEmpty ||
                             summoned != null && other(focused!.anime))
                     ? () {
                         setState(() => focused = null);
@@ -943,6 +1018,7 @@ class _HomePageState extends State<HomePage>
                     : null,
               ),
             ),
+          if (!streetLater) ?phoneStreet,
           if (!wide && (pick != null || question != null))
             Padding(
               // Snow on the card needs the room.
@@ -950,6 +1026,17 @@ class _HomePageState extends State<HomePage>
                 top: AppLook.of(context)?.scene.lies ?? false ? 24 : 12,
               ),
               child: bannerCard(),
+            ),
+          if (streetLater) ?phoneStreet,
+          if (market.fireworks case final from? when street == null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                wide ? desktopSide : 20,
+                20,
+                wide ? desktopSide : 20,
+                wide ? 12 : 0,
+              ),
+              child: FireworksLine(from),
             ),
           if (s.world.asked case final asked? when question == null)
             Padding(

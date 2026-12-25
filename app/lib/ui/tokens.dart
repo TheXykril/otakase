@@ -70,6 +70,50 @@ const gateHall = Color(0xff24160c),
     gateEmber = Color(0xffbe5a0a),
     gateFire = Color(0xffff8c28);
 
+/// The night market. Its ground from the top down and the light on it, its
+/// lanterns from the middle out, and what the stalls, the masks and the pond
+/// are made of.
+abstract final class MarketColors {
+  static const sky = [Color(0xff170b07), Color(0xff2a110a), Color(0xff0b0706)],
+      glow = Color(0xff4a1c0e),
+      words = Color(0xffded0bd),
+      rope = Color(0xff3a261c),
+      lantern = [Color(0xffff9a4e), Color(0xffd2492f), Color(0xff7c2114)],
+      lanternLight = Color(0xffff6a2c),
+      lanternRib = Color(0xff5a150b),
+      lacquer = Color(0xff120c0a),
+      ink = Color(0xff1a0d09),
+      awning = [Color(0xffb83a22), Color(0xffe9d9bd)],
+      stallLight = Color(0xff7a3413),
+      stallDark = Color(0xff1d0f0a),
+      wood = Color(0xff1b1310),
+      woodGrain = Color(0xff2c211c),
+      paper = Color(0xffefe2c6),
+      paperInk = Color(0xffb83a22),
+      mask = Color(0xfff4e8d2),
+      maskRed = Color(0xffd2492f),
+      maskDeep = Color(0xffa3301c),
+      maskGold = Color(0xffe8a730),
+      water = [Color(0xff1f2f30), Color(0xff0f1718), Color(0xff070a0a)],
+      ripple = Color(0xffff9650),
+      fins = [Color(0xffd2492f), Color(0xffe8a730), Color(0xffe59aa5)],
+      gauze = Color(0xfffff6e4),
+      handle = Color(0xffe9dcc4),
+      cork = Color(0xffc79a62),
+      sight = Color(0xffffd98a),
+      spark = Color(0xffffb84a);
+
+  /// Each firework's three rings of light from the outside in, and its heads.
+  static const fires = [
+        [Color(0xffffe3a0), Color(0xfff0b040), Color(0xffff7a3c)],
+        [Color(0xffffb08a), Color(0xffe8553a), Color(0xffffd98a)],
+        [Color(0xfffff3cf), Color(0xffffd98a), Color(0xffe8a730)],
+        [Color(0xffffc9d2), Color(0xffe59aa5), Color(0xffff7a3c)],
+      ],
+      fireHead = Color(0xfffffbe8),
+      fireSky = Color(0xff060505);
+}
+
 /// The bamboo people's wishes hang from.
 const bamboo = Color(0xff2f5527), bambooLeaf = Color(0xff44793a);
 
@@ -358,6 +402,13 @@ abstract final class KageMotion {
 
   /// A look coming into an open app, from the first tile to the last.
   static const arrival = Duration(milliseconds: 4800);
+
+  /// A slip of paper coming out of the fortune box and unfolding.
+  static const slip = Duration(milliseconds: 1400);
+
+  /// A fish out of the pond, and a cork on its way to the shelf.
+  static const scoop = Duration(milliseconds: 700),
+      cork = Duration(milliseconds: 220);
 
   /// How long snow and the like come down after the last touch, and how they
   /// thin out.

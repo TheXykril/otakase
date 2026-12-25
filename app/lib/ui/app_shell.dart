@@ -28,6 +28,7 @@ import 'seal.dart';
 import 'show_page.dart';
 import 'tour.dart';
 import 'community_page.dart';
+import 'fireworks.dart';
 import 'movie_page.dart';
 import 'movies_pages.dart';
 import 'notices_page.dart';
@@ -202,7 +203,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       if (mounted && noticesEnabled && !desktopLauncher.value) {
         world
           ..addListener(rulerSpeaks)
+          ..addListener(skyLights)
           ..start();
+        // They may have begun before the app was opened.
+        unawaited(skyLights());
       }
     });
   }
@@ -239,6 +243,34 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       }
     } finally {
       telling = false;
+    }
+  }
+
+  /// When the last fireworks began that this app has shown.
+  int lit = 0;
+  bool looking = false;
+
+  /// Shows the ruler's fireworks over any page. An app that is busy joins
+  /// them as soon as it can, at the second they have come to.
+  Future<void> skyLights() async {
+    if (looking) return;
+    looking = true;
+    try {
+      while (mounted) {
+        final sky = world.sky;
+        if (sky == null || sky.from == lit) return;
+        if (noting ||
+            ThroneRoom.taken ||
+            desktopLauncher.value ||
+            widget.services.playerStatus != null) {
+          await Future<void>.delayed(const Duration(seconds: 1));
+          continue;
+        }
+        lit = sky.from;
+        await showFireworks(context, world, sky);
+      }
+    } finally {
+      looking = false;
     }
   }
 
@@ -580,7 +612,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (widget.services.auth.openPage == openPage) {
       widget.services.auth.openPage = null;
     }
-    world.removeListener(rulerSpeaks);
+    world
+      ..removeListener(rulerSpeaks)
+      ..removeListener(skyLights);
     AppLinks.instance.removeListener(openLink);
     if (SystemPopups.instance.onOpen == openPopup) {
       SystemPopups.instance.onOpen = null;

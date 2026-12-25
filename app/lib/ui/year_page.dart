@@ -195,10 +195,12 @@ class _YearPageState extends State<YearPage> {
               for (final first in const [true, false]) ...[
                 if (!first) const SizedBox(width: KageSpace.s2),
                 Expanded(
-                  child: _DayBox(
+                  child: PickBox(
                     key: Key(first ? 'year-from' : 'year-until'),
                     label: first ? 'From' : 'Until',
-                    date: first ? _date(days.from) : _last(days.until),
+                    value: _moment(
+                      first ? _date(days.from) : _last(days.until),
+                    ),
                     isTV: isTV,
                     onPressed: () => unawaited(pick(first: first)),
                   ),
@@ -267,49 +269,6 @@ class _YearPageState extends State<YearPage> {
       ],
     );
   }
-}
-
-/// The day a look starts or ends. Pressing it opens a calendar.
-class _DayBox extends StatelessWidget {
-  const _DayBox({
-    super.key,
-    required this.label,
-    required this.date,
-    required this.isTV,
-    required this.onPressed,
-  });
-  final String label;
-  final DateTime date;
-  final bool isTV;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => FrameOutdent(
-    child: FocusBox(
-      isTV: isTV,
-      radius: KageRadius.tile,
-      onPressed: onPressed,
-      child: Container(
-        padding: const EdgeInsets.all(KageSpace.s3),
-        decoration: BoxDecoration(
-          color: bgDeep80,
-          borderRadius: BorderRadius.circular(KageRadius.tile),
-          border: Border.all(color: sealGold.withValues(alpha: .4)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: uiStyle(context, size: 14, color: muted)),
-            const SizedBox(height: KageSpace.s1),
-            Text(
-              _moment(date),
-              style: uiStyle(context, weight: FontWeight.w600, color: fgBright),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 /// The year around the world, with January on top. The ends of the [chosen]

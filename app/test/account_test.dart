@@ -9,6 +9,7 @@ import 'package:otakase/data/account_sync.dart';
 import 'package:otakase/data/account_vault.dart';
 import 'package:otakase/data/auth.dart';
 import 'package:otakase/data/discord.dart';
+import 'package:otakase/data/festival.dart';
 import 'package:otakase/data/models.dart';
 import 'package:otakase/data/profiles.dart';
 import 'package:otakase/data/store.dart';
@@ -596,7 +597,7 @@ void main() {
       },
     );
 
-    test('the kanji travels, and what an older app skipped arrives', () async {
+    test('the look travels, and what an older app skipped arrives', () async {
       final server = FakeServer();
       final prefsA = await SharedPreferences.getInstance();
       final profilesA = await manager(preferences: prefsA);
@@ -648,6 +649,16 @@ void main() {
       await syncA.sync();
       await syncB.sync();
       expect(server.version, version);
+
+      await profilesA.wear('1', Mask.fox);
+      await syncA.sync();
+      await syncB.sync();
+      expect(profilesB.profile('1').mask, 'fox');
+      await profilesB.wear('1', null);
+      await syncB.sync();
+      await syncA.sync();
+      expect(profilesA.profile('1').mask, '');
+      expect(profilesA.profile('1').mark, '桜');
 
       // A profile deleted here does not come back with the next read.
       await profilesB.delete(seventh.id);

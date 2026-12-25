@@ -11,11 +11,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'account.dart' show AccountSession, accountHosts;
 import 'app_log.dart';
+import 'festival.dart';
 import 'live_socket.dart';
 import 'models.dart';
 import 'question.dart';
 import 'search.dart' show SearchHit;
-import 'trakt.dart' show MediaTitle;
 
 // What the owner of Otakase does to every open app at once. Each app on
 // screen keeps one connection to the account server for it
@@ -108,15 +108,7 @@ class Summoned {
   /// Null for one that Home can't show.
   static Summoned? read(Object? json) {
     if (json is! Map || json['id'] is! String) return null;
-    final hit = switch (json) {
-      {'anime': final Map anime} => SearchHit.anime(
-        Anime.fromJson(anime.cast<String, dynamic>()),
-      ),
-      {'title': final Map title} => SearchHit.title(
-        MediaTitle.fromJson(title.cast<String, dynamic>()),
-      ),
-      _ => null,
-    };
+    final hit = readShow(json);
     if (hit == null || hit.anime?.isAdult == true) return null;
     return Summoned(
       hit,
@@ -155,8 +147,45 @@ class LookDays {
 
   final String name;
   final int from, until;
+  bool onAt(int now) => from <= now && now < until;
 
   Json toJson() => {'name': name, 'from': from, 'until': until};
+}
+
+/// The looks of the year apart from what belongs to the night market.
+({List<LookDays> looks, List<LookDays> market}) _sorted(List<LookDays> all) => (
+  looks: [
+    for (final days in all)
+      if (!marketNames.contains(days.name)) days,
+  ],
+  market: [
+    for (final days in all)
+      if (marketNames.contains(days.name)) days,
+  ],
+);
+
+/// What stands of the night market at some moment.
+extension Market on List<LookDays> {
+  LookDays? _called(String name) =>
+      where((days) => days.name == name).firstOrNull;
+
+  /// The street while it stands, or null.
+  LookDays? streetAt(int now) {
+    final street = _called(festivalName);
+    return street != null && street.onAt(now) ? street : null;
+  }
+
+  /// The stalls that are open on it.
+  List<Stall> stallsAt(int now) => [
+    for (final stall in Stall.values)
+      if (_called(stall.name)?.onAt(now) ?? false) stall,
+  ];
+
+  /// The fireworks that are still to come or burning, or null.
+  LookDays? fireworksAt(int now) {
+    final fireworks = _called(fireworksName);
+    return fireworks != null && now < fireworks.until ? fireworks : null;
+  }
 }
 
 /// This app's place in the world: it hears what the ruler does.
@@ -218,7 +247,27 @@ class World extends ChangeNotifier {
 
   /// Everything planned for the year, kept too: a look starts and ends on its
   /// days without a connection.
-  late List<LookDays> looks = LookDays.readAll(_kept(_looksKey));
+  late var _planned = _sorted(LookDays.readAll(_kept(_looksKey)));
+  List<LookDays> get looks => _planned.looks;
+
+  /// The night market among it.
+  List<LookDays> get market => _planned.market;
+
+  /// The street on every Home now, or null, and its open stalls.
+  LookDays? get street => market.streetAt(_now);
+  List<Stall> get stalls => market.stallsAt(_now);
+
+  /// The fireworks that are still to come or burning, or null.
+  LookDays? get fireworks => market.fireworksAt(_now);
+
+  /// The same once the apps count down to them.
+  LookDays? get sky {
+    final fireworks = this.fireworks;
+    return fireworks != null &&
+            _now >= fireworks.from - countdown.inMilliseconds
+        ? fireworks
+        : null;
+  }
 
   /// A look only this app wears, while the ruler tries it.
   String? _trying;
@@ -237,12 +286,8 @@ class World extends ChangeNotifier {
   LookDays? get lookOn {
     final now = _now;
     LookDays? on;
-    for (final days in looks) {
-      if (days.from <= now &&
-          now < days.until &&
-          (on == null || days.from >= on.from)) {
-        on = days;
-      }
+    for (final days in [...looks, ?street]) {
+      if (days.onAt(now) && (on == null || days.from >= on.from)) on = days;
     }
     return on;
   }
@@ -257,7 +302,9 @@ class World extends ChangeNotifier {
     _turn = null;
     final now = _now;
     final turns = [
-      for (final days in looks) ...[days.from, days.until],
+      for (final days in [...looks, ...market]) ...[days.from, days.until],
+      if (fireworks case final fireworks?)
+        fireworks.from - countdown.inMilliseconds,
       ?question?.until,
     ].where((turn) => turn > now);
     if (turns.isEmpty || _life == null) return;
@@ -408,7 +455,7 @@ class World extends ChangeNotifier {
         }
         final planned = jsonEncode(frame['looks'] ?? const []);
         if (planned != (preferences.getString(_looksKey) ?? '[]')) {
-          looks = LookDays.readAll(frame['looks']);
+          _planned = _sorted(LookDays.readAll(frame['looks']));
           unawaited(preferences.setString(_looksKey, planned));
           _awaitTurn();
         }
@@ -448,6 +495,7 @@ typedef WorldState = ({
   RulerMessage? message,
   Summoned? summoned,
   List<LookDays> looks,
+  List<LookDays> market,
   Question? question,
   List<OpenedGate> gates,
 });
@@ -473,15 +521,7 @@ class Throne {
   Future<WorldState> takeBack() => _ask('DELETE');
 
   Future<WorldState> summon(SearchHit hit, {required int hours}) =>
-      _ask('POST', {
-        if (hit.anime case final anime?)
-          'anime': anime.toJson()
-            ..remove('streamingEpisodes')
-            ..remove('synonyms')
-        else
-          'title': hit.title!.toJson(),
-        'hours': hours,
-      }, _summon);
+      _ask('POST', {...showJson(hit), 'hours': hours}, _summon);
 
   Future<WorldState> release() => _ask('DELETE', null, _summon);
 
@@ -495,6 +535,28 @@ class Throne {
       _ask('DELETE', null, '$_looks/$name');
 
   static const _looks = '/owner/world/looks';
+
+  /// Opens the street in every app with these [stalls], or changes it. The
+  /// street comes last, so that nobody finds it half built.
+  Future<WorldState> openStreet(Set<Stall> stalls, LookDays street) async {
+    for (final stall in Stall.values) {
+      await (stalls.contains(stall)
+          ? dress(LookDays(stall.name, from: street.from, until: street.until))
+          : undress(stall.name));
+    }
+    return dress(street);
+  }
+
+  /// Takes the street away, and then its stalls.
+  Future<WorldState> closeStreet() async {
+    var world = await undress(festivalName);
+    for (final stall in Stall.values) {
+      if (world.market.any((days) => days.name == stall.name)) {
+        world = await undress(stall.name);
+      }
+    }
+    return world;
+  }
 
   /// Asks everybody.
   Future<WorldState> ask(
@@ -536,11 +598,13 @@ class Throne {
     String path = '/owner/world',
   ]) async {
     final world = await session.request(method, path, body: body);
+    final planned = _sorted(LookDays.readAll(world['looks']));
     return (
       apps: number(world['apps']),
       message: RulerMessage.read(world['message']),
       summoned: Summoned.read(world['summon']),
-      looks: LookDays.readAll(world['looks']),
+      looks: planned.looks,
+      market: planned.market,
       question: Question.read(world['question']),
       gates: OpenedGate.readAll(world['gates']),
     );

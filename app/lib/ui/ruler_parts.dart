@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core.dart' show errorMessage;
+import '../data/festival.dart';
 import '../data/question.dart';
 import '../data/search.dart' show SearchHit;
 import '../data/watch_party.dart' show monthNames, partyStartLabel;
@@ -45,6 +46,9 @@ class Reign extends ChangeNotifier {
         ? heard
         : known;
   }
+
+  /// The fireworks that every app counts down to or shows now, or null.
+  LookDays? get sky => live?.sky;
 
   String? failure;
   bool busy = false;
@@ -283,15 +287,31 @@ class RulerFrame extends StatelessWidget {
 String untilLabel(int until) =>
     partyStartLabel(DateTime.fromMillisecondsSinceEpoch(until), DateTime.now());
 
+/// When the fireworks of [from] are lit: "At 22:50" or "Tomorrow 00:00".
+String skyLabel(int from) {
+  final when = untilLabel(from).replaceFirst('today', 'at');
+  return '${when[0].toUpperCase()}${when.substring(1)}';
+}
+
 String dayLabel(DateTime date) => '${date.day} ${monthNames[date.month - 1]}';
 
 /// What the ruler just sent to every app.
 class Decree {
-  const Decree({this.message, this.summoned, this.asked, this.dressed});
+  const Decree({
+    this.message,
+    this.summoned,
+    this.asked,
+    this.dressed,
+    this.stalls,
+    this.fireworks,
+  });
   final RulerMessage? message;
   final List<Answer>? asked;
   final SearchHit? summoned;
-  final LookDays? dressed;
+  final LookDays? dressed, fireworks;
+
+  /// The open ones of a night market.
+  final Set<Stall>? stalls;
 
   /// What [apps] of them have now, to go under the number.
   String onApps(int apps) {
@@ -304,6 +324,20 @@ class Decree {
     }
     if (asked != null) {
       return one ? 'app has your question' : 'apps have your question';
+    }
+    if (stalls != null) {
+      return one ? 'Home is your night market' : 'Homes are your night market';
+    }
+    if (fireworks case final fireworks?) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (now > fireworks.until) {
+        return one ? 'app saw your fireworks' : 'apps saw your fireworks';
+      }
+      if (now > fireworks.from - countdown.inMilliseconds) {
+        return one ? 'app sees your fireworks' : 'apps see your fireworks';
+      }
+      return '${one ? 'app lights' : 'apps light'} up '
+          '${untilLabel(fireworks.from)}';
     }
     final from = DateTime.fromMillisecondsSinceEpoch(dressed!.from);
     if (from.isAfter(AppLook.clock())) {
@@ -322,6 +356,7 @@ class HoldToFill extends StatefulWidget {
     required this.onHeld,
     this.canHold,
     this.focusable = false,
+    this.autofocus = false,
   });
   final Widget Function(BuildContext context, double filled, bool focused)
   builder;
@@ -331,7 +366,7 @@ class HoldToFill extends StatefulWidget {
   final bool Function()? canHold;
 
   /// Whether a held Enter key fills it too.
-  final bool focusable;
+  final bool focusable, autofocus;
   @override
   State<HoldToFill> createState() => _HoldToFillState();
 }
@@ -386,6 +421,7 @@ class _HoldToFillState extends State<HoldToFill>
   @override
   Widget build(BuildContext context) => Focus(
     canRequestFocus: widget.focusable,
+    autofocus: widget.autofocus,
     skipTraversal: !widget.focusable,
     onKeyEvent: widget.focusable ? key : null,
     onFocusChange: (value) {
@@ -573,6 +609,48 @@ class _Gold extends CustomPainter {
 
   @override
   bool shouldRepaint(_Gold old) => old.share != share;
+}
+
+/// A day or a time. Pressing it opens the calendar or the clock.
+class PickBox extends StatelessWidget {
+  const PickBox({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.isTV,
+    required this.onPressed,
+  });
+  final String label, value;
+  final bool isTV;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => FrameOutdent(
+    child: FocusBox(
+      isTV: isTV,
+      radius: KageRadius.tile,
+      onPressed: onPressed,
+      child: Container(
+        padding: const EdgeInsets.all(KageSpace.s3),
+        decoration: BoxDecoration(
+          color: bgDeep80,
+          borderRadius: BorderRadius.circular(KageRadius.tile),
+          border: Border.all(color: sealGold.withValues(alpha: .4)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: uiStyle(context, size: 14, color: muted)),
+            const SizedBox(height: KageSpace.s1),
+            Text(
+              value,
+              style: uiStyle(context, weight: FontWeight.w600, color: fgBright),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// For how long apps that open later get it.

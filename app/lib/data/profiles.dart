@@ -14,6 +14,7 @@ import '../services.dart';
 import 'account_center.dart';
 import 'auth.dart';
 import 'catalog.dart';
+import 'festival.dart';
 import 'models.dart';
 import 'movies.dart';
 import 'store.dart';
@@ -97,6 +98,7 @@ class Profile {
     required this.name,
     this.color = 0xffd2492f,
     this.mark = '',
+    this.mask = '',
     this.picture = false,
     this.avatar = '',
     this.lockHash = '',
@@ -110,6 +112,9 @@ class Profile {
 
   /// One of [profileMarks], shown where there is no [avatar].
   final String mark;
+
+  /// The name of the mask it wears from the night market, or ''.
+  final String mask;
 
   /// Shows the Discord or Google picture of [account] rather than [mark]. A
   /// tracker's picture goes before both.
@@ -133,6 +138,7 @@ class Profile {
     String? name,
     int? color,
     String? mark,
+    String? mask,
     bool? picture,
     String? avatar,
     String? lockHash,
@@ -145,6 +151,7 @@ class Profile {
     name: name ?? this.name,
     color: color ?? this.color,
     mark: mark ?? this.mark,
+    mask: mask ?? this.mask,
     picture: picture ?? this.picture,
     avatar: avatar ?? this.avatar,
     lockHash: lockHash ?? this.lockHash,
@@ -159,6 +166,7 @@ class Profile {
     'name': name,
     'color': color,
     'mark': mark,
+    if (mask.isNotEmpty) 'mask': mask,
     if (picture) 'picture': true,
     'avatar': avatar,
     'lockHash': lockHash,
@@ -173,6 +181,7 @@ class Profile {
     name: j['name'] as String,
     color: number(j['color']),
     mark: j['mark'] as String? ?? '',
+    mask: j['mask'] as String? ?? '',
     picture: j['picture'] == true,
     avatar: j['avatar'] as String? ?? '',
     lockHash: j['lockHash'] as String? ?? '',
@@ -529,6 +538,13 @@ class ProfileManager extends ChangeNotifier {
       ).copyWith(name: _name(name), color: color, mark: mark),
     );
     _avatarChanged();
+    await _save();
+    notifyListeners();
+  }
+
+  /// Puts a mask from the night market on a profile, or takes it off.
+  Future<void> wear(String id, Mask? mask) async {
+    _replace(profile(id).copyWith(mask: mask?.name ?? ''));
     await _save();
     notifyListeners();
   }
@@ -891,7 +907,7 @@ class ProfileManager extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// A profile's kanji and picture from the account. A kanji this version
+  /// A profile's kanji, picture and mask from the account. A kanji this version
   /// cannot draw is left out.
   Future<void> applyLook(String id, Json look) async {
     final p = profile(id), mark = look['mark'];
@@ -899,7 +915,11 @@ class ProfileManager extends ChangeNotifier {
       _withPicture(
         p,
         look.containsKey('picture') ? look['picture'] == true : null,
-      ).copyWith(mark: profileMarks.containsKey(mark) ? mark as String : null),
+      ).copyWith(
+        mark: profileMarks.containsKey(mark) ? mark as String : null,
+        // One that only a newer app has stays, and is not drawn.
+        mask: look.containsKey('mask') ? look['mask'] as String? ?? '' : null,
+      ),
     );
     _avatarChanged();
     await _save();

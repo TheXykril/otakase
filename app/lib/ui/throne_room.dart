@@ -12,9 +12,12 @@ import '../data/world.dart';
 import '../desktop/desktop_core.dart' show isDesktop;
 import 'ask_side.dart';
 import 'components.dart';
+import 'fireworks.dart';
+import 'fireworks_side.dart';
 import 'floating_world.dart';
 import 'gold.dart';
 import 'gold_fire.dart';
+import 'market_side.dart';
 import 'ruler_page.dart';
 import 'ruler_parts.dart';
 import 'summon_side.dart';
@@ -110,18 +113,14 @@ typedef CommandListener = Future<String?> Function();
 enum Power {
   message('告', 'Message', 'Write to everybody'),
   summon('召', 'Summon', 'Title on every Home'),
-  ask('問', 'Ask', 'Let everybody vote'),
-  theme('季', 'Theme', 'Dress every app');
+  ask('問', 'Ask', 'Everybody votes'),
+  theme('季', 'Theme', 'Dress every app'),
+  festival('祭', 'Festival', 'Open a night market'),
+  fireworks('花', 'Fireworks', 'Light every sky');
 
   const Power(this.kanji, this.label, this.what);
   final String kanji, label, what;
 }
-
-/// The powers beside each other.
-const _pairs = [
-  [Power.message, Power.summon],
-  [Power.ask, Power.theme],
-];
 
 class ThroneRoom extends StatefulWidget {
   const ThroneRoom(
@@ -254,6 +253,8 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
           Power.ask =>
             asking == null ? AskPage(reign, words: words) : VoteWatch(reign),
           Power.theme => YearPage(reign, look: look, onTry: widget.onTry),
+          Power.festival => MarketPage(reign),
+          Power.fireworks => LightPage(reign),
         },
       ),
     );
@@ -286,6 +287,10 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
         unawaited(use(Power.summon, words: words));
       case 'ask' || 'vote':
         unawaited(use(Power.ask, words: words));
+      case 'festival' || 'market' || 'open':
+        unawaited(use(Power.festival));
+      case 'fireworks' || 'light':
+        unawaited(use(Power.fireworks));
       case 'theme' || 'set':
         unawaited(use(Power.theme, look: AppLook.called(words)));
       default:
@@ -304,7 +309,41 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
     obey(said);
   }
 
-  Widget count({required bool wide}) => AnimatedBuilder(
+  Widget count({required bool wide}) => ListenableBuilder(
+    listenable: reign,
+    builder: (context, _) => switch (reign.sky) {
+      null => open(wide: wide),
+      final sky => SkyCount(
+        from: sky.from,
+        // Every ray is brighter than the words.
+        builder: (context, left) => WindowShade(
+          way: const AlwaysStoppedAnimation(.5),
+          child: left > 0
+              ? number('$left', 'until every sky lights up', wide: wide)
+              : open(wide: wide),
+        ),
+      ),
+    },
+  );
+
+  Widget number(String number, String words, {required bool wide}) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      MoltenMark(
+        number,
+        lasting: true,
+        style: display.copyWith(fontSize: wide ? 76 : 56, height: 1),
+      ),
+      const SizedBox(height: KageSpace.s1),
+      Text(
+        words,
+        textAlign: TextAlign.center,
+        style: uiStyle(context, weight: FontWeight.w600, color: fgBright),
+      ),
+    ],
+  );
+
+  Widget open({required bool wide}) => AnimatedBuilder(
     animation: Listenable.merge([reign, strike, windows]),
     builder: (context, _) {
       final apps = reign.world?.apps;
@@ -334,26 +373,7 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
         child: ExcludeSemantics(
           child: Opacity(
             opacity: _part(reached, 0, .1),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                MoltenMark(
-                  '${(apps * reached).round()}',
-                  lasting: true,
-                  style: display.copyWith(fontSize: wide ? 76 : 56, height: 1),
-                ),
-                const SizedBox(height: KageSpace.s1),
-                Text(
-                  words,
-                  textAlign: TextAlign.center,
-                  style: uiStyle(
-                    context,
-                    weight: FontWeight.w600,
-                    color: fgBright,
-                  ),
-                ),
-              ],
-            ),
+            child: number('${(apps * reached).round()}', words, wide: wide),
           ),
         ),
       );
@@ -450,6 +470,15 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
         },
         // The next of the year, or the one that is on.
         Power.theme => AppLook.named(world?.looks.firstOrNull?.name)?.label,
+        Power.festival => until(
+          world?.market.streetAt(now.millisecondsSinceEpoch)?.until,
+        ),
+        Power.fireworks => switch (world?.market.fireworksAt(
+          now.millisecondsSinceEpoch,
+        )) {
+          null => null,
+          final fireworks => skyLabel(fireworks.from),
+        },
       };
       final kanji = ExcludeSemantics(
         child: MoltenMark.kanji(power.kanji, size: wide ? 52 : 38),
@@ -505,6 +534,17 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final now = DateTime.now();
+    // Beside each other, large words have no room.
+    final large = MediaQuery.textScalerOf(context).scale(10) > 13;
+    final row = wide
+        ? 3
+        : large
+        ? 1
+        : 2;
+    final powers = [
+      for (var i = 0; i < Power.values.length; i += row)
+        Power.values.sublist(i, i + row),
+    ];
     final world = ListenableBuilder(
       listenable: reign,
       builder: (context, _) => FloatingWorld(
@@ -522,6 +562,13 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
         fit: StackFit.expand,
         children: [
           const NightSky(),
+          ListenableBuilder(
+            listenable: reign,
+            builder: (context, _) => switch (reign.sky) {
+              null => const SizedBox(),
+              final sky => _RoomSky(sky.from),
+            },
+          ),
           WorldWindows(
             way: windows,
             decree: decree,
@@ -563,28 +610,31 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
                       ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(48, 0, 48, 32),
-                        child: Row(
-                          children: [
-                            for (final side in [
-                              _pairs.first,
-                              null,
-                              _pairs.last,
-                            ])
-                              Expanded(
-                                child: side == null
-                                    ? line(wide: true)
-                                    : Row(
-                                        children: [
-                                          for (final it in side)
-                                            Expanded(
-                                              child: Center(
-                                                child: power(it, wide: true),
+                        child: IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (final side in [powers[0], null, powers[1]])
+                                Expanded(
+                                  // Three powers need more room than the line.
+                                  flex: side == null ? 3 : 4,
+                                  child: side == null
+                                      ? Center(child: line(wide: true))
+                                      : Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            for (final it in side)
+                                              Expanded(
+                                                child: Center(
+                                                  child: power(it, wide: true),
+                                                ),
                                               ),
-                                            ),
-                                        ],
-                                      ),
-                              ),
-                          ],
+                                          ],
+                                        ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ] else ...[
@@ -607,7 +657,7 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
                             const SizedBox(height: KageSpace.s4),
                             line(wide: false),
                             const SizedBox(height: KageSpace.s3),
-                            for (final pair in _pairs)
+                            for (final pair in powers)
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -627,6 +677,38 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
           SummonedCover(way: windows, decree: decree, around: island),
         ],
       ),
+    );
+  }
+}
+
+/// The fireworks of every app behind the world, and night behind the name of
+/// the room and its powers.
+class _RoomSky extends StatelessWidget {
+  const _RoomSky(this.from);
+  final int from;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        FractionallySizedBox(
+          alignment: Alignment.topCenter,
+          heightFactor: wide ? .9 : .7,
+          child: FireworkSky(from: from),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: const [bgDeep90, bgDeepClear, bgDeepClear, bgDeep90],
+              stops: wide ? const [0, .16, .55, .85] : const [0, .16, .42, .6],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

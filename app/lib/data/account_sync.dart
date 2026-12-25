@@ -197,7 +197,11 @@ class AccountSync extends ChangeNotifier {
       // Its own kind: an older app sends an unknown field of 'profile' back
       // as deleted, but skips a kind it does not know.
       case 'look':
-        return {'mark': p.mark, if (p.picture) 'picture': true};
+        return {
+          'mark': p.mark,
+          if (p.mask.isNotEmpty) 'mask': p.mask,
+          if (p.picture) 'picture': true,
+        };
       case 'settings':
       case 'shows':
         return {

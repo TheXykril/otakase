@@ -506,11 +506,7 @@ class CoverBand extends StatelessWidget {
           ? ProfileMark(profile, size: width)
           : Padding(
               padding: EdgeInsets.only(top: width * .22),
-              child: ProfileKanji(
-                profile.mark,
-                size: width * .7,
-                color: bgDeep,
-              ),
+              child: ProfileFace(profile, size: width * .7, color: bgDeep),
             ),
     );
     return SizedBox(
@@ -612,8 +608,8 @@ class BookCover extends StatelessWidget {
                       alignment: box.maxWidth > box.maxHeight
                           ? const Alignment(.8, -.4)
                           : const Alignment(0, -.3),
-                      child: ProfileKanji(
-                        profile.mark,
+                      child: ProfileFace(
+                        profile,
                         size: box.biggest.shortestSide * .55,
                         color: _colorOf(context, profile).withValues(alpha: .3),
                       ),

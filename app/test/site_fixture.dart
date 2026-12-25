@@ -15,6 +15,7 @@ import 'package:http/testing.dart';
 import 'package:otakase/core.dart';
 import 'package:otakase/data/auth.dart';
 import 'package:otakase/data/models.dart';
+import 'package:otakase/data/profiles.dart';
 import 'package:otakase/data/store.dart';
 import 'package:otakase/desktop/desktop_core.dart';
 import 'package:otakase/services.dart';
@@ -68,7 +69,11 @@ Future<void> fonts() async {
 
 /// With [signedIn] the viewer also has an AniList list, with something on each
 /// part of Home.
-Future<AppServices> services(Anime main, {bool signedIn = false}) async {
+Future<AppServices> services(
+  Anime main, {
+  bool signedIn = false,
+  Future<ProfileManager> Function(SharedPreferences preferences)? profiles,
+}) async {
   SharedPreferences.setMockInitialValues({});
   final store = AppStore(await SharedPreferences.getInstance());
   var n = 0;
@@ -84,6 +89,7 @@ Future<AppServices> services(Anime main, {bool signedIn = false}) async {
     catalog: SiteCatalog(main),
     store: store,
     core: CoreClient(),
+    profiles: await profiles?.call(store.preferences),
     auth: signedIn
         ? (AuthService(
             storage: MemoryTokens(),

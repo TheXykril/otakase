@@ -4,9 +4,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core.dart';
+import '../data/festival.dart' show Mask;
 import '../data/profiles.dart';
 import '../desktop/desktop_core.dart';
 import 'components.dart';
+import 'festival_art.dart' show MaskFace;
 import 'gold.dart';
 import 'profile_books.dart' show BoundInGold;
 import 'profile_chooser.dart';
@@ -42,22 +44,59 @@ class ProfileKanji extends StatelessWidget {
   );
 }
 
-/// A person's square: their AniList or MAL picture, else their kanji on
-/// their colour, or on the gold that a golden book has under all of it.
+/// What a person's book shows of them: the mask they wear from the night
+/// market, else their kanji, [size] high.
+class ProfileFace extends StatelessWidget {
+  const ProfileFace(
+    this.profile, {
+    super.key,
+    required this.size,
+    required this.color,
+  });
+  final Profile profile;
+  final double size;
+
+  /// The kanji's.
+  final Color color;
+  @override
+  Widget build(BuildContext context) => switch (Mask.named(profile.mask)) {
+    final mask? => MaskFace(mask, size: size * 1.32),
+    _ => ProfileKanji(profile.mark, size: size, color: color),
+  };
+}
+
+/// A person's square: their AniList or MAL picture, else their mask or kanji
+/// on their colour, or on the gold that a golden book has under all of it. A
+/// mask hangs over the corner of a picture.
 class ProfileMark extends StatelessWidget {
   const ProfileMark(this.profile, {super.key, required this.size});
   final Profile profile;
   final double size;
   @override
-  Widget build(BuildContext context) => profile.avatar.isNotEmpty
-      ? CoverImage(profile.avatar, width: size, height: size)
-      : Container(
-          width: size,
-          height: size,
-          color: BoundInGold.of(context) ? null : Color(profile.color),
-          alignment: Alignment.center,
-          child: ProfileKanji(profile.mark, size: size * .62, color: bgDeep),
-        );
+  Widget build(BuildContext context) {
+    if (profile.avatar.isEmpty) {
+      return Container(
+        width: size,
+        height: size,
+        color: BoundInGold.of(context) ? null : Color(profile.color),
+        alignment: Alignment.center,
+        child: ProfileFace(profile, size: size * .62, color: bgDeep),
+      );
+    }
+    final picture = CoverImage(profile.avatar, width: size, height: size);
+    final mask = Mask.named(profile.mask);
+    if (mask == null) return picture;
+    return Stack(
+      children: [
+        picture,
+        Positioned(
+          right: 0,
+          bottom: 0,
+          child: MaskFace(mask, size: size * .56),
+        ),
+      ],
+    );
+  }
 }
 
 /// [ProfileMark] on its own, away from a book.
@@ -133,6 +172,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
       picture: value.picture,
       unlock: unlock,
     );
+    if (!value.masked) await widget.manager.wear(profile.id, null);
   }
 
   Future<void> setLock(Profile p) async {
@@ -376,7 +416,13 @@ class _ProfilesPageState extends State<ProfilesPage> {
   }
 }
 
-typedef _ProfileEdit = ({String name, int color, String mark, bool picture});
+typedef _ProfileEdit = ({
+  String name,
+  int color,
+  String mark,
+  bool picture,
+  bool masked,
+});
 
 class _EditProfileDialog extends StatefulWidget {
   const _EditProfileDialog({
@@ -398,6 +444,8 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
   late int color = widget.profile.color;
   late String mark = widget.profile.mark;
   late bool picture = widget.profile.picture;
+  late final mask = Mask.named(widget.profile.mask);
+  bool masked = true;
 
   @override
   void dispose() {
@@ -440,6 +488,24 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
             }),
             onPicture: () => setState(() => picture = true),
           ),
+          if (mask case final mask? when masked)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [
+                  MaskFace(mask, size: 48),
+                  AppButton(
+                    key: const Key('mask-off'),
+                    label: 'Take the mask off',
+                    isTV: widget.isTV,
+                    onPressed: () => setState(() => masked = false),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     ),
@@ -457,6 +523,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
               color: color,
               mark: mark,
               picture: picture,
+              masked: masked,
             ));
           }
         },

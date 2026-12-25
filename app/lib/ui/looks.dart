@@ -8,7 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../data/festival.dart' show festivalName;
 import '../data/world.dart' show LookDays;
+import 'look_market.dart';
 import 'look_scenes.dart';
 import 'look_seasons.dart';
 import 'look_winter.dart';
@@ -26,7 +28,7 @@ class AppLook extends ThemeExtension<AppLook> {
     required this.accentDeep,
     required this.sky,
     required this.scene,
-    required this.season,
+    this.season,
   });
 
   /// What the server calls it.
@@ -42,8 +44,22 @@ class AppLook extends ThemeExtension<AppLook> {
 
   /// The days it suggests: the month, day and hour it starts, and the month
   /// and day it ends with.
-  final ((int, int, int), (int, int)) season;
+  final ((int, int, int), (int, int))? season;
 
+  /// What the app wears while the night market is on Home. It has no days of
+  /// its own in the year.
+  static const market = AppLook(
+    festivalName,
+    label: 'The night market',
+    kanji: '祭',
+    accent: _red,
+    accentText: _redText,
+    accentDeep: _redDeep,
+    sky: MarketColors.sky,
+    scene: MarketScene(),
+  );
+
+  /// The looks of the year.
   static const all = [
     AppLook(
       'winter',
@@ -126,19 +142,21 @@ class AppLook extends ThemeExtension<AppLook> {
 
   /// Null for a look that only a newer app has.
   static AppLook? named(String? name) {
-    for (final look in all) {
+    for (final look in [...all, market]) {
       if (look.name == name) return look;
     }
     return null;
   }
 
-  /// The one the ruler calls by its name, as in "new year".
-  static AppLook? called(String words) =>
-      named(words.toLowerCase().replaceAll(' ', ''));
+  /// The one of the year the ruler calls by its name, as in "new year".
+  static AppLook? called(String words) {
+    final name = words.toLowerCase().replaceAll(' ', '');
+    return all.where((look) => look.name == name).firstOrNull;
+  }
 
   /// The days it suggests that end next.
   LookDays get usual {
-    final ((month, day, hour), (lastMonth, lastDay)) = season;
+    final ((month, day, hour), (lastMonth, lastDay)) = season!;
     final now = clock();
     for (var year = now.year - 1; ; year++) {
       final until = DateTime(
