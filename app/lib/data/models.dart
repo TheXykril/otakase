@@ -63,7 +63,14 @@ class Anime {
       : status == 'NOT_YET_RELEASED'
       ? 0
       : episodes;
-  String get formatLabel => format.replaceAll('_', ' ');
+  String get formatLabel => switch (format) {
+    'MOVIE' => 'Movie',
+    'SPECIAL' => 'Special',
+    'MUSIC' => 'Music',
+    'TV_SHORT' => 'TV short',
+    'TV_SPECIAL' => 'TV special',
+    _ => format.replaceAll('_', ' '),
+  };
   factory Anime.fromJson(Json j) {
     final t = (j['title'] as Map?)?.cast<String, dynamic>() ?? {};
     final names = [

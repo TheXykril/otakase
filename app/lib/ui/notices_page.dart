@@ -141,91 +141,74 @@ class _NoticesPageState extends State<NoticesPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      leading: const AppBackButton(),
-      title: const Text('Notifications'),
-      actions: [
-        TopBarEnd(isTV: widget.isTV),
-        const SizedBox(width: 16),
-      ],
-    ),
+    appBar: pageBar(isTV: widget.isTV),
     body: ListenableBuilder(
       listenable: notices,
       builder: (context, _) {
         final items = notices.items;
-        if (items.isEmpty) {
-          return const EmptyState(
-            message: 'News about Otakase and new versions appear here.',
-          );
-        }
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-          itemCount: items.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 12),
-          itemBuilder: (context, i) => card(items[i], first: i == 0),
+        return ListView(
+          padding: pagePadding(context),
+          children: [
+            const PageHeading('Notifications', '鈴'),
+            const SizedBox(height: 8),
+            if (items.isEmpty)
+              const EmptyState(
+                message: 'News about Otakase and new versions appear here.',
+              ),
+            for (final (i, n) in items.indexed) card(n, first: i == 0),
+          ],
         );
       },
     ),
   );
 
+  /// One notification as a lying book, its band red while it is new.
   Widget card(Notice n, {required bool first}) {
     final label = n.action['label'] as String? ?? '';
-    final body = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Text(
-                n.title,
-                style: uiStyle(context, weight: FontWeight.w600),
-              ),
+    final isNew = fresh.contains(n.id);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: FrameOutdent(
+        child: FocusBox(
+          key: ValueKey('notice-${n.id}'),
+          isTV: widget.isTV,
+          autofocus: first && widget.isTV,
+          radius: KageRadius.spine,
+          // Focusable without a button too, so a remote can scroll past it.
+          onPressed: () => unawaited(act(n)),
+          child: BookTile(
+            isTV: widget.isTV,
+            lines: 12,
+            bandColor: isNew ? context.accent : panelRaised,
+            edge: isNew ? context.accent : lineStrong,
+            band: KanjiMark(
+              switch (n.action['kind']) {
+                'update' => '版',
+                'show' => '続',
+                _ => '報',
+              },
+              size: widget.isTV ? 34 : 30,
+              color: isNew ? bgDeep : muted,
             ),
-            if (fresh.contains(n.id))
-              Padding(
-                padding: const EdgeInsets.only(left: 12, top: 2),
-                child: Text(
-                  'New',
-                  style: uiStyle(context, size: 14, color: context.accentText),
+            title: n.title,
+            caption: n.text,
+            children: [
+              const SizedBox(height: 6),
+              Text(
+                [
+                  if (isNew) 'New',
+                  MaterialLocalizations.of(context).formatMediumDate(n.sent),
+                  if (label.isNotEmpty) label,
+                ].join(' · '),
+                style: uiStyle(
+                  context,
+                  size: 15,
+                  color: label.isEmpty ? muted : context.accentText,
                 ),
               ),
-          ],
-        ),
-        if (n.text.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Text(n.text, style: uiStyle(context, color: muted)),
-        ],
-        const SizedBox(height: 8),
-        Text(
-          [
-            MaterialLocalizations.of(context).formatMediumDate(n.sent),
-            if (label.isNotEmpty) label,
-          ].join(' · '),
-          style: uiStyle(
-            context,
-            size: 14,
-            color: label.isEmpty ? muted : context.accentText,
+            ],
           ),
         ),
-      ],
-    );
-    return FocusBox(
-      key: ValueKey('notice-${n.id}'),
-      isTV: widget.isTV,
-      autofocus: first && widget.isTV,
-      radius: KageRadius.tile,
-      // Focusable without a button too, so a remote can scroll past it.
-      onPressed: () => unawaited(act(n)),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: panel,
-          border: Border.all(color: line),
-          borderRadius: BorderRadius.circular(KageRadius.tile),
-        ),
-        child: body,
       ),
     );
   }

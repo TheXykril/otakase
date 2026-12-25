@@ -118,7 +118,7 @@ void main() {
     final calls = <String>[];
     await tester.pumpWidget(controls(calls));
     expect(find.text('Frieren'), findsOneWidget);
-    expect(find.text('EPISODE 8 · SUB'), findsOneWidget);
+    expect(find.text('Episode 8 · sub'), findsOneWidget);
     expect(find.text('08:12 / 23:50'), findsOneWidget);
     expect(find.text('−15:38'), findsOneWidget);
     // Icons only on a phone: names live in tooltips, no text buttons.

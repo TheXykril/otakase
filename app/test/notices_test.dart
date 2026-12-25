@@ -253,7 +253,10 @@ void main() {
         }
         expect(find.byType(NoticesPage), findsOneWidget);
         expect(find.text('Title n1'), findsOneWidget);
-        expect(find.text('New'), findsOneWidget);
+        expect(
+          find.textContaining(RegExp(r'^New · .* · Update$')),
+          findsOneWidget,
+        );
         expect(find.text('Title n0'), findsNothing);
         expect(s.notices.unread, 0);
         expect(find.byKey(const Key('notice-dot')), findsNothing);

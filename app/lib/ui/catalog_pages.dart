@@ -172,11 +172,13 @@ class _SchedulePageState extends State<SchedulePage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${clockTime(row.at)}${mine ? ' · ON YOUR LIST' : ''}',
+                      clockTime(row.at),
+                      semanticsLabel:
+                          '${clockTime(row.at)}${mine ? ', on your list' : ''}',
                       style: mono.copyWith(
-                        fontSize: 14,
+                        fontSize: 17,
                         color: mine ? context.accentText : muted,
-                        height: 1.3,
+                        height: 1.2,
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -243,8 +245,8 @@ class _SchedulePageState extends State<SchedulePage> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Heading(
-              child: Text(
+            Expanded(
+              child: PageHeading(
                 week == 0
                     ? 'This week'
                     : week == 1
@@ -252,26 +254,9 @@ class _SchedulePageState extends State<SchedulePage> {
                     : week == -1
                     ? 'Last week'
                     : 'Week of ${day(start)}',
-                style: uiStyle(context, size: 32, weight: FontWeight.w700),
-              ),
-            ),
-            const SizedBox(width: 12),
-            ExcludeSemantics(
-              child: Text(
                 '暦',
-                style: TextStyle(
-                  fontFamily: 'NotoSansJP',
-                  fontSize: 26,
-                  color: context.accentText,
-                ),
               ),
             ),
-            const SizedBox(width: 20),
-            Text(
-              '${day(start)} – ${day(end)}',
-              style: uiStyle(context, size: 17, color: muted),
-            ),
-            const Spacer(),
             AppSegmented<bool>(
               isTV: true,
               options: const [(true, 'My list only'), (false, 'Everything')],
@@ -286,8 +271,9 @@ class _SchedulePageState extends State<SchedulePage> {
         ),
         const SizedBox(height: 6),
         Text(
-          'When episodes air. They can play a little later.',
-          style: uiStyle(context, size: 15, color: muted),
+          '${day(start)} – ${day(end)} · When episodes air. They can play a '
+          'little later.',
+          style: uiStyle(context, size: 17, color: muted),
         ),
         const SizedBox(height: 22),
         if (error != null)
@@ -339,13 +325,14 @@ class _SchedulePageState extends State<SchedulePage> {
                               ),
                               Text(
                                 isToday
-                                    ? 'TODAY'
+                                    ? 'Today'
                                     : busy
                                     ? ''
                                     : '${rows.length} '
                                           '${rows.length == 1 ? 'ep' : 'eps'}',
-                                style: mono.copyWith(
-                                  fontSize: 14,
+                                style: uiStyle(
+                                  context,
+                                  size: 15,
                                   color: isToday ? context.accentText : muted,
                                 ),
                               ),
@@ -432,7 +419,7 @@ class _SchedulePageState extends State<SchedulePage> {
     return ListView(
       padding: EdgeInsets.fromLTRB(
         widget.isTV ? 48 : 20,
-        20,
+        8,
         widget.isTV ? 48 : 20,
         contentBottom(context),
       ),
@@ -511,10 +498,10 @@ class _SchedulePageState extends State<SchedulePage> {
                       children: [
                         if (onList(row.anime))
                           Text(
-                            'ON YOUR LIST',
-                            style: mono.copyWith(
-                              fontSize: 12,
-                              letterSpacing: 1.5,
+                            'On your list',
+                            style: uiStyle(
+                              context,
+                              size: 15,
                               color: context.accentText,
                             ),
                           ),
@@ -601,10 +588,10 @@ class WeekStrip extends StatelessWidget {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          names[i].toUpperCase(),
-                          style: mono.copyWith(
-                            fontSize: isTV ? 14 : 12,
-                            letterSpacing: 1,
+                          names[i],
+                          style: uiStyle(
+                            context,
+                            size: 15,
                             color: date == today ? context.accentText : muted,
                           ),
                         ),

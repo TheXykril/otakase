@@ -432,8 +432,10 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
         key: const Key('remote-queue'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('UP NEXT ON TV', style: mono.copyWith(letterSpacing: 1.2)),
-          const SizedBox(height: 6),
+          const GroupHeading(
+            'Up next on TV',
+            padding: EdgeInsets.only(bottom: 6),
+          ),
           for (final (i, q) in queue.indexed)
             Row(
               children: [

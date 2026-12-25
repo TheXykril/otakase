@@ -159,6 +159,16 @@ class SettingsPage extends StatefulWidget {
   final bool embedded;
   final AppServices services;
   final bool isTV;
+
+  /// Every section and the kanji before its name.
+  static const sections = {
+    'Playback': '再',
+    'Subtitles & languages': '字',
+    'Display': '色',
+    'Notifications': '鈴',
+    'About & updates': '版',
+  };
+
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
@@ -299,7 +309,8 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   // [section] names the More page that shows this group. Long pages, like
-  // Playback, are several groups under one section.
+  // Playback, are several groups under one section. A group that is a page
+  // of its own goes without a heading: the page has the same one.
   Widget group(String title, List<Widget> children, {String? section}) =>
       widget.section != null && widget.section != (section ?? title)
       ? const SizedBox.shrink()
@@ -309,13 +320,8 @@ class _SettingsPageState extends State<SettingsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 4, bottom: 10),
-                child: Text(
-                  title.toUpperCase(),
-                  style: mono.copyWith(fontSize: 15, letterSpacing: 2.5),
-                ),
-              ),
+              if (widget.section != title)
+                GroupHeading(title, padding: const EdgeInsets.only(bottom: 12)),
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 decoration: BoxDecoration(
@@ -338,18 +344,24 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         )
       : Padding(
-          padding: const EdgeInsets.only(top: 24, bottom: 8),
+          padding: const EdgeInsets.only(bottom: 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              GroupHeading(
-                title,
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-              ),
+              if (widget.section != title)
+                GroupHeading(
+                  title,
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                ),
               ...children,
             ],
           ),
         );
+
+  /// The words of a row stand under those of the headings.
+  EdgeInsets get rowPadding =>
+      EdgeInsets.symmetric(horizontal: widget.embedded ? 4 : 0, vertical: 1);
+
   // Settings rows carry no icons: the title and the line under it say
   // enough, and mixed icon and no-icon rows never line up.
   Widget row(
@@ -359,7 +371,7 @@ class _SettingsPageState extends State<SettingsPage> {
     String? value,
     bool enabled = true,
   }) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+    padding: rowPadding,
     child: AppRow(
       isTV: widget.isTV,
       title: settingLabel(key),
@@ -370,7 +382,7 @@ class _SettingsPageState extends State<SettingsPage> {
     ),
   );
   Widget toggle(String key, String description) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+    padding: rowPadding,
     child: AppRow(
       isTV: widget.isTV,
       title: settingLabel(key),
@@ -386,20 +398,9 @@ class _SettingsPageState extends State<SettingsPage> {
           builder: (context, _) => content(context),
         )
       : Scaffold(
-          backgroundColor: panel,
-          appBar: AppBar(
-            backgroundColor: panel,
-            title: Text(widget.section ?? 'Settings'),
-            actions: [
-              TopBarEnd(isTV: widget.isTV),
-              const SizedBox(width: 24),
-            ],
-            leading: IconButton(
-              tooltip: 'Back',
-              autofocus: true,
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(LucideIcons.arrowLeft),
-            ),
+          appBar: pageBar(
+            isTV: widget.isTV,
+            leading: const AppBackButton(autofocus: true),
           ),
           body: SafeArea(
             top: false,
@@ -413,16 +414,22 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget content(BuildContext context) => ListView(
     padding: EdgeInsets.only(bottom: contentBottom(context)),
     children: [
-      if (widget.section == null && !widget.embedded)
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 24),
-          child: PageHeading('Settings', '設'),
+      Padding(
+        padding: EdgeInsets.fromLTRB(
+          widget.embedded ? 0 : 20,
+          widget.embedded ? 0 : 8,
+          widget.embedded ? 0 : 20,
+          16,
         ),
+        child: PageHeading(
+          widget.section ?? 'Settings',
+          SettingsPage.sections[widget.section] ?? '設',
+        ),
+      ),
       group('Display', [
         row(
           'Content',
-          'Anime, movies & shows, or both. Each profile keeps its own '
-              'choice, so one can show only movies and another only anime.',
+          'Each profile keeps its own choice.',
           value: contentLabels[store.text('Content')] ?? store.text('Content'),
           onTap: chooseContent,
         ),
@@ -564,10 +571,9 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         row(
           'PercentageToMarkComplete',
-          'An episode or movie you leave after this point counts as '
-              'watched, even if you skipped there. Leaving during the ending '
-              'or going to the next episode counts too. The default is 85%, '
-              'and your Otakase account carries your choice to every device.',
+          'Leave after this point and it counts as watched, even if you '
+              'skipped there. So does leaving during the ending or going to '
+              'the next episode. Normally 85%.',
           value: '${store.integer('PercentageToMarkComplete')}%',
           onTap: () => numberChoice('PercentageToMarkComplete', [
             70,
@@ -604,7 +610,7 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         toggle(
           'IntroDBSkipTimes',
-          'Also get skip times from TheIntroDB. Series episodes use it for their intros and credits. AniSkip is always used for anime.',
+          'Also get skip times from TheIntroDB, which knows series. Anime always uses AniSkip.',
         ),
         toggle('AnimeSkipTimes', 'Also get skip times from Anime-Skip.'),
       ]),
@@ -619,8 +625,7 @@ class _SettingsPageState extends State<SettingsPage> {
           row(
             'VideoDecoding',
             'Change this if the picture shows blocks, dots or green flashes. '
-                'Automatic copies frames on TVs and decodes straight to the '
-                'screen on phones. Software works everywhere but uses more power.',
+                'Software works everywhere but uses more power.',
             value: settingValue(store, 'VideoDecoding'),
             onTap: () =>
                 choose('VideoDecoding', ['auto', 'direct', 'copy', 'software']),
@@ -628,8 +633,8 @@ class _SettingsPageState extends State<SettingsPage> {
         if (Host.android)
           row(
             'Renderer',
-            'Change this if the screen flickers or ghosts. Automatic uses '
-                'Skia on TVs and Impeller on phones. Restart the app to apply.',
+            'Change this if the screen flickers or ghosts, then restart the '
+                'app.',
             value: settingValue(store, 'Renderer'),
             onTap: () =>
                 choose('Renderer', ['auto', 'impeller', 'opengl', 'skia']),
@@ -645,24 +650,21 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         toggle(
           'HideUnplayable',
-          'Titles no source can play are greyed out. On, search and '
-              'browse leave them out. Your own lists always show them.',
+          'Leave titles no source can play out of search and browse. Off '
+              'greys them out. Your own lists always show them.',
         ),
         toggle(
           'DNSWorkaround',
-          'When your internet provider, router or DNS filter hides a '
-              'source, look it up through public DNS (Cloudflare, Google, '
-              'Quad9) instead. Off follows your network, family filters '
-              'included.',
+          'Asks public DNS (Cloudflare, Google, Quad9) for sources that your '
+              'internet provider, router or DNS filter hides. Off follows '
+              'your network, family filters included.',
         ),
       ]),
       group('This device', section: 'Playback', [
         toggle(
           'RemoteAnywhere',
-          'With this profile signed in to your Otakase account, your '
-              'phones control this device and your TVs when they are not on '
-              'the same Wi-Fi, with no port to open, and pair without a '
-              'code.',
+          'Your phones control this device and your TVs from any network '
+              'and pair without a code. Needs your Otakase account.',
         ),
         if (isDesktop)
           toggle(
@@ -707,7 +709,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       'out, while Otakase is open.',
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+            padding: rowPadding,
             child: AppRow(
               key: const Key('notice-popups'),
               isTV: widget.isTV,
@@ -735,7 +737,7 @@ class _SettingsPageState extends State<SettingsPage> {
         toggle('CheckUpdates', 'Look for a new version when the app starts.'),
         if (Host.android || isDesktop)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+            padding: rowPadding,
             child: AppRow(
               key: const Key('dev-builds'),
               isTV: widget.isTV,
@@ -958,7 +960,6 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
   Widget sourceRow(
     BuildContext context, {
     Key? key,
-    required String number,
     required String name,
     required String? health,
   }) {
@@ -973,8 +974,6 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(number, style: uiStyle(context, color: muted)),
-          const SizedBox(width: 20),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1002,24 +1001,17 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Diagnostics'),
-      leading: IconButton(
-        tooltip: 'Back',
-        onPressed: () => Navigator.pop(context),
-        icon: const Icon(LucideIcons.arrowLeft),
-      ),
-    ),
+    appBar: pageBar(isTV: widget.isTV),
     body: ListenableBuilder(
       listenable: Listenable.merge([
         widget.services.store,
         widget.services.store.healthChanged,
       ]),
       builder: (context, _) => ListView(
-        padding: EdgeInsets.fromLTRB(24, 16, 24, contentBottom(context)),
+        padding: pagePadding(context),
         children: [
-          // The bar already says Diagnostics; the page starts with what it
-          // does.
+          const PageHeading('Diagnostics', '診'),
+          const SizedBox(height: 8),
           Text(
             'Playback chooses a source automatically and remembers what worked for each show.',
             style: uiStyle(context, color: muted),
@@ -1069,7 +1061,6 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
           for (var i = 0; i < sources.length; i++)
             sourceRow(
               context,
-              number: '${i + 1}'.padLeft(2, '0'),
               name: 'Source ${i + 1}',
               health: widget.services.store.providerHealth[sources[i]],
             ),
@@ -1077,7 +1068,6 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
             for (final source in adultSources)
               sourceRow(
                 context,
-                number: '18',
                 name: '18+ source',
                 health: widget.services.store.providerHealth[source],
               ),
@@ -1090,7 +1080,6 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
               sourceRow(
                 context,
                 key: ValueKey('movie-source-$i'),
-                number: '${i + 1}'.padLeft(2, '0'),
                 name:
                     'Source ${i + 1} · '
                     '${languageTitle(movieSources[i].languageName)}',

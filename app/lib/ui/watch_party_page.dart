@@ -293,17 +293,11 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
     builder: (context, _) {
       final now = DateTime.now();
       return Scaffold(
-        appBar: AppBar(
-          title: const Text('Watch parties'),
-          actions: [
-            TopBarEnd(isTV: widget.isTV),
-            const SizedBox(width: 16),
-          ],
-        ),
+        appBar: pageBar(isTV: widget.isTV),
         body: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: pagePadding(context),
           children: [
-            const PageHeading('Watch together', '宴'),
+            const PageHeading('Watch parties', '宴'),
             const SizedBox(height: 12),
             if (!widget.services.discord.linked)
               LinkDiscordFirst(services: widget.services, isTV: widget.isTV)
@@ -372,7 +366,7 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
               ],
               PageSwitch(
                 title: 'Watch with me',
-                subtitle: 'While you watch, others in the Discord can join and follow your player. Ends 90 s after you stop.',
+                subtitle: 'While you watch, others in the Discord can join and follow your player. Ends 90 seconds after you stop.',
                 isTV: widget.isTV,
                 value: widget.services.store.flag('DiscordWatchWithMe'),
                 onChanged: (v) =>

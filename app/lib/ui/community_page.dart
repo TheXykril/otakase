@@ -61,17 +61,11 @@ class DiscordPage extends StatelessWidget {
     builder: (context, _) {
       final d = services.discord;
       return Scaffold(
-        appBar: AppBar(
-          title: const Text('Discord'),
-          actions: [
-            TopBarEnd(isTV: isTV),
-            const SizedBox(width: 16),
-          ],
-        ),
+        appBar: pageBar(isTV: isTV),
         body: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: pagePadding(context),
           children: [
-            const PageHeading('Your community', '縁'),
+            const PageHeading('Discord', '縁'),
             const SizedBox(height: 16),
             BookTile(
               isTV: isTV,

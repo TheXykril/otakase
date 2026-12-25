@@ -157,42 +157,44 @@ class _PlayOnSheetState extends State<_PlayOnSheet> {
 
   Widget heading(String text) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
-    child: Text(
-      text.toUpperCase(),
-      style: mono.copyWith(fontSize: 12, letterSpacing: 1.2),
+    child: Heading(
+      child: Text(
+        text,
+        style: uiStyle(
+          context,
+          size: 15,
+          weight: FontWeight.w600,
+          color: muted,
+        ),
+      ),
     ),
   );
 
+  /// One place to play, as a lying book like the TVs on Control TV.
   Widget row({
     required Key key,
     required IconData icon,
     required String title,
     String? subtitle,
-    Color? accent,
+    bool linked = false,
     required VoidCallback onTap,
-  }) => ListTile(
-    key: key,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(KageRadius.tile),
-    ),
-    leading: Container(
-      width: 42,
-      height: 42,
-      decoration: BoxDecoration(
-        color: panelRaised,
-        borderRadius: BorderRadius.circular(KageRadius.md),
+  }) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 0, 4, 2),
+    child: FrameOutdent(
+      child: FocusBox(
+        key: key,
+        radius: KageRadius.spine,
+        onPressed: onTap,
+        child: BookTile(
+          height: 56,
+          band: Icon(icon, size: 24, color: linked ? ok : fg),
+          edge: linked ? ok : lineStrong,
+          title: title,
+          caption: subtitle,
+          captionColor: linked ? ok : muted,
+        ),
       ),
-      child: Icon(icon, color: accent ?? fg),
     ),
-    title: Text(
-      title,
-      style: uiStyle(context, weight: FontWeight.w600, color: fgBright),
-    ),
-    subtitle: subtitle == null
-        ? null
-        : Text(subtitle, style: uiStyle(context, size: 13, color: muted)),
-    onTap: onTap,
   );
 
   @override
@@ -232,7 +234,7 @@ class _PlayOnSheetState extends State<_PlayOnSheet> {
                 row(
                   key: Key('play-on-tv-${tv.id}'),
                   icon: LucideIcons.tv,
-                  accent: tv.id == linked ? context.accent : null,
+                  linked: tv.id == linked,
                   title: tv.name,
                   subtitle: tv.id == linked
                       ? 'Connected'

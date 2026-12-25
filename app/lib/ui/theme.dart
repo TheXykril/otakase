@@ -104,9 +104,17 @@ ThemeData buildOtakaseTheme({
         ),
       ),
     ),
-    dialogTheme: const DialogThemeData(
+    dialogTheme: DialogThemeData(
       backgroundColor: panel,
-      shape: RoundedRectangleBorder(
+      titleTextStyle: TextStyle(
+        fontFamily: 'Inter',
+        fontFamilyFallback: const ['NotoSansJP'],
+        fontSize: isTV ? 26 : 22,
+        height: 1.25,
+        fontWeight: FontWeight.w700,
+        color: fgBright,
+      ),
+      shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(KageRadius.dialog)),
       ),
     ),

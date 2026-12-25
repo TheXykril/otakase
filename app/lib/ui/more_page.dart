@@ -129,71 +129,68 @@ class MorePage extends StatelessWidget {
       listenable: services.updates,
       builder: (context, _) => ListView(
         key: const PageStorageKey('more-scroll'),
-        padding: EdgeInsets.fromLTRB(
-          isTV ? 48 : 4,
-          12,
-          isTV ? 48 : 4,
-          contentBottom(context),
-        ),
+        padding: EdgeInsets.only(top: 12, bottom: contentBottom(context)),
         children: [
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: isTV ? 0 : 12),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const PageHeading('More', '設'),
                 const SizedBox(height: 16),
-                FocusBox(
-                  key: const Key('more-Accounts'),
-                  autofocus: true,
-                  isTV: isTV,
-                  radius: KageRadius.tile,
-                  onPressed: () => openAccounts(context, services, isTV),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 84),
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: panel,
-                      border: Border.all(color: line),
-                      borderRadius: BorderRadius.circular(KageRadius.tile),
-                    ),
-                    child: Row(
-                      children: [
-                        if (services.profiles case final manager?)
-                          ProfileAvatar(
-                            manager.active,
-                            size: 38,
-                            gold: manager.golden(manager.active),
-                          )
-                        else
-                          const OtakaseSeal(size: 38),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                identity.isEmpty ? 'Your accounts' : identity,
-                                style: uiStyle(
-                                  context,
-                                  weight: FontWeight.w600,
+                FrameOutdent(
+                  child: FocusBox(
+                    key: const Key('more-Accounts'),
+                    autofocus: true,
+                    isTV: isTV,
+                    radius: KageRadius.tile,
+                    onPressed: () => openAccounts(context, services, isTV),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 84),
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        color: panel,
+                        border: Border.all(color: line),
+                        borderRadius: BorderRadius.circular(KageRadius.tile),
+                      ),
+                      child: Row(
+                        children: [
+                          if (services.profiles case final manager?)
+                            ProfileAvatar(
+                              manager.active,
+                              size: 38,
+                              gold: manager.golden(manager.active),
+                            )
+                          else
+                            const OtakaseSeal(size: 38),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  identity.isEmpty ? 'Your accounts' : identity,
+                                  style: uiStyle(
+                                    context,
+                                    weight: FontWeight.w600,
+                                  ),
                                 ),
-                              ),
-                              AccountSyncStatus(services: services),
-                            ],
-                          ),
-                        ),
-                        // Large text needs the whole width for the names.
-                        if (MediaQuery.textScalerOf(context).scale(1) <= 1.5)
-                          Text(
-                            'Accounts',
-                            style: uiStyle(
-                              context,
-                              size: 15,
-                              color: context.accentText,
+                                AccountSyncStatus(services: services),
+                              ],
                             ),
                           ),
-                      ],
+                          // Large text needs the whole width for the names.
+                          if (MediaQuery.textScalerOf(context).scale(1) <= 1.5)
+                            Text(
+                              'Accounts',
+                              style: uiStyle(
+                                context,
+                                size: 15,
+                                color: context.accentText,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -521,28 +518,8 @@ class _DesktopMoreState extends State<DesktopMore> {
       key: const PageStorageKey('more-scroll'),
       padding: EdgeInsets.fromLTRB(48, 16, 0, contentBottom(context)),
       children: [
-        Row(
-          children: [
-            Heading(
-              child: Text(
-                'More',
-                style: uiStyle(context, size: 32, weight: FontWeight.w700),
-              ),
-            ),
-            const SizedBox(width: 12),
-            ExcludeSemantics(
-              child: Text(
-                '設',
-                style: TextStyle(
-                  fontFamily: 'NotoSansJP',
-                  fontSize: 26,
-                  color: context.accentText,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
+        const PageHeading('More', '設'),
+        const SizedBox(height: 16),
         FocusBox(
           key: const Key('more-Accounts'),
           isTV: true,
@@ -612,7 +589,7 @@ class _DesktopMoreState extends State<DesktopMore> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1400),
               child: Padding(
-                padding: const EdgeInsets.only(top: 72, right: 48),
+                padding: const EdgeInsets.only(top: 16, right: 48),
                 child: BackTo(
                   onBack: () => rows[section]?.requestFocus(),
                   child: Focus(
@@ -816,18 +793,9 @@ class _AccountsPageState extends State<AccountsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: panel,
-    appBar: AppBar(
-      // One surface: the bar matches the page under it.
-      backgroundColor: panel,
-      title: const Text('Accounts'),
-      leading: widget.isTV
-          ? AppBackButton(focusNode: backFocus)
-          : const AppBackButton(),
-      actions: [
-        TopBarEnd(isTV: widget.isTV),
-        const SizedBox(width: 24),
-      ],
+    appBar: pageBar(
+      isTV: widget.isTV,
+      leading: AppBackButton(focusNode: widget.isTV ? backFocus : null),
     ),
     body: SafeArea(
       top: false,
@@ -841,11 +809,15 @@ class _AccountsPageState extends State<AccountsPage> {
           widget.services.movies,
         ]),
         builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(24),
+          padding: pagePadding(context),
           children: [
+            const PageHeading('Accounts', '帳'),
+            const SizedBox(height: KageSpace.s3),
             OtakaseAccountSection(services: widget.services, isTV: widget.isTV),
-            const SizedBox(height: KageSpace.s4),
-            const GroupHeading('Trackers'),
+            const GroupHeading(
+              'Trackers',
+              padding: EdgeInsets.only(top: 24, bottom: 12),
+            ),
             if (error != null)
               Text(error!, style: uiStyle(context, color: warn)),
             if (widget.services.auth.lastError != null)

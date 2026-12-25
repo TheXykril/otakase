@@ -336,18 +336,14 @@ class _TVRemotePageState extends State<TVRemotePage> {
       final code = remote.code,
           left = remote.code?.expires.difference(DateTime.now()).inSeconds ?? 0;
       return Scaffold(
-        appBar: AppBar(
-          title: Text(widget.isTV ? 'Phone remote' : 'Control TV'),
-          leading: widget.isTV ? const AppBackButton(autofocus: true) : null,
-          actions: [
-            TopBarEnd(isTV: widget.isTV),
-            const SizedBox(width: 16),
-          ],
+        appBar: pageBar(
+          isTV: widget.isTV,
+          leading: AppBackButton(autofocus: widget.isTV),
         ),
         body: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: pagePadding(context),
           children: [
-            PageHeading(widget.isTV ? 'Pair a phone' : 'Choose a TV', '繋'),
+            PageHeading(widget.isTV ? 'Phone remote' : 'Control TV', '繋'),
             const SizedBox(height: 20),
             Text(
               'Keep both devices on the same local network.',

@@ -55,9 +55,10 @@
   Watched episodes carry a gold stamp. Everything else for an episode is
   behind its three dots, a long press, or holding OK on a TV.
 - **More pages in the new look.** Manage profiles, Accounts, Discord, Watch
-  parties and Phone remote list things as books. Downloads shows a picture
-  for each film and episode and keeps a show's episodes together. Your score
-  is one big golden number.
+  parties, Phone remote, Notifications and Play on list things as books. Every
+  page under More says its name once, beside its own kanji. Downloads shows a
+  picture for each film and episode and keeps a show's episodes together. Your
+  score is one big golden number, in List status too.
 - **Gold for what you watch.** How far you got shows in gold, and what is going
   on now flows like molten gold: the last thing you watched, a running
   download, your score, and the 任 while an episode gets ready. Finish a show
@@ -177,7 +178,8 @@
   longer cut off or broken over two lines on narrow phones; Play on… shows
   only its icon there. With large text, settings rows, headings, the
   Schedule and the Sub and Dub switch fit, and so do the big pictures on
-  computers.
+  computers. A long choice in Settings stands below its name in place of being
+  cut, and the keys in Go to episode are whole.
 - **Play in Otakase and Join in Otakase open the app.** The buttons in the
   Discord led to a link no app answered. They now open the show, ready to
   play that episode, or the watch party with a Join button. On Linux the

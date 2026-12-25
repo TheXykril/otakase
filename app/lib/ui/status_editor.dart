@@ -8,6 +8,7 @@ import '../data/tracking.dart';
 import '../services.dart';
 import 'components.dart';
 import 'community_page.dart';
+import 'rate_prompt.dart' show ScoreNumber, scoreWords;
 
 Future<void> editListStatus(
   BuildContext context,
@@ -101,6 +102,21 @@ class _StatusEditorState extends State<_StatusEditor> {
     }
   }
 
+  Widget step(int by) => AppButton(
+    label: by < 0 ? 'Decrease score' : 'Increase score',
+    icon: by < 0 ? LucideIcons.minus : LucideIcons.plus,
+    iconOnly: true,
+    isTV: widget.isTV,
+    onPressed: saving || score + by < 0 || score + by > 10
+        ? null
+        : () => setState(() => score += by),
+  );
+
+  Widget label(String text) => Padding(
+    padding: const EdgeInsets.only(top: 20, bottom: 8),
+    child: Text(text, style: roleStyle(context, TextRole.label, color: muted)),
+  );
+
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(widget.services.auth.hasAccounts ? 'List status' : 'Your list'),
@@ -120,10 +136,6 @@ class _StatusEditorState extends State<_StatusEditor> {
             ),
             const SizedBox(height: 16),
             // Statuses sit in the editor itself; no second dialog.
-            GroupHeading(
-              'Status',
-              padding: const EdgeInsets.only(top: 16, bottom: 10),
-            ),
             AppSegmented<String>(
               columns: widget.isTV ? 3 : 2,
               isTV: widget.isTV,
@@ -137,10 +149,7 @@ class _StatusEditorState extends State<_StatusEditor> {
                 if (!saving) setState(() => status = v);
               },
             ),
-            GroupHeading(
-              'Watched episodes',
-              padding: const EdgeInsets.only(top: 20, bottom: 10),
-            ),
+            label('Watched episodes'),
             AppStepper(
               label: 'Progress',
               value: progress,
@@ -151,18 +160,27 @@ class _StatusEditorState extends State<_StatusEditor> {
               enabled: !saving,
               onChanged: (v) => setState(() => progress = v),
             ),
-            GroupHeading(
-              'Score',
-              padding: const EdgeInsets.only(top: 20, bottom: 10),
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: label(
+                score == 0 ? 'No score' : 'Score · ${scoreWords[score - 1]}',
+              ),
             ),
-            AppStepper(
-              label: 'Score',
-              value: score,
-              max: 10,
-              text: score == 0 ? 'Unscored' : '$score / 10',
-              isTV: widget.isTV,
-              enabled: !saving,
-              onChanged: (v) => setState(() => score = v),
+            Row(
+              children: [
+                SizedBox.square(
+                  dimension: 72,
+                  child: score == 0
+                      ? const Center(
+                          child: KanjiMark('評', size: 44, color: lineStrong),
+                        )
+                      : ScoreNumber(score, height: 72),
+                ),
+                const Spacer(),
+                step(-1),
+                step(1),
+              ],
             ),
             const SizedBox(height: 12),
             if (error != null)

@@ -2008,6 +2008,13 @@ class FieldName extends StatelessWidget {
   );
 }
 
+/// Around a page that starts with its [PageHeading], so that every one of
+/// them starts at the same place.
+EdgeInsets pagePadding(BuildContext context) {
+  final side = AppLayout.tvOf(context) ? 24.0 : 20.0;
+  return EdgeInsets.fromLTRB(side, 8, side, contentBottom(context));
+}
+
 /// The title at the top of a page, behind the same big red kanji as the
 /// rows of Home.
 class PageHeading extends StatelessWidget {
@@ -2023,7 +2030,12 @@ class PageHeading extends StatelessWidget {
           KanjiMark(kanji, size: wide ? 48 : 38),
           SizedBox(width: wide ? 16 : 14),
           Expanded(
-            child: Heading(
+            // Screen readers say it when the page opens, as they do with the
+            // title of a bar.
+            child: Semantics(
+              container: true,
+              header: true,
+              namesRoute: true,
               child: Text(
                 title,
                 style: uiStyle(
@@ -3466,13 +3478,28 @@ class AppRow extends StatelessWidget {
   final bool selected, danger, external, divider, enabled, isTV, autofocus;
   final FocusNode? focusNode;
 
+  /// The room a phone has for a value beside the title.
+  static const _valueWidth = 120.0;
+
+  static bool _wide(BuildContext context, String value) {
+    final painter = TextPainter(
+      text: TextSpan(text: value, style: uiStyle(context, size: 15)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final wide = painter.width > _valueWidth;
+    painter.dispose();
+    return wide;
+  }
+
   @override
   Widget build(BuildContext context) {
     final live = enabled && (onTap != null || toggle != null);
-    // At the largest text sizes a value beside the title leaves it a word
-    // wide, so it moves below.
-    final stacked = !isTV && MediaQuery.textScalerOf(context).scale(1) > 1.5;
     final hasValue = value != null && value!.isNotEmpty;
+    // On a phone a long value, or one in large text, goes below: beside the
+    // title it was cut and left the title a word wide.
+    final stacked = hasValue && !isTV && _wide(context, value!);
     // A TV sits across the room; the computer shares TV layouts but is read
     // up close, so it keeps rows compact.
     final tall = isTV && !isDesktop;
@@ -3554,7 +3581,7 @@ class AppRow extends StatelessWidget {
             if (hasValue && !stacked) ...[
               const SizedBox(width: 12),
               ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: isTV ? 320 : 140),
+                constraints: BoxConstraints(maxWidth: isTV ? 320 : _valueWidth),
                 child: Text(
                   value!,
                   maxLines: 1,
@@ -3659,7 +3686,7 @@ class BookTile extends StatelessWidget {
   final String? caption;
   final Color captionColor, bandColor, edge;
 
-  /// The most lines the caption takes; the title takes up to two of them.
+  /// The most lines the caption takes; the title takes up to three of them.
   final int lines;
 
   /// The least it is tall; larger text and more words make a thicker book.
@@ -3695,7 +3722,7 @@ class BookTile extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    maxLines: math.min(lines, 2),
+                    maxLines: math.min(lines, 3),
                     overflow: TextOverflow.ellipsis,
                     style: uiStyle(
                       context,
@@ -3753,7 +3780,7 @@ class BookTile extends StatelessWidget {
   }
 }
 
-/// A short mono heading over a group of rows, with a hairline to the edge.
+/// The name over a group of rows.
 class GroupHeading extends StatelessWidget {
   const GroupHeading(this.title, {super.key, this.padding});
   final String title;
@@ -3762,25 +3789,7 @@ class GroupHeading extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: padding ?? const EdgeInsets.fromLTRB(16, 24, 16, 8),
     child: Heading(
-      child: LayoutBuilder(
-        builder: (context, box) => Row(
-          children: [
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: box.maxWidth - 10),
-              child: Text(
-                title.toUpperCase(),
-                style: mono.copyWith(
-                  fontSize: AppLayout.tvOf(context) ? 18 : 13,
-                  letterSpacing: 1.2,
-                  color: fgBright,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Expanded(child: Divider(height: 1, color: line)),
-          ],
-        ),
-      ),
+      child: Text(title, style: roleStyle(context, TextRole.heading)),
     ),
   );
 }
@@ -3919,8 +3928,7 @@ class _PickerOption extends StatelessWidget {
   );
 }
 
-/// Picker title as a mono kicker with a hairline rule, like the section
-/// labels on the pages, and an optional note under it.
+/// Picker title, and an optional note under it.
 Widget _pickerHeading(BuildContext context, String title, String? note) =>
     Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -3931,40 +3939,23 @@ Widget _pickerHeading(BuildContext context, String title, String? note) =>
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // The title takes the room it needs and wraps rather than being
-          // cut; the rule fills what is left beside its first line.
-          LayoutBuilder(
-            builder: (context, box) {
-              final style = mono.copyWith(
+          Heading(
+            child: Text(
+              title,
+              maxLines: 3,
+              style: roleStyle(
+                context,
+                TextRole.heading,
                 color: fgBright,
-                fontSize: AppLayout.tvOf(context) ? 16 : 13,
-                letterSpacing: 1.6,
-                height: 1.2,
-              );
-              final text = title.toUpperCase();
-              final painter = TextPainter(
-                text: TextSpan(text: text, style: style),
-                textDirection: Directionality.of(context),
-                textScaler: MediaQuery.textScalerOf(context),
-                maxLines: 1,
-              )..layout(maxWidth: math.max(0, box.maxWidth - 48));
-              final fits = !painter.didExceedMaxLines;
-              painter.dispose();
-              if (!fits) return Text(text, maxLines: 3, style: style);
-              return Row(
-                children: [
-                  Text(text, maxLines: 1, style: style),
-                  const SizedBox(width: KageSpace.s3),
-                  const Expanded(child: Divider(color: hairline, height: 1)),
-                ],
-              );
-            },
+                weight: FontWeight.w700,
+              ),
+            ),
           ),
           if (note != null)
             Padding(
-              padding: const EdgeInsets.only(top: KageSpace.s2),
+              padding: const EdgeInsets.only(top: KageSpace.s1),
               child: Text(note, style: uiStyle(context, color: muted)),
             ),
         ],
@@ -4203,10 +4194,7 @@ Future<String?> _chooseDialog(
   context: context,
   builder: (context) => AlertDialog(
     backgroundColor: panel,
-    title: Text(
-      title,
-      style: uiStyle(context, size: 22, weight: FontWeight.w600),
-    ),
+    title: Text(title),
     content: ConstrainedBox(
       // Grows with the list so a short one never needs scrolling.
       constraints: const BoxConstraints(

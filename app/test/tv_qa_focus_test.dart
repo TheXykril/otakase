@@ -169,7 +169,7 @@ void main() {
     expect(
       tester.getSemantics(find.bySemanticsLabel(RegExp('^$name\n'))),
       isSemantics(
-        label: '$name\nMOVIE · 2020',
+        label: '$name\nMovie · 2020',
         isButton: true,
         isFocused: true,
         hasTapAction: true,

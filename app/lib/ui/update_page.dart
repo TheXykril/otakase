@@ -41,14 +41,7 @@ class UpdatePage extends StatelessWidget {
   final bool isTV;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      leading: const AppBackButton(),
-      title: const Text('Update'),
-      actions: [
-        TopBarEnd(isTV: isTV),
-        const SizedBox(width: 16),
-      ],
-    ),
+    appBar: pageBar(isTV: isTV),
     body: UpdateView(updates: updates, isTV: isTV),
   );
 }

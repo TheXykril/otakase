@@ -200,14 +200,10 @@ class PhonePlayerControls extends StatelessWidget {
               if (subtitle.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(
-                  subtitle.toUpperCase(),
+                  subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: mono.copyWith(
-                    fontSize: 15,
-                    letterSpacing: 1.2,
-                    color: fg,
-                  ),
+                  style: uiStyle(context),
                 ),
               ],
               const SizedBox(height: 8),
@@ -298,14 +294,10 @@ class PhonePlayerControls extends StatelessWidget {
                         if (subtitle.isNotEmpty) ...[
                           const SizedBox(height: 2),
                           Text(
-                            subtitle.toUpperCase(),
+                            subtitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: mono.copyWith(
-                              fontSize: 12,
-                              letterSpacing: 1,
-                              color: fg,
-                            ),
+                            style: uiStyle(context, size: 15),
                           ),
                         ],
                       ],

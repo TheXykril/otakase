@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../desktop/desktop_core.dart' show isDesktop;
 import 'components.dart';
 
 /// A local visual cover only: watched state and playback remain unchanged.
@@ -140,13 +141,15 @@ class _EpisodeJumpState extends State<_EpisodeJump> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                widget.isTV
-                    ? 'Use the remote number buttons or the keypad.'
-                    : 'Use the number keys or the keypad.',
-                style: uiStyle(context, color: muted),
-              ),
-              const SizedBox(height: 16),
+              if (widget.isTV) ...[
+                Text(
+                  isDesktop
+                      ? 'Type it or use the keypad.'
+                      : 'Use the number buttons of the remote or the keypad.',
+                  style: uiStyle(context, color: muted),
+                ),
+                const SizedBox(height: 16),
+              ],
               // No text focus/IME: physical numbers go through the dialog's
               // Focus ancestor before Flutter can forward them to the host.
               TextField(
@@ -164,32 +167,34 @@ class _EpisodeJumpState extends State<_EpisodeJump> {
                 ),
               ),
               const SizedBox(height: 16),
-              for (final row in [
-                ['1', '2', '3'],
-                ['4', '5', '6'],
-                ['7', '8', '9'],
-                ['Clear', '0', 'Delete'],
+              for (final row in const [
+                [('1', null), ('2', null), ('3', null)],
+                [('4', null), ('5', null), ('6', null)],
+                [('7', null), ('8', null), ('9', null)],
+                [
+                  ('Clear', LucideIcons.x),
+                  ('0', null),
+                  ('Delete', LucideIcons.delete),
+                ],
               ])
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Row(
                     children: [
-                      for (var i = 0; i < row.length; i++) ...[
+                      for (final (i, (name, icon)) in row.indexed) ...[
                         if (i > 0) const SizedBox(width: 8),
                         Expanded(
                           child: AppButton(
-                            key: ValueKey('episode-jump-${row[i]}'),
-                            label: row[i],
+                            key: ValueKey('episode-jump-$name'),
+                            label: name,
+                            icon: icon,
+                            iconOnly: icon != null,
                             isTV: widget.isTV,
-                            autofocus: row[i] == '1',
-                            onPressed: () {
-                              if (row[i] == 'Clear') {
-                                edit('');
-                              } else if (row[i] == 'Delete') {
-                                delete();
-                              } else {
-                                digit(row[i]);
-                              }
+                            autofocus: name == '1',
+                            onPressed: () => switch (name) {
+                              'Clear' => edit(''),
+                              'Delete' => delete(),
+                              _ => digit(name),
                             },
                           ),
                         ),
@@ -198,19 +203,17 @@ class _EpisodeJumpState extends State<_EpisodeJump> {
                   ),
                 ),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
                 children: [
-                  AppButton(
-                    label: 'Current · ${widget.current}',
-                    isTV: widget.isTV,
-                    onPressed: () => Navigator.pop(context, widget.current),
-                  ),
-                  AppButton(
-                    label: 'Latest · ${widget.total}',
-                    isTV: widget.isTV,
-                    onPressed: () => Navigator.pop(context, widget.total),
-                  ),
+                  for (final (name, episode) in [
+                    ('Current', widget.current),
+                    ('Latest', widget.total),
+                  ])
+                    AppButton(
+                      label: '$name · $episode',
+                      size: ButtonSize.sm,
+                      isTV: widget.isTV,
+                      onPressed: () => Navigator.pop(context, episode),
+                    ),
                 ],
               ),
             ],
@@ -226,8 +229,7 @@ class _EpisodeJumpState extends State<_EpisodeJump> {
         AppButton(
           key: const Key('episode-jump-confirm'),
           focusNode: confirmFocus,
-          label: 'Go to episode',
-          icon: LucideIcons.arrowRight,
+          label: 'Go',
           filled: true,
           isTV: widget.isTV,
           onPressed: selected == null

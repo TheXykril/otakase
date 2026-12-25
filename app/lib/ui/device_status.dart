@@ -22,6 +22,17 @@ class TopBarEnd extends StatelessWidget {
       : const WindowButtons();
 }
 
+/// The bar over a page whose [PageHeading] says its name: the way back and
+/// the clock.
+AppBar pageBar({required bool isTV, Widget leading = const AppBackButton()}) =>
+    AppBar(
+      leading: leading,
+      actions: [
+        TopBarEnd(isTV: isTV),
+        const SizedBox(width: 24),
+      ],
+    );
+
 /// Clock and battery drawn where the hidden system status bar would be.
 class DeviceStatus extends StatefulWidget {
   const DeviceStatus({super.key, this.isTV = false});

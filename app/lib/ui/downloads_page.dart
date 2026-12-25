@@ -240,36 +240,15 @@ class DownloadsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      leading: IconButton(
-        tooltip: 'Back',
-        autofocus: true,
-        onPressed: () => Navigator.pop(context),
-        icon: const Icon(LucideIcons.arrowLeft),
-      ),
-      title: const Text('Downloads'),
-      actions: [
-        TopBarEnd(isTV: isTV),
-        const SizedBox(width: 16),
-      ],
-    ),
+    appBar: pageBar(isTV: isTV, leading: const AppBackButton(autofocus: true)),
     body: ListenableBuilder(
       listenable: services.downloads,
       builder: (context, _) {
         final items = services.downloads.items;
-        if (items.isEmpty) {
-          return const Center(
-            child: SingleChildScrollView(
-              child: EmptyState(
-                message: 'Nothing downloaded yet. Use Download on a show, film or episode to watch it offline.',
-              ),
-            ),
-          );
-        }
         return ListView(
           padding: EdgeInsets.fromLTRB(
             isTV ? 48 : 20,
-            isTV ? 8 : 24,
+            8,
             isTV ? 48 : 20,
             contentBottom(context),
           ),
@@ -281,7 +260,13 @@ class DownloadsPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const PageHeading('On this device', '蔵'),
+                    const PageHeading('Downloads', '蔵'),
+                    if (items.isEmpty)
+                      const EmptyState(
+                        message:
+                            'Nothing downloaded yet. Use Download on a show, '
+                            'film or episode to watch it offline.',
+                      ),
                     for (final group in _groups(items)) ...show(context, group),
                   ],
                 ),

@@ -225,25 +225,21 @@ class _ProfilesPageState extends State<ProfilesPage> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.manager,
     builder: (context, _) => Scaffold(
-      appBar: AppBar(
-        title: const Text('Profiles'),
-        leading: const AppBackButton(),
-        actions: [
-          TopBarEnd(isTV: widget.manager.isTV),
-          const SizedBox(width: 24),
-        ],
-      ),
+      appBar: pageBar(isTV: widget.manager.isTV),
       body: ListView(
         // A wide window keeps the list a readable width instead of
         // stretching every button edge to edge.
-        padding: EdgeInsets.symmetric(
-          vertical: widget.manager.isTV ? 48 : 20,
-          horizontal: math.max(
-            widget.manager.isTV ? 48 : 20,
-            (MediaQuery.sizeOf(context).width - 760) / 2,
-          ),
-        ),
+        padding:
+            EdgeInsets.symmetric(
+              horizontal: math.max(
+                widget.manager.isTV ? 48 : 20,
+                (MediaQuery.sizeOf(context).width - 760) / 2,
+              ),
+            ) +
+            EdgeInsets.only(top: 8, bottom: contentBottom(context)),
         children: [
+          const PageHeading('Profiles', '人'),
+          const SizedBox(height: 12),
           if (error != null) Text(error!, style: uiStyle(context, color: warn)),
           if (widget.switcher) ...[
             FrameOutdent(
@@ -296,28 +292,31 @@ class _ProfilesPageState extends State<ProfilesPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FocusBox(
-          key: ValueKey('manage-profile-${p.id}'),
-          isTV: tv,
-          autofocus: !widget.switcher && p.id == widget.manager.activeId,
-          radius: KageRadius.spine,
-          frameGap: 2,
-          semanticLabel: [p.name, if (caption.isNotEmpty) caption].join('\n'),
-          semanticHint: opened ? 'Close' : 'Show what can be changed',
-          onPressed: () => setState(() => open = opened ? null : p.id),
-          child: BookTile(
+        FrameOutdent(
+          by: 4,
+          child: FocusBox(
+            key: ValueKey('manage-profile-${p.id}'),
             isTV: tv,
-            height: size,
-            bandWidth: size,
-            band: BoundInGold(golden, child: ProfileMark(p, size: size)),
-            bandColor: Color(p.color),
-            edge: Color(p.color),
-            gold: golden,
-            title: p.name,
-            caption: caption,
-            trailing: Icon(
-              opened ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-              color: golden ? bgDeep : muted,
+            autofocus: !widget.switcher && p.id == widget.manager.activeId,
+            radius: KageRadius.spine,
+            frameGap: 2,
+            semanticLabel: [p.name, if (caption.isNotEmpty) caption].join('\n'),
+            semanticHint: opened ? 'Close' : 'Show what can be changed',
+            onPressed: () => setState(() => open = opened ? null : p.id),
+            child: BookTile(
+              isTV: tv,
+              height: size,
+              bandWidth: size,
+              band: BoundInGold(golden, child: ProfileMark(p, size: size)),
+              bandColor: Color(p.color),
+              edge: Color(p.color),
+              gold: golden,
+              title: p.name,
+              caption: caption,
+              trailing: Icon(
+                opened ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                color: golden ? bgDeep : muted,
+              ),
             ),
           ),
         ),

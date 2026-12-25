@@ -147,13 +147,13 @@ void main() {
 
     await open('Playback');
     // Playback is split into groups; quality sits under Sources & quality.
-    expect(find.text('WATCHING'), findsOneWidget);
+    expect(find.text('Watching'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Best available'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('SOURCES & QUALITY'), findsOneWidget);
+    expect(find.text('Sources & quality'), findsOneWidget);
     expect(find.text('Best available'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });

@@ -21,22 +21,6 @@ String _day(DateTime d) {
 String clubLabel(ServerClub c) =>
     '${c.title} · ep ${c.episode} by ${c.deadline == null ? '?' : _day(c.deadline!)}';
 
-Scaffold _page(
-  BuildContext context,
-  String title,
-  bool isTV,
-  List<Widget> children,
-) => Scaffold(
-  appBar: AppBar(
-    title: Text(title),
-    actions: [
-      TopBarEnd(isTV: isTV),
-      const SizedBox(width: 16),
-    ],
-  ),
-  body: ListView(padding: const EdgeInsets.all(24), children: children),
-);
-
 /// Report a problem: the viewer's words, with the app log sent along unless
 /// they leave it out. The log itself is not shown.
 class ReportPage extends StatefulWidget {
@@ -128,70 +112,78 @@ class _ReportPageState extends State<ReportPage> {
   }
 
   @override
-  Widget build(
-    BuildContext context,
-  ) => _page(context, 'Report a problem', widget.isTV, [
-    const PageHeading('Tell us what broke', '報'),
-    const SizedBox(height: 12),
-    RemoteTextInput(
-      isTV: widget.isTV,
-      builder: (focus) => TextField(
-        focusNode: focus,
-        controller: title,
-        maxLength: 100,
-        decoration: const InputDecoration(
-          labelText: 'What went wrong',
-          hintText: 'Episode 3 of Frieren won’t play',
-        ),
-      ),
-    ),
-    RemoteTextInput(
-      isTV: widget.isTV,
-      multiline: true,
-      builder: (focus) => TextField(
-        focusNode: focus,
-        controller: body,
-        maxLength: 4000,
-        minLines: 3,
-        maxLines: 8,
-        decoration: const InputDecoration(labelText: 'More details (optional)'),
-      ),
-    ),
-    PageSwitch(
-      title: 'Send the app log too',
-      subtitle:
-          'What the app did lately, with the titles you opened and the '
-          'sources it tried. Logins, names and addresses are taken out. '
-          'Only the Otakase team can read it.',
-      isTV: widget.isTV,
-      value: details,
-      onChanged: sending || sent ? null : (v) => setState(() => details = v),
-    ),
-    const SizedBox(height: 12),
-    Align(
-      alignment: Alignment.centerLeft,
-      child: FrameOutdent(
-        child: AppButton(
-          label: sending
-              ? 'Sending…'
-              : sent
-              ? 'Sent'
-              : 'Send report',
-          filled: true,
+  Widget build(BuildContext context) => Scaffold(
+    appBar: pageBar(isTV: widget.isTV),
+    body: ListView(
+      padding: pagePadding(context),
+      children: [
+        const PageHeading('Report a problem', '報'),
+        const SizedBox(height: 12),
+        RemoteTextInput(
           isTV: widget.isTV,
-          onPressed: sending || sent ? null : send,
+          builder: (focus) => TextField(
+            focusNode: focus,
+            controller: title,
+            maxLength: 100,
+            decoration: const InputDecoration(
+              labelText: 'What went wrong',
+              hintText: 'Episode 3 of Frieren won’t play',
+            ),
+          ),
         ),
-      ),
+        RemoteTextInput(
+          isTV: widget.isTV,
+          multiline: true,
+          builder: (focus) => TextField(
+            focusNode: focus,
+            controller: body,
+            maxLength: 4000,
+            minLines: 3,
+            maxLines: 8,
+            decoration: const InputDecoration(
+              labelText: 'More details (optional)',
+            ),
+          ),
+        ),
+        PageSwitch(
+          title: 'Send the app log too',
+          subtitle:
+              'What the app did lately, with the titles you opened and the '
+              'sources it tried. Logins, names and addresses are taken out. '
+              'Only the Otakase team can read it.',
+          isTV: widget.isTV,
+          value: details,
+          onChanged: sending || sent
+              ? null
+              : (v) => setState(() => details = v),
+        ),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FrameOutdent(
+            child: AppButton(
+              label: sending
+                  ? 'Sending…'
+                  : sent
+                  ? 'Sent'
+                  : 'Send report',
+              filled: true,
+              isTV: widget.isTV,
+              onPressed: sending || sent ? null : send,
+            ),
+          ),
+        ),
+        if (message.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Text(
+              message,
+              style: uiStyle(context, color: context.accentText),
+            ),
+          ),
+      ],
     ),
-    if (message.isNotEmpty)
-      Padding(
-        padding: const EdgeInsets.only(top: 16),
-        child: Text(
-          message,
-          style: uiStyle(context, color: context.accentText),
-        ),
-      ),
-  ]);
+  );
 }
 
 /// Asks once, at the next start, about a crash the viewer saw.

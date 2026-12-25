@@ -204,14 +204,11 @@ class _LauncherShortcutPageState extends State<LauncherShortcutPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Launcher shortcut'),
-      actions: const [TopBarEnd(isTV: true), SizedBox(width: 16)],
-    ),
+    appBar: pageBar(isTV: true),
     body: ListView(
       padding: const EdgeInsets.all(32),
       children: [
-        const PageHeading('Open from anywhere', '鍵'),
+        const PageHeading('Launcher shortcut', '鍵'),
         const SizedBox(height: 12),
         Text(
           'The launcher is a small window like the old rofi menu: type, pick, watch.',

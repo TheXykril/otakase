@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/movies.dart';
 import '../services.dart';
 import 'components.dart';
+import 'device_status.dart';
 import 'taste.dart';
 
 /// Genres to pick from, each behind a cover people know it by.
@@ -199,16 +200,14 @@ class _GenresPageState extends State<GenresPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      leading: const AppBackButton(),
-      title: const Text('Genres you like'),
-    ),
+    appBar: pageBar(isTV: widget.isTV),
     body: ListView(
-      padding: EdgeInsets.fromLTRB(20, 12, 20, contentBottom(context)),
+      padding: pagePadding(context),
       children: [
+        const PageHeading('Genres you like', '好'),
         Text(
           'Home has a row picked from these.',
-          style: roleStyle(context, TextRole.body),
+          style: roleStyle(context, TextRole.body, color: muted),
         ),
         const SizedBox(height: KageSpace.s4),
         GenreGrid(

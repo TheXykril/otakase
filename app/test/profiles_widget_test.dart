@@ -114,7 +114,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(m.profile('1').locked, isTrue);
-      await tester.ensureVisible(find.text('Add profile'));
+      await tester.scrollUntilVisible(find.text('Add profile'), 200);
       await tester.tap(find.text('Add profile'));
       await tester.pumpAndSettle();
       expect(find.text('Who is it for?'), findsOneWidget);

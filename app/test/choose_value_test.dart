@@ -45,7 +45,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.byType(AlertDialog), findsNothing);
-    final panel = tester.getRect(find.text('QUALITY'));
+    final panel = tester.getRect(find.text('Quality'));
     expect(panel.left, greaterThan(800));
     await tester.tap(find.text('1080p'));
     await tester.pumpAndSettle();
