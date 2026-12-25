@@ -11,7 +11,7 @@ import { getVault, putKeys, putCheck, restoreKey, putServerKey, putBlob, deleteB
 import { notices } from './notices.js';
 import { relay, relayRoute, news, botRoutes, backup } from './bot.js';
 import { takeReport } from './report.js';
-import { World, joinWorld, ownerWorld } from './world.js';
+import { World, joinWorld, ownerLook, ownerWorld } from './world.js';
 import { sign } from './jwt.js';
 import { HttpError, json, errorResponse, readJSON, clip } from './util.js';
 import { page } from './pages.js';
@@ -123,6 +123,7 @@ async function route(request, env, ctx, url, path, base) {
   if (path === '/world' && method === 'GET') return joinWorld(request, env);
   if (path === '/owner/world') return ownerWorld(request, env);
   if (path === '/owner/world/summon') return ownerWorld(request, env, 'summon');
+  if (path.startsWith('/owner/world/looks/')) return ownerLook(request, env, path.slice('/owner/world/looks/'.length));
   const relayed = relayRoute(method, path);
   if (relayed) return relay(request, env, path, relayed);
 

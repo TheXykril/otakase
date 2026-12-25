@@ -65,7 +65,7 @@ afterEach(async () => {
 describe('the world', () => {
   it('hears a message at once and shows it to apps opened later', async () => {
     const first = await app();
-    expect(await first.next()).toEqual({ t: 'world', message: null, summon: null });
+    expect(await first.next()).toEqual({ t: 'world', message: null, summon: null, looks: [] });
     const fallback = await app('/account/world');
     await fallback.next();
     const sent = await owner('POST', { text: ' Happy New Year ', hours: 2 });
@@ -94,7 +94,7 @@ describe('the world', () => {
     await a.next();
     expect((await owner('DELETE')).body.message).toBeNull();
     expect((await a.next()).message).toBeNull();
-    expect((await owner('GET')).body).toEqual({ apps: 1, message: null, summon: null });
+    expect((await owner('GET')).body).toEqual({ apps: 1, message: null, summon: null, looks: [] });
   });
 
   it('forgets a message whose time is over', async () => {
@@ -156,6 +156,34 @@ describe('the world', () => {
     for (const bannerImage of ['https://evil.test/a.jpg', 'http://s4.anilist.co/a.jpg', 'https://anilist.co.evil.test/a.jpg', 'javascript:1', 7]) {
       expect((await summon('POST', { anime: { ...anime, bannerImage } })).body.summon.anime.bannerImage).toBe('');
     }
+  });
+
+  it('plans looks for the year and takes them back', async () => {
+    const day = 24 * 60 * 60 * 1000, at = Date.now();
+    const look = (method, name, body, token = boss.access_token) => callJSON(`/owner/world/looks/${name}`, { method, body, token });
+    const a = await app();
+    await a.next();
+    const spring = { name: 'spring', from: at + 90 * day, until: at + 120 * day };
+    const winter = { name: 'winter', from: at - day, until: at + 5 * day };
+    expect((await look('POST', 'spring', spring)).body.looks).toEqual([spring]);
+    expect((await a.next()).looks).toEqual([spring]);
+    expect((await look('POST', 'winter', winter)).body.looks).toEqual([winter, spring]);
+    await owner('POST', { text: 'It snows' });
+    expect((await (await app()).next())).toMatchObject({ message: { text: 'It snows' }, looks: [winter, spring] });
+
+    const sooner = { ...spring, from: at + 60 * day };
+    expect((await look('POST', 'spring', sooner)).body.looks).toEqual([winter, sooner]);
+    expect((await look('DELETE', 'winter')).body.looks).toEqual([sooner]);
+
+    const bad = [{}, { from: at }, { from: at, until: at }, { from: at - 2 * day, until: at - day }, { from: at, until: at + 400 * day }, { from: 1.5, until: at + day }, { from: '1', until: at + day }];
+    for (const body of bad) expect((await look('POST', 'summer', body)).status, JSON.stringify(body)).toBe(400);
+    for (const name of ['', 'x/y', 'UPPER', '__proto__']) expect((await look('POST', name, winter)).status, name).toBe(404);
+    const alice = await signedIn('discord', 'alice');
+    expect((await look('POST', 'winter', winter, alice.access_token)).status).toBe(403);
+    expect((await look('GET', 'winter')).status).toBe(404);
+
+    vi.spyOn(Date, 'now').mockReturnValue(at + 121 * day);
+    expect((await (await app()).next()).looks).toEqual([]);
   });
 
   it('refuses what no app could draw', async () => {

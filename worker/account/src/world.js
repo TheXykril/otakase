@@ -10,11 +10,15 @@ import { authorize } from './sessions.js';
 import { HttpError, clip, json, errorResponse, readJSON, now, RateLimit, clientIP } from './util.js';
 
 const hour = 60 * 60 * 1000;
+const day = 24 * hour;
 export const maxHours = 14 * 24;
 export const maxText = 200;
 export const maxStrokes = 80;
 /** Coordinates of a whole drawing, two for each point. */
 export const maxNumbers = 6000;
+
+/** A look is planned at most this many days ahead, and lasts no longer. */
+export const maxDays = 366;
 
 /** Cloudflare lets one object hold 32,768 sockets. */
 const maxApps = 30000;
@@ -49,8 +53,14 @@ export class World extends DurableObject {
     return null;
   }
 
+  /** The looks planned or on now, each with its days, the next one first. */
+  async looks() {
+    const kept = (await this.ctx.storage.get('looks')) ?? [];
+    return kept.filter((look) => look.until > now());
+  }
+
   async stands() {
-    return { message: await this.standing('message'), summon: await this.standing('summon') };
+    return { message: await this.standing('message'), summon: await this.standing('summon'), looks: await this.looks() };
   }
 
   async state() {
@@ -61,6 +71,19 @@ export class World extends DurableObject {
   async put(kind, thing) {
     if (thing) await this.ctx.storage.put(kind, thing);
     else await this.ctx.storage.delete(kind);
+    return this.tell();
+  }
+
+  /** Gives a look its days, or takes it out of the year without dates. */
+  async plan(name, dates) {
+    const others = (await this.looks()).filter((look) => look.name !== name);
+    const looks = dates ? [...others, { name, ...dates }].sort((a, b) => a.from - b.from) : others;
+    await this.ctx.storage.put('looks', looks);
+    return this.tell();
+  }
+
+  /** Tells every app how the world stands now. */
+  async tell() {
     const text = await this.frame();
     for (const ws of this.ctx.getWebSockets()) {
       try { ws.send(text); } catch { /* closing */ }
@@ -195,6 +218,27 @@ function readSummon(body) {
   if (body.anime) return { anime: readAnime(body.anime) };
   if (body.title) return { title: readTitle(body.title) };
   throw new HttpError(400, 'Pick a title first.');
+}
+
+/** The days of a look, in milliseconds. */
+function readDates({ from, until }) {
+  const last = now() + maxDays * day;
+  if (!whole(from) || !whole(until) || until <= from || until <= now() || until > last) {
+    throw new HttpError(400, 'Pick days that are still to come.');
+  }
+  return { from, until };
+}
+
+/**
+ * /owner/world/looks/<name>: POST gives a look its days, DELETE takes it back.
+ * Apps skip a name they don't know, so a new look needs nothing here.
+ */
+export async function ownerLook(request, env, name) {
+  await requireOwner(request, env);
+  if (!/^[a-z]{3,20}$/.test(name)) throw new HttpError(404, 'not found');
+  if (request.method === 'DELETE') return json(await world(env).plan(name, null));
+  if (request.method !== 'POST') throw new HttpError(404, 'not found');
+  return json(await world(env).plan(name, readDates(await readJSON(request, maxBody))));
 }
 
 /**
