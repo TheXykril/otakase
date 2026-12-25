@@ -101,7 +101,7 @@ Future<int?>? scoreOnPhone(
       duration: wait,
       content: Row(
         children: [
-          const Icon(LucideIcons.smartphone, color: shu),
+          Icon(LucideIcons.smartphone, color: context.accent),
           const SizedBox(width: 12),
           Expanded(child: Text('Rate $name on your phone')),
         ],

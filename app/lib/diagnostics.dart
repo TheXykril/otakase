@@ -265,7 +265,7 @@ class DiagnosticsPageState extends State<DiagnosticsPage> {
                         surface.hasFocus &&
                             FocusManager.instance.highlightMode ==
                                 FocusHighlightMode.traditional
-                        ? shu
+                        ? context.accent
                         : Colors.transparent,
                     width: 3,
                   ),

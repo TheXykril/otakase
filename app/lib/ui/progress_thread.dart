@@ -59,7 +59,7 @@ class _KageSeekSliderState extends State<KageSeekSlider> {
   Widget build(BuildContext context) => SliderTheme(
     data: SliderTheme.of(context).copyWith(
       trackHeight: 5,
-      activeTrackColor: shu,
+      activeTrackColor: context.accent,
       inactiveTrackColor: widget.inactiveColor,
       thumbShape: const _ThreadThumb(),
     ),
@@ -111,7 +111,7 @@ class _ThreadThumb extends SliderComponentShape {
       center,
       5.5,
       Paint()
-        ..color = shu
+        ..color = sliderTheme.activeTrackColor!
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );

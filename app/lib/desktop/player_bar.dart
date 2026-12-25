@@ -343,7 +343,7 @@ class _BarIcon extends StatelessWidget {
     focusNode: focusNode,
     onPressed: onPressed,
     iconSize: 20,
-    color: active ? accentText : fg,
+    color: active ? context.accentText : fg,
     disabledColor: line,
     hoverColor: panelRaised,
     focusColor: panelRaised,

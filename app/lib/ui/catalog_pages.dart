@@ -156,7 +156,7 @@ class _SchedulePageState extends State<SchedulePage> {
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             color: mine ? selectedPanel : panel,
-            border: Border.all(color: mine ? shu : line),
+            border: Border.all(color: mine ? context.accent : line),
             borderRadius: BorderRadius.circular(KageRadius.md),
           ),
           child: Row(
@@ -175,7 +175,7 @@ class _SchedulePageState extends State<SchedulePage> {
                       '${clockTime(row.at)}${mine ? ' · ON YOUR LIST' : ''}',
                       style: mono.copyWith(
                         fontSize: 14,
-                        color: mine ? accentText : muted,
+                        color: mine ? context.accentText : muted,
                         height: 1.3,
                       ),
                     ),
@@ -256,13 +256,13 @@ class _SchedulePageState extends State<SchedulePage> {
               ),
             ),
             const SizedBox(width: 12),
-            const ExcludeSemantics(
+            ExcludeSemantics(
               child: Text(
                 '暦',
                 style: TextStyle(
                   fontFamily: 'NotoSansJP',
                   fontSize: 26,
-                  color: accentText,
+                  color: context.accentText,
                 ),
               ),
             ),
@@ -320,7 +320,7 @@ class _SchedulePageState extends State<SchedulePage> {
                           decoration: BoxDecoration(
                             border: Border(
                               bottom: BorderSide(
-                                color: isToday ? shu : line,
+                                color: isToday ? context.accent : line,
                                 width: 2,
                               ),
                             ),
@@ -346,7 +346,7 @@ class _SchedulePageState extends State<SchedulePage> {
                                           '${rows.length == 1 ? 'ep' : 'eps'}',
                                 style: mono.copyWith(
                                   fontSize: 14,
-                                  color: isToday ? accentText : muted,
+                                  color: isToday ? context.accentText : muted,
                                 ),
                               ),
                             ],
@@ -515,7 +515,7 @@ class _SchedulePageState extends State<SchedulePage> {
                             style: mono.copyWith(
                               fontSize: 12,
                               letterSpacing: 1.5,
-                              color: accentText,
+                              color: context.accentText,
                             ),
                           ),
                         Text(
@@ -605,7 +605,7 @@ class WeekStrip extends StatelessWidget {
                           style: mono.copyWith(
                             fontSize: isTV ? 14 : 12,
                             letterSpacing: 1,
-                            color: date == today ? accentText : muted,
+                            color: date == today ? context.accentText : muted,
                           ),
                         ),
                       ),
@@ -620,7 +620,7 @@ class WeekStrip extends StatelessWidget {
                             color: date == selected
                                 ? fgBright
                                 : date == today
-                                ? accentText
+                                ? context.accentText
                                 : fg,
                           ),
                         ),
@@ -630,7 +630,9 @@ class WeekStrip extends StatelessWidget {
                       Container(
                         width: 16,
                         height: 2,
-                        color: date == selected ? shu : Colors.transparent,
+                        color: date == selected
+                            ? context.accent
+                            : Colors.transparent,
                       ),
                     ],
                   ),

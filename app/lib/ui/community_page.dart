@@ -234,7 +234,7 @@ class DiscordPage extends StatelessWidget {
                           ? LucideIcons.tv
                           : LucideIcons.messageCircle,
                       size: 22,
-                      color: accentText,
+                      color: context.accentText,
                     ),
                     title: item['title'] as String? ?? 'From Discord',
                     caption: item['text'] as String?,
@@ -360,7 +360,7 @@ class _DiscordLinkDialogState extends State<DiscordLinkDialog> {
               const SizedBox(height: 12),
               SelectableText(
                 '/link-app code:${code!.code}',
-                style: mono.copyWith(fontSize: 20, color: accentText),
+                style: mono.copyWith(fontSize: 20, color: context.accentText),
               ),
               if (!handOff) ...[
                 const SizedBox(height: 8),

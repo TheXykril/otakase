@@ -349,7 +349,11 @@ class _ListsStepState extends State<ListsStep> {
         trailing: who == null
             ? Text(
                 'Sign in',
-                style: roleStyle(context, TextRole.label, color: accentText),
+                style: roleStyle(
+                  context,
+                  TextRole.label,
+                  color: context.accentText,
+                ),
               )
             : const Icon(LucideIcons.check, color: ok),
         onTap: who == null ? () => signIn(service) : null,

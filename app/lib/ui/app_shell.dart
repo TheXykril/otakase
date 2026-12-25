@@ -37,6 +37,7 @@ import 'remote_now_playing.dart';
 import 'ruler_message.dart';
 import 'search_page.dart';
 import 'throne_room.dart';
+import 'year_page.dart';
 import 'tv_remote_page.dart';
 import 'update_page.dart';
 import 'watch_party_page.dart';
@@ -591,6 +592,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       s.dispose();
     }
     searchField.dispose();
+    homeScroll.dispose();
     if (CarScreen.instance.play == playOnCar) CarScreen.instance.play = null;
     widget.services.remoteLink.removeListener(watchTVScore);
     tvLookup?.cancel();
@@ -658,7 +660,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           // stands above that.
           icon: Padding(
             padding: const EdgeInsets.only(bottom: 4),
-            child: Icon(LucideIcons.tv, color: link == null ? fg : shu),
+            child: Icon(
+              LucideIcons.tv,
+              color: link == null ? fg : context.accent,
+            ),
           ),
           onPressed: () {
             if (link != null) widget.services.autoLink = null;
@@ -740,7 +745,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             notices: widget.services.notices,
             size: 20,
             color: bellHot || FocusRings.show && bellFocus.hasFocus
-                ? shu
+                ? context.accent
                 : muted,
           ),
         ),
@@ -1313,7 +1318,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                 ? FontWeight.w600
                                 : FontWeight.w500,
                             color: focused || hoveredNav == index
-                                ? shu
+                                ? context.accent
                                 : active
                                 ? fg
                                 : muted,
@@ -1323,7 +1328,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                         Container(
                           width: 36,
                           height: 3,
-                          color: active ? shu : Colors.transparent,
+                          color: active ? context.accent : Colors.transparent,
                         ),
                       ],
                     );
@@ -1365,7 +1370,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     ),
   );
 
-  Widget logo() => RulerDoor(
+  RulerDoor logo() => RulerDoor(
     session: () => widget.services.profiles?.accounts?.activeRun?.session,
     find: (name) => Search(
       catalog: widget.services.catalog,
@@ -1375,8 +1380,30 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       query: name,
     ).next(),
     hear: () => voice('What do you command?'),
+    onTry: tryLook,
     child: const Brand(),
   );
+
+  /// The days of the look that only its ruler wears now, or null.
+  String? trying;
+
+  void tryLook(AppLook look, String days) {
+    widget.services.world.trying = look.name;
+    choose(0);
+    setState(() => trying = days);
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
+  void stopTrying() {
+    final world = widget.services.world;
+    final look = AppLook.named(world.trying);
+    world.trying = null;
+    setState(() => trying = null);
+    final door = logo();
+    if (door.session() case final owner?) {
+      door.enter(context, owner, look: look);
+    }
+  }
 
   /// Desktop and TV share one top bar: tabs on an island in the middle, the
   /// logo on the left corner island. A computer has its window buttons on
@@ -1449,6 +1476,24 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           ),
   );
 
+  /// How far Home has scrolled, for the look around it.
+  final homeScroll = ValueNotifier(0.0);
+
+  /// The other tabs have words where Home has pictures, so there the sky
+  /// steps back as if Home was far down.
+  static const _farDown = AlwaysStoppedAnimation(LookSky.far);
+
+  bool homeScrolled(ScrollNotification scroll) {
+    if (scroll.depth == 0 && scroll.metrics.axis == Axis.vertical) {
+      homeScroll.value = math.max(0, scroll.metrics.pixels);
+    }
+    return false;
+  }
+
+  /// Where a phone's top bar ends.
+  double get phoneHeader =>
+      math.max(MediaQuery.viewPaddingOf(context).top, 25) + 50;
+
   // Floating plate: hairline, one soft shadow, flat tiles.
   Widget phoneNav() => Positioned(
     left: 40,
@@ -1461,25 +1506,29 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         _navBottom,
     child: NoteSpot(
       'tabs',
-      child: Container(
-        key: const Key('phone-bottom-bar'),
-        height: _navHeight,
-        padding: const EdgeInsets.all(_navPad),
-        decoration: BoxDecoration(
-          color: panel,
-          borderRadius: BorderRadius.circular(KageRadius.navBar),
-          border: Border.all(color: line),
-          boxShadow: const [
-            BoxShadow(color: scrim, offset: Offset(0, 8), blurRadius: 24),
-          ],
-        ),
-        child: Row(
-          children: [
-            for (var i = 0; i < rootTabs.length; i++) ...[
-              if (i > 0) const SizedBox(width: 4),
-              Expanded(child: nav(i)),
+      child: LookLies(
+        deep: 12,
+        seed: 5,
+        child: Container(
+          key: const Key('phone-bottom-bar'),
+          height: _navHeight,
+          padding: const EdgeInsets.all(_navPad),
+          decoration: BoxDecoration(
+            color: panel,
+            borderRadius: BorderRadius.circular(KageRadius.navBar),
+            border: Border.all(color: line),
+            boxShadow: const [
+              BoxShadow(color: scrim, offset: Offset(0, 8), blurRadius: 24),
             ],
-          ],
+          ),
+          child: Row(
+            children: [
+              for (var i = 0; i < rootTabs.length; i++) ...[
+                if (i > 0) const SizedBox(width: 4),
+                Expanded(child: nav(i)),
+              ],
+            ],
+          ),
         ),
       ),
     ),
@@ -1508,15 +1557,19 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         shownTabs = tabs;
       }
       final pages = <Widget>[
-        HomePage(
-          services: widget.services,
-          isTV: widget.isTV,
-          active: selected == 0 && rootIsCurrent,
-          topInset: widget.isTV ? tvHeaderExtent(context) : 0,
-          onOpen: open,
-          onResume: resume,
-          onSearch: () => choose(1),
-          onAccounts: () => openAccounts(context, widget.services, widget.isTV),
+        NotificationListener(
+          onNotification: homeScrolled,
+          child: HomePage(
+            services: widget.services,
+            isTV: widget.isTV,
+            active: selected == 0 && rootIsCurrent,
+            topInset: widget.isTV ? tvHeaderExtent(context) : 0,
+            onOpen: open,
+            onResume: resume,
+            onSearch: () => choose(1),
+            onAccounts: () =>
+                openAccounts(context, widget.services, widget.isTV),
+          ),
         ),
         SearchPage(
           key: searchPage,
@@ -1540,6 +1593,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           child: Scaffold(
             body: Stack(
               children: [
+                Positioned.fill(
+                  child: LookSky(
+                    wide: widget.isTV,
+                    header: phoneHeader,
+                    scrolled: selected == 0 ? homeScroll : _farDown,
+                  ),
+                ),
                 Column(
                   children: [
                     if (!widget.isTV) header(),
@@ -1554,7 +1614,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                   // Room for the bar of a TV this phone
                                   // controls, or of a new version.
                                   (widget.services.remoteLink.value == null &&
-                                          !updateBanner
+                                          !updateBanner &&
+                                          trying == null
                                       ? 0
                                       : 76) +
                                   math.max(
@@ -1609,6 +1670,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     ),
                   ],
                 ),
+                if (selected == 0)
+                  Positioned.fill(
+                    child: LookHang(
+                      wide: widget.isTV,
+                      header: phoneHeader,
+                      scrolled: homeScroll,
+                    ),
+                  ),
                 if (widget.isTV)
                   Positioned(
                     top: 0,
@@ -1626,7 +1695,24 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     ),
                   ),
                 if (!widget.isTV && !keyboard) remoteBar(),
-                if (updateBanner && !keyboard)
+                if (trying case final days? when !keyboard)
+                  Positioned(
+                    left: 12,
+                    right: 12,
+                    bottom:
+                        math.max(
+                          MediaQuery.viewPaddingOf(context).bottom,
+                          MediaQuery.paddingOf(context).bottom,
+                        ) +
+                        (widget.isTV ? 24 : _navBottom + _navHeight + 10),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: TryingBar(days, onBack: stopTrying),
+                      ),
+                    ),
+                  )
+                else if (updateBanner && !keyboard)
                   Positioned(
                     left: 12,
                     right: 12,
@@ -1645,6 +1731,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     ),
                   ),
                 if (!widget.isTV && !keyboard) phoneNav(),
+                if (selected == 0)
+                  Positioned.fill(
+                    child: LookFall(
+                      wide: widget.isTV,
+                      header: phoneHeader,
+                      slow: widget.isTV && !isDesktop,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -1742,12 +1836,12 @@ class _PhoneTab extends StatelessWidget {
                   Badge(
                     key: marked ? const Key('update-dot') : null,
                     isLabelVisible: marked,
-                    backgroundColor: shu,
+                    backgroundColor: context.accent,
                     smallSize: 8,
                     child: Icon(
                       icon,
                       size: 22,
-                      color: active ? accentText : muted,
+                      color: active ? context.accentText : muted,
                       semanticLabel: marked ? 'Update available' : null,
                     ),
                   ),
@@ -1767,12 +1861,12 @@ class _PhoneTab extends StatelessWidget {
             ),
           ),
           if (active)
-            const Positioned(
+            Positioned(
               bottom: 3,
               child: SizedBox(
                 width: 22,
                 height: 3,
-                child: ColoredBox(color: shu),
+                child: ColoredBox(color: context.accent),
               ),
             ),
         ],

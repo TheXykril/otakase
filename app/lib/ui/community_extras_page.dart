@@ -186,7 +186,10 @@ class _ReportPageState extends State<ReportPage> {
     if (message.isNotEmpty)
       Padding(
         padding: const EdgeInsets.only(top: 16),
-        child: Text(message, style: uiStyle(context, color: accentText)),
+        child: Text(
+          message,
+          style: uiStyle(context, color: context.accentText),
+        ),
       ),
   ]);
 }

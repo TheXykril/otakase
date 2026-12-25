@@ -1157,7 +1157,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
                 ),
               ),
               if (menu.loading)
-                const LinearProgressIndicator(minHeight: 2, color: shu),
+                LinearProgressIndicator(minHeight: 2, color: context.accent),
               Expanded(
                 child: ListView.builder(
                   key: const Key('launcher-list'),
@@ -1248,7 +1248,7 @@ class _LauncherRow extends StatelessWidget {
             color: selected ? selectedPanel : Colors.transparent,
             border: Border(
               left: BorderSide(
-                color: selected ? shu : Colors.transparent,
+                color: selected ? context.accent : Colors.transparent,
                 width: 3,
               ),
             ),

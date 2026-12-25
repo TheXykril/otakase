@@ -8,7 +8,10 @@ import '../core.dart' show errorMessage;
 import '../data/watch_party.dart' show partyStartLabel;
 import '../data/world.dart';
 import 'components.dart';
+import 'device_status.dart';
 import 'gold_fire.dart';
+import 'gold_ink.dart' show RulerSeal;
+import 'profile_books.dart' show BooksHeader;
 
 /// What the ruler's pages know of the world, and what they do to it.
 class Reign extends ChangeNotifier {
@@ -63,6 +66,148 @@ class Reign extends ChangeNotifier {
     _over = true;
     _watch.cancel();
     super.dispose();
+  }
+}
+
+/// A page of the ruler's: its [stage] beside what can be done with it, or
+/// between that on a phone.
+class RulerFrame extends StatelessWidget {
+  const RulerFrame({
+    super.key,
+    required this.name,
+    this.stage,
+    this.results,
+    this.above = const [],
+    required this.below,
+    this.ground,
+  });
+  final String name;
+
+  /// What is shown, or the sliver [results] to scroll through.
+  final Widget? stage, results;
+  final List<Widget> above, below;
+
+  /// Behind the whole page.
+  final Widget? ground;
+
+  @override
+  Widget build(BuildContext context) {
+    final ground = this.ground;
+    if (ground == null) return page(context, bg);
+    return Stack(
+      fit: StackFit.expand,
+      children: [ground, page(context, Colors.transparent)],
+    );
+  }
+
+  Widget page(BuildContext context, Color color) {
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final isTV = AppLayout.tvOf(context);
+    final title = Row(
+      children: [
+        RulerSeal(size: isTV ? 40 : 26),
+        const SizedBox(width: KageSpace.s3),
+        Flexible(
+          child: Text(
+            name,
+            style: isTV ? roleStyle(context, TextRole.title) : null,
+          ),
+        ),
+      ],
+    );
+    if (!wide) {
+      return Scaffold(
+        backgroundColor: color,
+        appBar: AppBar(
+          backgroundColor: color,
+          leading: const AppBackButton(),
+          titleSpacing: 0,
+          title: title,
+          actions: [
+            TopBarEnd(isTV: isTV),
+            const SizedBox(width: KageSpace.s4),
+          ],
+        ),
+        body: SafeArea(
+          top: false,
+          child: CustomScrollView(
+            slivers: [
+              if (results case final results?) ...[
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+                  sliver: SliverList.list(children: [...above, ...below]),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                  sliver: results,
+                ),
+              ] else
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ...above,
+                        if (above.isNotEmpty)
+                          const SizedBox(height: KageSpace.s3),
+                        Expanded(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 260),
+                            child: stage,
+                          ),
+                        ),
+                        const SizedBox(height: KageSpace.s4),
+                        ...below,
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Scaffold(
+      backgroundColor: color,
+      body: Column(
+        children: [
+          const BooksHeader(isTV: true, back: true),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(48, 24, 48, 48),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: results == null
+                        ? stage!
+                        : CustomScrollView(slivers: [results!]),
+                  ),
+                  const SizedBox(width: KageSpace.s6),
+                  SizedBox(
+                    width: 420,
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Heading(child: title),
+                          const SizedBox(height: KageSpace.s4),
+                          ...above,
+                          const SizedBox(height: KageSpace.s5),
+                          ...below,
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -174,15 +319,11 @@ class StandsNow extends StatelessWidget {
   const StandsNow(
     this.what, {
     super.key,
-    required this.where,
-    required this.until,
+    required this.detail,
     required this.isTV,
     required this.onTakeBack,
   });
-  final String what, where;
-
-  /// In milliseconds.
-  final int until;
+  final String what, detail;
   final bool isTV;
   final VoidCallback? onTakeBack;
 
@@ -206,10 +347,7 @@ class StandsNow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: uiStyle(context, weight: FontWeight.w600),
               ),
-              Text(
-                '$where until ${untilLabel(until)}',
-                style: uiStyle(context, size: 14, color: muted),
-              ),
+              Text(detail, style: uiStyle(context, size: 14, color: muted)),
             ],
           ),
         ),

@@ -340,7 +340,7 @@ class SkipMarkerCardState extends State<SkipMarkerCard> {
         children: [
           Row(
             children: [
-              const Icon(LucideIcons.flag, color: accentText, size: 18),
+              Icon(LucideIcons.flag, color: context.accentText, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(

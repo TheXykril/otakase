@@ -232,7 +232,7 @@ class _PlayOnSheetState extends State<_PlayOnSheet> {
                 row(
                   key: Key('play-on-tv-${tv.id}'),
                   icon: LucideIcons.tv,
-                  accent: tv.id == linked ? shu : null,
+                  accent: tv.id == linked ? context.accent : null,
                   title: tv.name,
                   subtitle: tv.id == linked
                       ? 'Connected'

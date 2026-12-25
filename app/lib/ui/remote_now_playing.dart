@@ -130,7 +130,7 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
                 key: Key('remote-choice-${value(c)}'),
                 title: Text('${c['label']}', style: uiStyle(sheet)),
                 trailing: c['on'] == true
-                    ? const Icon(LucideIcons.check, color: shu)
+                    ? Icon(LucideIcons.check, color: context.accent)
                     : null,
                 onTap: () => Navigator.pop(sheet, c),
               ),
@@ -325,7 +325,7 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
                                       backgroundColor: bgDeep.withValues(
                                         alpha: .8,
                                       ),
-                                      side: const BorderSide(color: shu),
+                                      side: BorderSide(color: context.accent),
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(
                                           KageRadius.button,
@@ -480,7 +480,7 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(LucideIcons.monitorPlay, size: 18, color: shu),
+                Icon(LucideIcons.monitorPlay, size: 18, color: context.accent),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
@@ -592,7 +592,7 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
             SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 trackHeight: 5,
-                activeTrackColor: shu,
+                activeTrackColor: context.accent,
                 inactiveTrackColor: trackRest,
                 thumbColor: fgBright,
                 overlayShape: SliderComponentShape.noOverlay,
@@ -687,7 +687,7 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
           playing ? 'Pause' : 'Play',
           () => send(playing ? 'pause' : 'play'),
           size: 76,
-          fill: shu,
+          fill: context.accent,
           color: bgDeep,
           key: const Key('remote-play'),
         ),
@@ -730,7 +730,7 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
           child: SliderTheme(
             data: SliderTheme.of(context).copyWith(
               trackHeight: 4,
-              activeTrackColor: shu,
+              activeTrackColor: context.accent,
               inactiveTrackColor: trackRest,
               thumbColor: fgBright,
               overlayShape: SliderComponentShape.noOverlay,
@@ -939,7 +939,7 @@ class RemoteMiniBar extends StatelessWidget {
                     IconButton.filled(
                       key: const Key('remote-mini-play'),
                       style: IconButton.styleFrom(
-                        backgroundColor: shu,
+                        backgroundColor: context.accent,
                         foregroundColor: bgDeep,
                       ),
                       tooltip: playing ? 'Pause' : 'Play',
@@ -963,7 +963,7 @@ class RemoteMiniBar extends StatelessWidget {
                   height: 2,
                   child: LinearProgressIndicator(
                     value: (number(status['position']) / duration).clamp(0, 1),
-                    color: shu,
+                    color: context.accent,
                     backgroundColor: trackRest,
                   ),
                 ),

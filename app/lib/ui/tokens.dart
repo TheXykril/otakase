@@ -60,8 +60,141 @@ const nightHigh = Color(0xff07080d),
     nightDeep = Color(0xff12151f),
     nightLow = Color(0xff241c2a),
     moonFace = Color(0xfff8efd8),
+    moonSea = Color(0xff785028),
     moonLight = Color(0xff9fc4f0),
     sunFace = Color(0xffff9a4a);
+
+/// The looks the ruler gives the whole app for some days. In each one the
+/// sky from the top down, what stands in for [shu], [accentText] and
+/// [accentDeep], and what the things in it are made of.
+abstract final class WinterColors {
+  static const sky = [Color(0xff060d18), Color(0xff10263c), Color(0xff0a1626)],
+      accent = Color(0xff79c4ee),
+      accentText = Color(0xff9ed6f5),
+      accentDeep = Color(0xff2f6f94),
+      star = Color(0xffe6f2ff),
+      farRidge = Color(0xff17324b),
+      ridgeSnow = Color(0xff3a5a76),
+      nearRidge = Color(0xff0c1d2e),
+      snow = [
+        Color(0xffffffff),
+        Color(0xffe9f1f8),
+        Color(0xffb9cde0),
+        Color(0xff8fabc6),
+      ],
+      ice = [Color(0xd8e4f3ff), Color(0xaa9fd0f0)],
+      flake = Color(0xfff3f8fc);
+}
+
+abstract final class NewYearColors {
+  static const sky = [Color(0xff140a14), Color(0xff3a120e), Color(0xff1c0c0a)],
+      accent = Color(0xffef5a34),
+      accentText = Color(0xffff9a78),
+      accentDeep = Color(0xffa83016),
+      sun = [Color(0xffff6a3a), Color(0xffe23a22), Color(0xffa81d14)],
+      sunGlow = Color(0xffff5a28),
+      ray = [Color(0x4de88c28), Color(0x1fc8461e), Color(0x00a02814)],
+      ropeCore = Color(0xff8a6a34),
+      rope = [
+        Color(0xff5a4119),
+        Color(0xffb8924c),
+        Color(0xffe3c27a),
+        Color(0xffa37f3e),
+      ],
+      paper = Color(0xfffbf6ec),
+      paperShade = Color(0xffded5c6),
+      goldLeaf = [Color(0xfff6cf6a), Color(0xffd9971f), Color(0xfffff0b8)],
+      sparks = [Color(0xffffe9b0), Color(0xffff9a5a), Color(0xffbfe8a0)];
+}
+
+abstract final class ChristmasColors {
+  static const sky = [Color(0xff06140d), Color(0xff0c2417), Color(0xff081a11)],
+      accent = Color(0xffe5533c),
+      accentText = Color(0xffff9484),
+      accentDeep = Color(0xff9c2c1c),
+      star = Color(0xffffe9b8),
+      hearth = Color(0xffff963c),
+      fir = [
+        [Color(0xff0d2a1a), Color(0xff123622)],
+        [Color(0xff1c4a2e), Color(0xff17402a)],
+        [Color(0xff3a7a4c), Color(0xff2c6640)],
+      ],
+      bulb = Color(0xfffff3cf),
+      bulbLight = Color(0xffffb050),
+      hook = Color(0xffd9a441),
+      baubles = [
+        [Color(0xffff9a7a), Color(0xffd2412c), Color(0xff6a1408)],
+        [Color(0xffffe9a8), Color(0xffe0a430), Color(0xff7a4a08)],
+        [Color(0xff8fd0a4), Color(0xff2f7a4e), Color(0xff0c2f1c)],
+      ],
+      ink = Color(0xffffe9c4);
+}
+
+abstract final class SpringColors {
+  static const sky = [Color(0xff1a0c16), Color(0xff331628), Color(0xff1d0e19)],
+      accent = Color(0xfff58aa8),
+      accentText = Color(0xfff9a9bf),
+      accentDeep = Color(0xff9c3d5a),
+      moon = Color(0xfff7dfe0),
+      moonGlow = Color(0xfff0a0b8),
+      wood = Color(0xff3a221b),
+      blossom = [Color(0xffd9668a), Color(0xfff7a8bf), Color(0xffffd9e4)],
+      pollen = Color(0xffffe9a8),
+      petals = [Color(0xfff9b9cb), Color(0xffffd9e4), Color(0xffe98aa8)];
+}
+
+abstract final class SummerColors {
+  static const sky = [Color(0xff04121c), Color(0xff08303f), Color(0xff05202b)],
+      accent = Color(0xff35c0cc),
+      accentText = Color(0xff6fd8e0),
+      accentDeep = Color(0xff14707a),
+      star = Color(0xffddffff),
+      moon = Color(0xffeaf6ee),
+      moonGlow = Color(0xff7fd0d8),
+      wave = [Color(0xff06222e), Color(0xff0a3341)],
+      foam = Color(0xff2f7580),
+      firefly = Color(0xffd2ff82),
+      fireflyHeart = Color(0xfffaffdc),
+      string = Color(0xaad8e6e8),
+      glass = [Color(0x66d8f6f8), Color(0x445fb8c8), Color(0x88bdeef2)],
+      glassEdge = Color(0xccd5f3f6),
+      fish = Color(0xffe4482f),
+      glassWater = Color(0xaa2f9fb4),
+      note = Color(0xfff2ead8);
+}
+
+abstract final class AutumnColors {
+  static const sky = [Color(0xff150a05), Color(0xff38180a), Color(0xff1c0d06)],
+      accent = Color(0xfff2913d),
+      accentText = Color(0xfff8ad6b),
+      accentDeep = Color(0xff9a4d12),
+      moon = Color(0xffffd58a),
+      moonGlow = Color(0xfff08a30),
+      wood = Color(0xff3a2012),
+      leaves = [
+        [Color(0xff7c1408), Color(0xffd93a1c)],
+        [Color(0xffa8330c), Color(0xfff07a22)],
+        [Color(0xffc05a10), Color(0xfff6b13a)],
+        [Color(0xff560a08), Color(0xffb3261a)],
+      ];
+}
+
+abstract final class HalloweenColors {
+  static const sky = [Color(0xff0b0614), Color(0xff2a1246), Color(0xff150a26)],
+      accent = Color(0xffff8a2a),
+      accentText = Color(0xffffa65c),
+      accentDeep = Color(0xff9c4a08),
+      moon = Color(0xfff3c98a),
+      moonGlow = Color(0xffc86ad0),
+      bat = Color(0xff08040e),
+      thread = Color(0xa0d9d2e8),
+      pumpkin = [Color(0xffff9a35), Color(0xffe2691a), Color(0xff7c2c08)],
+      rib = Color(0x555a1e06),
+      stalk = Color(0xff2c4a22),
+      candle = Color(0xffffe282),
+      candleLight = Color(0xffff821e),
+      wisp = [Color(0xfff4f8ff), Color(0xffa9c0ff), Color(0xff6a5af0)];
+}
 
 /// The desktop header island, a step darker than [bgDeep].
 const islandFill = Color(0xff0b0a09);
@@ -188,6 +321,10 @@ abstract final class KageMotion {
 
   /// The ruler's big seal coming down on their world, and the wave it sends.
   static const strike = Duration(milliseconds: 2600);
+
+  /// How long snow and the like come down after the last touch, and how they
+  /// thin out.
+  static const drift = Duration(seconds: 45), driftSink = Duration(seconds: 4);
 
   /// Moving something already on screen, such as scrolling it into view.
   static const move = Curves.ease;

@@ -111,6 +111,7 @@ class DesktopHero extends StatelessWidget {
                     child: HeroArt(
                       a,
                       height: height,
+                      melts: true,
                       posterPadding: EdgeInsets.fromLTRB(
                         0,
                         topInset + 12,
@@ -147,7 +148,7 @@ class DesktopHero extends StatelessWidget {
                                   pick.kicker.toUpperCase(),
                                   style: mono.copyWith(
                                     fontSize: 17,
-                                    color: accentText,
+                                    color: context.accentText,
                                     letterSpacing: 3,
                                   ),
                                 ),
@@ -251,7 +252,7 @@ class DesktopHero extends StatelessWidget {
                                           ? fgBright.withValues(alpha: .3)
                                           : picks[i].summoned
                                           ? sealGold
-                                          : shu,
+                                          : context.accent,
                                       borderRadius: BorderRadius.circular(
                                         KageRadius.full,
                                       ),
@@ -472,58 +473,62 @@ class _ContinueCardState extends State<_ContinueCard> {
               onFocused: widget.onFocused,
               onLongPress: widget.onMenu,
               onHover: (value) => setState(() => hovered = value),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(KageRadius.md),
-                child: SizedBox(
-                  width: widget.width,
-                  height: height,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (a.banner.isNotEmpty)
-                        CoverImage(
-                          a.banner,
-                          width: widget.width,
-                          height: height,
-                          banner: true,
-                        )
-                      else
-                        WideCoverArt(
-                          a.coverLarge.isNotEmpty ? a.coverLarge : a.cover,
-                          width: widget.width,
-                          height: height,
-                        ),
-                      AnimatedOpacity(
-                        opacity: hovered ? 1 : 0,
-                        duration: KageMotion.base,
-                        child: Center(
-                          child: Container(
-                            width: 64,
-                            height: 64,
-                            decoration: const BoxDecoration(
-                              color: shu,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              LucideIcons.play,
-                              color: bgDeep,
-                              size: 28,
+              child: LookLies(
+                deep: 13,
+                seed: a.id + a.title.length,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(KageRadius.md),
+                  child: SizedBox(
+                    width: widget.width,
+                    height: height,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (a.banner.isNotEmpty)
+                          CoverImage(
+                            a.banner,
+                            width: widget.width,
+                            height: height,
+                            banner: true,
+                          )
+                        else
+                          WideCoverArt(
+                            a.coverLarge.isNotEmpty ? a.coverLarge : a.cover,
+                            width: widget.width,
+                            height: height,
+                          ),
+                        AnimatedOpacity(
+                          opacity: hovered ? 1 : 0,
+                          duration: KageMotion.base,
+                          child: Center(
+                            child: Container(
+                              width: 64,
+                              height: 64,
+                              decoration: BoxDecoration(
+                                color: context.accent,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                LucideIcons.play,
+                                color: bgDeep,
+                                size: 28,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: GoldBar(
-                          progress,
-                          height: 4,
-                          track: fgBright.withValues(alpha: .18),
-                          burning: widget.first,
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: GoldBar(
+                            progress,
+                            height: 4,
+                            track: fgBright.withValues(alpha: .18),
+                            burning: widget.first,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

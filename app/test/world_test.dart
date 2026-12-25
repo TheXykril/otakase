@@ -12,10 +12,13 @@ import 'package:otakase/data/world.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/app_shell.dart';
+import 'package:otakase/ui/looks.dart';
 import 'package:otakase/ui/ruler_message.dart';
 import 'package:otakase/ui/ruler_page.dart';
 import 'package:otakase/ui/summon_side.dart';
+import 'package:otakase/ui/theme.dart';
 import 'package:otakase/ui/throne_room.dart';
+import 'package:otakase/ui/year_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'site_fixture.dart';
@@ -33,12 +36,14 @@ String said(
   String text = 'Hello',
   Object? drawing,
   Object? summon,
+  Object? looks,
 }) => jsonEncode({
   't': 'world',
   'message': id == null
       ? null
       : {'id': id, 'text': text, 'drawing': drawing, 'until': 9},
   'summon': summon,
+  'looks': looks ?? const [],
 });
 
 /// An account that answers for the server.
@@ -48,6 +53,7 @@ class FakeSession implements AccountSession {
   final bool owner;
   final asked = <(String, String, Object?)>[];
   Json? standing, summoned;
+  final looks = <Json>[];
   Object? failure;
 
   @override
@@ -62,10 +68,19 @@ class FakeSession implements AccountSession {
     final now = method == 'POST'
         ? {...body! as Json, 'id': 'm${asked.length}', 'until': 9}
         : null;
-    if (method != 'GET') {
+    if (path.contains('/looks/')) {
+      final name = path.split('/').last;
+      looks.removeWhere((look) => look['name'] == name);
+      if (now != null) looks.add({...body! as Json, 'name': name});
+    } else if (method != 'GET') {
       path.endsWith('/summon') ? summoned = now : standing = now;
     }
-    return {'apps': 12, 'message': standing, 'summon': summoned};
+    return {
+      'apps': 12,
+      'message': standing,
+      'summon': summoned,
+      'looks': looks,
+    };
   }
 
   @override
@@ -126,6 +141,8 @@ Future<FakeSession> room(
   double keyboard = 0,
   String? said,
   TitleFinder? find,
+  LookTrier? onTry,
+  AppLook? look,
 }) async {
   setUpView(tester, size, desktop: desktop);
   if (said != null) {
@@ -138,6 +155,8 @@ Future<FakeSession> room(
   await tester.pumpWidget(
     art(
       MaterialApp(
+        theme: buildOtakaseTheme(isTV: desktop),
+        debugShowCheckedModeBanner: false,
         builder: (context, child) => MediaQuery(
           data: MediaQueryData(
             size: size,
@@ -152,6 +171,8 @@ Future<FakeSession> room(
           key: UniqueKey(),
           find: find ?? (_) async => const [],
           hear: () async => said,
+          onTry: onTry ?? (_, _) {},
+          look: look,
         ),
       ),
     ),
@@ -319,6 +340,7 @@ void main() {
                   Throne(FakeSession()),
                   find: (_) async => const [],
                   hear: () async => null,
+                  onTry: (_, _) {},
                 ),
               ),
             ),
@@ -664,6 +686,7 @@ void main() {
                   session: () => session,
                   find: (_) async => const [],
                   hear: () async => null,
+                  onTry: (_, _) {},
                   child: const Brand(),
                 ),
               ),

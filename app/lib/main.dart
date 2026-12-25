@@ -341,6 +341,27 @@ class _OtakaseAppState extends State<OtakaseApp> {
   late final ratingPrompt = RatingPrompt(widget.services, isTV: widget.isTV);
   bool _openingFullApp = false;
 
+  /// What the app wears today. The world says so much more that only a change
+  /// of look builds everything again.
+  late String? _look = widget.services.world.look;
+
+  void _dress() {
+    final look = widget.services.world.look;
+    if (look != _look) setState(() => _look = look);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.services.world.addListener(_dress);
+  }
+
+  @override
+  void dispose() {
+    widget.services.world.removeListener(_dress);
+    super.dispose();
+  }
+
   Future<void> openFullApp() async {
     if (_openingFullApp) return;
     _openingFullApp = true;
@@ -366,7 +387,8 @@ class _OtakaseAppState extends State<OtakaseApp> {
               ),
         // Built once: switching between touch, mouse and keys no longer
         // rebuilds the whole app.
-        theme: buildOtakaseTheme(isTV: widget.isTV),
+        theme: buildOtakaseTheme(isTV: widget.isTV, look: AppLook.named(_look)),
+        themeAnimationDuration: KageMotion.hero,
         home: widget.playback != null
             ? LauncherPlayerWindow(
                 request: widget.playback!,

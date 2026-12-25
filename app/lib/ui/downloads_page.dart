@@ -390,7 +390,7 @@ class DownloadsPage extends StatelessWidget {
           IconButton(
             tooltip: 'Retry $name',
             onPressed: () => retryDownload(context, services, d),
-            icon: const Icon(LucideIcons.refreshCw, color: accentText),
+            icon: Icon(LucideIcons.refreshCw, color: context.accentText),
           ),
         IconButton(
           tooltip: d.running ? 'Cancel $name' : 'Delete $name',

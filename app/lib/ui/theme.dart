@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'components.dart' show FocusRings;
+import 'looks.dart';
 import 'tokens.dart';
 
 /// The app theme, built from the tokens. Material widgets pick up Otakase
@@ -9,8 +10,14 @@ import 'tokens.dart';
 ///
 /// Buttons draw a focus outline only while [FocusRings] show. [focusRings]
 /// sets the ink focus colour; the desktop swaps it as the viewer moves
-/// between mouse and keyboard.
-ThemeData buildOtakaseTheme({required bool isTV, bool focusRings = true}) {
+/// between mouse and keyboard. A [look] brings its own colours in place of the
+/// red ones; widgets ask for them with [Accent].
+ThemeData buildOtakaseTheme({
+  required bool isTV,
+  bool focusRings = true,
+  AppLook? look,
+}) {
+  final accent = look?.accent ?? shu;
   final buttons = ButtonStyle(
     textStyle: WidgetStatePropertyAll(
       TextStyle(
@@ -20,7 +27,7 @@ ThemeData buildOtakaseTheme({required bool isTV, bool focusRings = true}) {
       ),
     ),
     foregroundColor: const WidgetStatePropertyAll(fg),
-    overlayColor: WidgetStatePropertyAll(shu.withValues(alpha: .08)),
+    overlayColor: WidgetStatePropertyAll(accent.withValues(alpha: .08)),
     shape: const WidgetStatePropertyAll(
       RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(KageRadius.button)),
@@ -29,7 +36,7 @@ ThemeData buildOtakaseTheme({required bool isTV, bool focusRings = true}) {
     side: WidgetStateProperty.resolveWith(
       (s) => BorderSide(
         color: FocusRings.show && s.contains(WidgetState.focused)
-            ? shu
+            ? accent
             : Colors.transparent,
         width: 2,
       ),
@@ -38,10 +45,13 @@ ThemeData buildOtakaseTheme({required bool isTV, bool focusRings = true}) {
   const inputShape = BorderRadius.all(Radius.circular(KageRadius.input));
   return ThemeData(
     brightness: Brightness.dark,
-    colorScheme: const ColorScheme.dark(
-      primary: shu,
+    extensions: [?look],
+    colorScheme: ColorScheme.dark(
+      primary: accent,
       onPrimary: bgDeep,
-      secondary: shu,
+      primaryContainer: look?.accentDeep ?? accentDeep,
+      secondary: accent,
+      tertiary: look?.accentText ?? accentText,
       surface: panel,
       outline: line,
       outlineVariant: line,
@@ -129,7 +139,7 @@ ThemeData buildOtakaseTheme({required bool isTV, bool focusRings = true}) {
         fontSize: isTV ? 20 : 16,
         color: fgBright,
       ),
-      actionTextColor: accentText,
+      actionTextColor: look?.accentText ?? accentText,
       shape: const RoundedRectangleBorder(
         side: BorderSide(color: lineStrong),
         borderRadius: BorderRadius.all(Radius.circular(KageRadius.toast)),
@@ -143,7 +153,7 @@ ThemeData buildOtakaseTheme({required bool isTV, bool focusRings = true}) {
         (s) => s.contains(WidgetState.selected) ? fgBright : muted,
       ),
       trackColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? shu : line,
+        (s) => s.contains(WidgetState.selected) ? accent : line,
       ),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
@@ -169,20 +179,20 @@ ThemeData buildOtakaseTheme({required bool isTV, bool focusRings = true}) {
         borderRadius: inputShape,
         borderSide: BorderSide(color: lineStrong),
       ),
-      focusedBorder: const OutlineInputBorder(
+      focusedBorder: OutlineInputBorder(
         borderRadius: inputShape,
-        borderSide: BorderSide(color: shu),
+        borderSide: BorderSide(color: accent),
       ),
       contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
     ),
     sliderTheme: SliderThemeData(
-      activeTrackColor: shu,
+      activeTrackColor: accent,
       inactiveTrackColor: line,
       thumbColor: fg,
       trackHeight: 2,
       thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
       overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
-      overlayColor: shu.withValues(alpha: .1),
+      overlayColor: accent.withValues(alpha: .1),
     ),
   );
 }

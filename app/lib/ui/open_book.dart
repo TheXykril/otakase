@@ -915,7 +915,7 @@ class EpisodeStill extends StatelessWidget {
                     Text(
                       '$number',
                       style: words.copyWith(
-                        color: current ? accentText : muted,
+                        color: current ? context.accentText : muted,
                       ),
                     ),
                     const SizedBox(width: 9),

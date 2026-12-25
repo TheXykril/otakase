@@ -147,7 +147,7 @@ class FilterButton extends StatelessWidget {
               key: const Key('search-filters-count'),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
               decoration: BoxDecoration(
-                color: shu,
+                color: context.accent,
                 borderRadius: BorderRadius.circular(KageRadius.full),
               ),
               child: Text(

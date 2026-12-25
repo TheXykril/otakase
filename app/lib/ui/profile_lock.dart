@@ -892,9 +892,12 @@ class _Tick extends StatelessWidget {
               width: 24,
               height: 24,
               decoration: BoxDecoration(
-                color: value ? shu : Colors.transparent,
+                color: value ? context.accent : Colors.transparent,
                 borderRadius: BorderRadius.circular(KageRadius.tag),
-                border: Border.all(width: 2, color: value ? shu : lineStrong),
+                border: Border.all(
+                  width: 2,
+                  color: value ? context.accent : lineStrong,
+                ),
               ),
               child: value
                   ? const Icon(LucideIcons.check, size: 18, color: bgDeep)

@@ -627,7 +627,7 @@ class _Progress extends StatelessWidget {
             height: 3,
             margin: const EdgeInsets.only(right: 6),
             decoration: BoxDecoration(
-              color: i <= at ? shu : line,
+              color: i <= at ? context.accent : line,
               borderRadius: BorderRadius.circular(KageRadius.mark),
             ),
           ),

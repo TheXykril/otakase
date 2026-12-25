@@ -8,10 +8,8 @@ import 'package:flutter/material.dart';
 import '../data/search.dart' show SearchHit;
 import '../data/world.dart';
 import 'components.dart';
-import 'device_status.dart';
 import 'gold_fire.dart';
 import 'gold_ink.dart';
-import 'profile_books.dart';
 import 'ruler_message.dart';
 import 'ruler_parts.dart';
 import 'summon_side.dart';
@@ -155,8 +153,7 @@ class _RulerPageState extends State<RulerPage> {
       const SizedBox(height: KageSpace.s3),
       StandsNow(
         message.text.isEmpty ? 'Your drawing' : message.text,
-        where: 'Out',
-        until: message.until,
+        detail: 'Out until ${untilLabel(message.until)}',
         isTV: isTV,
         onTakeBack: busy
             ? null
@@ -264,8 +261,7 @@ class _RulerPageState extends State<RulerPage> {
       const SizedBox(height: KageSpace.s3),
       StandsNow(
         summoned.hit.names.first,
-        where: 'On every Home',
-        until: summoned.until,
+        detail: 'On every Home until ${untilLabel(summoned.until)}',
         isTV: isTV,
         onTakeBack: busy
             ? null
@@ -322,14 +318,13 @@ class _RulerPageState extends State<RulerPage> {
   );
 
   Widget page(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 900;
     final isTV = AppLayout.tvOf(context);
     final search = this.search;
     final picking = search != null && search.picked == null;
     final stage = search == null
         ? _Board(draft: _draft, isTV: isTV, onChanged: () => setState(() {}))
         : picking
-        ? CustomScrollView(slivers: [SummonResults(search, isTV: isTV)])
+        ? null
         : Center(child: SummonPreview(search));
     final above = search == null
         ? aboveMessage(isTV)
@@ -337,102 +332,12 @@ class _RulerPageState extends State<RulerPage> {
     final below = search == null
         ? belowMessage(isTV)
         : belowSummon(search, isTV);
-    final title = Row(
-      children: [
-        RulerSeal(size: isTV ? 40 : 26),
-        const SizedBox(width: KageSpace.s3),
-        Flexible(
-          child: Text(
-            search == null ? 'Message' : 'Summon',
-            style: isTV ? roleStyle(context, TextRole.title) : null,
-          ),
-        ),
-      ],
-    );
-    if (!wide) {
-      return Scaffold(
-        appBar: AppBar(
-          leading: const AppBackButton(),
-          titleSpacing: 0,
-          title: title,
-          actions: [
-            TopBarEnd(isTV: isTV),
-            const SizedBox(width: KageSpace.s4),
-          ],
-        ),
-        body: SafeArea(
-          top: false,
-          child: CustomScrollView(
-            slivers: [
-              if (picking) ...[
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-                  sliver: SliverList.list(children: [...above, ...below]),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                  sliver: SummonResults(search, isTV: isTV),
-                ),
-              ] else
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ...above,
-                        const SizedBox(height: KageSpace.s3),
-                        Expanded(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 260),
-                            child: stage,
-                          ),
-                        ),
-                        const SizedBox(height: KageSpace.s4),
-                        ...below,
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      );
-    }
-    return Scaffold(
-      body: Column(
-        children: [
-          const BooksHeader(isTV: true, back: true),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(48, 24, 48, 48),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: stage),
-                  const SizedBox(width: KageSpace.s6),
-                  SizedBox(
-                    width: 420,
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Heading(child: title),
-                          const SizedBox(height: KageSpace.s4),
-                          ...above,
-                          const SizedBox(height: KageSpace.s5),
-                          ...below,
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+    return RulerFrame(
+      name: search == null ? 'Message' : 'Summon',
+      stage: stage,
+      results: picking ? SummonResults(search, isTV: isTV) : null,
+      above: above,
+      below: below,
     );
   }
 }

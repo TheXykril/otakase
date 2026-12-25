@@ -254,7 +254,7 @@ Future<void> showPlayerKeys(
             if (title.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 12, bottom: 4),
-                child: Text(title, style: const TextStyle(color: accentText)),
+                child: Text(title, style: TextStyle(color: context.accentText)),
               ),
             for (final row in rows)
               Padding(
@@ -329,7 +329,7 @@ class PlayerFlash extends StatelessWidget {
                             key: const Key('player-flash-progress'),
                             value: progress!.clamp(0, 1),
                             minHeight: 3,
-                            color: shu,
+                            color: context.accent,
                             backgroundColor: trackRest,
                           ),
                         ),

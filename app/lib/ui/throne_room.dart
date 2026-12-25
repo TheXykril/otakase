@@ -18,6 +18,7 @@ import 'gold_fire.dart';
 import 'ruler_page.dart';
 import 'ruler_parts.dart';
 import 'summon_side.dart';
+import 'year_page.dart';
 
 double _part(double v, double from, double to) =>
     ((v - from) / (to - from)).clamp(0.0, 1.0);
@@ -31,6 +32,7 @@ class RulerDoor extends StatelessWidget {
     required this.session,
     required this.find,
     required this.hear,
+    required this.onTry,
     required this.child,
   });
 
@@ -38,7 +40,31 @@ class RulerDoor extends StatelessWidget {
   final AccountSession? Function() session;
   final TitleFinder find;
   final CommandListener hear;
+  final LookTrier onTry;
   final Widget child;
+
+  /// Breaks the page open [from] a point on it. Without one it just fades
+  /// into the room, back to the [look] that was tried.
+  void enter(
+    BuildContext context,
+    AccountSession owner, {
+    Offset? from,
+    AppLook? look,
+  }) => unawaited(
+    Navigator.push(
+      context,
+      _BreakIn(
+        ThroneRoom(
+          Throne(owner),
+          find: find,
+          hear: hear,
+          onTry: onTry,
+          look: look,
+        ),
+        from: MediaQuery.disableAnimationsOf(context) ? null : from,
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => HoldToFill(
@@ -46,19 +72,14 @@ class RulerDoor extends StatelessWidget {
     onHeld: () {
       final owner = session();
       if (owner == null) return;
-      final navigator = Navigator.of(context);
       final logo = context.findRenderObject()! as RenderBox;
-      unawaited(
-        navigator.push(
-          _BreakIn(
-            ThroneRoom(Throne(owner), find: find, hear: hear),
-            // The kanji is at its left end.
-            from: logo.localToGlobal(
-              Offset(logo.size.height / 2, logo.size.height / 2),
-              ancestor: navigator.context.findRenderObject(),
-            ),
-            still: MediaQuery.disableAnimationsOf(context),
-          ),
+      enter(
+        context,
+        owner,
+        // The kanji is at its left end.
+        from: logo.localToGlobal(
+          Offset(logo.size.height / 2, logo.size.height / 2),
+          ancestor: Navigator.of(context).context.findRenderObject(),
         ),
       );
     },
@@ -83,7 +104,8 @@ typedef CommandListener = Future<String?> Function();
 /// What the ruler can do from the room.
 enum Power {
   message('告', 'Message', 'Write to everybody'),
-  summon('召', 'Summon', 'Title on every Home');
+  summon('召', 'Summon', 'Title on every Home'),
+  theme('季', 'Theme', 'Dress every app');
 
   const Power(this.kanji, this.label, this.what);
   final String kanji, label, what;
@@ -95,10 +117,16 @@ class ThroneRoom extends StatefulWidget {
     super.key,
     required this.find,
     required this.hear,
+    required this.onTry,
+    this.look,
   });
   final Throne throne;
   final TitleFinder find;
   final CommandListener hear;
+  final LookTrier onTry;
+
+  /// The look that was tried, to go on with.
+  final AppLook? look;
 
   /// Whether its ruler is in. Their own message waits for them outside.
   static bool taken = false;
@@ -135,6 +163,11 @@ class _ThroneRoomState extends State<ThroneRoom>
           })
           .catchError((Object _) {}),
     );
+    if (widget.look case final look?) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(use(Power.theme, look: look));
+      });
+    }
   }
 
   @override
@@ -163,7 +196,12 @@ class _ThroneRoomState extends State<ThroneRoom>
   }
 
   /// Opens a power. Once the world has felt it, the seal comes down.
-  Future<void> use(Power power, {String words = '', bool draw = false}) async {
+  Future<void> use(
+    Power power, {
+    String words = '',
+    bool draw = false,
+    AppLook? look,
+  }) async {
     // A phone's keyboard would come back with the room.
     if (!isDesktop) FocusManager.instance.primaryFocus?.unfocus();
     command.clear();
@@ -182,6 +220,7 @@ class _ThroneRoomState extends State<ThroneRoom>
             find: widget.find,
             words: words,
           ),
+          Power.theme => YearPage(reign, look: look, onTry: widget.onTry),
         },
       ),
     );
@@ -208,8 +247,14 @@ class _ThroneRoomState extends State<ThroneRoom>
         unawaited(use(Power.message, draw: true));
       case 'summon':
         unawaited(use(Power.summon, words: words));
+      case 'theme' || 'set':
+        unawaited(use(Power.theme, look: AppLook.called(words)));
       default:
-        setState(() => misheard = true);
+        // A look answers to its own name too.
+        final look = AppLook.called(said);
+        look == null
+            ? setState(() => misheard = true)
+            : unawaited(use(Power.theme, look: look));
     }
   }
 
@@ -243,6 +288,7 @@ class _ThroneRoomState extends State<ThroneRoom>
         Power.message =>
           one ? 'app has your message' : 'apps have your message',
         Power.summon => one ? 'app has it on Home' : 'apps have it on Home',
+        Power.theme => one ? 'app has your theme' : 'apps have your theme',
       };
       final reached = felt == null
           ? 1.0
@@ -356,9 +402,14 @@ class _ThroneRoomState extends State<ThroneRoom>
   Widget power(Power power, {required bool wide}) => ListenableBuilder(
     listenable: reign,
     builder: (context, _) {
+      final world = reign.world;
+      String? until(int? time) =>
+          time == null ? null : 'Until ${untilLabel(time)}';
       final stands = switch (power) {
-        Power.message => reign.world?.message?.until,
-        Power.summon => reign.world?.summoned?.until,
+        Power.message => until(world?.message?.until),
+        Power.summon => until(world?.summoned?.until),
+        // The next of the year, or the one that is on.
+        Power.theme => AppLook.named(world?.looks.firstOrNull?.name)?.label,
       };
       return FocusBox(
         key: Key('power-${power.name}'),
@@ -379,7 +430,7 @@ class _ThroneRoomState extends State<ThroneRoom>
               style: uiStyle(context, weight: FontWeight.w600, color: fgBright),
             ),
             Text(
-              stands == null ? power.what : 'Until ${untilLabel(stands)}',
+              stands ?? power.what,
               textAlign: TextAlign.center,
               style: uiStyle(
                 context,
@@ -484,13 +535,25 @@ class _ThroneRoomState extends State<ThroneRoom>
                         padding: const EdgeInsets.fromLTRB(48, 0, 48, 32),
                         child: Row(
                           children: [
-                            for (final it in Power.values) ...[
+                            for (final side in const [
+                              [Power.message, Power.summon],
+                              null,
+                              [Power.theme],
+                            ])
                               Expanded(
-                                child: Center(child: power(it, wide: true)),
+                                child: side == null
+                                    ? line(wide: true)
+                                    : Row(
+                                        children: [
+                                          for (final it in side)
+                                            Expanded(
+                                              child: Center(
+                                                child: power(it, wide: true),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
                               ),
-                              if (it == Power.message)
-                                Expanded(flex: 2, child: line(wide: true)),
-                            ],
                           ],
                         ),
                       ),
@@ -534,14 +597,15 @@ class _ThroneRoomState extends State<ThroneRoom>
 }
 
 /// The page breaks open along gold cracks that start [from] the logo, and
-/// the room rises out of the dark behind it.
+/// the room rises out of the dark behind it. Without a place to start it
+/// fades in.
 class _BreakIn extends PageRouteBuilder<void> {
-  _BreakIn(Widget room, {required Offset from, required bool still})
+  _BreakIn(Widget room, {required Offset? from})
     : super(
         pageBuilder: (_, _, _) => room,
-        transitionDuration: still ? KageMotion.slow : KageMotion.throne,
+        transitionDuration: from == null ? KageMotion.slow : KageMotion.throne,
         reverseTransitionDuration: KageMotion.slow,
-        transitionsBuilder: (_, way, _, child) => still
+        transitionsBuilder: (_, way, _, child) => from == null
             ? FadeTransition(opacity: way, child: child)
             : _Breaking(way, from: from, child: child),
       );

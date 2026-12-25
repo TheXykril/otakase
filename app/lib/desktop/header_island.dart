@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../ui/looks.dart';
 import '../ui/tokens.dart';
 
 /// Where a top bar island sits: grown out of the left or right window
@@ -23,16 +24,19 @@ class HeaderIsland extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    painter: IslandPainter(side),
+    painter: IslandPainter(
+      side,
+      color: AppLook.of(context)?.sky.first ?? islandFill,
+    ),
     child: Padding(padding: padding, child: child),
   );
 }
 
 class IslandPainter extends CustomPainter {
-  const IslandPainter(this.side);
+  const IslandPainter(this.side, {required this.color});
   final IslandSide side;
+  final Color color;
 
-  static const color = islandFill;
   static const flare = 18.0;
   static const radius = 26.0;
 
@@ -101,5 +105,6 @@ class IslandPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(IslandPainter old) => old.side != side;
+  bool shouldRepaint(IslandPainter old) =>
+      old.side != side || old.color != color;
 }

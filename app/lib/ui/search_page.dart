@@ -944,7 +944,7 @@ class SurpriseDoor extends StatelessWidget {
     onPressed: onPressed,
     child: DecoratedBox(
       decoration: BoxDecoration(
-        color: shu,
+        color: context.accent,
         borderRadius: BorderRadius.circular(KageRadius.tile),
       ),
       child: _DoorName(
@@ -978,7 +978,7 @@ class _DoorName extends StatelessWidget {
     padding: EdgeInsets.symmetric(horizontal: isTV ? 20 : 14),
     child: Row(
       children: [
-        KanjiMark(kanji, size: isTV ? 48 : 32, color: color ?? shu),
+        KanjiMark(kanji, size: isTV ? 48 : 32, color: color),
         SizedBox(width: isTV ? 16 : 10),
         Expanded(
           child: Column(
@@ -1041,7 +1041,7 @@ class SurpriseButton extends StatelessWidget {
       decoration: BoxDecoration(
         color: panelRaised,
         borderRadius: BorderRadius.circular(KageRadius.button),
-        border: Border.all(color: shu),
+        border: Border.all(color: context.accent),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

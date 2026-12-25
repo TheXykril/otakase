@@ -50,7 +50,13 @@ void phoneView(WidgetTester tester, {bool landscape = false}) {
 /// Every text on screen reads against the pixels right beside it: 4.5 to 1,
 /// 3 to 1 for icons and large text. Flutter's own guideline takes the two
 /// commonest colours of a box, which a shade fading over a picture defeats.
-Future<void> expectReadable(WidgetTester tester) async {
+/// A star or a snowflake beside a word covers no more than [specks] of its
+/// edge. Words that go under [bar] don't count.
+Future<void> expectReadable(
+  WidgetTester tester, {
+  double specks = 0,
+  Finder? bar,
+}) async {
   final root = tester.renderObject<RenderRepaintBoundary>(
     find.byKey(const Key('site-render')),
   );
@@ -59,6 +65,7 @@ Future<void> expectReadable(WidgetTester tester) async {
     return (image, (await image.toByteData())!);
   }))!;
   final faint = <String>[];
+  final under = bar == null ? Rect.zero : tester.getRect(bar).inflate(16);
   for (final e in find.byType(RichText).hitTestable().evaluate()) {
     final text = e.renderObject! as RenderParagraph;
     TextStyle? style;
@@ -72,17 +79,18 @@ Future<void> expectReadable(WidgetTester tester) async {
       Offset.zero & text.size,
     );
     if (color == null || text.size.isEmpty) continue;
+    if (box.overlaps(under) && box.top < under.top + 16) continue;
     final large =
         style!.fontSize! >= 24 ||
         (style!.fontFamily ?? '').contains('Lucide') ||
         style!.fontSize! >= 18.66 && style!.fontWeight!.value >= 700;
     final own = color.computeLuminance() + .05;
-    var worst = double.infinity;
+    final beside = <double>[];
     for (final x in [box.left - 2, box.right + 2]) {
       for (var y = box.top; y < box.bottom; y++) {
         if (x < 0 || y < 0 || x >= image.width || y >= image.height) continue;
         final at = (y.toInt() * image.width + x.toInt()) * 4;
-        final under =
+        final ground =
             Color.fromARGB(
               255,
               pixels.getUint8(at),
@@ -90,9 +98,11 @@ Future<void> expectReadable(WidgetTester tester) async {
               pixels.getUint8(at + 2),
             ).computeLuminance() +
             .05;
-        worst = math.min(worst, math.max(own, under) / math.min(own, under));
+        beside.add(math.max(own, ground) / math.min(own, ground));
       }
     }
+    if (beside.isEmpty) continue;
+    final worst = (beside..sort())[(beside.length * specks).floor()];
     if (worst < (large ? 3 : 4.5)) {
       faint.add('${text.text.toPlainText()}: ${worst.toStringAsFixed(2)}');
     }

@@ -2549,7 +2549,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           height: 360,
           child: ListView(
             children: [
-              const Text('Subtitles', style: TextStyle(color: accentText)),
+              Text('Subtitles', style: TextStyle(color: context.accentText)),
               for (final (i, track) in subtitleRows.indexed)
                 ChoiceRow(
                   autofocus: i == 0,
@@ -2577,7 +2577,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   },
                 ),
               const Divider(),
-              const Text('Audio', style: TextStyle(color: accentText)),
+              Text('Audio', style: TextStyle(color: context.accentText)),
               for (final (i, track) in audioRows.indexed)
                 ChoiceRow(
                   selected: track.id == chosen.audio.id,
@@ -3528,7 +3528,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     style: mono.copyWith(
                       fontSize: 11,
                       letterSpacing: 1.2,
-                      color: accentText,
+                      color: context.accentText,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -3631,7 +3631,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       LinearProgressIndicator(
                         minHeight: 2,
                         value: countdownSeconds / 10,
-                        color: shu,
+                        color: context.accent,
                         backgroundColor: line,
                       ),
                       const SizedBox(height: 10),
@@ -4287,7 +4287,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                           onPressed: () => unawaited(castMenu()),
                           icon: Icon(
                             LucideIcons.cast,
-                            color: casting ? accentText : fgBright,
+                            color: casting ? context.accentText : fgBright,
                           ),
                         ),
                     ],

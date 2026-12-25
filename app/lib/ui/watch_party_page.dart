@@ -261,8 +261,8 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
       child: BookTile(
         key: const Key('party-invite'),
         isTV: widget.isTV,
-        band: const Icon(LucideIcons.users, color: accentText),
-        edge: shu,
+        band: Icon(LucideIcons.users, color: context.accentText),
+        edge: context.accent,
         title: planned?.title ?? 'Join this watch party?',
         caption: party.active
             ? 'You leave the party you are in now.'
@@ -313,8 +313,8 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
               if (party.active) ...[
                 BookTile(
                   isTV: widget.isTV,
-                  bandColor: shu,
-                  edge: shu,
+                  bandColor: context.accent,
+                  edge: context.accent,
                   band: const Icon(LucideIcons.users, color: bgDeep, size: 28),
                   title: party.hosting
                       ? 'Hosting ${party.show}'
@@ -327,7 +327,11 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
                       const SizedBox(height: 8),
                       SelectableText(
                         party.joinUrl!,
-                        style: uiStyle(context, size: 15, color: accentText),
+                        style: uiStyle(
+                          context,
+                          size: 15,
+                          color: context.accentText,
+                        ),
                       ),
                     ],
                     const SizedBox(height: 12),
@@ -433,9 +437,9 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
                   child: BookTile(
                     isTV: widget.isTV,
                     bandWidth: widget.isTV ? 112 : 84,
-                    bandColor: p.live ? shu : panelRaised,
+                    bandColor: p.live ? context.accent : panelRaised,
                     edge: p.live
-                        ? shu
+                        ? context.accent
                         : p.rsvp
                         ? sealGold
                         : lineStrong,

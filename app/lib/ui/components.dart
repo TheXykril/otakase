@@ -17,10 +17,12 @@ import '../data/availability.dart';
 import '../data/models.dart';
 import 'gold.dart';
 import 'note_spot.dart';
+import 'looks.dart';
 import 'tokens.dart';
 
 export 'package:lucide_icons_flutter/lucide_icons.dart';
 
+export 'looks.dart';
 export 'note_spot.dart';
 export 'tokens.dart';
 
@@ -607,7 +609,7 @@ class _FocusBoxState extends State<FocusBox>
           }
           widget.onHover?.call(value);
         },
-        splashColor: accentDeep.withValues(alpha: .2),
+        splashColor: context.accentDeep.withValues(alpha: .2),
         borderRadius: BorderRadius.circular(widget.radius),
         onFocusChange: (value) {
           if (value != focused) {
@@ -636,7 +638,7 @@ class _FocusBoxState extends State<FocusBox>
     if (widget.outsideFrame) {
       final framed = CustomPaint(
         foregroundPainter: visible
-            ? _SplitFrame(widget.radius, widget.isTV)
+            ? _SplitFrame(widget.radius, widget.isTV, context.accent)
             : null,
         child: interaction,
       );
@@ -1387,12 +1389,16 @@ class AppButton extends StatelessWidget {
     final (fill, border, ink) = off
         ? (line, Colors.transparent, muted)
         : switch (kind) {
-            ButtonVariant.primary => (shu, Colors.transparent, bgDeep),
+            ButtonVariant.primary => (
+              context.accent,
+              Colors.transparent,
+              bgDeep,
+            ),
             ButtonVariant.secondary => (panelRaised, line, fg),
             ButtonVariant.text => (
               Colors.transparent,
               Colors.transparent,
-              accentText,
+              context.accentText,
             ),
             ButtonVariant.danger => (panelRaised, line, danger),
           };
@@ -1897,7 +1903,7 @@ class AppChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: selected ? selectedPanel : panelRaised,
         borderRadius: BorderRadius.circular(KageRadius.chip),
-        border: Border.all(color: selected ? shu : line),
+        border: Border.all(color: selected ? context.accent : line),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -2069,15 +2075,12 @@ class SectionLabel extends StatelessWidget {
 /// leaves large text to the words beside it. Only the characters in
 /// NotoSerifJP.ttf are drawn this way.
 class KanjiMark extends StatelessWidget {
-  const KanjiMark(
-    this.kanji, {
-    super.key,
-    required this.size,
-    this.color = shu,
-  });
+  const KanjiMark(this.kanji, {super.key, required this.size, this.color});
   final String kanji;
   final double size;
-  final Color color;
+
+  /// The app's accent without one.
+  final Color? color;
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Text(
@@ -2089,7 +2092,7 @@ class KanjiMark extends StatelessWidget {
         fontWeight: FontWeight.w900,
         fontSize: size,
         height: 1.1,
-        color: color,
+        color: color ?? context.accent,
       ),
     ),
   );
@@ -2123,7 +2126,7 @@ class EmptyState extends StatelessWidget {
                   fontSize: AppLayout.tvOf(context) ? 25 : 24,
                   fontWeight: FontWeight.w700,
                   height: 1.2,
-                  color: accentText,
+                  color: context.accentText,
                 ),
               ),
             ),
@@ -2245,9 +2248,9 @@ class WorkingLine extends StatelessWidget {
     label: label,
     child: ClipRRect(
       borderRadius: const BorderRadius.all(Radius.circular(KageRadius.mark)),
-      child: const LinearProgressIndicator(
+      child: LinearProgressIndicator(
         minHeight: 2,
-        color: shu,
+        color: context.accent,
         backgroundColor: line,
       ),
     ),
@@ -2516,9 +2519,13 @@ class HeroArt extends StatelessWidget {
     required this.height,
     this.posterPadding = EdgeInsets.zero,
     this.poster = true,
+    this.melts = false,
   });
   final Anime anime;
   final double height;
+
+  /// Lies on the page itself, so it fades into the sky of a look.
+  final bool melts;
 
   /// Space kept around the poster shown when there is no banner, so it stays
   /// clear of anything drawn over the art.
@@ -2541,7 +2548,8 @@ class HeroArt extends StatelessWidget {
     final posterHeight = posterPadding == EdgeInsets.zero
         ? height * .74
         : height - posterPadding.vertical;
-    return ClipRect(
+    final melt = melts && AppLook.of(context) != null;
+    final art = ClipRect(
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -2607,27 +2615,30 @@ class HeroArt extends StatelessWidget {
                 ),
               ),
           ],
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [bg, bg85, bgClear],
-                stops: [0, .38, 1],
+          if (!melt) ...const [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [bg, bg85, bgClear],
+                  stops: [0, .38, 1],
+                ),
               ),
             ),
-          ),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [bgClear, bg30, bg],
-                stops: [0, .6, 1],
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [bgClear, bg30, bg],
+                  stops: [0, .6, 1],
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
+    return melt ? LookMelt(child: art) : art;
   }
 }
 
@@ -2799,7 +2810,7 @@ class _SynopsisState extends State<Synopsis> {
                           context,
                           size: 15,
                           weight: FontWeight.w600,
-                          color: accentText,
+                          color: context.accentText,
                         ),
                       ),
                     ),
@@ -3031,46 +3042,52 @@ class _PosterCardState extends State<PosterCard> {
                   onLongPress: widget.onMenu,
                   onFocused: widget.onFocused,
                   onFocusChanged: focusChanged,
-                  child: Hero(
-                    tag: 'poster-${widget.key ?? a.key}',
-                    child: AnimatedOpacity(
-                      opacity: unplayable ? .38 : 1,
-                      duration: KageMotion.base,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(KageRadius.poster),
-                        child: AspectRatio(
-                          aspectRatio: widget.landscape
-                              ? 16 / 9
-                              : widget.cropped
-                              ? (widget.isTV ? 143 / 194 : 132 / 184)
-                              : 2 / 3,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              if (widget.landscape && a.banner.isEmpty)
-                                WideCoverArt(
-                                  a.cover,
-                                  width: widget.width,
-                                  height: widget.width * 9 / 16,
-                                )
-                              else
-                                CoverImage(
-                                  widget.landscape ? a.banner : a.cover,
-                                  width: widget.width,
-                                  height: widget.width * 1.5,
-                                ),
-                              if (widget.rank case final rank?
-                                  when rank <= kanjiNumerals.length)
-                                _RankMark(rank, size: widget.width * .3),
-                              if (widget.progress != null &&
-                                  widget.progress! > 0)
-                                Positioned(
-                                  left: 0,
-                                  right: 0,
-                                  bottom: 0,
-                                  child: GoldBar(widget.progress!),
-                                ),
-                            ],
+                  child: LookLies(
+                    deep: widget.landscape ? 11 : 9,
+                    seed: a.id + a.title.length,
+                    child: Hero(
+                      tag: 'poster-${widget.key ?? a.key}',
+                      child: AnimatedOpacity(
+                        opacity: unplayable ? .38 : 1,
+                        duration: KageMotion.base,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(
+                            KageRadius.poster,
+                          ),
+                          child: AspectRatio(
+                            aspectRatio: widget.landscape
+                                ? 16 / 9
+                                : widget.cropped
+                                ? (widget.isTV ? 143 / 194 : 132 / 184)
+                                : 2 / 3,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                if (widget.landscape && a.banner.isEmpty)
+                                  WideCoverArt(
+                                    a.cover,
+                                    width: widget.width,
+                                    height: widget.width * 9 / 16,
+                                  )
+                                else
+                                  CoverImage(
+                                    widget.landscape ? a.banner : a.cover,
+                                    width: widget.width,
+                                    height: widget.width * 1.5,
+                                  ),
+                                if (widget.rank case final rank?
+                                    when rank <= kanjiNumerals.length)
+                                  _RankMark(rank, size: widget.width * .3),
+                                if (widget.progress != null &&
+                                    widget.progress! > 0)
+                                  Positioned(
+                                    left: 0,
+                                    right: 0,
+                                    bottom: 0,
+                                    child: GoldBar(widget.progress!),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -3142,7 +3159,8 @@ class _RankMark extends StatelessWidget {
 }
 
 class _SplitFrame extends CustomPainter {
-  _SplitFrame(this.radius, this.tv);
+  _SplitFrame(this.radius, this.tv, this.accent);
+  final Color accent;
   final double radius;
   final bool tv;
   @override
@@ -3154,7 +3172,7 @@ class _SplitFrame extends CustomPainter {
       canvas.drawRRect(
         shape(rect.inflate(6).shift(const Offset(4, 3))),
         Paint()
-          ..color = shu.withValues(alpha: .145)
+          ..color = accent.withValues(alpha: .145)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2,
       );
@@ -3169,14 +3187,15 @@ class _SplitFrame extends CustomPainter {
     canvas.drawRRect(
       shape(rect.inflate(6)),
       Paint()
-        ..color = shu
+        ..color = accent
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
   }
 
   @override
-  bool shouldRepaint(_SplitFrame old) => old.radius != radius || old.tv != tv;
+  bool shouldRepaint(_SplitFrame old) =>
+      old.radius != radius || old.tv != tv || old.accent != accent;
 }
 
 /// The card width that fills a row of [available] width exactly, with
@@ -3483,7 +3502,7 @@ class AppRow extends StatelessWidget {
           color: selected ? selectedPanel : Colors.transparent,
           borderRadius: divider ? null : BorderRadius.circular(KageRadius.md),
           border: selected
-              ? const Border(left: BorderSide(color: shu, width: 3))
+              ? Border(left: BorderSide(color: context.accent, width: 3))
               : divider
               ? const Border(bottom: BorderSide(color: hairline))
               : null,
@@ -3801,7 +3820,8 @@ class ChoiceRow extends StatelessWidget {
         children: [
           Expanded(child: title),
           ?trailing,
-          if (selected) const Icon(LucideIcons.check, size: 20, color: shu),
+          if (selected)
+            Icon(LucideIcons.check, size: 20, color: context.accent),
         ],
       ),
     ),
@@ -3891,7 +3911,8 @@ class _PickerOption extends StatelessWidget {
               ),
             ),
           ),
-          if (selected) Icon(LucideIcons.check, size: tv ? 22 : 20, color: shu),
+          if (selected)
+            Icon(LucideIcons.check, size: tv ? 22 : 20, color: context.accent),
         ],
       ),
     ),
@@ -4150,7 +4171,7 @@ Future<String?> _chooseMenu(
               SizedBox(
                 width: 28,
                 child: value == selected
-                    ? const Icon(LucideIcons.check, size: 18, color: shu)
+                    ? Icon(LucideIcons.check, size: 18, color: context.accent)
                     : null,
               ),
               Expanded(
@@ -4256,7 +4277,7 @@ class TransportButton extends StatelessWidget {
           height: primary ? (tv ? 64 : 52) : (tv ? 56 : 44),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: primary ? shu : panel.withValues(alpha: .85),
+            color: primary ? context.accent : panel.withValues(alpha: .85),
           ),
           child: Center(
             child: icon != null

@@ -190,7 +190,7 @@ class MorePage extends StatelessWidget {
                             style: uiStyle(
                               context,
                               size: 15,
-                              color: accentText,
+                              color: context.accentText,
                             ),
                           ),
                       ],
@@ -530,13 +530,13 @@ class _DesktopMoreState extends State<DesktopMore> {
               ),
             ),
             const SizedBox(width: 12),
-            const ExcludeSemantics(
+            ExcludeSemantics(
               child: Text(
                 '設',
                 style: TextStyle(
                   fontFamily: 'NotoSansJP',
                   fontSize: 26,
-                  color: accentText,
+                  color: context.accentText,
                 ),
               ),
             ),

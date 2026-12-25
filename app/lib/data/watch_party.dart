@@ -220,6 +220,11 @@ class PlannedParty {
   final bool sync, rsvp, live;
 }
 
+const monthNames = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
 /// When a party starts, said for a list row.
 String partyStartLabel(DateTime start, DateTime now) {
   String hm(DateTime t) =>
@@ -233,11 +238,7 @@ String partyStartLabel(DateTime start, DateTime now) {
   if (days == 0) return 'today ${hm(start)}';
   if (days == 1) return 'tomorrow ${hm(start)}';
   const week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-  return '${week[start.weekday - 1]} ${start.day} ${months[start.month - 1]} ${hm(start)}';
+  return '${week[start.weekday - 1]} ${start.day} ${monthNames[start.month - 1]} ${hm(start)}';
 }
 
 /// One open connection to the bot.

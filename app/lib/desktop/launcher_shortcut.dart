@@ -263,7 +263,7 @@ class _LauncherShortcutPageState extends State<LauncherShortcutPage> {
         ),
         if (message.isNotEmpty) ...[
           const SizedBox(height: 16),
-          Text(message, style: uiStyle(context, color: accentText)),
+          Text(message, style: uiStyle(context, color: context.accentText)),
         ],
       ],
     ),

@@ -246,7 +246,7 @@ class _OtakaseAccountSectionState extends State<OtakaseAccountSection> {
           if (s.role != 'user')
             Text(
               s.role[0].toUpperCase() + s.role.substring(1),
-              style: uiStyle(context, size: 14, color: accentText),
+              style: uiStyle(context, size: 14, color: context.accentText),
             ),
         ],
       ),

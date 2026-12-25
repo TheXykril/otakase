@@ -277,7 +277,7 @@ class CastPanel extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(LucideIcons.cast, size: 28, color: accentText),
+                    Icon(LucideIcons.cast, size: 28, color: context.accentText),
                     const SizedBox(width: 12),
                     Flexible(
                       child: Text(
@@ -293,7 +293,7 @@ class CastPanel extends StatelessWidget {
                   ],
                 )
               else ...[
-                const Icon(LucideIcons.cast, size: 56, color: accentText),
+                Icon(LucideIcons.cast, size: 56, color: context.accentText),
                 const SizedBox(height: 16),
                 Text(
                   label,
@@ -311,7 +311,7 @@ class CastPanel extends StatelessWidget {
                     textAlign: TextAlign.center,
                     maxLines: short ? 3 : null,
                     overflow: short ? TextOverflow.ellipsis : null,
-                    style: uiStyle(context, color: accentText),
+                    style: uiStyle(context, color: context.accentText),
                   ),
                 ),
               ],

@@ -203,7 +203,7 @@ class ResumeCard extends StatelessWidget {
             corners: BorderRadius.circular(KageRadius.panel),
             child: card,
           )
-        : card;
+        : LookLies(deep: 20, seed: 3, child: card);
   }
 }
 
@@ -836,7 +836,7 @@ class _HomePageState extends State<HomePage>
                                 ? fgBright.withValues(alpha: .3)
                                 : picks[i].summoned
                                 ? sealGold
-                                : shu,
+                                : context.accent,
                             borderRadius: BorderRadius.circular(
                               KageRadius.full,
                             ),
@@ -855,7 +855,7 @@ class _HomePageState extends State<HomePage>
     final lists = combined ? ['AniList'] : configured;
     return RefreshIndicator(
       onRefresh: () => refresh(forceSync: true),
-      color: shu,
+      color: context.accent,
       child: ListView(
         key: const PageStorageKey('home-scroll'),
         // The tour looks for what it explains further down too.
@@ -895,7 +895,10 @@ class _HomePageState extends State<HomePage>
             ),
           if (!wide && pick != null)
             Padding(
-              padding: const EdgeInsets.only(top: 12),
+              // Snow on the card needs the room.
+              padding: EdgeInsets.only(
+                top: AppLook.of(context)?.scene.lies ?? false ? 24 : 12,
+              ),
               child: bannerCard(pick),
             ),
           if (wide)

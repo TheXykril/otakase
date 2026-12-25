@@ -53,8 +53,8 @@ class NoticeBell extends StatelessWidget {
             child: Container(
               width: 8,
               height: 8,
-              decoration: const BoxDecoration(
-                color: shu,
+              decoration: BoxDecoration(
+                color: context.accent,
                 shape: BoxShape.circle,
               ),
             ),
@@ -187,7 +187,7 @@ class _NoticesPageState extends State<NoticesPage> {
                 padding: const EdgeInsets.only(left: 12, top: 2),
                 child: Text(
                   'New',
-                  style: uiStyle(context, size: 14, color: accentText),
+                  style: uiStyle(context, size: 14, color: context.accentText),
                 ),
               ),
           ],
@@ -205,7 +205,7 @@ class _NoticesPageState extends State<NoticesPage> {
           style: uiStyle(
             context,
             size: 14,
-            color: label.isEmpty ? muted : accentText,
+            color: label.isEmpty ? muted : context.accentText,
           ),
         ),
       ],

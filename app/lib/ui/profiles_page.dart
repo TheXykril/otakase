@@ -367,7 +367,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
         band: Icon(
           LucideIcons.plus,
           size: 28,
-          color: room ? accentText : disabled,
+          color: room ? context.accentText : disabled,
         ),
         title: 'Add profile',
         caption: '$count of $maxProfiles profiles',

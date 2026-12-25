@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
@@ -129,6 +130,33 @@ class Summoned {
   final int until;
 }
 
+/// The days a look is on, in milliseconds. The app knows looks by name.
+class LookDays {
+  const LookDays(this.name, {required this.from, required this.until});
+
+  /// Null for what holds no days.
+  static LookDays? read(Object? json) => switch (json) {
+    {
+      'name': final String name,
+      'from': final num from,
+      'until': final num until,
+    }
+        when until > from =>
+      LookDays(name, from: from.toInt(), until: until.toInt()),
+    _ => null,
+  };
+
+  static List<LookDays> readAll(Object? json) => [
+    if (json is List)
+      for (final look in json) ?read(look),
+  ];
+
+  final String name;
+  final int from, until;
+
+  Json toJson() => {'name': name, 'from': from, 'until': until};
+}
+
 /// This app's place in the world: it hears what the ruler does.
 class World extends ChangeNotifier {
   World(
@@ -139,7 +167,9 @@ class World extends ChangeNotifier {
   final SharedPreferences preferences;
   final LiveConnect connect;
   final List<String> hosts;
-  static const _seenKey = 'World.seen', _summonKey = 'World.summon';
+  static const _seenKey = 'World.seen',
+      _summonKey = 'World.summon',
+      _looksKey = 'World.looks';
 
   late final _socket = KeptSocket(
     open: _open,
@@ -160,32 +190,85 @@ class World extends ChangeNotifier {
 
   /// What the last frame summoned, kept for the next start so that Home does
   /// not change under a finger once the connection is there.
-  late Summoned? _summoned = _kept();
+  late Summoned? _summoned = Summoned.read(_kept(_summonKey));
 
-  Summoned? _kept() {
+  Object? _kept(String key) {
     try {
-      return Summoned.read(
-        jsonDecode(preferences.getString(_summonKey) ?? 'null'),
-      );
+      return jsonDecode(preferences.getString(key) ?? 'null');
     } catch (caught) {
       logCaught('world', caught);
       return null;
     }
   }
 
+  /// Everything planned for the year, kept too: a look starts and ends on its
+  /// days without a connection.
+  late List<LookDays> looks = LookDays.readAll(_kept(_looksKey));
+
+  /// A look only this app wears, while the ruler tries it.
+  String? _trying;
+  String? get trying => _trying;
+  set trying(String? name) {
+    if (name == _trying) return;
+    _trying = name;
+    notifyListeners();
+  }
+
+  /// The name of the look that is on, or null. Of two at once it is the one
+  /// that began last, so New Year goes over winter.
+  String? get look {
+    if (_trying != null) return _trying;
+    final now = _now;
+    LookDays? on;
+    for (final days in looks) {
+      if (days.from <= now &&
+          now < days.until &&
+          (on == null || days.from >= on.from)) {
+        on = days;
+      }
+    }
+    return on?.name;
+  }
+
+  int get _now => DateTime.now().millisecondsSinceEpoch;
+
+  Timer? _turn;
+
+  /// Wakes up when the next look starts or ends.
+  void _awaitTurn() {
+    _turn?.cancel();
+    _turn = null;
+    final now = _now;
+    final turns = [
+      for (final days in looks) ...[days.from, days.until],
+    ].where((turn) => turn > now);
+    if (turns.isEmpty || _life == null) return;
+    _turn = Timer(Duration(milliseconds: turns.reduce(min) - now + 1), () {
+      notifyListeners();
+      _awaitTurn();
+    });
+  }
+
   /// The title on top of every Home now, or null.
   Summoned? get summoned {
     final kept = _summoned;
-    return kept != null && kept.until > DateTime.now().millisecondsSinceEpoch
-        ? kept
-        : null;
+    return kept != null && kept.until > _now ? kept : null;
   }
 
   /// Listens while the app is on screen.
   void start() {
     if (_closed || _life != null) return;
-    _life = AppLifecycleListener(onHide: _socket.stop, onShow: _socket.start);
+    _life = AppLifecycleListener(
+      onHide: _socket.stop,
+      onShow: () {
+        _socket.start();
+        // A sleeping device doesn't keep time.
+        notifyListeners();
+        _awaitTurn();
+      },
+    );
     _socket.start();
+    _awaitTurn();
   }
 
   Future<WebSocket> _open() async {
@@ -215,6 +298,12 @@ class World extends ChangeNotifier {
                 : preferences.setString(_summonKey, jsonEncode(summon)),
           );
         }
+        final planned = jsonEncode(frame['looks'] ?? const []);
+        if (planned != (preferences.getString(_looksKey) ?? '[]')) {
+          looks = LookDays.readAll(frame['looks']);
+          unawaited(preferences.setString(_looksKey, planned));
+          _awaitTurn();
+        }
         notifyListeners();
       }
     } catch (caught) {
@@ -228,6 +317,7 @@ class World extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    _turn?.cancel();
     _life?.dispose();
     _socket.close();
     super.dispose();
@@ -235,7 +325,12 @@ class World extends ChangeNotifier {
 }
 
 /// How the world stands: the apps open now, and what the ruler put in them.
-typedef WorldState = ({int apps, RulerMessage? message, Summoned? summoned});
+typedef WorldState = ({
+  int apps,
+  RulerMessage? message,
+  Summoned? summoned,
+  List<LookDays> looks,
+});
 
 /// The ruler's hand on the world. The server takes it from the owner's
 /// account only.
@@ -272,6 +367,15 @@ class Throne {
 
   static const _summon = '/owner/world/summon';
 
+  /// Gives a look its days in every app.
+  Future<WorldState> dress(LookDays days) =>
+      _ask('POST', days.toJson(), '$_looks/${days.name}');
+
+  Future<WorldState> undress(String name) =>
+      _ask('DELETE', null, '$_looks/$name');
+
+  static const _looks = '/owner/world/looks';
+
   Future<WorldState> _ask(
     String method, [
     Json? body,
@@ -282,6 +386,7 @@ class Throne {
       apps: number(world['apps']),
       message: RulerMessage.read(world['message']),
       summoned: Summoned.read(world['summon']),
+      looks: LookDays.readAll(world['looks']),
     );
   }
 }

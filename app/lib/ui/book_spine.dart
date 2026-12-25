@@ -103,7 +103,7 @@ class BookSpine extends StatelessWidget {
           Icon(
             LucideIcons.chevronDown,
             size: height * .07,
-            color: open ? accentText : muted,
+            color: open ? context.accentText : muted,
           ),
       ],
     ),
@@ -189,7 +189,11 @@ class _SpineMenuRowState extends State<SpineMenuRow> {
     child: Row(
       children: [
         if (widget.kanji case final kanji?)
-          KanjiMark(kanji, size: 24, color: widget.selected ? shu : muted)
+          KanjiMark(
+            kanji,
+            size: 24,
+            color: widget.selected ? context.accent : muted,
+          )
         else
           Icon(widget.icon, size: 24, color: muted),
         const SizedBox(width: 12),

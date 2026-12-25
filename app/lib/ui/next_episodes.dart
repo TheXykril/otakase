@@ -57,51 +57,57 @@ class _NextEpisodesState extends State<NextEpisodes> {
       children: [
         const SectionLabel('Next episodes', kanji: '待'),
         SizedBox(height: wide ? 16 : 14),
-        Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: panel,
-            border: Border.all(color: hairline),
-            borderRadius: BorderRadius.circular(KageRadius.panel),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (i, e) in shown.indexed) ...[
-                if (i > 0) const Divider(height: 1, color: hairline),
-                _EpisodeRow(
-                  key: ValueKey('next-${e.anime.key}'),
-                  e,
-                  day: e.day(now),
-                  time: clockTime(e.airsAt),
-                  left: i == 0 ? e.airsAt.difference(now) : null,
-                  onPressed: () => widget.onOpen(e.anime),
-                ),
-              ],
-              if (folds) ...[
-                const Divider(height: 1, color: hairline),
-                FocusBox(
-                  key: const Key('next-episodes-all'),
-                  isTV: wide,
-                  radius: KageRadius.md,
-                  frameGap: 2,
-                  onPressed: () => setState(() => all = !all),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    alignment: Alignment.center,
-                    child: Text(
-                      all ? 'Show fewer' : 'Show ${episodes.length - few} more',
-                      style: uiStyle(
-                        context,
-                        size: 15,
-                        weight: FontWeight.w600,
-                        color: muted,
+        LookLies(
+          deep: wide ? 12 : 9,
+          seed: 7,
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: panel,
+              border: Border.all(color: hairline),
+              borderRadius: BorderRadius.circular(KageRadius.panel),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, e) in shown.indexed) ...[
+                  if (i > 0) const Divider(height: 1, color: hairline),
+                  _EpisodeRow(
+                    key: ValueKey('next-${e.anime.key}'),
+                    e,
+                    day: e.day(now),
+                    time: clockTime(e.airsAt),
+                    left: i == 0 ? e.airsAt.difference(now) : null,
+                    onPressed: () => widget.onOpen(e.anime),
+                  ),
+                ],
+                if (folds) ...[
+                  const Divider(height: 1, color: hairline),
+                  FocusBox(
+                    key: const Key('next-episodes-all'),
+                    isTV: wide,
+                    radius: KageRadius.md,
+                    frameGap: 2,
+                    onPressed: () => setState(() => all = !all),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      alignment: Alignment.center,
+                      child: Text(
+                        all
+                            ? 'Show fewer'
+                            : 'Show ${episodes.length - few} more',
+                        style: uiStyle(
+                          context,
+                          size: 15,
+                          weight: FontWeight.w600,
+                          color: muted,
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ],

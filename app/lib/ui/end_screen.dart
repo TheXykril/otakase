@@ -117,7 +117,7 @@ double _scale(BoxConstraints c) =>
 TextStyle _kicker(BuildContext context, double s) => mono.copyWith(
   fontSize: math.max(12, 13 * s),
   letterSpacing: 2,
-  color: accentText,
+  color: context.accentText,
 );
 
 TextStyle _label(BuildContext context, double s) =>
@@ -313,8 +313,8 @@ class EndScoreRow extends StatelessWidget {
               height: size,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: i <= score ? shu : panel,
-                border: Border.all(color: i <= score ? shu : line),
+                color: i <= score ? context.accent : panel,
+                border: Border.all(color: i <= score ? context.accent : line),
                 borderRadius: BorderRadius.circular(KageRadius.button),
               ),
               child: Text(
@@ -353,7 +353,7 @@ class EndScoreNote extends StatelessWidget {
     key: const Key('end-score-note'),
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(LucideIcons.smartphone, size: 18 * scale, color: shu),
+      Icon(LucideIcons.smartphone, size: 18 * scale, color: context.accent),
       SizedBox(width: 8 * scale),
       Flexible(
         child: Text(
@@ -424,7 +424,7 @@ class EndStatsGrid extends StatelessWidget {
             constraints: BoxConstraints(minWidth: 220 * s),
             padding: EdgeInsets.all(24 * s),
             decoration: BoxDecoration(
-              color: shu,
+              color: context.accent,
               borderRadius: BorderRadius.circular(KageRadius.tile),
             ),
             child: Column(
@@ -870,7 +870,7 @@ class _EndCaughtUpViewState extends State<EndCaughtUpView> {
               value,
               style: display.copyWith(
                 fontSize: 50 * s,
-                color: accent ? shu : fgBright,
+                color: accent ? context.accent : fgBright,
               ),
             ),
             Text(unit.toUpperCase(), style: _label(context, s)),
@@ -1073,7 +1073,7 @@ class _EndQuietViewState extends State<EndQuietView>
                           alignment: Alignment.centerLeft,
                           child: FractionallySizedBox(
                             widthFactor: run.value,
-                            child: Container(color: shu),
+                            child: Container(color: context.accent),
                           ),
                         ),
                         SizedBox(height: 10 * s),

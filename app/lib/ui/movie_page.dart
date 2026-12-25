@@ -182,7 +182,7 @@ class _OtakaseMovieState extends State<OtakaseMovie> {
                                       ? const ['I', 'II', 'III', 'IV'][chapter]
                                       : '終',
                                   style: display.copyWith(
-                                    color: shu,
+                                    color: context.accent,
                                     fontSize: chapter < 4 ? 40 : 72,
                                   ),
                                 ),
@@ -300,7 +300,7 @@ class _OtakaseMovieState extends State<OtakaseMovie> {
                     LinearProgressIndicator(
                       value: elapsed / 35000,
                       minHeight: 3,
-                      color: shu,
+                      color: context.accent,
                       backgroundColor: line,
                     ),
                     const SizedBox(height: 14),

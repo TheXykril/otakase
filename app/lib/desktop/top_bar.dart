@@ -170,7 +170,7 @@ class _DesktopTabState extends State<DesktopTab> {
               context,
               weight: widget.selected ? FontWeight.w600 : FontWeight.w500,
               color: hovered
-                  ? shu
+                  ? context.accent
                   : widget.selected
                   ? fgBright
                   : muted,
@@ -181,7 +181,7 @@ class _DesktopTabState extends State<DesktopTab> {
             width: 34,
             height: 3,
             decoration: BoxDecoration(
-              color: widget.selected ? shu : Colors.transparent,
+              color: widget.selected ? context.accent : Colors.transparent,
               borderRadius: BorderRadius.circular(KageRadius.mark),
             ),
           ),

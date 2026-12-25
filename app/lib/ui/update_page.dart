@@ -139,7 +139,7 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
                     style: roleStyle(
                       context,
                       TextRole.heading,
-                      color: accentText,
+                      color: context.accentText,
                     ),
                   ),
                 ),
@@ -226,7 +226,7 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
           child: LinearProgressIndicator(
             value: updates.progress,
             minHeight: 6,
-            color: shu,
+            color: context.accent,
             backgroundColor: line,
             semanticsLabel: 'Update download',
           ),
@@ -241,7 +241,7 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
         text,
         style: uiStyle(
           context,
-          color: phase == UpdatePhase.failed ? accentText : muted,
+          color: phase == UpdatePhase.failed ? context.accentText : muted,
         ),
       ),
       const SizedBox(height: KageSpace.s4),
@@ -334,7 +334,7 @@ class UpdateSign extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: KageSpace.s3, vertical: 6),
     decoration: BoxDecoration(
-      color: shu,
+      color: context.accent,
       borderRadius: BorderRadius.circular(KageRadius.button),
     ),
     child: Row(
@@ -411,7 +411,11 @@ class UpdateBanner extends StatelessWidget {
                       "See what's new and update",
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: uiStyle(context, size: 15, color: accentText),
+                      style: uiStyle(
+                        context,
+                        size: 15,
+                        color: context.accentText,
+                      ),
                     ),
                   ],
                 ),

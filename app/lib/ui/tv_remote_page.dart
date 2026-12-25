@@ -366,7 +366,7 @@ class _TVRemotePageState extends State<TVRemotePage> {
                 Text(
                   code.code,
                   textAlign: TextAlign.center,
-                  style: mono.copyWith(fontSize: 38, color: accentText),
+                  style: mono.copyWith(fontSize: 38, color: context.accentText),
                 ),
                 if (code.device.host.isNotEmpty)
                   Text(
@@ -707,7 +707,7 @@ class _AskDialogState extends State<_AskDialog> {
               child: Text(
                 digits,
                 key: const Key('tv-ask-digits'),
-                style: mono.copyWith(fontSize: 40, color: accentText),
+                style: mono.copyWith(fontSize: 40, color: context.accentText),
               ),
             ),
           ),
@@ -773,7 +773,7 @@ class _RemoteAskDialogState extends State<RemoteAskDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    icon: const Icon(LucideIcons.smartphone, color: shu),
+    icon: Icon(LucideIcons.smartphone, color: context.accent),
     title: Text('${widget.ask.phone} wants to control this device'),
     content: Column(
       mainAxisSize: MainAxisSize.min,
@@ -787,7 +787,7 @@ class _RemoteAskDialogState extends State<RemoteAskDialog> {
         Text(
           widget.ask.digits,
           key: const Key('tv-ask-digits'),
-          style: mono.copyWith(fontSize: 40, color: accentText),
+          style: mono.copyWith(fontSize: 40, color: context.accentText),
         ),
       ],
     ),
