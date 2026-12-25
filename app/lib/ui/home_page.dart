@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../data/app_log.dart';
+import '../data/availability.dart' show upcomingTitle;
 import '../cast/car_screen.dart';
 import '../core.dart';
 import '../data/models.dart';
@@ -18,6 +19,7 @@ import 'discovery_home.dart';
 import 'gold.dart';
 import 'list_shelf.dart';
 import 'next_episodes.dart';
+import 'summoned.dart';
 import 'taste.dart';
 import 'tour.dart';
 import '../data/trakt.dart' show MediaTitle;
@@ -77,8 +79,12 @@ class ResumeCard extends StatelessWidget {
     this.kicker,
     this.action,
     this.onMenu,
+    this.summoned = false,
   });
   final WatchEntry entry;
+
+  /// The ruler put it here: it stands in gold and says so.
+  final bool summoned;
 
   /// Long press, right click or the remote's Info key: more for it.
   final VoidCallback? onMenu;
@@ -86,7 +92,10 @@ class ResumeCard extends StatelessWidget {
   /// Replace the line above the title and the play button's name, for a
   /// film, a series or a trending pick.
   final String? kicker, action;
-  final VoidCallback onResume, onOpen;
+  final VoidCallback onOpen;
+
+  /// Null while it can only be read about.
+  final VoidCallback? onResume;
   @override
   Widget build(BuildContext context) {
     final anime = entry.anime;
@@ -99,12 +108,11 @@ class ResumeCard extends StatelessWidget {
     final titleStyle = anime.title.length > 38
         ? uiStyle(context, size: 28, weight: FontWeight.w700, height: 1.2)
         : display.copyWith(fontSize: 33, height: 1);
-    return CardMenu(
+    final card = CardMenu(
       onMenu: onMenu,
       child: Container(
         key: const Key('resume-card'),
         height: height,
-        margin: const EdgeInsets.symmetric(horizontal: 20),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(KageRadius.panel),
           border: Border.all(color: resumeEdge),
@@ -137,10 +145,13 @@ class ResumeCard extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            (kicker ?? episodeCaption(entry)).toUpperCase(),
-                            style: mono.copyWith(fontSize: 15, color: fg),
-                          ),
+                          if (summoned)
+                            const SummonedLine()
+                          else
+                            Text(
+                              (kicker ?? episodeCaption(entry)).toUpperCase(),
+                              style: mono.copyWith(fontSize: 15, color: fg),
+                            ),
                           const SizedBox(height: 8),
                           Text(
                             anime.title,
@@ -152,13 +163,18 @@ class ResumeCard extends StatelessWidget {
                           FrameOutdent(
                             child: AppButton(
                               key: const Key('home-resume'),
-                              label:
-                                  action ??
-                                  (entry.position > 0 ? 'Resume' : 'Play'),
-                              icon: LucideIcons.play,
+                              label: onResume == null
+                                  ? 'Details'
+                                  : action ??
+                                        (entry.position > 0
+                                            ? 'Resume'
+                                            : 'Play'),
+                              icon: onResume == null
+                                  ? LucideIcons.info
+                                  : LucideIcons.play,
                               filled: true,
                               autofocus: true,
-                              onPressed: onResume,
+                              onPressed: onResume ?? onOpen,
                             ),
                           ),
                         ],
@@ -182,6 +198,7 @@ class ResumeCard extends StatelessWidget {
         ),
       ),
     );
+    return summoned ? GoldFrame(radius: KageRadius.panel, child: card) : card;
   }
 }
 
@@ -211,7 +228,8 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage>
+    with SingleTickerProviderStateMixin {
   WatchEntry? focused;
   Timer? artTimer;
   Timer? clock;
@@ -247,6 +265,33 @@ class _HomePageState extends State<HomePage> {
 
   void titlesChanged() {
     if (mounted && showsTitles) setState(() {});
+  }
+
+  /// The ruler's title rises when it comes while Home is there. Meanwhile
+  /// it can't be pressed: the finger was on its way to something else.
+  late final arrival = AnimationController(
+    vsync: this,
+    duration: KageMotion.arrive,
+    value: 1,
+    // It has to wait as long with reduced motion.
+    animationBehavior: AnimationBehavior.preserve,
+  );
+  String? summonedId;
+  final heroPlay = FocusNode();
+
+  void worldChanged() {
+    final id = widget.services.world.summoned?.id;
+    if (!mounted || id == summonedId) return;
+    final shown = summonedPick(const []) != null;
+    setState(() {
+      summonedId = id;
+      banner = 0;
+      if (shown) {
+        artTimer?.cancel();
+        focused = null;
+      }
+    });
+    if (shown) unawaited(arrival.forward(from: 0));
   }
 
   // Continue watching and Up next are worked out once per change of the
@@ -300,6 +345,8 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     lifecycle;
     widget.services.movies.addListener(titlesChanged);
+    summonedId = widget.services.world.summoned?.id;
+    widget.services.world.addListener(worldChanged);
     widget.services.store.addListener(storeChanged);
     if (isDesktop) unawaited(loadFeatured());
     clock = Timer.periodic(const Duration(minutes: 1), (_) {
@@ -406,13 +453,8 @@ class _HomePageState extends State<HomePage> {
             _ => episodeCaption(e),
           },
           action: switch (titleProgress[e.anime.key]) {
-            final t? =>
-              '${t.started ? 'Resume' : 'Play'}'
-                  '${t.title.isShow && t.episode > 0 ? ' ${t.code}' : ''}',
-            _ =>
-              e.position > 0
-                  ? 'Resume episode ${e.episode}'
-                  : 'Play episode ${e.episode}',
+            final t? => titleAction(t),
+            _ => episodeAction(e),
           },
           onPlay: () => widget.onResume(e),
           onDetails: () => widget.onOpen(e.anime),
@@ -420,6 +462,84 @@ class _HomePageState extends State<HomePage> {
         ),
     ];
   }
+
+  /// The title the ruler put on top of every Home, also of one that shows
+  /// other things. Null without one, or when this device can't play it and
+  /// hides such titles.
+  HeroPick? summonedPick(List<WatchEntry> continuing) {
+    final s = widget.services, hit = s.world.summoned?.hit;
+    if (hit == null) return null;
+    final card = hit.anime ?? titleCardsOf(s).card(hit.title!);
+    if (s.availability.visible([card], upcomingOk: true).isEmpty) return null;
+    void Function() settled(VoidCallback act) => () {
+      if (!arrival.isAnimating) act();
+    };
+    HeroPick pick(WatchEntry entry, String? action) => HeroPick(
+      anime: card,
+      entry: entry,
+      kicker: '',
+      action: action ?? '',
+      summoned: true,
+      onPlay: action == null ? null : settled(() => widget.onResume(entry)),
+      onDetails: settled(() => widget.onOpen(card)),
+    );
+
+    if (hit.title case final title?) {
+      final left = s.movies.continuing
+          .where((e) => e.title.key == title.key)
+          .firstOrNull;
+      return pick(
+        left == null ? WatchEntry(anime: card) : titleEntry(left),
+        upcomingTitle(title)
+            ? null
+            : left != null
+            ? titleAction(left)
+            : title.isShow
+            ? 'Play episode 1'
+            : 'Play movie',
+      );
+    }
+    final left = continuing.where((e) => sameShow(e.anime, card)).firstOrNull;
+    if (left != null) {
+      return pick(
+        WatchEntry(
+          anime: card,
+          episode: left.episode,
+          position: left.position,
+          duration: left.duration,
+          updated: left.updated,
+        ),
+        episodeAction(left),
+      );
+    }
+    final listed = snapshots.values
+        .expand((e) => e)
+        .where((e) => sameShow(e.anime, card))
+        .firstOrNull;
+    final next = WatchEntry(anime: card, episode: (listed?.progress ?? 0) + 1);
+    final show = listed?.anime ?? card;
+    // Nothing of it is left to play when it isn't out or all is watched.
+    final out =
+        show.status != 'NOT_YET_RELEASED' &&
+        (show.airedEpisodes == 0 || next.episode <= show.airedEpisodes);
+    return pick(next, out ? episodeAction(next) : null);
+  }
+
+  WatchEntry titleEntry(MovieEntry e) => WatchEntry(
+    anime: titleCardsOf(widget.services).card(e.title),
+    episode: e.episode,
+    position: e.position,
+    duration: e.duration,
+    updated: e.updated,
+  );
+
+  String titleAction(MovieEntry t) =>
+      '${t.started ? 'Resume' : 'Play'}'
+      '${t.title.isShow && t.episode > 0 ? ' ${t.code}' : ''}';
+
+  String episodeAction(WatchEntry e) => e.position > 0
+      ? 'Resume episode ${e.episode}'
+      : 'Play episode ${e.episode}';
 
   /// Trending anime, films and series, taking turns.
   List<Anime> trending() {
@@ -497,6 +617,9 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     widget.services.movies.removeListener(titlesChanged);
+    widget.services.world.removeListener(worldChanged);
+    arrival.dispose();
+    heroPlay.dispose();
     widget.services.store.removeListener(storeChanged);
     lifecycle.dispose();
     artTimer?.cancel();
@@ -533,14 +656,7 @@ class _HomePageState extends State<HomePage> {
     final titleProgress = <String, MovieEntry>{};
     final titleEntries = <WatchEntry>[
       if (titles)
-        for (final e in s.movies.continuing)
-          WatchEntry(
-            anime: cards.card(e.title),
-            episode: e.episode,
-            position: e.position,
-            duration: e.duration,
-            updated: e.updated,
-          ),
+        for (final e in s.movies.continuing) titleEntry(e),
     ];
     if (titles) {
       for (final e in s.movies.continuing) {
@@ -591,18 +707,25 @@ class _HomePageState extends State<HomePage> {
         if (mounted) unawaited(loadFeatured());
       });
     }
-    final picks = resume == null && !isDesktop
-        ? const <HeroPick>[]
-        : heroPicks(
-            continuing,
-            titleProgress,
-            (a) => unawaited(removeContinue(a)),
-          );
+    final summoned = summonedPick(continuing);
+    bool other(Anime a) => summoned == null || !sameShow(a, summoned.anime);
+    final rest = continuing.where((e) => other(e.anime)).toList();
+    final picks = [
+      ?summoned,
+      if (rest.isNotEmpty || isDesktop)
+        ...heroPicks(
+          rest,
+          titleProgress,
+          (a) => unawaited(removeContinue(a)),
+        ).where((p) => other(p.anime)),
+    ];
     final pick = picks.isEmpty ? null : picks[banner % picks.length];
     // The show on the banner is not in the row below it too. A TV's banner
     // follows the remote along the row, so there the row keeps them all.
     final shelf = isDesktop || !widget.isTV
-        ? continuing.where((e) => e.anime.key != pick?.anime.key).toList()
+        ? continuing
+              .where((e) => pick == null || !sameShow(e.anime, pick.anime))
+              .toList()
         : continuing;
     final watchlist =
         titles && (s.trakt.signedIn || !anime && s.movies.watchlist.isNotEmpty)
@@ -646,10 +769,14 @@ class _HomePageState extends State<HomePage> {
     };
     Widget bannerCard(HeroPick pick) {
       final entry = pick.entry!;
+      const margin = EdgeInsets.symmetric(horizontal: 20);
       final card = ResumeCard(
         entry: entry,
         kicker: pick.kicker,
-        action: titleProgress.containsKey(entry.anime.key) ? pick.action : null,
+        action: pick.summoned || titleProgress.containsKey(entry.anime.key)
+            ? pick.action
+            : null,
+        summoned: pick.summoned,
         onResume: pick.onPlay,
         onOpen: pick.onDetails,
         onMenu: pick.onMenu,
@@ -671,7 +798,15 @@ class _HomePageState extends State<HomePage> {
                       final v = d.primaryVelocity ?? 0;
                       if (v.abs() > 200) moveBanner(v < 0 ? 1 : -1);
                     },
-              child: NoteSpot('continue', child: card),
+              child: pick.summoned
+                  ? Padding(
+                      padding: margin,
+                      child: Rising(arrival: arrival, child: card),
+                    )
+                  : NoteSpot(
+                      'continue',
+                      child: Padding(padding: margin, child: card),
+                    ),
             ),
           ),
           if (picks.length > 1)
@@ -692,9 +827,11 @@ class _HomePageState extends State<HomePage> {
                           width: i == banner % picks.length ? 26 : 8,
                           height: 8,
                           decoration: BoxDecoration(
-                            color: i == banner % picks.length
-                                ? shu
-                                : fgBright.withValues(alpha: .3),
+                            color: i != banner % picks.length
+                                ? fgBright.withValues(alpha: .3)
+                                : picks[i].summoned
+                                ? sealGold
+                                : shu,
                             borderRadius: BorderRadius.circular(
                               KageRadius.full,
                             ),
@@ -721,22 +858,35 @@ class _HomePageState extends State<HomePage> {
         padding: EdgeInsets.only(bottom: contentBottom(context)),
         children: [
           if (isDesktop)
-            DesktopHero(
-              picks: picks,
-              topInset: widget.topInset,
-              index: banner,
-              onPick: (i) => setState(() => banner = i),
+            Rising(
+              arrival: arrival,
+              child: DesktopHero(
+                picks: picks,
+                topInset: widget.topInset,
+                index: banner,
+                onPick: (i) => setState(() => banner = i),
+              ),
             )
           // The TV hero shows what the remote rests on, or what you are
           // watching; a guest with nothing yet gets the discovery intro
           // below instead.
           else if (widget.isTV &&
-              (tvFocus || resume != null || configured.isNotEmpty))
-            DesktopHero(
-              key: const Key('tv-home-hero'),
-              picks: tvFocus ? [focusPick(focused!, picks)] : picks,
-              topInset: widget.topInset,
-              remote: true,
+              (tvFocus || pick != null || configured.isNotEmpty))
+            Rising(
+              arrival: arrival,
+              child: DesktopHero(
+                key: const Key('tv-home-hero'),
+                picks: tvFocus ? [focusPick(focused!, picks)] : picks,
+                topInset: widget.topInset,
+                remote: true,
+                playFocus: heroPlay,
+                onSummoned: tvFocus && summoned != null && other(focused!.anime)
+                    ? () {
+                        setState(() => focused = null);
+                        heroPlay.requestFocus();
+                      }
+                    : null,
+              ),
             ),
           if (!wide && pick != null)
             Padding(

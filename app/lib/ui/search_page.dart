@@ -505,7 +505,7 @@ class SearchPageState extends State<SearchPage> {
             },
             onChanged: (_) {
               debounce?.cancel();
-              debounce = Timer(const Duration(milliseconds: 450), load);
+              debounce = Timer(KageMotion.typing, load);
             },
           ),
         ),
@@ -513,40 +513,13 @@ class SearchPageState extends State<SearchPage> {
     );
   }
 
-  /// Columns, card width and grid layout for poster cards across [width].
-  (int, double, SliverGridDelegate) gridFor(
-    BuildContext context,
-    double width,
-  ) {
-    final gap = isDesktop ? 26.0 : 12.0;
-    final columns =
-        (width /
-                (isDesktop
-                    ? 226
-                    : widget.isTV
-                    ? 180
-                    : (MediaQuery.textScalerOf(context).scale(1) > 1.2
-                          ? 150
-                          : 116)))
-            .floor()
-            .clamp(2, 9);
-    final card = (width - (columns - 1) * gap) / columns;
-    return (
-      columns,
-      card,
-      SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: columns,
-        crossAxisSpacing: gap,
-        mainAxisSpacing: isDesktop ? 26 : 14,
-        mainAxisExtent:
-            card * 1.5 + 108 * MediaQuery.textScalerOf(context).scale(1),
-      ),
-    );
-  }
-
   Widget resultGrid() => SliverLayoutBuilder(
     builder: (context, box) {
-      final (_, width, layout) = gridFor(context, box.crossAxisExtent);
+      final (width, layout) = posterGrid(
+        context,
+        box.crossAxisExtent,
+        isTV: widget.isTV,
+      );
       return SliverGrid.builder(
         itemCount: items.length,
         gridDelegate: layout,

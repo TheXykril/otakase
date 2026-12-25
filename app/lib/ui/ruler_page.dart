@@ -1,141 +1,50 @@
-// The ruler's side: what they write or draw here is in every open app a
-// second later. Only the owner's account finds the way in.
+// The ruler's side: what they write, draw or summon here is in every open
+// app a second later. Only the owner's account finds the way in.
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../core.dart' show errorMessage;
 import '../data/account.dart' show AccountSession;
+import '../data/search.dart' show SearchHit;
 import '../data/world.dart';
-import '../data/watch_party.dart' show partyStartLabel;
 import 'components.dart';
 import 'device_status.dart';
 import 'gold_fire.dart';
 import 'gold_ink.dart';
 import 'profile_books.dart';
 import 'ruler_message.dart';
-
-/// Fills up while it is held and calls [onHeld] once full. Letting go or
-/// sliding off empties it.
-class HoldToFill extends StatefulWidget {
-  const HoldToFill({
-    super.key,
-    required this.builder,
-    required this.onHeld,
-    this.canHold,
-    this.focusable = false,
-  });
-  final Widget Function(BuildContext context, double filled, bool focused)
-  builder;
-  final VoidCallback onHeld;
-
-  /// Asked as it is pressed.
-  final bool Function()? canHold;
-
-  /// Whether a held Enter key fills it too.
-  final bool focusable;
-  @override
-  State<HoldToFill> createState() => _HoldToFillState();
-}
-
-class _HoldToFillState extends State<HoldToFill>
-    with SingleTickerProviderStateMixin {
-  late final filled = AnimationController(
-    vsync: this,
-    duration: KageMotion.hold,
-    reverseDuration: KageMotion.slow,
-    // It has to be held as long with reduced motion.
-    animationBehavior: AnimationBehavior.preserve,
-  )..addStatusListener(full);
-  Offset pressed = Offset.zero;
-  bool focused = false;
-
-  void full(AnimationStatus status) {
-    if (status != AnimationStatus.completed) return;
-    unawaited(HapticFeedback.heavyImpact());
-    unawaited(filled.reverse());
-    widget.onHeld();
-  }
-
-  void hold() {
-    if (widget.canHold?.call() ?? true) unawaited(filled.forward());
-  }
-
-  void leave() {
-    if (filled.status == AnimationStatus.forward) unawaited(filled.reverse());
-  }
-
-  KeyEventResult key(FocusNode _, KeyEvent event) {
-    if (![
-      LogicalKeyboardKey.enter,
-      LogicalKeyboardKey.numpadEnter,
-      LogicalKeyboardKey.space,
-      LogicalKeyboardKey.select,
-    ].contains(event.logicalKey)) {
-      return KeyEventResult.ignored;
-    }
-    if (event is KeyDownEvent) hold();
-    if (event is KeyUpEvent) leave();
-    return KeyEventResult.handled;
-  }
-
-  @override
-  void dispose() {
-    filled.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Focus(
-    canRequestFocus: widget.focusable,
-    skipTraversal: !widget.focusable,
-    onKeyEvent: widget.focusable ? key : null,
-    onFocusChange: (value) {
-      setState(() => focused = value);
-      if (!value) leave();
-    },
-    child: Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: (event) {
-        pressed = event.position;
-        hold();
-      },
-      onPointerMove: (event) {
-        if ((event.position - pressed).distance > 24) leave();
-      },
-      onPointerUp: (_) => leave(),
-      onPointerCancel: (_) => leave(),
-      child: AnimatedBuilder(
-        animation: filled,
-        builder: (context, _) =>
-            widget.builder(context, filled.value, focused && FocusRings.show),
-      ),
-    ),
-  );
-}
+import 'ruler_parts.dart';
+import 'summon_side.dart';
 
 /// The logo in the top bar. Held on the owner's account it fills with gold
 /// and opens their side; for everybody else it is just the logo.
 class RulerDoor extends StatelessWidget {
-  const RulerDoor({super.key, required this.session, required this.child});
+  const RulerDoor({
+    super.key,
+    required this.session,
+    required this.find,
+    required this.child,
+  });
 
   /// The account signed in here, asked as the logo is pressed.
   final AccountSession? Function() session;
+  final TitleFinder find;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => HoldToFill(
-    // The server checks again who asks.
-    canHold: () => session()?.role == 'admin',
+    canHold: () => session()?.owner ?? false,
     onHeld: () {
       final owner = session();
       if (owner == null) return;
       unawaited(
         Navigator.push(
           context,
-          OtakaseRoute<void>(builder: (_) => RulerPage(Throne(owner))),
+          OtakaseRoute<void>(
+            builder: (_) => RulerPage(Throne(owner), find: find),
+          ),
         ),
       );
     },
@@ -177,10 +86,11 @@ class _Draft {
 
 var _draft = _Draft();
 
-/// Where the owner writes to everybody.
+/// Where the owner writes to everybody and puts a title on every Home.
 class RulerPage extends StatefulWidget {
-  const RulerPage(this.throne, {super.key});
+  const RulerPage(this.throne, {super.key, required this.find});
   final Throne throne;
+  final TitleFinder find;
   @override
   State<RulerPage> createState() => _RulerPageState();
 }
@@ -189,7 +99,23 @@ class _RulerPageState extends State<RulerPage> {
   WorldState? world;
   String? failure;
   bool busy = false;
-  int asked = 0;
+  int asked = 0, summonHours = 24;
+
+  /// What is looked for to summon, or null on the message side.
+  SummonSearch? search;
+  void searched() => setState(() {});
+
+  void choose(bool summons) {
+    if (summons == (search != null)) return;
+    setState(() {
+      failure = null;
+      search?.dispose();
+      search = summons
+          ? (SummonSearch(widget.find)..addListener(searched))
+          : null;
+    });
+  }
+
   late final Timer watch;
 
   @override
@@ -205,6 +131,7 @@ class _RulerPageState extends State<RulerPage> {
   @override
   void dispose() {
     watch.cancel();
+    search?.dispose();
     super.dispose();
   }
 
@@ -247,149 +174,232 @@ class _RulerPageState extends State<RulerPage> {
     }
   }
 
+  Future<void> summon(SearchHit hit) async {
+    if (await ask(() => widget.throne.summon(hit, hours: summonHours))) {
+      search?.pick(null);
+    }
+  }
+
+  /// How many apps are open, or have what [stands].
+  Widget count(bool stands, String one, String Function(int) more) => Semantics(
+    liveRegion: true,
+    child: Text(switch ((world?.apps, stands)) {
+      (null, _) => busy ? 'Counting open apps…' : 'Open apps not counted',
+      (1, false) => '1 app is open now',
+      (final n, false) => '$n apps are open now',
+      (1, true) => one,
+      (final int n, true) => more(n),
+    }, style: uiStyle(context, color: stands ? sealGold : muted)),
+  );
+
+  List<Widget> get problem => [
+    if (failure case final failure?) ...[
+      Semantics(
+        liveRegion: true,
+        child: Text(failure, style: uiStyle(context, color: danger)),
+      ),
+      const SizedBox(height: KageSpace.s3),
+    ],
+  ];
+
+  List<Widget> aboveMessage(bool isTV) => [
+    count(
+      world?.message != null,
+      '1 open app has your message',
+      (n) => '$n open apps have your message',
+    ),
+    if (world?.message case final message?) ...[
+      const SizedBox(height: KageSpace.s3),
+      StandsNow(
+        message.text.isEmpty ? 'Your drawing' : message.text,
+        where: 'Out',
+        until: message.until,
+        isTV: isTV,
+        onTakeBack: busy ? null : () => unawaited(ask(widget.throne.takeBack)),
+      ),
+    ],
+    const SizedBox(height: KageSpace.s4),
+    Row(
+      children: [
+        Expanded(
+          child: AppSegmented<bool>(
+            options: const [(false, 'Type'), (true, 'Draw')],
+            selected: _draft.drawing,
+            isTV: isTV,
+            expand: true,
+            onChanged: (value) => setState(() => _draft.drawing = value),
+          ),
+        ),
+        if (_draft.drawing)
+          for (final (key, label, icon, act) in [
+            ('undo', 'Undo', LucideIcons.undo2, _draft.strokes.removeLast),
+            ('clear', 'Clear', LucideIcons.trash2, _draft.strokes.clear),
+          ]) ...[
+            const SizedBox(width: KageSpace.s2),
+            FrameOutdent(
+              child: AppButton(
+                key: Key('ruler-$key'),
+                label: label,
+                icon: icon,
+                iconOnly: true,
+                isTV: isTV,
+                onPressed: _draft.strokes.isEmpty ? null : () => setState(act),
+              ),
+            ),
+          ],
+      ],
+    ),
+  ];
+
+  List<Widget> belowMessage(bool isTV) => [
+    if (_draft.drawing) ...[
+      FieldName(
+        'Words under it',
+        controller: _draft.words,
+        child: TextField(
+          key: const Key('ruler-words'),
+          controller: _draft.words,
+          maxLength: rulerWords,
+          minLines: 1,
+          maxLines: 3,
+          style: uiStyle(context),
+          decoration: const InputDecoration(
+            hintText: 'Words under it, if you want',
+            counterText: '',
+          ),
+        ),
+      ),
+      const SizedBox(height: KageSpace.s4),
+    ],
+    StaysFor(
+      label: 'Apps opened later show it for',
+      hours: _draft.hours,
+      isTV: isTV,
+      onChanged: (value) => setState(() => _draft.hours = value),
+    ),
+    const SizedBox(height: KageSpace.s4),
+    ...problem,
+    ListenableBuilder(
+      listenable: Listenable.merge([_draft.text, _draft.words]),
+      builder: (context, _) => Row(
+        children: [
+          FrameOutdent(
+            child: AppButton(
+              key: const Key('ruler-preview'),
+              label: 'Preview',
+              isTV: isTV,
+              onPressed: _draft.ready
+                  ? () => unawaited(showRulerMessage(context, _draft.message))
+                  : null,
+            ),
+          ),
+          const SizedBox(width: KageSpace.s2),
+          Expanded(
+            child: HoldButton(
+              key: const Key('ruler-send'),
+              label: 'Hold to send',
+              busyLabel: 'Sending…',
+              isTV: isTV,
+              busy: busy,
+              onHeld: _draft.ready && !busy ? () => unawaited(send()) : null,
+            ),
+          ),
+        ],
+      ),
+    ),
+  ];
+
+  List<Widget> aboveSummon(SummonSearch search, bool isTV) => [
+    count(
+      world?.summoned != null,
+      'On Home in 1 open app',
+      (n) => 'On Home in $n open apps',
+    ),
+    if (world?.summoned case final summoned?) ...[
+      const SizedBox(height: KageSpace.s3),
+      StandsNow(
+        summoned.hit.names.first,
+        where: 'On every Home',
+        until: summoned.until,
+        isTV: isTV,
+        onTakeBack: busy ? null : () => unawaited(ask(widget.throne.release)),
+      ),
+    ],
+    if (search.picked == null) ...[
+      const SizedBox(height: KageSpace.s4),
+      SummonField(search),
+    ],
+  ];
+
+  List<Widget> belowSummon(SummonSearch search, bool isTV) => [
+    if (search.picked != null) ...[
+      StaysFor(
+        label: 'It stays on every Home for',
+        hours: summonHours,
+        isTV: isTV,
+        onChanged: (value) => setState(() => summonHours = value),
+      ),
+      const SizedBox(height: KageSpace.s4),
+    ],
+    ...problem,
+    if (search.picked case final hit?)
+      Row(
+        children: [
+          FrameOutdent(
+            child: AppButton(
+              key: const Key('summon-other'),
+              label: 'Pick another',
+              isTV: isTV,
+              onPressed: busy ? null : () => search.pick(null),
+            ),
+          ),
+          const SizedBox(width: KageSpace.s2),
+          Expanded(
+            child: HoldButton(
+              key: const Key('summon-hold'),
+              label: 'Hold to summon',
+              busyLabel: 'Summoning…',
+              isTV: isTV,
+              busy: busy,
+              onHeld: busy ? null : () => unawaited(summon(hit)),
+            ),
+          ),
+        ],
+      ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final isTV = AppLayout.tvOf(context);
-    final board = _Board(
-      draft: _draft,
-      isTV: isTV,
-      onChanged: () => setState(() {}),
-    );
-    final standing = world?.message;
+    final search = this.search;
+    final picking = search != null && search.picked == null;
+    final stage = search == null
+        ? _Board(draft: _draft, isTV: isTV, onChanged: () => setState(() {}))
+        : picking
+        ? CustomScrollView(slivers: [SummonResults(search, isTV: isTV)])
+        : Center(child: SummonPreview(search));
     final above = [
-      Semantics(
-        liveRegion: true,
-        child: Text(switch ((world?.apps, standing != null)) {
-          (null, _) => busy ? 'Counting open apps…' : 'Open apps not counted',
-          (1, false) => '1 app is open now',
-          (final n, false) => '$n apps are open now',
-          (1, true) => '1 open app has your message',
-          (final n, true) => '$n open apps have your message',
-        }, style: uiStyle(context, color: standing == null ? muted : sealGold)),
-      ),
-      if (standing != null) ...[
-        const SizedBox(height: KageSpace.s3),
-        _Standing(
-          standing,
-          isTV: isTV,
-          onTakeBack: busy
-              ? null
-              : () => unawaited(ask(widget.throne.takeBack)),
-        ),
-      ],
-      const SizedBox(height: KageSpace.s4),
-      Row(
-        children: [
-          Expanded(
-            child: AppSegmented<bool>(
-              options: const [(false, 'Type'), (true, 'Draw')],
-              selected: _draft.drawing,
-              isTV: isTV,
-              expand: true,
-              onChanged: (value) => setState(() => _draft.drawing = value),
-            ),
-          ),
-          if (_draft.drawing)
-            for (final (key, label, icon, act) in [
-              ('undo', 'Undo', LucideIcons.undo2, _draft.strokes.removeLast),
-              ('clear', 'Clear', LucideIcons.trash2, _draft.strokes.clear),
-            ]) ...[
-              const SizedBox(width: KageSpace.s2),
-              FrameOutdent(
-                child: AppButton(
-                  key: Key('ruler-$key'),
-                  label: label,
-                  icon: icon,
-                  iconOnly: true,
-                  isTV: isTV,
-                  onPressed: _draft.strokes.isEmpty
-                      ? null
-                      : () => setState(act),
-                ),
-              ),
-            ],
-        ],
-      ),
-    ];
-    final below = [
-      if (_draft.drawing) ...[
-        FieldName(
-          'Words under it',
-          controller: _draft.words,
-          child: TextField(
-            key: const Key('ruler-words'),
-            controller: _draft.words,
-            maxLength: rulerWords,
-            minLines: 1,
-            maxLines: 3,
-            style: uiStyle(context),
-            decoration: const InputDecoration(
-              hintText: 'Words under it, if you want',
-              counterText: '',
-            ),
-          ),
-        ),
-        const SizedBox(height: KageSpace.s4),
-      ],
-      Text(
-        'Apps opened later show it for',
-        style: uiStyle(context, color: muted),
-      ),
-      const SizedBox(height: KageSpace.s2),
-      AppSegmented<int>(
-        options: const [
-          (1, '1 hour'),
-          (24, '1 day'),
-          (72, '3 days'),
-          (168, '1 week'),
-        ],
-        selected: _draft.hours,
+      AppSegmented<bool>(
+        options: const [(false, 'Message'), (true, 'Summon')],
+        selected: search != null,
         isTV: isTV,
         expand: true,
-        onChanged: (value) => setState(() => _draft.hours = value),
+        onChanged: choose,
       ),
       const SizedBox(height: KageSpace.s4),
-      if (failure case final failure?) ...[
-        Semantics(
-          liveRegion: true,
-          child: Text(failure, style: uiStyle(context, color: danger)),
-        ),
-        const SizedBox(height: KageSpace.s3),
-      ],
-      ListenableBuilder(
-        listenable: Listenable.merge([_draft.text, _draft.words]),
-        builder: (context, _) => Row(
-          children: [
-            FrameOutdent(
-              child: AppButton(
-                key: const Key('ruler-preview'),
-                label: 'Preview',
-                isTV: isTV,
-                onPressed: _draft.ready
-                    ? () => unawaited(showRulerMessage(context, _draft.message))
-                    : null,
-              ),
-            ),
-            const SizedBox(width: KageSpace.s2),
-            Expanded(
-              child: _SendButton(
-                isTV: isTV,
-                busy: busy,
-                onHeld: _draft.ready && !busy ? () => unawaited(send()) : null,
-              ),
-            ),
-          ],
-        ),
-      ),
+      ...search == null ? aboveMessage(isTV) : aboveSummon(search, isTV),
     ];
+    final below = search == null
+        ? belowMessage(isTV)
+        : belowSummon(search, isTV);
     final title = Row(
       children: [
         RulerSeal(size: isTV ? 40 : 26),
         const SizedBox(width: KageSpace.s3),
         Flexible(
           child: Text(
-            'Message',
+            'Shihaisha',
             style: isTV ? roleStyle(context, TextRole.title) : null,
           ),
         ),
@@ -410,27 +420,37 @@ class _RulerPageState extends State<RulerPage> {
           top: false,
           child: CustomScrollView(
             slivers: [
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ...above,
-                      const SizedBox(height: KageSpace.s3),
-                      Expanded(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 260),
-                          child: board,
+              if (picking) ...[
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+                  sliver: SliverList.list(children: [...above, ...below]),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                  sliver: SummonResults(search, isTV: isTV),
+                ),
+              ] else
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ...above,
+                        const SizedBox(height: KageSpace.s3),
+                        Expanded(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 260),
+                            child: stage,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: KageSpace.s4),
-                      ...below,
-                    ],
+                        const SizedBox(height: KageSpace.s4),
+                        ...below,
+                      ],
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -446,7 +466,7 @@ class _RulerPageState extends State<RulerPage> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: board),
+                  Expanded(child: stage),
                   const SizedBox(width: KageSpace.s6),
                   SizedBox(
                     width: 420,
@@ -455,7 +475,7 @@ class _RulerPageState extends State<RulerPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Heading(child: title),
-                          const SizedBox(height: KageSpace.s2),
+                          const SizedBox(height: KageSpace.s4),
                           ...above,
                           const SizedBox(height: KageSpace.s5),
                           ...below,
@@ -471,163 +491,6 @@ class _RulerPageState extends State<RulerPage> {
       ),
     );
   }
-}
-
-/// The message everybody has now, and the way to take it back.
-class _Standing extends StatelessWidget {
-  const _Standing(this.message, {required this.isTV, required this.onTakeBack});
-  final RulerMessage message;
-  final bool isTV;
-  final VoidCallback? onTakeBack;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-    decoration: BoxDecoration(
-      color: panel,
-      borderRadius: BorderRadius.circular(KageRadius.tile),
-      border: Border.all(color: line),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                message.text.isEmpty ? 'Your drawing' : message.text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: uiStyle(context, weight: FontWeight.w600),
-              ),
-              Text(
-                'Out until ${partyStartLabel(DateTime.fromMillisecondsSinceEpoch(message.until), DateTime.now())}',
-                style: uiStyle(context, size: 14, color: muted),
-              ),
-            ],
-          ),
-        ),
-        AppButton(
-          key: const Key('ruler-take-back'),
-          label: 'Take it back',
-          variant: ButtonVariant.text,
-          size: ButtonSize.sm,
-          isTV: isTV,
-          onPressed: onTakeBack,
-        ),
-      ],
-    ),
-  );
-}
-
-/// Gold flows into it while it is held.
-class _SendButton extends StatelessWidget {
-  const _SendButton({
-    required this.isTV,
-    required this.busy,
-    required this.onHeld,
-  });
-  final bool isTV, busy;
-  final VoidCallback? onHeld;
-
-  @override
-  Widget build(BuildContext context) {
-    final on = onHeld != null;
-    return Semantics(
-      button: true,
-      enabled: on,
-      onLongPress: onHeld,
-      child: HoldToFill(
-        key: const Key('ruler-send'),
-        focusable: on,
-        canHold: () => on,
-        onHeld: () => onHeld?.call(),
-        builder: (context, filled, focused) {
-          Widget label(Color color) => Center(
-            child: Text(
-              busy
-                  ? 'Sending…'
-                  : filled > 0
-                  ? 'Keep holding'
-                  : 'Hold to send',
-              textAlign: TextAlign.center,
-              style: uiStyle(context, weight: FontWeight.w600, color: color),
-            ),
-          );
-          return Container(
-            constraints: BoxConstraints(
-              minHeight: AppButton.heightOf(ButtonSize.md, isTV),
-            ),
-            foregroundDecoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(KageRadius.button),
-              border: Border.all(
-                color: focused
-                    ? fgBright
-                    : on
-                    ? sealGold
-                    : line,
-                width: focused ? 2 : 1.5,
-              ),
-            ),
-            decoration: BoxDecoration(
-              color: bgDeep,
-              borderRadius: BorderRadius.circular(KageRadius.button),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
-              fit: StackFit.passthrough,
-              children: [
-                label(on ? fgBright : muted),
-                if (filled > 0)
-                  Positioned.fill(
-                    child: ClipRect(
-                      clipper: _Filled(filled),
-                      child: CustomPaint(
-                        painter: _Gold(filled),
-                        child: label(sealChar),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// The left part of a box, [share] of it.
-class _Filled extends CustomClipper<Rect> {
-  const _Filled(this.share);
-  final double share;
-  @override
-  Rect getClip(Size size) =>
-      Offset.zero & Size(size.width * share, size.height);
-  @override
-  bool shouldReclip(_Filled old) => old.share != share;
-}
-
-class _Gold extends CustomPainter {
-  const _Gold(this.share);
-  final double share;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final box = Offset.zero & Size(size.width * share, size.height);
-    canvas.drawRect(
-      box,
-      Paint()
-        ..shader = MoltenGold.shader(
-          box,
-          seconds: share * 1.1,
-          grain: size.height,
-          along: true,
-        ),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_Gold old) => old.share != share;
 }
 
 /// The black lacquer board: it is typed on, or drawn on with a finger or

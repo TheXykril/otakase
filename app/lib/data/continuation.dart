@@ -111,12 +111,7 @@ Continuation buildContinuation(
 
   for (final raw in list) {
     final e = normalizeTrackerEntry(raw), a = e.anime;
-    final local = history
-        .where(
-          (h) =>
-              h.anime.key == a.key || a.malId > 0 && h.anime.malId == a.malId,
-        )
-        .firstOrNull;
+    final local = history.where((h) => sameShow(h.anime, a)).firstOrNull;
     if (local != null) remaining.remove(local.anime.key);
     if (e.status != 'CURRENT' && e.status != 'REPEATING') continue;
     final localProgress = local?.watched.fold<int>(0, max) ?? 0;

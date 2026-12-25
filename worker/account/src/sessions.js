@@ -6,6 +6,7 @@
 // costs about one database write an hour per device.
 
 import { sign, verify } from './jwt.js';
+import { isOwner } from './owner.js';
 import { HttpError, json, readJSON, clip, now, randomToken, sha256, b64url, enc, RateLimit, clientIP } from './util.js';
 
 export const accessTTL = 60 * 60;
@@ -70,6 +71,11 @@ async function accessToken(env, account, device) {
   }, accessTTL);
 }
 
+/** The account as its own app gets it. */
+async function accountReply(env, { id, name, avatar, role }) {
+  return { id, name, avatar, role, owner: await isOwner(env, id) };
+}
+
 /** Adds a device to an account and gives it its first tokens. */
 export async function newDevice(env, accountId, device) {
   const account = await accountRow(env, accountId);
@@ -91,7 +97,7 @@ export async function newDevice(env, accountId, device) {
     expires_in: accessTTL,
     refresh_token: refresh,
     device_id: id,
-    account: { id: account.id, name: account.name, avatar: account.avatar, role: account.role },
+    account: await accountReply(env, account),
   };
 }
 
@@ -130,7 +136,7 @@ export async function token(request, env) {
       expires_in: accessTTL,
       refresh_token: refresh,
       device_id: session.device_id,
-      account: { id: account.id, name: account.name, avatar: account.avatar, role: account.role },
+      account: await accountReply(env, account),
     });
   }
   throw new HttpError(400, 'bad request');

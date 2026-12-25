@@ -23,6 +23,7 @@ export default defineConfig(async () => {
             REPORT_TOKEN: 'report-token',
             REPORT_REPO: 'owner/private-repo',
             ADMIN_DISCORD_ID: '111111111111111111',
+            ADMIN_GOOGLE_ID: '900000000000000001',
             VAULT_SECRET: 'vault-secret-vault-secret-vault-secret',
           },
         },

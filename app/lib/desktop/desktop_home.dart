@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../ui/components.dart';
 import '../ui/gold.dart';
+import '../ui/summoned.dart';
 
 /// Side margin of desktop pages, lined up with the logo in the top bar.
 const desktopSide = 48.0;
@@ -19,10 +20,17 @@ class HeroPick {
     required this.onDetails,
     this.entry,
     this.onMenu,
+    this.summoned = false,
   });
   final Anime anime;
   final String kicker, action;
-  final VoidCallback onPlay, onDetails;
+
+  /// Null while it can only be read about.
+  final VoidCallback? onPlay;
+  final VoidCallback onDetails;
+
+  /// Whether the ruler put it here.
+  final bool summoned;
 
   /// More for it, such as taking it off Continue watching.
   final VoidCallback? onMenu;
@@ -42,6 +50,8 @@ class DesktopHero extends StatelessWidget {
     this.remote = false,
     this.index = 0,
     this.onPick,
+    this.playFocus,
+    this.onSummoned,
   });
   final List<HeroPick> picks;
   final double topInset;
@@ -53,6 +63,13 @@ class DesktopHero extends StatelessWidget {
   /// The pick that shows, and what its dots change.
   final int index;
   final ValueChanged<int>? onPick;
+
+  /// The first button's.
+  final FocusNode? playFocus;
+
+  /// Goes back to the title the ruler put on Home, on a TV whose hero moved
+  /// on with the remote.
+  final VoidCallback? onSummoned;
 
   @override
   Widget build(BuildContext context) {
@@ -103,6 +120,11 @@ class DesktopHero extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (pick.summoned)
+                  const Align(
+                    alignment: Alignment.bottomCenter,
+                    child: GoldHorizon(),
+                  ),
                 Positioned(
                   left: desktopSide,
                   right: desktopSide,
@@ -118,14 +140,17 @@ class DesktopHero extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.end,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                pick.kicker.toUpperCase(),
-                                style: mono.copyWith(
-                                  fontSize: 17,
-                                  color: accentText,
-                                  letterSpacing: 3,
+                              if (pick.summoned)
+                                const SummonedLine(size: 20)
+                              else
+                                Text(
+                                  pick.kicker.toUpperCase(),
+                                  style: mono.copyWith(
+                                    fontSize: 17,
+                                    color: accentText,
+                                    letterSpacing: 3,
+                                  ),
                                 ),
-                              ),
                               const SizedBox(height: 10),
                               Heading(
                                 child: Text(
@@ -153,30 +178,45 @@ class DesktopHero extends StatelessWidget {
                               ],
                               const SizedBox(height: 26),
                               FrameOutdent(
-                                child: Row(
+                                child: Wrap(
+                                  spacing: 14,
+                                  runSpacing: 10,
                                   children: [
-                                    NoteSpot(
-                                      pick.entry == null
-                                          ? 'covers'
-                                          : 'continue',
-                                      child: AppButton(
-                                        key: const Key('desktop-hero-play'),
-                                        label: pick.action,
-                                        icon: LucideIcons.play,
-                                        filled: true,
-                                        isTV: true,
-                                        autofocus: remote,
-                                        onPressed: pick.onPlay,
+                                    if (pick.onPlay case final play?)
+                                      NoteSpot(
+                                        pick.entry == null || pick.summoned
+                                            ? 'covers'
+                                            : 'continue',
+                                        child: AppButton(
+                                          key: const Key('desktop-hero-play'),
+                                          label: pick.action,
+                                          icon: LucideIcons.play,
+                                          filled: true,
+                                          isTV: true,
+                                          autofocus: remote,
+                                          focusNode: playFocus,
+                                          onPressed: play,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 14),
                                     AppButton(
                                       key: const Key('desktop-hero-details'),
                                       label: 'Details',
                                       icon: LucideIcons.info,
+                                      filled: pick.onPlay == null,
                                       isTV: true,
+                                      autofocus: remote && pick.onPlay == null,
+                                      focusNode: pick.onPlay == null
+                                          ? playFocus
+                                          : null,
                                       onPressed: pick.onDetails,
                                     ),
+                                    if (onSummoned != null)
+                                      AppButton(
+                                        key: const Key('desktop-hero-summoned'),
+                                        label: 'From the Shihaisha',
+                                        isTV: true,
+                                        onPressed: onSummoned,
+                                      ),
                                   ],
                                 ),
                               ),
@@ -207,9 +247,11 @@ class DesktopHero extends StatelessWidget {
                                     width: i == index % picks.length ? 30 : 10,
                                     height: 10,
                                     decoration: BoxDecoration(
-                                      color: i == index % picks.length
-                                          ? shu
-                                          : fgBright.withValues(alpha: .3),
+                                      color: i != index % picks.length
+                                          ? fgBright.withValues(alpha: .3)
+                                          : picks[i].summoned
+                                          ? sealGold
+                                          : shu,
                                       borderRadius: BorderRadius.circular(
                                         KageRadius.full,
                                       ),

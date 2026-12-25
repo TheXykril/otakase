@@ -7,7 +7,22 @@ import { maxNumbers, maxStrokes, maxText } from '../src/world.js';
 const users = {
   boss: { id: '111111111111111111', username: 'boss' },
   alice: { id: '222222222222222222', username: 'alice' },
+  bossMail: { sub: '900000000000000001', email: 'boss@example.com', name: 'Boss' },
+  aliceMail: { sub: '900000000000000002', email: 'alice@example.com', name: 'Alice' },
 };
+const anime = {
+  id: 11061,
+  idMal: 11061,
+  title: { english: 'Hunter x Hunter', native: 'HUNTER×HUNTER' },
+  coverImage: { large: 'https://s4.anilist.co/cover.jpg', extraLarge: '' },
+  bannerImage: 'https://s4.anilist.co/banner.jpg',
+  format: 'TV',
+  status: 'FINISHED',
+  seasonYear: 2011,
+  episodes: 148,
+  genres: ['Action'],
+};
+const film = { kind: 'movie', trakt: 77, title: 'Interstellar', year: 2014, rating: 8.6, fanart: 'https://media.trakt.tv/a.webp' };
 const open = [];
 
 /** An app on screen, without a sign-in. */
@@ -32,6 +47,7 @@ async function app(path = '/world') {
 
 let boss;
 const owner = (method, body, token = boss.access_token) => callJSON('/owner/world', { method, body, token });
+const summon = (method, body, token = boss.access_token) => callJSON('/owner/world/summon', { method, body, token });
 
 beforeEach(async () => {
   fakeOutside({ users });
@@ -49,7 +65,7 @@ afterEach(async () => {
 describe('the world', () => {
   it('hears a message at once and shows it to apps opened later', async () => {
     const first = await app();
-    expect(await first.next()).toEqual({ t: 'world', message: null });
+    expect(await first.next()).toEqual({ t: 'world', message: null, summon: null });
     const fallback = await app('/account/world');
     await fallback.next();
     const sent = await owner('POST', { text: ' Happy New Year ', hours: 2 });
@@ -78,7 +94,7 @@ describe('the world', () => {
     await a.next();
     expect((await owner('DELETE')).body.message).toBeNull();
     expect((await a.next()).message).toBeNull();
-    expect((await owner('GET')).body).toEqual({ apps: 1, message: null });
+    expect((await owner('GET')).body).toEqual({ apps: 1, message: null, summon: null });
   });
 
   it('forgets a message whose time is over', async () => {
@@ -94,8 +110,52 @@ describe('the world', () => {
       expect((await callJSON('/owner/world', { method, body: method === 'POST' ? { text: 'Hi' } : undefined })).status).toBe(401);
       expect((await owner(method, method === 'POST' ? { text: 'Hi' } : undefined, alice.access_token)).status).toBe(403);
     }
+    expect((await summon('POST', { anime }, alice.access_token)).status).toBe(403);
     await env.DB.prepare('UPDATE accounts SET banned = 1 WHERE id = ?').bind(boss.account.id).run();
     expect((await owner('GET')).status).toBe(403);
+  });
+
+  it('knows the owner by either login, on a new account too', async () => {
+    expect(boss.account.owner).toBe(true);
+    const others = [await signedIn('discord', 'alice'), await signedIn('google', 'aliceMail')];
+    for (const other of others) expect(other.account.owner).toBe(false);
+
+    const mail = await signedIn('google', 'bossMail');
+    expect(mail.account).toMatchObject({ owner: true, role: 'admin' });
+    expect((await owner('GET', undefined, mail.access_token)).status).toBe(200);
+    expect((await call('/me', { method: 'DELETE', token: mail.access_token })).status).toBe(200);
+    const again = await signedIn('google', 'bossMail');
+    expect(again.account.id).not.toBe(mail.account.id);
+    expect(again.account.owner).toBe(true);
+    const refreshed = await callJSON('/token', { method: 'POST', body: { grant_type: 'refresh', refresh_token: again.refresh_token } });
+    expect(refreshed.body.account.owner).toBe(true);
+  });
+
+  it('puts a title on every Home and takes it off again', async () => {
+    const a = await app();
+    await a.next();
+    await owner('POST', { text: 'Look up' });
+    await a.next();
+    const sent = await summon('POST', { anime: { ...anime, junk: 'x' }, hours: 3 });
+    expect(sent.status).toBe(200);
+    expect(sent.body.summon.anime).toEqual({ ...anime, description: '', duration: 0, averageScore: 0 });
+    expect(sent.body.summon.until - sent.body.summon.at).toBe(3 * 60 * 60 * 1000);
+    expect(await a.next()).toMatchObject({ message: { text: 'Look up' }, summon: sent.body.summon });
+    expect((await (await app()).next()).summon).toEqual(sent.body.summon);
+
+    expect((await summon('POST', { title: film })).body.summon.title).toMatchObject(film);
+    expect((await a.next()).summon.anime).toBeUndefined();
+    const off = await summon('DELETE');
+    expect(off.body).toMatchObject({ message: { text: 'Look up' }, summon: null });
+    expect((await a.next()).summon).toBeNull();
+  });
+
+  it('refuses titles no Home could show and pictures from elsewhere', async () => {
+    const bad = [{}, { anime: 'x' }, { anime: { ...anime, id: 0 } }, { anime: { ...anime, title: {} } }, { anime: { ...anime, isAdult: true } }, { title: { ...film, kind: 'song' } }, { title: { ...film, trakt: '7' } }];
+    for (const body of bad) expect((await summon('POST', body)).status, JSON.stringify(body).slice(0, 80)).toBe(400);
+    for (const bannerImage of ['https://evil.test/a.jpg', 'http://s4.anilist.co/a.jpg', 'https://anilist.co.evil.test/a.jpg', 'javascript:1', 7]) {
+      expect((await summon('POST', { anime: { ...anime, bannerImage } })).body.summon.anime.bannerImage).toBe('');
+    }
   });
 
   it('refuses what no app could draw', async () => {

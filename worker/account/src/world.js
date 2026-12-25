@@ -5,8 +5,9 @@
 // pings are answered without waking the hub.
 
 import { DurableObject } from 'cloudflare:workers';
+import { isOwner } from './owner.js';
 import { authorize } from './sessions.js';
-import { HttpError, json, errorResponse, readJSON, now, RateLimit, clientIP } from './util.js';
+import { HttpError, clip, json, errorResponse, readJSON, now, RateLimit, clientIP } from './util.js';
 
 const hour = 60 * 60 * 1000;
 export const maxHours = 14 * 24;
@@ -32,7 +33,7 @@ export class World extends DurableObject {
     if (this.apps() >= maxApps) return errorResponse(503, 'Full. Try again later.');
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
-    server.send(JSON.stringify({ t: 'world', message: await this.message() }));
+    server.send(await this.frame());
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -40,27 +41,35 @@ export class World extends DurableObject {
     return this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN).length;
   }
 
-  /** The message that still stands, or null. */
-  async message() {
-    const kept = await this.ctx.storage.get('message');
+  /** The message or summon that still stands, or null. */
+  async standing(kind) {
+    const kept = await this.ctx.storage.get(kind);
     if (kept && kept.until > now()) return kept;
-    if (kept) await this.ctx.storage.delete('message');
+    if (kept) await this.ctx.storage.delete(kind);
     return null;
   }
 
-  async state() {
-    return { apps: this.apps(), message: await this.message() };
+  async stands() {
+    return { message: await this.standing('message'), summon: await this.standing('summon') };
   }
 
-  /** Puts message in every app, or takes the last one back with null. */
-  async say(message) {
-    if (message) await this.ctx.storage.put('message', message);
-    else await this.ctx.storage.delete('message');
-    const text = JSON.stringify({ t: 'world', message });
+  async state() {
+    return { apps: this.apps(), ...(await this.stands()) };
+  }
+
+  /** Puts a message or summon in every app, or takes it back with null. */
+  async put(kind, thing) {
+    if (thing) await this.ctx.storage.put(kind, thing);
+    else await this.ctx.storage.delete(kind);
+    const text = await this.frame();
     for (const ws of this.ctx.getWebSockets()) {
       try { ws.send(text); } catch { /* closing */ }
     }
     return this.state();
+  }
+
+  async frame() {
+    return JSON.stringify({ t: 'world', ...(await this.stands()) });
   }
 
   /** Apps have nothing to say here, and every word would wake the hub. */
@@ -81,10 +90,7 @@ export function joinWorld(request, env) {
 /** Only the owner's account, whatever roles others have. */
 async function requireOwner(request, env) {
   const auth = await authorize(request, env);
-  const owner = env.ADMIN_DISCORD_ID && await env.DB.prepare(
-    "SELECT 1 AS ok FROM identities i JOIN accounts a ON a.id = i.account_id WHERE i.account_id = ? AND i.provider = 'discord' AND i.provider_user_id = ? AND a.banned = 0",
-  ).bind(auth.account, env.ADMIN_DISCORD_ID).first('ok');
-  if (!owner) throw new HttpError(403, 'Only the owner can do this.');
+  if (!(await isOwner(env, auth.account))) throw new HttpError(403, 'Only the owner can do this.');
 }
 
 /**
@@ -107,27 +113,101 @@ function readDrawing(value) {
   return { brush, strokes };
 }
 
-/**
- * /owner/world: GET counts the open apps and shows the message that stands,
- * POST sends one, DELETE takes it back.
- */
-export async function ownerWorld(request, env) {
-  await requireOwner(request, env);
-  if (request.method === 'GET') return json(await world(env).state());
-  if (request.method === 'DELETE') return json(await world(env).say(null));
-  if (request.method !== 'POST') throw new HttpError(404, 'not found');
-  const body = await readJSON(request, maxBody);
+/** Where the catalogs keep their pictures. Apps load from nowhere else. */
+const pictureHosts = ['anilist.co', 'trakt.tv'];
+
+function picture(value) {
+  const url = URL.parse(typeof value === 'string' ? value : '');
+  const known = url?.protocol === 'https:' && pictureHosts.some((host) => url.hostname === host || url.hostname.endsWith(`.${host}`));
+  return known && url.href.length <= 300 ? url.href : '';
+}
+
+const whole = (value) => (Number.isInteger(value) && value > 0 ? value : 0);
+const share = (value) => (typeof value === 'number' && value > 0 && value <= 100 ? value : 0);
+const words = (value) => (Array.isArray(value) ? value.slice(0, 8).map((v) => clip(v, 40)).filter(Boolean) : []);
+
+/** An anime as AniList describes it, cut down to what a Home shows. */
+function readAnime(a) {
+  const id = whole(a.id);
+  const name = clip(a.title?.english, 200);
+  if (!id || !name) throw new HttpError(400, 'That title has no name or number.');
+  if (a.isAdult) throw new HttpError(400, '18+ titles stay off Home.');
+  return {
+    id,
+    idMal: whole(a.idMal),
+    title: { english: name, native: clip(a.title?.native, 200) },
+    coverImage: { large: picture(a.coverImage?.large), extraLarge: picture(a.coverImage?.extraLarge) },
+    bannerImage: picture(a.bannerImage),
+    description: clip(a.description, 600),
+    format: clip(a.format, 24),
+    status: clip(a.status, 24),
+    seasonYear: whole(a.seasonYear),
+    episodes: whole(a.episodes),
+    duration: whole(a.duration),
+    averageScore: share(a.averageScore),
+    genres: words(a.genres),
+  };
+}
+
+/** A film or series as Trakt describes it, cut down the same way. */
+function readTitle(t) {
+  const trakt = whole(t.trakt);
+  const name = clip(t.title, 200);
+  if (!trakt || !name || !['movie', 'show'].includes(t.kind)) throw new HttpError(400, 'That title has no name or number.');
+  return {
+    kind: t.kind,
+    trakt,
+    imdb: clip(t.imdb, 24),
+    tmdb: whole(t.tmdb),
+    slug: clip(t.slug, 200),
+    title: name,
+    year: whole(t.year),
+    original: clip(t.original, 200),
+    overview: clip(t.overview, 600),
+    poster: picture(t.poster),
+    fanart: picture(t.fanart),
+    runtime: whole(t.runtime),
+    genres: words(t.genres),
+    rating: share(t.rating),
+    status: clip(t.status, 40),
+    language: clip(t.language, 8),
+  };
+}
+
+/** What stands for hours from now on. */
+function standsFor(hours, thing) {
+  const at = now();
+  const kept = Math.min(Math.max(Math.round(Number(hours) || 24), 1), maxHours);
+  return { id: crypto.randomUUID(), ...thing, at, until: at + kept * hour };
+}
+
+/** What the owner says: words, a drawing or both. */
+function readMessage(body) {
   const text = String(body.text ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim();
   if ([...text].length > maxText) throw new HttpError(400, `A message has at most ${maxText} letters.`);
   const drawing = readDrawing(body.drawing);
   if (!text && !drawing) throw new HttpError(400, 'Write or draw something first.');
-  const hours = Math.min(Math.max(Math.round(Number(body.hours) || 24), 1), maxHours);
-  const at = now();
-  return json(await world(env).say({
-    id: crypto.randomUUID(),
-    text,
-    ...(drawing ? { drawing } : {}),
-    at,
-    until: at + hours * hour,
-  }));
+  return { text, ...(drawing ? { drawing } : {}) };
+}
+
+/** The title the owner puts on top of every Home. */
+function readSummon(body) {
+  if (body.anime) return { anime: readAnime(body.anime) };
+  if (body.title) return { title: readTitle(body.title) };
+  throw new HttpError(400, 'Pick a title first.');
+}
+
+/**
+ * /owner/world: GET counts the open apps and shows what stands. POST to it
+ * sends a message and to /owner/world/summon a title; DELETE takes either
+ * back.
+ */
+export async function ownerWorld(request, env, kind = 'message') {
+  await requireOwner(request, env);
+  if (request.method === 'GET') return json(await world(env).state());
+  if (request.method === 'DELETE') return json(await world(env).put(kind, null));
+  if (request.method !== 'POST') throw new HttpError(404, 'not found');
+  const body = await readJSON(request, maxBody);
+  const thing = kind === 'summon' ? readSummon(body) : readMessage(body);
+  return json(await world(env).put(kind, standsFor(body.hours, thing)));
 }

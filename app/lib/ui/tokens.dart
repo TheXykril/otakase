@@ -165,6 +165,12 @@ abstract final class KageMotion {
       slow = Duration(milliseconds: 320);
   static const enter = Curves.easeOutCubic, exit = Curves.easeInCubic;
 
+  /// How long a search waits for the next letter.
+  static const typing = Duration(milliseconds: 450);
+
+  /// A title the ruler summoned rising on Home.
+  static const arrive = Duration(milliseconds: 900);
+
   /// How long the logo and "Hold to send" are held.
   static const hold = Duration(milliseconds: 1100);
 

@@ -354,7 +354,10 @@ class _FeaturedAnime extends StatelessWidget {
         ? full
         : math.min(
             full,
-            math.max(220.0, MediaQuery.sizeOf(context).height * .4),
+            math.max(
+              MediaQuery.textScalerOf(context).scale(220),
+              MediaQuery.sizeOf(context).height * .4,
+            ),
           );
     return Container(
       key: const Key('discovery-featured'),

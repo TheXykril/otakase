@@ -14,6 +14,7 @@ import '../cast/car_screen.dart';
 import '../core.dart';
 import '../data/models.dart';
 import '../data/movies.dart';
+import '../data/search.dart' show Search;
 import '../data/notices.dart';
 import '../data/trakt.dart';
 import '../player.dart';
@@ -1361,6 +1362,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   Widget logo() => RulerDoor(
     session: () => widget.services.profiles?.accounts?.activeRun?.session,
+    find: (name) => Search(
+      catalog: widget.services.catalog,
+      trakt: widget.services.trakt,
+      mode: ContentMode.both,
+      adult: false,
+      query: name,
+    ).next(),
     child: const Brand(),
   );
 

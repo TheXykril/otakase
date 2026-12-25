@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/data/account.dart';
 import 'package:otakase/data/models.dart';
 import 'package:otakase/data/notices.dart';
+import 'package:otakase/data/search.dart';
 import 'package:otakase/data/world.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
@@ -26,21 +27,26 @@ const drawing = {
   ],
 };
 
-String said(String? id, {String text = 'Hello', Object? drawing}) =>
-    jsonEncode({
-      't': 'world',
-      'message': id == null
-          ? null
-          : {'id': id, 'text': text, 'drawing': drawing, 'until': 9},
-    });
+String said(
+  String? id, {
+  String text = 'Hello',
+  Object? drawing,
+  Object? summon,
+}) => jsonEncode({
+  't': 'world',
+  'message': id == null
+      ? null
+      : {'id': id, 'text': text, 'drawing': drawing, 'until': 9},
+  'summon': summon,
+});
 
 /// An account that answers for the server.
 class FakeSession implements AccountSession {
-  FakeSession({this.role = 'admin'});
+  FakeSession({this.owner = true});
   @override
-  final String role;
+  final bool owner;
   final asked = <(String, String, Object?)>[];
-  Json? standing;
+  Json? standing, summoned;
   Object? failure;
 
   @override
@@ -52,11 +58,13 @@ class FakeSession implements AccountSession {
   }) async {
     asked.add((method, path, body));
     if (failure case final failure?) throw failure;
-    if (method == 'POST') {
-      standing = {...body! as Json, 'id': 'm${asked.length}', 'until': 9};
+    final now = method == 'POST'
+        ? {...body! as Json, 'id': 'm${asked.length}', 'until': 9}
+        : null;
+    if (method != 'GET') {
+      path.endsWith('/summon') ? summoned = now : standing = now;
     }
-    if (method == 'DELETE') standing = null;
-    return {'apps': 12, 'message': standing};
+    return {'apps': 12, 'message': standing, 'summon': summoned};
   }
 
   @override
@@ -95,6 +103,16 @@ Future<void> close(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 1));
   await tester.tap(find.byKey(const Key('ruler-close')));
   await tester.pumpAndSettle();
+}
+
+/// Presses [what] for [time].
+Future<void> hold(WidgetTester tester, Finder what, Duration time) async {
+  final finger = await tester.startGesture(tester.getCenter(what));
+  await tester.pump();
+  await tester.pump(time);
+  await finger.up();
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
 }
 
 void main() {
@@ -320,21 +338,16 @@ void main() {
   });
 
   group("the owner's side", () {
+    Future<List<SearchHit>> look(String _) async => const [];
+
     Future<FakeSession> page(WidgetTester tester) async {
       setUpView(tester, const Size(412, 915));
       final session = FakeSession();
-      await tester.pumpWidget(MaterialApp(home: RulerPage(Throne(session))));
+      await tester.pumpWidget(
+        MaterialApp(home: RulerPage(Throne(session), find: look)),
+      );
       await tester.pump();
       return session;
-    }
-
-    Future<void> hold(WidgetTester tester, Finder what, Duration time) async {
-      final finger = await tester.startGesture(tester.getCenter(what));
-      await tester.pump();
-      await tester.pump(time);
-      await finger.up();
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
     }
 
     const send = Key('ruler-send');
@@ -431,7 +444,7 @@ void main() {
       setUpView(tester, const Size(412, 915));
       for (final (session, opens) in [
         (null, false),
-        (FakeSession(role: 'user'), false),
+        (FakeSession(owner: false), false),
         (FakeSession(), true),
       ]) {
         await tester.pumpWidget(
@@ -439,7 +452,11 @@ void main() {
             key: UniqueKey(),
             home: Scaffold(
               body: Align(
-                child: RulerDoor(session: () => session, child: const Brand()),
+                child: RulerDoor(
+                  session: () => session,
+                  find: look,
+                  child: const Brand(),
+                ),
               ),
             ),
           ),
@@ -454,7 +471,7 @@ void main() {
         expect(
           find.byType(RulerPage),
           opens ? findsOneWidget : findsNothing,
-          reason: session?.role,
+          reason: '${session?.owner}',
         );
         await tester.pumpWidget(const SizedBox());
       }

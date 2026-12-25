@@ -356,6 +356,10 @@ class AccountPage {
   final bool fromCache;
 }
 
+/// Whether both are the same show, also when one came from MAL alone.
+bool sameShow(Anime a, Anime b) =>
+    a.key == b.key || a.malId > 0 && a.malId == b.malId;
+
 class WatchEntry {
   WatchEntry({
     required this.anime,

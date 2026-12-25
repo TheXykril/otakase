@@ -2886,6 +2886,37 @@ class PosterNavigation extends InheritedWidget {
   bool updateShouldNotify(PosterNavigation old) => old.onOpen != onOpen;
 }
 
+/// The width of a poster card and the grid that lays them out across [width].
+(double, SliverGridDelegate) posterGrid(
+  BuildContext context,
+  double width, {
+  required bool isTV,
+}) {
+  final gap = isDesktop ? 26.0 : 12.0;
+  final columns =
+      (width /
+              (isDesktop
+                  ? 226
+                  : isTV
+                  ? 180
+                  : (MediaQuery.textScalerOf(context).scale(1) > 1.2
+                        ? 150
+                        : 116)))
+          .floor()
+          .clamp(2, 9);
+  final card = (width - (columns - 1) * gap) / columns;
+  return (
+    card,
+    SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: columns,
+      crossAxisSpacing: gap,
+      mainAxisSpacing: isDesktop ? 26 : 14,
+      mainAxisExtent:
+          card * 1.5 + 108 * MediaQuery.textScalerOf(context).scale(1),
+    ),
+  );
+}
+
 class PosterCard extends StatefulWidget {
   const PosterCard({
     super.key,

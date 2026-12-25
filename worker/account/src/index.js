@@ -122,6 +122,7 @@ async function route(request, env, ctx, url, path, base) {
   if (path === '/v1/notices' && method === 'GET') return notices(request, env, ctx);
   if (path === '/world' && method === 'GET') return joinWorld(request, env);
   if (path === '/owner/world') return ownerWorld(request, env);
+  if (path === '/owner/world/summon') return ownerWorld(request, env, 'summon');
   const relayed = relayRoute(method, path);
   if (relayed) return relay(request, env, path, relayed);
 

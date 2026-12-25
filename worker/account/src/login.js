@@ -9,6 +9,7 @@
 
 import { sign, verify } from './jwt.js';
 import { HttpError, json, readJSON, clip, now, RateLimit, clientIP, escapeHTML, inlineJS } from './util.js';
+import { isOwnerLogin } from './owner.js';
 import { page } from './pages.js';
 
 export const desktopLoginPort = 47613;
@@ -239,7 +240,7 @@ export async function accountFor(env, provider, user, attach) {
   const known = await knownAccount(env, provider, user);
   if (known) return known;
   const id = crypto.randomUUID();
-  const role = provider === 'discord' && env.ADMIN_DISCORD_ID && user.id === env.ADMIN_DISCORD_ID ? 'admin' : 'user';
+  const role = isOwnerLogin(env, provider, user.id) ? 'admin' : 'user';
   await db.batch([
     db.prepare('INSERT INTO accounts (id, name, avatar, role, created) VALUES (?, ?, ?, ?, ?)')
       .bind(id, user.name || 'Otakase viewer', user.avatar || '', role, now()),

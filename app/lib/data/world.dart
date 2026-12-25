@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
@@ -10,6 +11,8 @@ import 'account.dart' show AccountSession, accountHosts;
 import 'app_log.dart';
 import 'live_socket.dart';
 import 'models.dart';
+import 'search.dart' show SearchHit;
+import 'trakt.dart' show MediaTitle;
 
 // What the owner of Otakase does to every open app at once. Each app on
 // screen keeps one connection to the account server for it
@@ -95,6 +98,37 @@ class RulerMessage {
   bool get empty => text.isEmpty && drawing == null;
 }
 
+/// A title the ruler put on top of every Home.
+class Summoned {
+  const Summoned(this.hit, {required this.id, this.until = 0});
+
+  /// Null for one that Home can't show.
+  static Summoned? read(Object? json) {
+    if (json is! Map || json['id'] is! String) return null;
+    final hit = switch (json) {
+      {'anime': final Map anime} => SearchHit.anime(
+        Anime.fromJson(anime.cast<String, dynamic>()),
+      ),
+      {'title': final Map title} => SearchHit.title(
+        MediaTitle.fromJson(title.cast<String, dynamic>()),
+      ),
+      _ => null,
+    };
+    if (hit == null || hit.anime?.isAdult == true) return null;
+    return Summoned(
+      hit,
+      id: json['id'] as String,
+      until: number(json['until']),
+    );
+  }
+
+  final SearchHit hit;
+  final String id;
+
+  /// When it leaves every Home, in milliseconds.
+  final int until;
+}
+
 /// This app's place in the world: it hears what the ruler does.
 class World extends ChangeNotifier {
   World(
@@ -105,7 +139,7 @@ class World extends ChangeNotifier {
   final SharedPreferences preferences;
   final LiveConnect connect;
   final List<String> hosts;
-  static const _seenKey = 'World.seen';
+  static const _seenKey = 'World.seen', _summonKey = 'World.summon';
 
   late final _socket = KeptSocket(
     open: _open,
@@ -123,6 +157,29 @@ class World extends ChangeNotifier {
   /// The one this device has not shown yet.
   RulerMessage? get unseen =>
       message?.id == preferences.getString(_seenKey) ? null : message;
+
+  /// What the last frame summoned, kept for the next start so that Home does
+  /// not change under a finger once the connection is there.
+  late Summoned? _summoned = _kept();
+
+  Summoned? _kept() {
+    try {
+      return Summoned.read(
+        jsonDecode(preferences.getString(_summonKey) ?? 'null'),
+      );
+    } catch (caught) {
+      logCaught('world', caught);
+      return null;
+    }
+  }
+
+  /// The title on top of every Home now, or null.
+  Summoned? get summoned {
+    final kept = _summoned;
+    return kept != null && kept.until > DateTime.now().millisecondsSinceEpoch
+        ? kept
+        : null;
+  }
 
   /// Listens while the app is on screen.
   void start() {
@@ -147,8 +204,17 @@ class World extends ChangeNotifier {
   void hear(String text) {
     if (_closed) return;
     try {
-      if (jsonDecode(text) case {'t': 'world', 'message': final said}) {
-        message = RulerMessage.read(said);
+      if (jsonDecode(text) case {'t': 'world'} && final Map frame) {
+        message = RulerMessage.read(frame['message']);
+        final summon = frame['summon'], was = _summoned?.id;
+        _summoned = Summoned.read(summon);
+        if (_summoned?.id != was) {
+          unawaited(
+            _summoned == null
+                ? preferences.remove(_summonKey)
+                : preferences.setString(_summonKey, jsonEncode(summon)),
+          );
+        }
         notifyListeners();
       }
     } catch (caught) {
@@ -168,8 +234,8 @@ class World extends ChangeNotifier {
   }
 }
 
-/// How the world stands: the apps open now and the message in them.
-typedef WorldState = ({int apps, RulerMessage? message});
+/// How the world stands: the apps open now, and what the ruler put in them.
+typedef WorldState = ({int apps, RulerMessage? message, Summoned? summoned});
 
 /// The ruler's hand on the world. The server takes it from the owner's
 /// account only.
@@ -191,11 +257,31 @@ class Throne {
 
   Future<WorldState> takeBack() => _ask('DELETE');
 
-  Future<WorldState> _ask(String method, [Json? body]) async {
-    final world = await session.request(method, '/owner/world', body: body);
+  Future<WorldState> summon(SearchHit hit, {required int hours}) =>
+      _ask('POST', {
+        if (hit.anime case final anime?)
+          'anime': anime.toJson()
+            ..remove('streamingEpisodes')
+            ..remove('synonyms')
+        else
+          'title': hit.title!.toJson(),
+        'hours': hours,
+      }, _summon);
+
+  Future<WorldState> release() => _ask('DELETE', null, _summon);
+
+  static const _summon = '/owner/world/summon';
+
+  Future<WorldState> _ask(
+    String method, [
+    Json? body,
+    String path = '/owner/world',
+  ]) async {
+    final world = await session.request(method, path, body: body);
     return (
       apps: number(world['apps']),
       message: RulerMessage.read(world['message']),
+      summoned: Summoned.read(world['summon']),
     );
   }
 }

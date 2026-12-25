@@ -99,6 +99,10 @@ class AccountSession extends ChangeNotifier {
   String get name => _data['name'] as String? ?? 'Otakase';
   String get avatar => _data['avatar'] as String? ?? '';
   String get role => _data['role'] as String? ?? 'user';
+
+  /// Whether this is the account of the owner of Otakase. The server checks
+  /// it again wherever it matters.
+  bool get owner => _data['owner'] == true;
   String get deviceId => _data['device'] as String? ?? '';
   String get base => _data['base'] as String? ?? accountHosts.first;
   bool get hasDiscord => (_data['discord'] as String? ?? '').isNotEmpty;
@@ -171,6 +175,7 @@ class AccountSession extends ChangeNotifier {
       'name': account['name'] ?? name,
       'avatar': account['avatar'] ?? avatar,
       'role': account['role'] ?? role,
+      'owner': account['owner'] == true,
       'device': tokens['device_id'] ?? deviceId,
       'discord': claims['dc'] ?? '',
       'base': usedBase,
