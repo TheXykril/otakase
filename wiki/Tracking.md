@@ -32,6 +32,17 @@ watched**.
 Otakase sends an update again if a tracker was offline. When a list loads,
 episodes this device watched since the tracker last changed are sent too.
 
+## Falling asleep
+
+At night Otakase asks "Still awake?" after an hour without a touch, once
+episodes have gone on by themselves. Without an answer the picture and the
+sound fade out over two minutes and it stops.
+
+Home then shows what played while you slept. Go back to the episode you were
+awake in, or to any after it: the ones from there on are unwatched again, on
+AniList, MyAnimeList and Trakt too, and it plays on from your last touch. Turn
+it off under **More > Playback > Notice when you fall asleep**.
+
 ## Both at once
 
 With both signed in, Home combines your lists and every change goes to both

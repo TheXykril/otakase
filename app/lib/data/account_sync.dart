@@ -95,6 +95,16 @@ int resumeStamp(Object? value, Object? known, int at) {
   return max(watched, number(known) + 1);
 }
 
+/// Whether [value] is what was last exchanged. An older app sends a spot back
+/// without the time episodes were taken back, which is no change to send
+/// again, or the two would go on for ever.
+bool sameSynced(Object? sent, Object? value) {
+  if (sent is Map && value is Map && !sent.containsKey('unwatched')) {
+    value = {...value}..remove('unwatched');
+  }
+  return jsonEncode(sent) == jsonEncode(value);
+}
+
 /// How many resume spots travel: the most recent shows only.
 const resumeShows = 30;
 
@@ -262,8 +272,7 @@ class AccountSync extends ChangeNotifier {
         : const <String, dynamic>{};
     final out = <String, (Object?, int)>{};
     for (final MapEntry(:key, :value) in now_.entries) {
-      if (!sent.containsKey(key) ||
-          jsonEncode(sent[key]) != jsonEncode(value)) {
+      if (!sent.containsKey(key) || !sameSynced(sent[key], value)) {
         out[key] = (
           value,
           kind == 'resume' ? resumeStamp(value, known[key], at) : at,

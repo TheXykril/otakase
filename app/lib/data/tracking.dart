@@ -563,6 +563,42 @@ class TrackingService extends ChangeNotifier {
     }),
   );
 
+  /// Takes [anime] back to [progress] watched episodes, left at [spot].
+  /// Later ones still waiting to be sent are forgotten.
+  Future<void> goBack(Anime anime, int progress, SyncedResume spot) =>
+      _serial(anime, () async {
+        await _forgetQueued(anime);
+        await _each(anime, (service) async {
+          final e = await entry(service, anime);
+          if (e == null) return;
+          final finished =
+              progress < e.progress && e.status.toUpperCase() == 'COMPLETED';
+          await _save(
+            service,
+            anime,
+            progress: progress < e.progress ? progress : null,
+            status: finished ? 'CURRENT' : null,
+            completedAt: finished ? const FuzzyDate() : null,
+            notes: withSyncedResumeTag(e.notes, spot),
+          );
+          if (!closed) onProgressWritten?.call();
+        });
+      });
+
+  Future<void> _forgetQueued(Anime anime) async {
+    if (store == null) return;
+    for (final (name, queued) in [
+      (_completionKey, _pending),
+      (_resumeKey, _pendingResume),
+    ]) {
+      final before = queued.length;
+      for (final service in services(anime)) {
+        queued.remove('${_entryKey(service, anime)}:${_identity(service)}');
+      }
+      if (queued.length < before) await store!.set(name, queued);
+    }
+  }
+
   Future<SyncedResume> resume(Anime anime) async {
     var best = noResume;
     await Future.wait(

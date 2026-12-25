@@ -54,6 +54,12 @@
 - **Two subtitles at once.** Pick a second language in the player's Subtitles
   & audio, or in More, Subtitles & languages. It stands small and gold over the
   first one, for learning or for two people who read different ones.
+- **It notices when you fall asleep.** After an hour at night without a touch,
+  while episodes play on by themselves, picture and sound fade out slowly and
+  Otakase stops. Any key or touch brings them back. The day after, Home shows
+  what played while you slept: press the episode you were awake in and it goes
+  on there. What you slept through is unwatched again, in your lists too. The
+  switch is in More, Playback.
 - **Fireworks for everybody at once.** Every open app counts down from ten and
   lights up on the same second. They never interrupt a video.
 - **You vote on what comes next.** The Shihaisha can ask everybody a question.
@@ -172,6 +178,8 @@
 
 ### Fixed
 
+- **A watched count you set lower stays lower.** Another device that still had
+  the old count could bring the episodes back.
 - Portuguese, Italian, Arabic, Indonesian and Korean subtitles are found when a
   video names them only by a code.
 - **Movie and series categories hold every year.** A genre used to show little

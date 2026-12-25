@@ -38,6 +38,7 @@ Future<void> openSettings(
 // they stay; only the label shown to the viewer changes.
 const settingLabels = <String, String>{
   'HideEpisodeSpoilers': 'Hide episode spoilers',
+  'AskAwake': 'Notice when you fall asleep',
   'SubsLanguage': 'Subtitle language',
   'SecondSubtitle': 'Second subtitles',
   'AudioLanguages': 'Audio languages',
@@ -605,6 +606,10 @@ class _SettingsPageState extends State<SettingsPage> {
         toggle(
           'NextEpisodePrompt',
           'Wait for you at the end of an episode. Off counts down and plays the next one.',
+        ),
+        toggle(
+          'AskAwake',
+          'At night it asks after an hour without a touch, then fades out and stops. Home takes you back the next day.',
         ),
         toggle(
           'ResumePlayback',

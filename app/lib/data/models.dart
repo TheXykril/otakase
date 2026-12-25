@@ -367,6 +367,10 @@ class AccountPage {
 bool sameShow(Anime a, Anime b) =>
     a.key == b.key || a.malId > 0 && a.malId == b.malId;
 
+/// Episodes from [from] on were taken back as not watched, at [at] in
+/// milliseconds since 1970.
+typedef Unwatched = ({int from, int at});
+
 class WatchEntry {
   WatchEntry({
     required this.anime,
@@ -376,11 +380,16 @@ class WatchEntry {
     this.watched = const [],
     this.resumes = const {},
     this.updated = 0,
+    this.unwatched,
   });
   final Anime anime;
   final int episode, position, duration, updated;
   final List<int> watched;
   final Map<String, int> resumes;
+
+  /// The last time episodes were taken back. Another device's copy from
+  /// before that still has them, and must not bring them back.
+  final Unwatched? unwatched;
 
   int resumeFor(int episode) =>
       resumes['$episode'] ?? (this.episode == episode ? position : 0);
@@ -404,6 +413,13 @@ class WatchEntry {
       for (final entry in (j['resumes'] as Map? ?? {}).entries)
         if (entry.key is String) entry.key as String: number(entry.value),
     },
+    unwatched: switch (j['unwatched']) {
+      {'from': final Object from, 'at': final Object at} => (
+        from: number(from),
+        at: number(at),
+      ),
+      _ => null,
+    },
   );
   Json toJson() => {
     'anime': anime.toJson(),
@@ -413,6 +429,8 @@ class WatchEntry {
     'updated': updated,
     'watched': watched,
     if (resumes.isNotEmpty) 'resumes': resumes,
+    if (unwatched case final back?)
+      'unwatched': {'from': back.from, 'at': back.at},
   };
 }
 

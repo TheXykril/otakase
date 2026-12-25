@@ -166,6 +166,25 @@ class WatchStats {
     return _save();
   }
 
+  /// An episode of [key] counted by [finished] was slept through: it is taken
+  /// out again. [at] is a time in that night.
+  Future<void> slept(
+    String key, {
+    required int seconds,
+    required String screen,
+    required DateTime at,
+  }) {
+    final s = _stats[key];
+    if (s == null || s.episodes == 0) return Future.value();
+    s.episodes--;
+    s.seconds = max(0, s.seconds - max(0, seconds));
+    final night = nightOf(at), counted = s.nights[night];
+    if (counted != null && --counted[0] <= 0) s.nights.remove(night);
+    final on = (s.screens[screen] ?? 0) - 1;
+    on > 0 ? s.screens[screen] = on : s.screens.remove(screen);
+    return _save();
+  }
+
   /// [seconds] of an opening, recap or ending of [key] were skipped, or
   /// played after all when below zero.
   Future<void> skipped(String key, int seconds) {

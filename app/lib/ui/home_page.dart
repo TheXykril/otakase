@@ -11,6 +11,7 @@ import '../data/models.dart';
 import '../data/continuation.dart';
 import '../data/festival.dart' show Stall;
 import '../data/movies.dart';
+import '../data/nap.dart';
 import '../data/profiles.dart' show profileMarks;
 import '../data/question.dart';
 import '../data/tracking.dart';
@@ -24,6 +25,7 @@ import 'home_market.dart';
 import 'home_question.dart';
 import 'list_shelf.dart';
 import 'market.dart';
+import 'nap_page.dart' show NapCard;
 import 'next_episodes.dart';
 import 'stalls.dart' show coverOf;
 import 'summoned.dart';
@@ -973,6 +975,9 @@ class _HomePageState extends State<HomePage>
       );
     }
 
+    // 18+ shows stay off Home here too.
+    final slept = Naps(s).last;
+    final nap = slept?.anime?.isAdult ?? false ? null : slept;
     final combined = s.auth.signedIn('AniList') && s.auth.signedIn('MAL');
     final lists = combined ? ['AniList'] : configured;
     return RefreshIndicator(
@@ -1019,8 +1024,19 @@ class _HomePageState extends State<HomePage>
                     : null,
               ),
             ),
+          if (nap != null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                wide ? desktopSide : 20,
+                wide ? 20 : 12,
+                wide ? desktopSide : 20,
+                wide ? 12 : 8,
+              ),
+              child: NapCard(services: s, nap: nap, isTV: widget.isTV),
+            ),
           if (!streetLater) ?phoneStreet,
-          if (!wide && (pick != null || question != null))
+          // The card of a night slept through already leads to a show.
+          if (!wide && (pick != null && nap == null || question != null))
             Padding(
               // Snow on the card needs the room.
               padding: EdgeInsets.only(

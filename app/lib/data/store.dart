@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show min;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -60,6 +61,8 @@ const settingDefaults = <String, dynamic>{
   'SubtitlePosition': 100,
   'HideEpisodeSpoilers': false,
   'NextEpisodePrompt': false,
+  // Asks at night when episodes play on and nobody touches anything.
+  'AskAwake': true,
   'SkipOp': true,
   // Openings play the first time and are skipped from then on.
   'OpeningOnce': true,
@@ -328,13 +331,52 @@ class AppStore extends ChangeNotifier {
           .firstOrNull;
   Future<void> setWatchedProgress(Anime anime, int progress) async {
     final old = entry(anime);
+    final now = DateTime.now().millisecondsSinceEpoch;
     _history.remove(old?.anime.key);
     _history[anime.key] = WatchEntry(
       anime: anime,
       episode: progress + 1,
       position: 0,
       watched: List.generate(progress, (i) => i + 1),
-      updated: DateTime.now().millisecondsSinceEpoch,
+      updated: now,
+      unwatched: old?.watched.any((e) => e > progress) ?? false
+          ? (from: progress + 1, at: now)
+          : old?.unwatched,
+    );
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Takes a show back to [episode] at [position]. The [unwatched] episodes
+  /// no longer count, on this profile's other devices either.
+  Future<void> goBack(
+    Anime anime,
+    int episode, {
+    required int position,
+    required int duration,
+    required Set<int> unwatched,
+  }) async {
+    final old = entry(anime);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _history.remove(old?.anime.key);
+    _history[old?.anime.key ?? anime.key] = WatchEntry(
+      anime: old?.anime ?? anime,
+      episode: episode,
+      position: position,
+      duration: duration,
+      watched: [
+        for (final e in old?.watched ?? const <int>[])
+          if (!unwatched.contains(e)) e,
+      ],
+      resumes: {
+        for (final MapEntry(:key, :value) in (old?.resumes ?? const {}).entries)
+          if ((int.tryParse(key) ?? 0) < episode) key: value,
+        if (position > 0) '$episode': position,
+      },
+      updated: now,
+      unwatched: unwatched.isEmpty
+          ? old?.unwatched
+          : (from: unwatched.reduce(min), at: now),
     );
     notifyListeners();
     await _persist();
@@ -427,6 +469,7 @@ class AppStore extends ChangeNotifier {
       watched: watched.toList()..sort(),
       resumes: resumes,
       updated: DateTime.now().millisecondsSinceEpoch,
+      unwatched: old?.unwatched,
     );
     if (quiet) {
       _unannounced = true;
@@ -480,6 +523,7 @@ class AppStore extends ChangeNotifier {
       watched: list.toList()..sort(),
       resumes: old?.resumes ?? const {},
       updated: DateTime.now().millisecondsSinceEpoch,
+      unwatched: old?.unwatched,
     );
     notifyListeners();
     await _persist();
@@ -504,8 +548,14 @@ WatchEntry? incomingResume(WatchEntry? old, WatchEntry incoming) {
   if (old == null || old.updated < incoming.updated) {
     return mergeResume(old, incoming);
   }
-  final watched = {...old.watched, ...incoming.watched};
-  if (watched.length == old.watched.length) return null;
+  final back = _laterBack(old, incoming);
+  final watched = {
+    ..._takenBack(old, back).watched,
+    ..._takenBack(incoming, back).watched,
+  };
+  if (watched.length == old.watched.length && back == old.unwatched) {
+    return null;
+  }
   final resumes = {...old.resumes}
     ..removeWhere((key, _) => watched.contains(int.tryParse(key)));
   return WatchEntry(
@@ -516,17 +566,57 @@ WatchEntry? incomingResume(WatchEntry? old, WatchEntry incoming) {
     watched: watched.toList()..sort(),
     resumes: resumes,
     updated: old.updated,
+    unwatched: back,
+  );
+}
+
+/// The later of the times either device took episodes back.
+Unwatched? _laterBack(WatchEntry? a, WatchEntry b) {
+  final one = a?.unwatched, two = b.unwatched;
+  if (one == null || two == null) return one ?? two;
+  return one.at >= two.at ? one : two;
+}
+
+/// [e] without the episodes taken back in [back], when it is a copy from
+/// before that.
+WatchEntry _takenBack(WatchEntry e, Unwatched? back) {
+  if (back == null ||
+      e.updated > back.at ||
+      (e.unwatched?.at ?? 0) >= back.at) {
+    return e;
+  }
+  return WatchEntry(
+    anime: e.anime,
+    episode: e.episode,
+    position: e.position,
+    duration: e.duration,
+    watched: [
+      for (final n in e.watched)
+        if (n < back.from) n,
+    ],
+    resumes: {
+      for (final MapEntry(:key, :value) in e.resumes.entries)
+        if ((int.tryParse(key) ?? 0) < back.from) key: value,
+    },
+    updated: e.updated,
+    unwatched: e.unwatched,
   );
 }
 
 /// A newer resume spot from another device, keeping what this device knew:
 /// watched episodes from both and spots of other episodes seen here.
-WatchEntry mergeResume(WatchEntry? old, WatchEntry newer) => WatchEntry(
-  anime: newer.anime,
-  episode: newer.episode,
-  position: newer.position,
-  duration: newer.duration,
-  watched: ({...?old?.watched, ...newer.watched}.toList()..sort()),
-  resumes: {...?old?.resumes, ...newer.resumes},
-  updated: newer.updated,
-);
+WatchEntry mergeResume(WatchEntry? old, WatchEntry newer) {
+  final back = _laterBack(old, newer);
+  final here = old == null ? null : _takenBack(old, back);
+  final there = _takenBack(newer, back);
+  return WatchEntry(
+    anime: newer.anime,
+    episode: newer.episode,
+    position: newer.position,
+    duration: newer.duration,
+    watched: ({...?here?.watched, ...there.watched}.toList()..sort()),
+    resumes: {...?here?.resumes, ...there.resumes},
+    updated: newer.updated,
+    unwatched: back,
+  );
+}

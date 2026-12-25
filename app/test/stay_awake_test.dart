@@ -22,6 +22,13 @@ void main() {
 
     awake.always = true;
     expect(calls.last, (true, null));
+    // Everybody fell asleep, and the setting is read again after that.
+    awake
+      ..night = true
+      ..always = true;
+    expect(calls.last, (false, null));
+    awake.night = false;
+    expect(calls.last, (true, null));
     awake.always = false;
     expect(calls.last, (false, null));
   });

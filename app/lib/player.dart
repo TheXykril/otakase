@@ -22,6 +22,7 @@ import 'data/external_subtitles.dart';
 import 'data/hls_quality.dart';
 import 'data/models.dart';
 import 'data/movies.dart' show languageTitle;
+import 'data/nap.dart';
 import 'data/play_request.dart';
 import 'data/trakt.dart' show MediaTitle;
 import 'desktop/desktop_core.dart';
@@ -44,13 +45,16 @@ import 'ui/watch_party_page.dart';
 import 'ui/mpv.dart';
 import 'host.dart';
 import 'data/watch_stats.dart';
+import 'player/awake.dart';
 import 'player/cast.dart';
 import 'player/copy_load.dart';
 import 'player/ending.dart';
 import 'ui/end_screen.dart';
 import 'ui/movies_pages.dart' show TitlePage;
+import 'ui/nap_page.dart' show napRoute;
 import 'ui/rate_prompt.dart';
 import 'ui/show_page.dart';
+import 'ui/still_awake.dart';
 import 'player/next_up.dart';
 import 'player/openings.dart';
 import 'player/other_audio.dart';
@@ -232,6 +236,118 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
   }
 
+  /// Notices when nobody is awake any more; null when it isn't to.
+  NightWatch? night;
+
+  /// Whether it asks, or has stopped the player.
+  bool get covered => night != null && night!.phase != NightPhase.watching;
+
+  /// The episode on screen for [night]: a film or a file has none to go back
+  /// to.
+  NapSpot? get nightSpot {
+    final r = request;
+    if (r != null && (r.item?.isShow != true || r.remote == null)) return null;
+    final spot = NapSpot(
+      season: r == null ? 0 : number(r.remote!['season']),
+      episode: r == null ? episode : number(r.remote!['episode']),
+      position: playbackPosition.inSeconds,
+      length: duration.inSeconds,
+      at: nightClock().millisecondsSinceEpoch,
+    );
+    return spot.copyWith(seen: seenSpot(spot));
+  }
+
+  bool seenSpot(NapSpot spot) {
+    final services = widget.services;
+    if (request?.item case final title?) {
+      return services.movies.watched(
+        title,
+        season: spot.season,
+        episode: spot.episode,
+      );
+    }
+    return (services.store.entry(anime)?.watched.contains(spot.episode) ??
+            false) ||
+        spot.episode <= services.tracking.progress(anime);
+  }
+
+  /// Tells [night] that playback goes on, once a second.
+  void nightTick() {
+    final night = this.night;
+    if (night == null || !settle.ran || casting || together) return;
+    if (playbackPosition.inSeconds == nightSecond) return;
+    nightSecond = playbackPosition.inSeconds;
+    final left = duration - playbackPosition;
+    night.playing(
+      asks:
+          player.state.playing &&
+          endStage == null &&
+          countdownSeconds == 0 &&
+          // A panel is closed for it. Anything else over the player stays.
+          (panelOpen || ModalRoute.of(context)?.isCurrent != false) &&
+          left > NightWatch.fadeFor + const Duration(seconds: 30),
+    );
+  }
+
+  int nightSecond = -1;
+
+  void nightChanged() {
+    if (!mounted) return;
+    switch (night!.phase) {
+      case NightPhase.asking:
+        final here = ModalRoute.of(context);
+        if (panelOpen) Navigator.popUntil(context, (route) => route == here);
+        hideTimer?.cancel();
+        letGo();
+        setState(() => overlay = false);
+      case NightPhase.watching:
+        setState(() {});
+        // Nothing under the question takes focus before it is gone.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) surface.requestFocus();
+        });
+      case NightPhase.stopped:
+        setState(() {});
+    }
+  }
+
+  /// How loud it was before the fade.
+  double? nightVolume;
+  void fadeVolume(double share) {
+    if (profileStopped || casting) return;
+    final full = nightVolume ??= player.state.volume;
+    if (share == 1) nightVolume = null;
+    unawaited(player.setVolume(full * share));
+  }
+
+  /// Nobody is awake: keeps the night for tomorrow and lets the screen go
+  /// dark.
+  Future<void> stopForNight({required bool ended}) async {
+    await pausePlayback();
+    await save();
+    final night = this.night;
+    if (!mounted || profileStopped || night == null) return;
+    widget.services.awake.night = true;
+    final nap = Nap(
+      anime: isTitle ? null : anime,
+      title: request?.item,
+      spots: night.spots,
+      before: night.watch.before,
+      screen: screenKind(tv: Host.tv, computer: isDesktop),
+      ended: ended,
+    );
+    await Naps(widget.services).save(nap);
+    night.onWoken = () {
+      if (!mounted) return;
+      unawaited(
+        Navigator.pushReplacement(
+          context,
+          napRoute(widget.services, nap, widget.isTV),
+        ),
+      );
+    };
+  }
+
   bool profileStopped = false;
   late final Future<void> Function() profileStop;
   late final Future<void> Function(String, Json) commandHandler;
@@ -269,7 +385,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   void focusOnTV(FocusNode node) {
     if (!widget.isTV) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || node.context == null) return;
+      if (!mounted || node.context == null || covered) return;
       // A panel opened over the player keeps the remote.
       if (ModalRoute.of(context)?.isCurrent == false) return;
       node.requestFocus();
@@ -407,6 +523,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         enableHardwareAcceleration: true,
       ),
     );
+    if (widget.services.store.flag('AskAwake')) {
+      night = NightWatch(
+        here: () => nightSpot,
+        before: () => isTitle ? 0 : widget.services.tracking.progress(anime),
+        watched: seenSpot,
+        volume: fadeVolume,
+        stop: stopForNight,
+      )..addListener(nightChanged);
+    }
     discordMeter = Timer.periodic(const Duration(seconds: 5), (_) {
       if (!profileStopped && !busy && duration > Duration.zero && isTitle) {
         showPresence();
@@ -517,6 +642,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      night
+        ?..touch()
+        ..stir();
+    }
     if (state == AppLifecycleState.resumed &&
         isTitle &&
         started &&
@@ -1558,7 +1688,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         p > startedAt + const Duration(seconds: 3)) {
       playedFromSource = true;
       noteSourceHealth('Working');
+      // Whoever plays it on has made up their mind about that night.
+      final show = isTitle ? request!.item?.key : anime.key;
+      if (show != null) unawaited(Naps(widget.services).forget(show));
     }
+    nightTick();
     if (isTitle) {
       skipCue(p);
       markWatched(p);
@@ -1595,7 +1729,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         final span = active!, known = skips.known(span);
         unawaited(skipSpan(span));
         if (known != null) noteOpening(span, known);
-      case SkipCue.offer when !panelOpen && !scrubbing:
+      case SkipCue.offer when !panelOpen && !scrubbing && !covered:
         setState(() => overlay = true);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && active != null) skipFocus.requestFocus();
@@ -1918,7 +2052,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   void showControls() {
     hideTimer?.cancel();
-    if (!mounted || endStage != null) return;
+    if (!mounted || endStage != null || covered) return;
     // On a computer it waits for its button, which a mouse has to reach.
     if (!isDesktop) closeJumpNote();
     setState(() => overlay = true);
@@ -2319,6 +2453,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   Future<void> control(String action, Json args) async {
     if (!mounted || profileStopped) return;
+    if (night case final night?) {
+      if (night.phase == NightPhase.stopped) return night.stir();
+      night
+        ..wake()
+        ..touch();
+    }
     final quiet = remoteKeepsControlsHidden(
       action,
       tv: widget.isTV,
@@ -3141,6 +3281,18 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   static const _okKeys = [LogicalKeyboardKey.select, LogicalKeyboardKey.enter];
 
   KeyEventResult remote(FocusNode node, KeyEvent event) {
+    if (covered) {
+      // Back comes as a page to close as well, which wakes it too.
+      if ([
+        LogicalKeyboardKey.goBack,
+        LogicalKeyboardKey.browserBack,
+        LogicalKeyboardKey.escape,
+      ].contains(event.logicalKey)) {
+        return KeyEventResult.ignored;
+      }
+      if (event is KeyDownEvent) night!.wake();
+      return KeyEventResult.handled;
+    }
     if (event is KeyUpEvent && okDown && _okKeys.contains(event.logicalKey)) {
       if (heldRate == null) {
         unawaited(playPause());
@@ -3487,6 +3639,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (night?.phase == NightPhase.stopped) {
+      widget.services.awake.night = false;
+    }
+    night?.dispose();
     flash.dispose();
     positionValue.dispose();
     discordMeter?.cancel();
@@ -4066,6 +4222,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       endStage = stage;
       overlay = false;
     });
+    night?.ended();
     if (stage == EndStage.stamp) scoreOnPhone(info);
     if (stage != EndStage.stamp) return;
     endStamped = true;
@@ -4321,10 +4478,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop:
-        endStage != null ||
-        marking == null && !jumpNote && (!overlay || busy || error.isNotEmpty),
+        !covered &&
+        (endStage != null ||
+            marking == null &&
+                !jumpNote &&
+                (!overlay || busy || error.isNotEmpty)),
     onPopInvokedWithResult: (popped, result) {
-      if (popped && endStage != null) {
+      if (!popped && covered) {
+        night!
+          ..wake()
+          ..stir();
+      } else if (popped && endStage != null) {
         endScoreAsked();
       } else if (!popped && marking != null) {
         closeMarker();
@@ -4347,195 +4511,121 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           cursor: isDesktop && !overlay && !busy && error.isEmpty
               ? SystemMouseCursors.none
               : MouseCursor.defer,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              endVideo(
-                Semantics(
-                  container: true,
-                  button: true,
-                  label: overlay ? 'Hide controls' : 'Show controls',
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    // Phones seek 10 s with a double tap on either side; the
-                    // middle third stays a plain tap.
-                    onDoubleTapDown: isDesktop || widget.isTV
-                        ? null
-                        : (d) => doubleTapAt = d.localPosition.dx,
-                    onDoubleTap: isDesktop
-                        ? () => unawaited(toggleFullscreen())
-                        : widget.isTV
-                        ? null
-                        : doubleTapSeek,
-                    onLongPressStart: (_) => hold(),
-                    onLongPressEnd: (_) => letGo(),
-                    onLongPressCancel: letGo,
-                    onTap: () {
-                      if (overlay) {
-                        setState(() => overlay = false);
-                        surface.requestFocus();
-                      } else {
-                        showControls();
-                      }
-                    },
-                    child: PlayerSurface(
-                      focusNode: surface,
-                      // The picture never takes taps itself, so a tap anywhere
-                      // on it reaches the detector above (on the web the video
-                      // is a page element that would otherwise keep them).
-                      child: IgnorePointer(
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Video(controller: video, controls: NoVideoControls),
-                            if (secondSubtitles.id != null &&
-                                !busy &&
-                                !casting &&
-                                endStage == null)
-                              secondLine(),
-                          ],
+          child: NightCover(
+            night: night,
+            isTV: widget.isTV,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                endVideo(
+                  Semantics(
+                    container: true,
+                    button: true,
+                    label: overlay ? 'Hide controls' : 'Show controls',
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      // Phones seek 10 s with a double tap on either side; the
+                      // middle third stays a plain tap.
+                      onDoubleTapDown: isDesktop || widget.isTV
+                          ? null
+                          : (d) => doubleTapAt = d.localPosition.dx,
+                      onDoubleTap: isDesktop
+                          ? () => unawaited(toggleFullscreen())
+                          : widget.isTV
+                          ? null
+                          : doubleTapSeek,
+                      onLongPressStart: (_) => hold(),
+                      onLongPressEnd: (_) => letGo(),
+                      onLongPressCancel: letGo,
+                      onTap: () {
+                        if (overlay) {
+                          setState(() => overlay = false);
+                          surface.requestFocus();
+                        } else {
+                          showControls();
+                        }
+                      },
+                      child: PlayerSurface(
+                        focusNode: surface,
+                        // The picture never takes taps itself, so a tap anywhere
+                        // on it reaches the detector above (on the web the video
+                        // is a page element that would otherwise keep them).
+                        child: IgnorePointer(
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Video(
+                                controller: video,
+                                controls: NoVideoControls,
+                              ),
+                              if (secondSubtitles.id != null &&
+                                  !busy &&
+                                  !casting &&
+                                  endStage == null)
+                                secondLine(),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              if (casting && !busy && error.isEmpty)
-                CastPanel(
-                  status: castStatus,
-                  deviceName: castDevice!.name,
-                  isTV: widget.isTV,
-                  onStop: () => unawaited(stopCast()),
-                  onAllow: () => unawaited(allowCast()),
-                ),
-              if (marking != null && !busy && error.isEmpty)
-                Positioned(
-                  top: isDesktop ? 72 : 88,
-                  right: 24,
-                  left: widget.isTV || isDesktop ? null : 16,
-                  child: SafeArea(child: markerCard()),
-                ),
-              if (!isTitle)
-                PartyOverlay(
-                  party: widget.services.party,
-                  controls: overlay && !busy,
-                  isTV: widget.isTV,
-                ),
-              if (heldRate case final rate?) HeldSpeed(rate, isTV: widget.isTV),
-              if (leftOut != null && !overlay && !busy && endStage == null)
-                Positioned(
-                  left: widget.isTV ? 48 : 16,
-                  right: 16,
-                  bottom: widget.isTV ? 48 : 16,
-                  child: SafeArea(
-                    top: false,
-                    child: Align(
-                      alignment: Alignment.bottomLeft,
-                      child: openingNote(),
+                if (casting && !busy && error.isEmpty)
+                  CastPanel(
+                    status: castStatus,
+                    deviceName: castDevice!.name,
+                    isTV: widget.isTV,
+                    onStop: () => unawaited(stopCast()),
+                    onAllow: () => unawaited(allowCast()),
+                  ),
+                if (marking != null && !busy && error.isEmpty)
+                  Positioned(
+                    top: isDesktop ? 72 : 88,
+                    right: 24,
+                    left: widget.isTV || isDesktop ? null : 16,
+                    child: SafeArea(child: markerCard()),
+                  ),
+                if (!isTitle)
+                  PartyOverlay(
+                    party: widget.services.party,
+                    controls: overlay && !busy,
+                    isTV: widget.isTV,
+                  ),
+                if (heldRate case final rate?)
+                  HeldSpeed(rate, isTV: widget.isTV),
+                if (leftOut != null && !overlay && !busy && endStage == null)
+                  Positioned(
+                    left: widget.isTV ? 48 : 16,
+                    right: 16,
+                    bottom: widget.isTV ? 48 : 16,
+                    child: SafeArea(
+                      top: false,
+                      child: Align(
+                        alignment: Alignment.bottomLeft,
+                        child: openingNote(),
+                      ),
                     ),
                   ),
+                ValueListenableBuilder<String>(
+                  valueListenable: flash,
+                  builder: (_, text, _) =>
+                      PlayerFlash(text: text, progress: flash.progress),
                 ),
-              ValueListenableBuilder<String>(
-                valueListenable: flash,
-                builder: (_, text, _) =>
-                    PlayerFlash(text: text, progress: flash.progress),
-              ),
-              if (busy)
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        LoadingMark(size: widget.isTV ? 120 : 76),
-                        const SizedBox(height: 24),
-                        Text(status, style: uiStyle(context)),
-                        const SizedBox(height: 16),
-                        AppButton(
-                          label: 'Back',
-                          variant: ButtonVariant.text,
-                          focusNode: loadingFocus,
-                          onPressed: () => Navigator.pop(context),
-                          isTV: widget.isTV,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              if (error.isNotEmpty)
-                Center(
-                  child: ColoredBox(
-                    color: bgDeep90,
-                    child: EmptyState(
-                      error: true,
-                      message: error,
-                      action: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        alignment: WrapAlignment.center,
+                if (busy)
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (unsubtitledCopy case final fallback?)
-                            AppButton(
-                              label: 'Play without subtitles',
-                              variant: ButtonVariant.secondary,
-                              onPressed: () {
-                                skipEpisodeSubtitles = true;
-                                unawaited(
-                                  open(
-                                    onlyProvider: fallback.provider,
-                                    mirror: fallback.copy,
-                                  ),
-                                );
-                              },
-                              size: errorSize,
-                              isTV: widget.isTV,
-                            ),
-                          if (isTitle)
-                            AppButton(
-                              label: 'Try again',
-                              icon: LucideIcons.refreshCw,
-                              filled: true,
-                              autofocus: true,
-                              focusNode: errorFocus,
-                              onPressed: () {
-                                failedSources.clear();
-                                source = null;
-                                unawaited(open(resumeFrom: resumePoint));
-                              },
-                              size: errorSize,
-                              isTV: widget.isTV,
-                            ),
-                          if (!isTitle || (media?.copy ?? '').isNotEmpty)
-                            AppButton(
-                              label: 'Try another copy',
-                              // Anime has no Try again, so this leads there.
-                              variant: isTitle
-                                  ? ButtonVariant.secondary
-                                  : ButtonVariant.primary,
-                              autofocus: !isTitle,
-                              focusNode: isTitle ? null : errorFocus,
-                              onPressed: tryAnotherCopy,
-                              size: errorSize,
-                              isTV: widget.isTV,
-                            ),
-                          PlaybackReportButton(
-                            services: widget.services,
-                            isTV: widget.isTV,
-                            title: anime.title,
-                            episode: isTitle
-                                ? request!.subtitle
-                                : 'Episode $episode',
-                            problem: error,
-                            position: position,
-                            provider: source?.provider ?? '',
-                            variant: ButtonVariant.text,
-                          ),
-                          // Desktop hides the title bar behind the error,
-                          // so there must be a way out besides Esc.
+                          LoadingMark(size: widget.isTV ? 120 : 76),
+                          const SizedBox(height: 24),
+                          Text(status, style: uiStyle(context)),
+                          const SizedBox(height: 16),
                           AppButton(
                             label: 'Back',
                             variant: ButtonVariant.text,
-                            size: errorSize,
+                            focusNode: loadingFocus,
                             onPressed: () => Navigator.pop(context),
                             isTV: widget.isTV,
                           ),
@@ -4543,113 +4633,195 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       ),
                     ),
                   ),
-                ),
-              if (barShown)
-                desktopControls(context)
-              else if (isDesktop)
-                Builder(
-                  builder: (_) {
-                    liftSubtitles(false);
-                    return const SizedBox.shrink();
-                  },
-                ),
-              if (overlay &&
-                  !busy &&
-                  error.isEmpty &&
-                  !isDesktop &&
-                  endStage == null)
-                ValueListenableBuilder<Duration>(
-                  valueListenable: positionValue,
-                  builder: (context, position, _) => PhonePlayerControls(
-                    isTV: widget.isTV,
-                    title: anime.title,
-                    subtitle: isTitle
-                        ? titleLine
-                        : 'Episode $episode · ${source?.mode ?? audioMode}',
-                    position: position,
-                    duration: duration,
-                    spans: spans,
-                    playing: isPlaying,
-                    buffering: casting
-                        ? castStatus?.state == 'buffering'
-                        : player.state.buffering,
-                    playFocus: playFocus,
-                    onBack: () => Navigator.pop(context),
-                    onPlayPause: () {
-                      unawaited(playPause());
-                      showControls();
-                    },
-                    onSeekBy: (s) => unawaited(skipBy(s)),
-                    onSeekKey: (s, held) => unawaited(skipBy(s, held: held)),
-                    onSeekStart: (_) {
-                      scrubbing = true;
-                      hideTimer?.cancel();
-                    },
-                    onSeekChanged: (v) =>
-                        position = Duration(milliseconds: v.round()),
-                    onSeekEnd: (v) {
-                      scrubbing = false;
-                      unawaited(seekTo(Duration(milliseconds: v.round())));
-                      showControls();
-                    },
-                    topActions: [
-                      if (!widget.isTV)
-                        IconButton(
-                          key: const Key('player-cast'),
-                          tooltip: casting ? 'Casting' : 'Cast',
-                          onPressed: () => unawaited(castMenu()),
-                          icon: Icon(
-                            LucideIcons.cast,
-                            color: casting ? context.accentText : fgBright,
-                          ),
-                        ),
-                    ],
-                    above: [
-                      if (leftOut != null)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              widget.isTV ? 48 : 16,
-                              8,
-                              16,
-                              8,
+                if (error.isNotEmpty)
+                  Center(
+                    child: ColoredBox(
+                      color: bgDeep90,
+                      child: EmptyState(
+                        error: true,
+                        message: error,
+                        action: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            if (unsubtitledCopy case final fallback?)
+                              AppButton(
+                                label: 'Play without subtitles',
+                                variant: ButtonVariant.secondary,
+                                onPressed: () {
+                                  skipEpisodeSubtitles = true;
+                                  unawaited(
+                                    open(
+                                      onlyProvider: fallback.provider,
+                                      mirror: fallback.copy,
+                                    ),
+                                  );
+                                },
+                                size: errorSize,
+                                isTV: widget.isTV,
+                              ),
+                            if (isTitle)
+                              AppButton(
+                                label: 'Try again',
+                                icon: LucideIcons.refreshCw,
+                                filled: true,
+                                autofocus: true,
+                                focusNode: errorFocus,
+                                onPressed: () {
+                                  failedSources.clear();
+                                  source = null;
+                                  unawaited(open(resumeFrom: resumePoint));
+                                },
+                                size: errorSize,
+                                isTV: widget.isTV,
+                              ),
+                            if (!isTitle || (media?.copy ?? '').isNotEmpty)
+                              AppButton(
+                                label: 'Try another copy',
+                                // Anime has no Try again, so this leads there.
+                                variant: isTitle
+                                    ? ButtonVariant.secondary
+                                    : ButtonVariant.primary,
+                                autofocus: !isTitle,
+                                focusNode: isTitle ? null : errorFocus,
+                                onPressed: tryAnotherCopy,
+                                size: errorSize,
+                                isTV: widget.isTV,
+                              ),
+                            PlaybackReportButton(
+                              services: widget.services,
+                              isTV: widget.isTV,
+                              title: anime.title,
+                              episode: isTitle
+                                  ? request!.subtitle
+                                  : 'Episode $episode',
+                              problem: error,
+                              position: position,
+                              provider: source?.provider ?? '',
+                              variant: ButtonVariant.text,
                             ),
-                            child: openingNote(),
-                          ),
+                            // Desktop hides the title bar behind the error,
+                            // so there must be a way out besides Esc.
+                            AppButton(
+                              label: 'Back',
+                              variant: ButtonVariant.text,
+                              size: errorSize,
+                              onPressed: () => Navigator.pop(context),
+                              isTV: widget.isTV,
+                            ),
+                          ],
                         ),
-                      if (active != null) skipButton(),
-                      if (countdownSeconds > 0) nextCard(context),
-                    ],
-                    actions: [
-                      PlayerButton(
-                        icon: LucideIcons.skipForward,
-                        label: 'Next',
-                        onPressed: canNext ? () => next() : null,
                       ),
-                      PlayerButton(
-                        icon: LucideIcons.captions,
-                        label: 'Audio & subs',
-                        onPressed: trackPanel,
-                      ),
-                      PlayerButton(
-                        icon: LucideIcons.gauge,
-                        label: 'Quality',
-                        onPressed: qualityPanel,
-                      ),
-                      if (!isTitle)
-                        PlayerButton(
-                          icon: LucideIcons.chevronsRight,
-                          label: 'Skip times',
-                          onPressed: skipPanel,
-                        ),
-                    ],
+                    ),
                   ),
-                ),
-              if (jumpNote && !busy && error.isEmpty && endStage == null)
-                JumpNote(isTV: widget.isTV, onDone: closeJumpNote),
-              if (endStage case final stage?) endScreen(stage),
-            ],
+                if (barShown)
+                  desktopControls(context)
+                else if (isDesktop)
+                  Builder(
+                    builder: (_) {
+                      liftSubtitles(false);
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                if (overlay &&
+                    !busy &&
+                    error.isEmpty &&
+                    !isDesktop &&
+                    endStage == null)
+                  ValueListenableBuilder<Duration>(
+                    valueListenable: positionValue,
+                    builder: (context, position, _) => PhonePlayerControls(
+                      isTV: widget.isTV,
+                      title: anime.title,
+                      subtitle: isTitle
+                          ? titleLine
+                          : 'Episode $episode · ${source?.mode ?? audioMode}',
+                      position: position,
+                      duration: duration,
+                      spans: spans,
+                      playing: isPlaying,
+                      buffering: casting
+                          ? castStatus?.state == 'buffering'
+                          : player.state.buffering,
+                      playFocus: playFocus,
+                      onBack: () => Navigator.pop(context),
+                      onPlayPause: () {
+                        unawaited(playPause());
+                        showControls();
+                      },
+                      onSeekBy: (s) => unawaited(skipBy(s)),
+                      onSeekKey: (s, held) => unawaited(skipBy(s, held: held)),
+                      onSeekStart: (_) {
+                        scrubbing = true;
+                        hideTimer?.cancel();
+                      },
+                      onSeekChanged: (v) =>
+                          position = Duration(milliseconds: v.round()),
+                      onSeekEnd: (v) {
+                        scrubbing = false;
+                        unawaited(seekTo(Duration(milliseconds: v.round())));
+                        showControls();
+                      },
+                      topActions: [
+                        if (!widget.isTV)
+                          IconButton(
+                            key: const Key('player-cast'),
+                            tooltip: casting ? 'Casting' : 'Cast',
+                            onPressed: () => unawaited(castMenu()),
+                            icon: Icon(
+                              LucideIcons.cast,
+                              color: casting ? context.accentText : fgBright,
+                            ),
+                          ),
+                      ],
+                      above: [
+                        if (leftOut != null)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                widget.isTV ? 48 : 16,
+                                8,
+                                16,
+                                8,
+                              ),
+                              child: openingNote(),
+                            ),
+                          ),
+                        if (active != null) skipButton(),
+                        if (countdownSeconds > 0) nextCard(context),
+                      ],
+                      actions: [
+                        PlayerButton(
+                          icon: LucideIcons.skipForward,
+                          label: 'Next',
+                          onPressed: canNext ? () => next() : null,
+                        ),
+                        PlayerButton(
+                          icon: LucideIcons.captions,
+                          label: 'Audio & subs',
+                          onPressed: trackPanel,
+                        ),
+                        PlayerButton(
+                          icon: LucideIcons.gauge,
+                          label: 'Quality',
+                          onPressed: qualityPanel,
+                        ),
+                        if (!isTitle)
+                          PlayerButton(
+                            icon: LucideIcons.chevronsRight,
+                            label: 'Skip times',
+                            onPressed: skipPanel,
+                          ),
+                      ],
+                    ),
+                  ),
+                if (jumpNote && !busy && error.isEmpty && endStage == null)
+                  JumpNote(isTV: widget.isTV, onDone: closeJumpNote),
+                if (endStage case final stage?) endScreen(stage),
+              ],
+            ),
           ),
         ),
       ),
