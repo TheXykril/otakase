@@ -1,22 +1,27 @@
 // What the ruler's side is made of.
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core.dart' show errorMessage;
+import '../data/question.dart';
 import '../data/search.dart' show SearchHit;
 import '../data/watch_party.dart' show monthNames, partyStartLabel;
 import '../data/world.dart';
+import '../desktop/window_frame.dart';
 import 'components.dart';
 import 'device_status.dart';
+import 'gold.dart';
 import 'gold_fire.dart';
 import 'gold_ink.dart' show RulerSeal;
 import 'profile_books.dart' show BooksHeader;
 
 /// What the ruler's pages know of the world, and what they do to it.
 class Reign extends ChangeNotifier {
-  Reign(this.throne) {
+  Reign(this.throne, {this.live}) {
+    live?.addListener(notifyListeners);
     unawaited(ask(throne.look));
     // Apps come and go meanwhile.
     _watch = Timer.periodic(const Duration(seconds: 20), (_) {
@@ -24,7 +29,23 @@ class Reign extends ChangeNotifier {
     });
   }
   final Throne throne;
+
+  /// What this app hears like all others. Votes come through it at once.
+  final World? live;
   WorldState? world;
+
+  /// The last question with its newest counts, or null.
+  Question? get question {
+    final known = world?.question, heard = live?.question;
+    return known != null &&
+            heard != null &&
+            heard.id == known.id &&
+            known.opened == null &&
+            heard.voters >= known.voters
+        ? heard
+        : known;
+  }
+
   String? failure;
   bool busy = false;
   int _asked = 0;
@@ -65,8 +86,54 @@ class Reign extends ChangeNotifier {
   @override
   void dispose() {
     _over = true;
+    live?.removeListener(notifyListeners);
     _watch.cancel();
     super.dispose();
+  }
+}
+
+/// The way back and the ruler's name over the world.
+class RulerHeader extends StatelessWidget {
+  const RulerHeader({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final safe = MediaQuery.viewPaddingOf(context);
+    return WindowDragArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          math.max(wide ? 32 : 8, safe.left) + windowButtonsLeading,
+          math.max(wide ? 16 : 25, safe.top),
+          math.max(wide ? 24 : 20, safe.right),
+          0,
+        ),
+        child: SizedBox(
+          height: wide ? 72 : 56,
+          child: NavigationToolbar(
+            leading: const Align(widthFactor: 1, child: AppBackButton()),
+            middle: MediaQuery.withNoTextScaling(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ExcludeSemantics(
+                    child: MoltenMark.kanji('支配者', size: wide ? 28 : 22),
+                  ),
+                  const SizedBox(height: KageSpace.s1),
+                  Heading(
+                    child: Text(
+                      rulerName,
+                      style: display.copyWith(fontSize: wide ? 24 : 18),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            trailing: TopBarEnd(isTV: wide),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -220,8 +287,9 @@ String dayLabel(DateTime date) => '${date.day} ${monthNames[date.month - 1]}';
 
 /// What the ruler just sent to every app.
 class Decree {
-  const Decree({this.message, this.summoned, this.dressed});
+  const Decree({this.message, this.summoned, this.asked, this.dressed});
   final RulerMessage? message;
+  final List<Answer>? asked;
   final SearchHit? summoned;
   final LookDays? dressed;
 
@@ -233,6 +301,9 @@ class Decree {
     }
     if (summoned != null) {
       return one ? 'app has it on Home' : 'apps have it on Home';
+    }
+    if (asked != null) {
+      return one ? 'app has your question' : 'apps have your question';
     }
     final from = DateTime.fromMillisecondsSinceEpoch(dressed!.from);
     if (from.isAfter(AppLook.clock())) {

@@ -19,18 +19,123 @@ Future<void> showRulerMessage(
   BuildContext context,
   RulerMessage message, {
   World? world,
-}) => Navigator.of(context, rootNavigator: true).push(
-  PageRouteBuilder<void>(
-    opaque: false,
-    transitionDuration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : KageMotion.hero,
-    reverseTransitionDuration: KageMotion.base,
-    pageBuilder: (_, _, _) => _MessagePage(message: message, world: world),
-    transitionsBuilder: (_, animation, _, child) =>
-        FadeTransition(opacity: animation, child: child),
-  ),
-);
+}) => overEverything(context, _MessagePage(message: message, world: world));
+
+/// Fades [page] in over whatever is open.
+Future<void> overEverything(BuildContext context, Widget page) =>
+    Navigator.of(context, rootNavigator: true).push(
+      PageRouteBuilder<void>(
+        opaque: false,
+        transitionDuration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : KageMotion.hero,
+        reverseTransitionDuration: KageMotion.base,
+        pageBuilder: (_, _, _) => page,
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+      ),
+    );
+
+/// A page of the ruler's that nobody asked for. It leaves by its button or
+/// Back, or by itself when [world] no longer has what it shows.
+class RulerStage extends StatefulWidget {
+  const RulerStage({
+    super.key,
+    required this.label,
+    required this.builder,
+    this.color,
+    this.world,
+    this.stands,
+  });
+
+  /// Its name for screen readers.
+  final String label;
+
+  /// What is on it, around the button that closes it.
+  final Widget Function(BuildContext context, Widget close) builder;
+  final Color? color;
+  final World? world;
+  final bool Function(World world)? stands;
+  @override
+  State<RulerStage> createState() => _RulerStageState();
+}
+
+class _RulerStageState extends State<RulerStage> {
+  /// A press meant for the page under it must not close it unread.
+  bool ready = false;
+  late final Timer early;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.world?.addListener(changed);
+    early = Timer(const Duration(milliseconds: 800), () => ready = true);
+  }
+
+  @override
+  void dispose() {
+    widget.world?.removeListener(changed);
+    early.cancel();
+    super.dispose();
+  }
+
+  void changed() {
+    if (!mounted || widget.stands!(widget.world!)) return;
+    final route = ModalRoute.of(context);
+    if (route?.isActive ?? false) Navigator.of(context).removeRoute(route!);
+  }
+
+  void close() {
+    if (ready) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = AppLayout.tvOf(context);
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) close();
+      },
+      child: Semantics(
+        scopesRoute: true,
+        namesRoute: true,
+        explicitChildNodes: true,
+        label: widget.label,
+        child: Material(
+          color: widget.color ?? bgDeep.withValues(alpha: .94),
+          child: Stack(
+            children: [
+              widget.builder(
+                context,
+                AppButton(
+                  key: const Key('ruler-close'),
+                  label: 'Close',
+                  isTV: wide,
+                  autofocus: true,
+                  onPressed: close,
+                ),
+              ),
+              if (isDesktop)
+                const Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: WindowDragArea(
+                    child: Align(
+                      alignment: Alignment.topRight,
+                      heightFactor: 1,
+                      child: TopBarEnd(isTV: true),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _MessagePage extends StatefulWidget {
   const _MessagePage({required this.message, this.world});
@@ -50,17 +155,6 @@ class _MessagePageState extends State<_MessagePage>
   late final double ends = starts + GoldWriting.secondsFor(message);
   bool signed = false;
 
-  /// A press meant for the page under it must not close it unread.
-  bool ready = false;
-  late final Timer early;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.world?.addListener(changed);
-    early = Timer(const Duration(milliseconds: 800), () => ready = true);
-  }
-
   bool lit = false;
   @override
   void didChangeDependencies() {
@@ -76,20 +170,8 @@ class _MessagePageState extends State<_MessagePage>
     if (!signed && clock.seconds >= ends) setState(() => signed = true);
   }
 
-  void changed() {
-    if (!mounted || widget.world!.message?.id == message.id) return;
-    final route = ModalRoute.of(context);
-    if (route?.isActive ?? false) Navigator.of(context).removeRoute(route!);
-  }
-
-  void close() {
-    if (ready) Navigator.pop(context);
-  }
-
   @override
   void dispose() {
-    widget.world?.removeListener(changed);
-    early.cancel();
     clock.dispose();
     super.dispose();
   }
@@ -138,95 +220,55 @@ class _MessagePageState extends State<_MessagePage>
         ),
       ],
     ];
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (popped, _) {
-        if (!popped) close();
-      },
-      child: Semantics(
-        scopesRoute: true,
-        namesRoute: true,
-        explicitChildNodes: true,
-        label: 'Message from the $rulerName',
-        child: Material(
-          color: bgDeep.withValues(alpha: .94),
-          child: Stack(
-            children: [
-              SafeArea(
-                minimum: wide
-                    ? const EdgeInsets.symmetric(horizontal: 96, vertical: 56)
-                    : const EdgeInsets.fromLTRB(24, 40, 24, 24),
+    return RulerStage(
+      label: 'Message from the $rulerName',
+      world: widget.world,
+      stands: (world) => world.message?.id == message.id,
+      builder: (context, close) => SafeArea(
+        minimum: wide
+            ? const EdgeInsets.symmetric(horizontal: 96, vertical: 56)
+            : const EdgeInsets.fromLTRB(24, 40, 24, 24),
+        child: Column(
+          crossAxisAlignment: wide
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Semantics(
+                image: message.drawing != null,
+                label: message.drawing == null ? message.text : 'A drawing',
+                child: GoldWriting(
+                  message: message,
+                  clock: clock,
+                  from: starts,
+                ),
+              ),
+            ),
+            SizedBox(height: wide ? KageSpace.s5 : KageSpace.s4),
+            AnimatedOpacity(
+              opacity: signed ? 1 : 0,
+              alwaysIncludeSemantics: true,
+              duration: KageMotion.slow,
+              child: AnimatedScale(
+                scale: signed ? 1 : 1.25,
+                alignment: wide ? Alignment.center : Alignment.centerLeft,
+                duration: KageMotion.slow,
+                curve: KageMotion.stampLand,
                 child: Column(
                   crossAxisAlignment: wide
                       ? CrossAxisAlignment.center
-                      : CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: Semantics(
-                        image: message.drawing != null,
-                        label: message.drawing == null
-                            ? message.text
-                            : 'A drawing',
-                        child: GoldWriting(
-                          message: message,
-                          clock: clock,
-                          from: starts,
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: wide ? KageSpace.s5 : KageSpace.s4),
-                    AnimatedOpacity(
-                      opacity: signed ? 1 : 0,
-                      alwaysIncludeSemantics: true,
-                      duration: KageMotion.slow,
-                      child: AnimatedScale(
-                        scale: signed ? 1 : 1.25,
-                        alignment: wide
-                            ? Alignment.center
-                            : Alignment.centerLeft,
-                        duration: KageMotion.slow,
-                        curve: KageMotion.stampLand,
-                        child: Column(
-                          crossAxisAlignment: wide
-                              ? CrossAxisAlignment.center
-                              : CrossAxisAlignment.start,
-                          children: words,
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: wide ? KageSpace.s5 : KageSpace.s4),
-                    Align(
-                      alignment: wide ? Alignment.center : Alignment.centerLeft,
-                      heightFactor: 1,
-                      child: FrameOutdent(
-                        by: wide ? 0 : 7,
-                        child: AppButton(
-                          key: const Key('ruler-close'),
-                          label: 'Close',
-                          isTV: wide,
-                          autofocus: true,
-                          onPressed: close,
-                        ),
-                      ),
-                    ),
-                  ],
+                      : CrossAxisAlignment.start,
+                  children: words,
                 ),
               ),
-              if (isDesktop)
-                const Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: WindowDragArea(
-                    child: Align(
-                      alignment: Alignment.topRight,
-                      heightFactor: 1,
-                      child: TopBarEnd(isTV: true),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+            ),
+            SizedBox(height: wide ? KageSpace.s5 : KageSpace.s4),
+            Align(
+              alignment: wide ? Alignment.center : Alignment.centerLeft,
+              heightFactor: 1,
+              child: FrameOutdent(by: wide ? 0 : 7, child: close),
+            ),
+          ],
         ),
       ),
     );

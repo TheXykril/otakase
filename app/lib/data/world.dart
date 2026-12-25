@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,6 +13,7 @@ import 'account.dart' show AccountSession, accountHosts;
 import 'app_log.dart';
 import 'live_socket.dart';
 import 'models.dart';
+import 'question.dart';
 import 'search.dart' show SearchHit;
 import 'trakt.dart' show MediaTitle;
 
@@ -163,13 +165,26 @@ class World extends ChangeNotifier {
     this.preferences, {
     this.connect = liveSocket,
     this.hosts = accountHosts,
+    this.cast,
+    this.account,
   });
   final SharedPreferences preferences;
   final LiveConnect connect;
   final List<String> hosts;
+
+  /// Sends a vote to the server and gives its answer back.
+  final Future<Json> Function(Json vote)? cast;
+
+  /// The Otakase account signed in here, so that one person with three
+  /// devices has one vote.
+  final String? Function()? account;
   static const _seenKey = 'World.seen',
       _summonKey = 'World.summon',
-      _looksKey = 'World.looks';
+      _looksKey = 'World.looks',
+      _questionKey = 'World.question',
+      _votesKey = 'World.votes',
+      _voterKey = 'World.voter',
+      _gatesKey = 'World.gates';
 
   late final _socket = KeptSocket(
     open: _open,
@@ -236,13 +251,14 @@ class World extends ChangeNotifier {
 
   Timer? _turn;
 
-  /// Wakes up when the next look starts or ends.
+  /// Wakes up when the next look starts or ends, or a question is over.
   void _awaitTurn() {
     _turn?.cancel();
     _turn = null;
     final now = _now;
     final turns = [
       for (final days in looks) ...[days.from, days.until],
+      ?question?.until,
     ].where((turn) => turn > now);
     if (turns.isEmpty || _life == null) return;
     _turn = Timer(Duration(milliseconds: turns.reduce(min) - now + 1), () {
@@ -255,6 +271,96 @@ class World extends ChangeNotifier {
   Summoned? get summoned {
     final kept = _summoned;
     return kept != null && kept.until > _now ? kept : null;
+  }
+
+  /// The last question, kept for the next start like the summoned title. It
+  /// may be over.
+  late Question? question = Question.read(_kept(_questionKey));
+
+  /// The question that can be answered now, or null.
+  Question? get asked {
+    final kept = question;
+    return kept != null && kept.opened == null && kept.until > _now
+        ? kept
+        : null;
+  }
+
+  /// The code this person votes under on [question]: made from their account,
+  /// another one for every question, or one for this device without an account.
+  String _voter(String question) {
+    if (account?.call() case final account?) {
+      final mixed = sha256.convert(utf8.encode('$question $account'));
+      return base64UrlEncode(mixed.bytes).replaceAll('=', '');
+    }
+    final kept = preferences.getString(_voterKey);
+    if (kept != null) return kept;
+    final chance = Random.secure();
+    final made = base64UrlEncode([
+      for (var i = 0; i < 24; i++) chance.nextInt(256),
+    ]);
+    unawaited(preferences.setString(_voterKey, made));
+    return made;
+  }
+
+  /// What was picked on this device, by question and voter.
+  late final Json _votes = switch (_kept(_votesKey)) {
+    final Map kept => kept.cast<String, dynamic>(),
+    _ => {},
+  };
+
+  /// Which answer this person picked for [question], or null.
+  int? pickedFor(String question) =>
+      _votes['$question ${_voter(question)}'] as int?;
+
+  /// Votes, or changes the vote. The gates tell how many did.
+  Future<void> vote(int answer, {String wish = ''}) async {
+    final asked = this.asked;
+    if (asked == null) throw StateError('This vote is over.');
+    final voter = _voter(asked.id);
+    final said = await cast!({
+      'question': asked.id,
+      'voter': voter,
+      'answer': answer,
+      if (wish.isNotEmpty) 'wish': wish,
+    });
+    if (_closed) return;
+    _votes['${asked.id} $voter'] = answer;
+    while (_votes.length > 40) {
+      _votes.remove(_votes.keys.first);
+    }
+    unawaited(preferences.setString(_votesKey, jsonEncode(_votes)));
+    if (Question.read(said['question']) case final counted?
+        when counted.id == question?.id) {
+      question = counted;
+    }
+    notifyListeners();
+  }
+
+  /// The gates that were opened lately.
+  List<OpenedGate> gates = const [];
+
+  static String _news(OpenedGate gate) => '${gate.id} ${gate.ready}';
+
+  /// The gate this device has not shown yet. That one is ready is news only
+  /// to those who voted for it.
+  OpenedGate? get unseenGate {
+    final seen = preferences.getStringList(_gatesKey) ?? const [];
+    return gates
+        .where(
+          (gate) =>
+              gate.until > _now &&
+              !seen.contains(_news(gate)) &&
+              (!gate.ready || pickedFor(gate.id) == gate.answer),
+        )
+        .firstOrNull;
+  }
+
+  Future<void> sawGate(OpenedGate gate) {
+    final seen = preferences.getStringList(_gatesKey) ?? const [];
+    return preferences.setStringList(_gatesKey, [
+      ...seen.skip(max(0, seen.length - 30)),
+      _news(gate),
+    ]);
   }
 
   /// Listens while the app is on screen.
@@ -306,6 +412,16 @@ class World extends ChangeNotifier {
           unawaited(preferences.setString(_looksKey, planned));
           _awaitTurn();
         }
+        final before = question;
+        question = Question.read(frame['question']);
+        // Not for every vote, which would write all day.
+        if (question?.id != before?.id || question?.opened != before?.opened) {
+          unawaited(
+            preferences.setString(_questionKey, jsonEncode(frame['question'])),
+          );
+          _awaitTurn();
+        }
+        gates = OpenedGate.readAll(frame['gates']);
         notifyListeners();
       }
     } catch (caught) {
@@ -332,6 +448,8 @@ typedef WorldState = ({
   RulerMessage? message,
   Summoned? summoned,
   List<LookDays> looks,
+  Question? question,
+  List<OpenedGate> gates,
 });
 
 /// The ruler's hand on the world. The server takes it from the owner's
@@ -378,6 +496,40 @@ class Throne {
 
   static const _looks = '/owner/world/looks';
 
+  /// Asks everybody.
+  Future<WorldState> ask(
+    String question,
+    List<Answer> answers, {
+    required int hours,
+  }) => _ask('POST', {
+    'text': question,
+    'answers': [for (final answer in answers) answer.toJson()],
+    'hours': hours,
+  }, _question);
+
+  /// Takes the question back, with every vote.
+  Future<WorldState> unask() => _ask('DELETE', null, _question);
+
+  /// Opens the gate of an answer in every app and ends the vote.
+  Future<WorldState> openGate(int answer) =>
+      _ask('POST', {'answer': answer}, '$_question/open');
+
+  /// Tells everybody who voted for [gate] that it is in the app now.
+  Future<WorldState> ready(OpenedGate gate) =>
+      _ask('POST', const {}, '$_gates/${gate.id}');
+
+  Future<WorldState> forget(OpenedGate gate) =>
+      _ask('DELETE', null, '$_gates/${gate.id}');
+
+  static const _question = '/owner/world/question',
+      _gates = '/owner/world/gates';
+
+  /// What people wrote themselves, the last one first.
+  Future<List<String>> wishes() async {
+    final answer = await session.request('GET', '/owner/world/wishes');
+    return [...(answer['wishes'] as List).whereType<String>()];
+  }
+
   Future<WorldState> _ask(
     String method, [
     Json? body,
@@ -389,6 +541,8 @@ class Throne {
       message: RulerMessage.read(world['message']),
       summoned: Summoned.read(world['summon']),
       looks: LookDays.readAll(world['looks']),
+      question: Question.read(world['question']),
+      gates: OpenedGate.readAll(world['gates']),
     );
   }
 }

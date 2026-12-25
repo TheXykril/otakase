@@ -221,7 +221,15 @@ class AppServices {
   );
 
   /// What the owner of Otakase does to every open app.
-  late World world = World(store.preferences);
+  late World world = World(
+    store.preferences,
+    cast: (vote) async {
+      final server = profiles!.accounts!.manager;
+      final (answer, _) = await server.send('POST', '/world/vote', body: vote);
+      return answer;
+    },
+    account: () => profiles?.accounts?.activeRun?.session.id,
+  );
 
   /// New episode alerts for the shows this profile watches.
   late final episodeAlerts = EpisodeAlerts(store.preferences);

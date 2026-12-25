@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../data/question.dart';
 import '../ui/components.dart';
 import '../ui/gold.dart';
+import '../ui/home_question.dart';
 import '../ui/summoned.dart';
 
 /// Side margin of desktop pages, lined up with the logo in the top bar.
@@ -52,8 +54,14 @@ class DesktopHero extends StatelessWidget {
     this.onPick,
     this.playFocus,
     this.onSummoned,
+    this.question,
+    this.onAnswer,
   });
   final List<HeroPick> picks;
+
+  /// What the ruler asks. It comes before the picks.
+  final Question? question;
+  final VoidCallback? onAnswer;
   final double topInset;
 
   /// On a TV the first pick is what the remote last rested on, so there are
@@ -73,9 +81,8 @@ class DesktopHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (picks.isEmpty) return SizedBox(height: topInset);
-    final pick = picks[index % picks.length];
-    final a = pick.anime;
+    final asks = question == null ? 0 : 1, count = picks.length + asks;
+    if (count == 0) return SizedBox(height: topInset);
     // A TV screen is short in logical pixels, so its hero leaves room for a
     // full row of Continue watching below it. Larger text needs a taller one.
     final height =
@@ -84,6 +91,26 @@ class DesktopHero extends StatelessWidget {
           720.0,
         ) +
         roomForText(context, 260);
+    final at = index % count;
+    final dots = count < 2 || remote || onPick == null
+        ? null
+        : _Dots(
+            count: count,
+            at: at,
+            gold: (i) => i < asks || picks[i - asks].summoned,
+            onPick: onPick!,
+          );
+    if (at < asks) {
+      return QuestionHero(
+        question: question!,
+        onAnswer: onAnswer!,
+        height: height,
+        topInset: topInset,
+        playFocus: playFocus,
+        dots: dots,
+      );
+    }
+    final pick = picks[at - asks], a = pick.anime;
     final facts = [
       if (a.score > 0) '★ ${a.score.toStringAsFixed(1)}',
       ...a.genres.take(3),
@@ -225,43 +252,7 @@ class DesktopHero extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (picks.length > 1 && !remote && onPick != null)
-                        Row(
-                          children: [
-                            for (var i = 0; i < picks.length; i++)
-                              FocusBox(
-                                key: ValueKey('desktop-hero-dot-$i'),
-                                isTV: true,
-                                radius: KageRadius.full,
-                                semanticLabel:
-                                    'Pick ${i + 1} of ${picks.length}',
-                                selected: i == index % picks.length,
-                                onPressed: () => onPick!(i),
-                                child: Padding(
-                                  // Room around the dot takes the click too.
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 10,
-                                  ),
-                                  child: AnimatedContainer(
-                                    duration: KageMotion.slow,
-                                    width: i == index % picks.length ? 30 : 10,
-                                    height: 10,
-                                    decoration: BoxDecoration(
-                                      color: i != index % picks.length
-                                          ? fgBright.withValues(alpha: .3)
-                                          : picks[i].summoned
-                                          ? sealGold
-                                          : context.accent,
-                                      borderRadius: BorderRadius.circular(
-                                        KageRadius.full,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
+                      ?dots,
                     ],
                   ),
                 ),
@@ -272,6 +263,54 @@ class DesktopHero extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A dot for every banner.
+class _Dots extends StatelessWidget {
+  const _Dots({
+    required this.count,
+    required this.at,
+    required this.gold,
+    required this.onPick,
+  });
+  final int count, at;
+
+  /// Whether the ruler put the banner there.
+  final bool Function(int i) gold;
+  final ValueChanged<int> onPick;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (var i = 0; i < count; i++)
+        FocusBox(
+          key: ValueKey('desktop-hero-dot-$i'),
+          isTV: true,
+          radius: KageRadius.full,
+          semanticLabel: 'Pick ${i + 1} of $count',
+          selected: i == at,
+          onPressed: () => onPick(i),
+          child: Padding(
+            // Room around the dot takes the click too.
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 10),
+            child: AnimatedContainer(
+              duration: KageMotion.slow,
+              width: i == at ? 30 : 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: i != at
+                    ? fgBright.withValues(alpha: .3)
+                    : gold(i)
+                    ? sealGold
+                    : context.accent,
+                borderRadius: BorderRadius.circular(KageRadius.full),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
 }
 
 /// Wide Continue watching cards that always fill the row, scrolling sideways

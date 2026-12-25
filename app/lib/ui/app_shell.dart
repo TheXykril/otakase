@@ -34,6 +34,7 @@ import 'notices_page.dart';
 import 'rate_prompt.dart';
 import 'remote_end_picks.dart';
 import 'remote_now_playing.dart';
+import 'opened_gate.dart';
 import 'ruler_message.dart';
 import 'search_page.dart';
 import 'throne_room.dart';
@@ -209,15 +210,17 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   World get world => widget.services.world;
   bool telling = false;
 
-  /// Shows what the ruler of Otakase says, over any page. It waits for a
-  /// player or the ruler's own room to close and for the tour to end.
+  /// Shows what the ruler of Otakase says, and the gates that opened, over
+  /// any page. It waits for a player or the ruler's own room to close and for
+  /// the tour to end.
   Future<void> rulerSpeaks() async {
     if (telling) return;
     telling = true;
     try {
       while (mounted) {
         final message = world.unseen;
-        if (message == null) return;
+        final gate = message == null ? world.unseenGate : null;
+        if (message == null && gate == null) return;
         if (noting ||
             ThroneRoom.taken ||
             desktopLauncher.value ||
@@ -226,8 +229,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           continue;
         }
         if (!mounted) return;
-        await showRulerMessage(context, message, world: world);
-        await world.saw(message);
+        if (message != null) {
+          await showRulerMessage(context, message, world: world);
+          await world.saw(message);
+        } else {
+          await showOpenedGate(context, gate!, world: world);
+          await world.sawGate(gate);
+        }
       }
     } finally {
       telling = false;
@@ -1372,6 +1380,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   RulerDoor logo() => RulerDoor(
     session: () => widget.services.profiles?.accounts?.activeRun?.session,
+    world: world,
     find: (name) => Search(
       catalog: widget.services.catalog,
       trakt: widget.services.trakt,

@@ -101,6 +101,9 @@ class FloatingWorld extends StatefulWidget {
   /// Where the middle of the island is in a box of [size].
   static Offset middleOf(Size size) => _Place(size).center;
 
+  /// The ring around it there.
+  static Rect ringOf(Size size) => _Place(size).ring;
+
   static const mostLights = 240;
 
   /// When in [strike] the seal hits the island.

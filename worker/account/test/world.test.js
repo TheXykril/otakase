@@ -65,7 +65,7 @@ afterEach(async () => {
 describe('the world', () => {
   it('hears a message at once and shows it to apps opened later', async () => {
     const first = await app();
-    expect(await first.next()).toEqual({ t: 'world', message: null, summon: null, looks: [] });
+    expect(await first.next()).toEqual({ t: 'world', message: null, summon: null, looks: [], question: null, gates: [] });
     const fallback = await app('/account/world');
     await fallback.next();
     const sent = await owner('POST', { text: ' Happy New Year ', hours: 2 });
@@ -94,7 +94,7 @@ describe('the world', () => {
     await a.next();
     expect((await owner('DELETE')).body.message).toBeNull();
     expect((await a.next()).message).toBeNull();
-    expect((await owner('GET')).body).toEqual({ apps: 1, message: null, summon: null, looks: [] });
+    expect((await owner('GET')).body).toEqual({ apps: 1, message: null, summon: null, looks: [], question: null, gates: [] });
   });
 
   it('forgets a message whose time is over', async () => {

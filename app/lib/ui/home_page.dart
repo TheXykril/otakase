@@ -10,6 +10,8 @@ import '../core.dart';
 import '../data/models.dart';
 import '../data/continuation.dart';
 import '../data/movies.dart';
+import '../data/profiles.dart' show profileMarks;
+import '../data/question.dart';
 import '../data/tracking.dart';
 import '../services.dart';
 import '../desktop/desktop_core.dart';
@@ -17,11 +19,13 @@ import '../desktop/desktop_home.dart';
 import 'components.dart';
 import 'discovery_home.dart';
 import 'gold.dart';
+import 'home_question.dart';
 import 'list_shelf.dart';
 import 'next_episodes.dart';
 import 'summoned.dart';
 import 'taste.dart';
 import 'tour.dart';
+import 'vote_page.dart';
 import '../data/trakt.dart' show MediaTitle;
 import 'movies_pages.dart' show shelvesOf, titleCardsOf, titleCaption;
 
@@ -272,8 +276,9 @@ class _HomePageState extends State<HomePage>
     if (mounted && showsTitles) setState(() {});
   }
 
-  /// The ruler's title rises when it comes while Home is there. Meanwhile
-  /// it can't be pressed: the finger was on its way to something else.
+  /// The ruler's title or question rises when it comes while Home is there.
+  /// Meanwhile it can't be pressed: the finger was on its way to something
+  /// else.
   late final arrival = AnimationController(
     vsync: this,
     duration: KageMotion.arrive,
@@ -281,22 +286,52 @@ class _HomePageState extends State<HomePage>
     // It has to wait as long with reduced motion.
     animationBehavior: AnimationBehavior.preserve,
   );
-  String? summonedId;
+  String? summonedId, askedId;
+  int? answer;
   final heroPlay = FocusNode();
 
+  /// What the ruler asks and nobody answered here yet.
+  Question? get asking {
+    final asked = widget.services.world.asked;
+    return asked == null || widget.services.world.pickedFor(asked.id) != null
+        ? null
+        : asked;
+  }
+
   void worldChanged() {
-    final id = widget.services.world.summoned?.id;
-    if (!mounted || id == summonedId) return;
-    final shown = summonedPick(const []) != null;
+    if (!mounted) return;
+    final world = widget.services.world, asked = world.asked;
+    final summoned = world.summoned?.id;
+    final picked = asked == null ? null : world.pickedFor(asked.id);
+    if (summoned == summonedId && asked?.id == askedId && picked == answer) {
+      return;
+    }
+    final rises = asked != null && picked == null
+        ? asked.id != askedId
+        : summoned != summonedId && summonedPick(const []) != null;
     setState(() {
-      summonedId = id;
+      summonedId = summoned;
+      askedId = asked?.id;
+      answer = picked;
       banner = 0;
-      if (shown) {
+      if (rises) {
         artTimer?.cancel();
         focused = null;
       }
     });
-    if (shown) unawaited(arrival.forward(from: 0));
+    if (rises) unawaited(arrival.forward(from: 0));
+  }
+
+  void answerQuestion() {
+    if (arrival.isAnimating) return;
+    final s = widget.services;
+    unawaited(
+      openVote(
+        context,
+        s.world,
+        s.profiles?.active.mark ?? profileMarks.keys.first,
+      ),
+    );
   }
 
   // Continue watching and Up next are worked out once per change of the
@@ -350,7 +385,10 @@ class _HomePageState extends State<HomePage>
     super.initState();
     lifecycle;
     widget.services.movies.addListener(titlesChanged);
-    summonedId = widget.services.world.summoned?.id;
+    final world = widget.services.world;
+    summonedId = world.summoned?.id;
+    askedId = world.asked?.id;
+    answer = askedId == null ? null : world.pickedFor(askedId!);
     widget.services.world.addListener(worldChanged);
     widget.services.store.addListener(storeChanged);
     if (isDesktop) unawaited(loadFeatured());
@@ -724,7 +762,11 @@ class _HomePageState extends State<HomePage>
           (a) => unawaited(removeContinue(a)),
         ).where((p) => other(p.anime)),
     ];
-    final pick = picks.isEmpty ? null : picks[banner % picks.length];
+    // What the ruler asks comes before them all until it is answered.
+    final question = asking, asks = question == null ? 0 : 1;
+    final banners = asks + picks.length;
+    final at = banners == 0 ? 0 : banner % banners;
+    final pick = at < asks || banners == 0 ? null : picks[at - asks];
     // The show on the banner is not in the row below it too. A TV's banner
     // follows the remote along the row, so there the row keeps them all.
     final shelf = isDesktop || !widget.isTV
@@ -749,6 +791,7 @@ class _HomePageState extends State<HomePage>
     ];
     final tvFocus = widget.isTV && focused != null && !focused!.anime.isAdult;
     final stage = tvFocus ? focused : pick?.entry;
+    final led = stage != null || question != null;
     // Trending shows what is new to you: nothing from the rows above it.
     final known = <String>{
       for (final e in continuing) e.anime.key,
@@ -772,38 +815,39 @@ class _HomePageState extends State<HomePage>
       final t? => titleCaption(t),
       _ => episodeCaption(e),
     };
-    Widget bannerCard(HeroPick pick) {
-      final entry = pick.entry!;
+    Widget bannerCard() {
+      final entry = pick?.entry;
       const margin = EdgeInsets.symmetric(horizontal: 20);
-      final card = ResumeCard(
-        entry: entry,
-        kicker: pick.kicker,
-        action: pick.summoned || titleProgress.containsKey(entry.anime.key)
-            ? pick.action
-            : null,
-        summoned: pick.summoned,
-        onResume: pick.onPlay,
-        onOpen: pick.onDetails,
-        onMenu: pick.onMenu,
-      );
+      final card = pick == null
+          ? QuestionCard(question: question!, onAnswer: answerQuestion)
+          : ResumeCard(
+              entry: entry!,
+              kicker: pick.kicker,
+              action:
+                  pick.summoned || titleProgress.containsKey(entry.anime.key)
+                  ? pick.action
+                  : null,
+              summoned: pick.summoned,
+              onResume: pick.onPlay,
+              onOpen: pick.onDetails,
+              onMenu: pick.onMenu,
+            );
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(
             container: true,
-            label: picks.length < 2
-                ? null
-                : 'Pick ${banner % picks.length + 1} of ${picks.length}',
-            onIncrease: picks.length < 2 ? null : () => moveBanner(1),
-            onDecrease: picks.length < 2 ? null : () => moveBanner(-1),
+            label: banners < 2 ? null : 'Pick ${at + 1} of $banners',
+            onIncrease: banners < 2 ? null : () => moveBanner(1),
+            onDecrease: banners < 2 ? null : () => moveBanner(-1),
             child: GestureDetector(
-              onHorizontalDragEnd: picks.length < 2
+              onHorizontalDragEnd: banners < 2
                   ? null
                   : (d) {
                       final v = d.primaryVelocity ?? 0;
                       if (v.abs() > 200) moveBanner(v < 0 ? 1 : -1);
                     },
-              child: pick.summoned
+              child: pick?.summoned ?? true
                   ? Padding(
                       padding: margin,
                       child: Rising(arrival: arrival, child: card),
@@ -814,7 +858,7 @@ class _HomePageState extends State<HomePage>
                     ),
             ),
           ),
-          if (picks.length > 1)
+          if (banners > 1)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
               // Screen readers move between picks on the card itself.
@@ -823,18 +867,18 @@ class _HomePageState extends State<HomePage>
                   key: const Key('home-banner-dots'),
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    for (var i = 0; i < picks.length; i++)
+                    for (var i = 0; i < banners; i++)
                       GestureDetector(
-                        onTap: () => moveBanner(i - banner % picks.length),
+                        onTap: () => moveBanner(i - at),
                         child: AnimatedContainer(
                           duration: KageMotion.slow,
                           margin: const EdgeInsets.only(left: 8),
-                          width: i == banner % picks.length ? 26 : 8,
+                          width: i == at ? 26 : 8,
                           height: 8,
                           decoration: BoxDecoration(
-                            color: i != banner % picks.length
+                            color: i != at
                                 ? fgBright.withValues(alpha: .3)
-                                : picks[i].summoned
+                                : i < asks || picks[i - asks].summoned
                                 ? sealGold
                                 : context.accent,
                             borderRadius: BorderRadius.circular(
@@ -867,6 +911,8 @@ class _HomePageState extends State<HomePage>
               arrival: arrival,
               child: DesktopHero(
                 picks: picks,
+                question: question,
+                onAnswer: answerQuestion,
                 topInset: widget.topInset,
                 index: banner,
                 onPick: (i) => setState(() => banner = i),
@@ -875,17 +921,21 @@ class _HomePageState extends State<HomePage>
           // The TV hero shows what the remote rests on, or what you are
           // watching; a guest with nothing yet gets the discovery intro
           // below instead.
-          else if (widget.isTV &&
-              (tvFocus || pick != null || configured.isNotEmpty))
+          else if (widget.isTV && (tvFocus || led || configured.isNotEmpty))
             Rising(
               arrival: arrival,
               child: DesktopHero(
                 key: const Key('tv-home-hero'),
                 picks: tvFocus ? [focusPick(focused!, picks)] : picks,
+                question: tvFocus ? null : question,
+                onAnswer: answerQuestion,
                 topInset: widget.topInset,
                 remote: true,
                 playFocus: heroPlay,
-                onSummoned: tvFocus && summoned != null && other(focused!.anime)
+                onSummoned:
+                    tvFocus &&
+                        (question != null ||
+                            summoned != null && other(focused!.anime))
                     ? () {
                         setState(() => focused = null);
                         heroPlay.requestFocus();
@@ -893,13 +943,27 @@ class _HomePageState extends State<HomePage>
                     : null,
               ),
             ),
-          if (!wide && pick != null)
+          if (!wide && (pick != null || question != null))
             Padding(
               // Snow on the card needs the room.
               padding: EdgeInsets.only(
                 top: AppLook.of(context)?.scene.lies ?? false ? 24 : 12,
               ),
-              child: bannerCard(pick),
+              child: bannerCard(),
+            ),
+          if (s.world.asked case final asked? when question == null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                wide ? desktopSide : 20,
+                20,
+                wide ? desktopSide : 20,
+                wide ? 12 : 0,
+              ),
+              child: AnsweredStrip(
+                answer: asked.answers[s.world.pickedFor(asked.id)!],
+                until: asked.until,
+                onOpen: answerQuestion,
+              ),
             ),
           if (wide)
             _ContinueAndNext(
@@ -969,7 +1033,7 @@ class _HomePageState extends State<HomePage>
                   });
                 }
               },
-              autofocus: stage == null && service == lists.first,
+              autofocus: !led && service == lists.first,
             ),
           if (configured.isEmpty && (watchlist != null || onDevice.isNotEmpty))
             _ListSection(
@@ -1008,9 +1072,9 @@ class _HomePageState extends State<HomePage>
               content: content!,
               known: known,
               isTV: widget.isTV,
-              hasResume: stage != null,
+              hasResume: led,
               showIntro: !isDesktop,
-              topInset: stage == null && !isDesktop ? widget.topInset : 0,
+              topInset: !led && !isDesktop ? widget.topInset : 0,
               onOpen: widget.onOpen,
               onSearch: widget.onSearch,
               onAccounts: widget.onAccounts,

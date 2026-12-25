@@ -39,6 +39,8 @@ String said(
   Object? drawing,
   Object? summon,
   Object? looks,
+  Object? question,
+  Object? gates,
 }) => jsonEncode({
   't': 'world',
   'message': id == null
@@ -46,6 +48,8 @@ String said(
       : {'id': id, 'text': text, 'drawing': drawing, 'until': 9},
   'summon': summon,
   'looks': looks ?? const [],
+  'question': question,
+  'gates': gates ?? const [],
 });
 
 /// An account that answers for the server.
@@ -54,8 +58,9 @@ class FakeSession implements AccountSession {
   @override
   final bool owner;
   final asked = <(String, String, Object?)>[];
-  Json? standing, summoned;
-  final looks = <Json>[];
+  Json? standing, summoned, question;
+  final looks = <Json>[], gates = <Json>[];
+  final wishes = <String>[];
   Object? failure;
 
   @override
@@ -74,6 +79,28 @@ class FakeSession implements AccountSession {
       final name = path.split('/').last;
       looks.removeWhere((look) => look['name'] == name);
       if (now != null) looks.add({...body! as Json, 'name': name});
+    } else if (path.endsWith('/wishes')) {
+      return {'wishes': wishes};
+    } else if (path.contains('/gates/')) {
+      final gate = gates.firstWhere((gate) => path.endsWith('${gate['id']}'));
+      method == 'POST' ? gate['ready'] = true : gates.remove(gate);
+    } else if (path.endsWith('/open')) {
+      final i = (body! as Json)['answer'] as int, asked = question!;
+      final {'kanji': kanji, 'name': name} = (asked['answers'] as List)[i];
+      question = {...asked, 'opened': i};
+      gates.insert(0, {
+        'id': asked['id'],
+        'answer': i,
+        'kanji': kanji,
+        'name': name,
+        'ready': false,
+        'at': 1798189320000,
+        'until': 9,
+      });
+    } else if (path.endsWith('/question')) {
+      question = now == null
+          ? null
+          : {...now, 'votes': List.filled((now['answers'] as List).length, 0)};
     } else if (method != 'GET') {
       path.endsWith('/summon') ? summoned = now : standing = now;
     }
@@ -82,6 +109,8 @@ class FakeSession implements AccountSession {
       'message': standing,
       'summon': summoned,
       'looks': looks,
+      'question': question,
+      'gates': gates,
     };
   }
 
@@ -145,6 +174,8 @@ Future<FakeSession> room(
   TitleFinder? find,
   LookTrier? onTry,
   AppLook? look,
+  World? world,
+  FakeSession? owner,
 }) async {
   setUpView(tester, size, desktop: desktop);
   if (said != null) {
@@ -153,7 +184,7 @@ Future<FakeSession> room(
       (_) async => {'voiceAvailable': true},
     );
   }
-  final session = FakeSession();
+  final session = owner ?? FakeSession();
   await tester.pumpWidget(
     art(
       MaterialApp(
@@ -171,6 +202,7 @@ Future<FakeSession> room(
         home: ThroneRoom(
           Throne(session),
           key: UniqueKey(),
+          world: world,
           find: find ?? (_) async => const [],
           hear: () async => said,
           onTry: onTry ?? (_, _) {},
@@ -696,6 +728,12 @@ void main() {
 
     testWidgets('only the owner gets in by holding the logo', (tester) async {
       setUpView(tester, const Size(412, 915));
+      SharedPreferences.setMockInitialValues({});
+      final world = World(
+        await SharedPreferences.getInstance(),
+        connect: nowhere,
+      );
+      addTearDown(world.dispose);
       for (final (session, still, opens) in [
         (null, true, false),
         (FakeSession(owner: false), true, false),
@@ -712,6 +750,7 @@ void main() {
               body: Align(
                 child: RulerDoor(
                   session: () => session,
+                  world: world,
                   find: (_) async => const [],
                   hear: () async => null,
                   onTry: (_, _) {},

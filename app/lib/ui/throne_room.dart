@@ -7,17 +7,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/account.dart' show AccountSession;
+import '../data/question.dart';
 import '../data/world.dart';
 import '../desktop/desktop_core.dart' show isDesktop;
-import '../desktop/window_frame.dart';
+import 'ask_side.dart';
 import 'components.dart';
-import 'device_status.dart';
 import 'floating_world.dart';
 import 'gold.dart';
 import 'gold_fire.dart';
 import 'ruler_page.dart';
 import 'ruler_parts.dart';
 import 'summon_side.dart';
+import 'vote_watch.dart';
 import 'world_windows.dart';
 import 'year_page.dart';
 
@@ -31,6 +32,7 @@ class RulerDoor extends StatelessWidget {
   const RulerDoor({
     super.key,
     required this.session,
+    required this.world,
     required this.find,
     required this.hear,
     required this.onTry,
@@ -39,6 +41,7 @@ class RulerDoor extends StatelessWidget {
 
   /// The account signed in here, asked as the logo is pressed.
   final AccountSession? Function() session;
+  final World world;
   final TitleFinder find;
   final CommandListener hear;
   final LookTrier onTry;
@@ -57,6 +60,7 @@ class RulerDoor extends StatelessWidget {
       _BreakIn(
         ThroneRoom(
           Throne(owner),
+          world: world,
           find: find,
           hear: hear,
           onTry: onTry,
@@ -106,22 +110,33 @@ typedef CommandListener = Future<String?> Function();
 enum Power {
   message('告', 'Message', 'Write to everybody'),
   summon('召', 'Summon', 'Title on every Home'),
+  ask('問', 'Ask', 'Let everybody vote'),
   theme('季', 'Theme', 'Dress every app');
 
   const Power(this.kanji, this.label, this.what);
   final String kanji, label, what;
 }
 
+/// The powers beside each other.
+const _pairs = [
+  [Power.message, Power.summon],
+  [Power.ask, Power.theme],
+];
+
 class ThroneRoom extends StatefulWidget {
   const ThroneRoom(
     this.throne, {
     super.key,
+    this.world,
     required this.find,
     required this.hear,
     required this.onTry,
     this.look,
   });
   final Throne throne;
+
+  /// This app's own, which hears of votes first.
+  final World? world;
   final TitleFinder find;
   final CommandListener hear;
   final LookTrier onTry;
@@ -137,7 +152,7 @@ class ThroneRoom extends StatefulWidget {
 }
 
 class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
-  late final reign = Reign(widget.throne);
+  late final reign = Reign(widget.throne, live: widget.world);
   late final strike = AnimationController(
     vsync: this,
     duration: KageMotion.strike,
@@ -203,6 +218,12 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
     if (strike.isAnimating) unawaited(windows.forward(from: 0));
   }
 
+  /// The question whose gates are all still closed to everybody.
+  Question? get asking => switch (reign.question) {
+    final question? when question.opened == null => question,
+    _ => null,
+  };
+
   /// Opens a power. Once the world has felt it, the seal comes down.
   Future<void> use(
     Power power, {
@@ -229,6 +250,9 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
             find: widget.find,
             words: words,
           ),
+          // Until one of its gates is open, the last question is watched.
+          Power.ask =>
+            asking == null ? AskPage(reign, words: words) : VoteWatch(reign),
           Power.theme => YearPage(reign, look: look, onTry: widget.onTry),
         },
       ),
@@ -260,6 +284,8 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
         unawaited(use(Power.message, draw: true));
       case 'summon':
         unawaited(use(Power.summon, words: words));
+      case 'ask' || 'vote':
+        unawaited(use(Power.ask, words: words));
       case 'theme' || 'set':
         unawaited(use(Power.theme, look: AppLook.called(words)));
       default:
@@ -409,92 +435,71 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
   Widget power(Power power, {required bool wide}) => ListenableBuilder(
     listenable: reign,
     builder: (context, _) {
-      final world = reign.world;
+      final world = reign.world, now = DateTime.now();
       String? until(int? time) =>
           time == null ? null : 'Until ${untilLabel(time)}';
       final stands = switch (power) {
         Power.message => until(world?.message?.until),
         Power.summon => until(world?.summoned?.until),
+        Power.ask => switch (asking) {
+          null => null,
+          final question =>
+            question.until > now.millisecondsSinceEpoch
+                ? until(question.until)
+                : 'The vote is over',
+        },
         // The next of the year, or the one that is on.
         Power.theme => AppLook.named(world?.looks.firstOrNull?.name)?.label,
       };
+      final kanji = ExcludeSemantics(
+        child: MoltenMark.kanji(power.kanji, size: wide ? 52 : 38),
+      );
+      final words = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: wide
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
+        children: [
+          Text(
+            power.label,
+            style: uiStyle(context, weight: FontWeight.w600, color: fgBright),
+          ),
+          Text(
+            stands ?? power.what,
+            textAlign: wide ? TextAlign.center : TextAlign.start,
+            style: uiStyle(
+              context,
+              size: 14,
+              color: stands == null ? muted : sealGold,
+            ),
+          ),
+        ],
+      );
       return FocusBox(
         key: Key('power-${power.name}'),
         isTV: wide,
         padding: const EdgeInsets.all(8),
         hoverColor: fgBright.withValues(alpha: .06),
         onPressed: () => unawaited(use(power)),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ExcludeSemantics(
-              child: MoltenMark.kanji(power.kanji, size: wide ? 52 : 38),
-            ),
-            const SizedBox(height: KageSpace.s2),
-            // One word, which a narrow phone must not break.
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                power.label,
-                style: uiStyle(
-                  context,
-                  weight: FontWeight.w600,
-                  color: fgBright,
-                ),
+        child: wide
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  kanji,
+                  const SizedBox(height: KageSpace.s2),
+                  words,
+                ],
+              )
+            : Row(
+                children: [
+                  kanji,
+                  const SizedBox(width: KageSpace.s2),
+                  Expanded(child: words),
+                ],
               ),
-            ),
-            Text(
-              stands ?? power.what,
-              textAlign: TextAlign.center,
-              style: uiStyle(
-                context,
-                size: 14,
-                color: stands == null ? muted : sealGold,
-              ),
-            ),
-          ],
-        ),
       );
     },
   );
-
-  Widget header({required bool wide}) {
-    final safe = MediaQuery.viewPaddingOf(context);
-    return WindowDragArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          math.max(wide ? 32 : 8, safe.left) + windowButtonsLeading,
-          math.max(wide ? 16 : 25, safe.top),
-          math.max(wide ? 24 : 20, safe.right),
-          0,
-        ),
-        child: SizedBox(
-          height: wide ? 72 : 56,
-          child: NavigationToolbar(
-            leading: const Align(widthFactor: 1, child: AppBackButton()),
-            middle: MediaQuery.withNoTextScaling(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ExcludeSemantics(
-                    child: MoltenMark.kanji('支配者', size: wide ? 28 : 22),
-                  ),
-                  const SizedBox(height: KageSpace.s1),
-                  Heading(
-                    child: Text(
-                      rulerName,
-                      style: display.copyWith(fontSize: wide ? 24 : 18),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            trailing: TopBarEnd(isTV: wide),
-          ),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -530,7 +535,7 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    header(wide: wide),
+                    const RulerHeader(),
                     if (wide) ...[
                       Expanded(
                         child: ConstrainedBox(
@@ -560,10 +565,10 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
                         padding: const EdgeInsets.fromLTRB(48, 0, 48, 32),
                         child: Row(
                           children: [
-                            for (final side in const [
-                              [Power.message, Power.summon],
+                            for (final side in [
+                              _pairs.first,
                               null,
-                              [Power.theme],
+                              _pairs.last,
                             ])
                               Expanded(
                                 child: side == null
@@ -602,13 +607,14 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
                             const SizedBox(height: KageSpace.s4),
                             line(wide: false),
                             const SizedBox(height: KageSpace.s3),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                for (final it in Power.values)
-                                  Expanded(child: power(it, wide: false)),
-                              ],
-                            ),
+                            for (final pair in _pairs)
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  for (final it in pair)
+                                    Expanded(child: power(it, wide: false)),
+                                ],
+                              ),
                           ],
                         ),
                       ),

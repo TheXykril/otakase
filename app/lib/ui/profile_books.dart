@@ -178,6 +178,12 @@ double _widthOf(BuildContext context, String text, TextStyle style) {
   return width;
 }
 
+/// How wide the longest word of [text] is.
+double widestWord(BuildContext context, String text, TextStyle style) => text
+    .split(RegExp(r'\s+'))
+    .map((word) => _widthOf(context, word, style))
+    .reduce(math.max);
+
 /// [style], made smaller when the longest word of [text] would break in
 /// [width], but never under the screen's smallest text.
 TextStyle wholeWords(
@@ -186,10 +192,7 @@ TextStyle wholeWords(
   TextStyle style,
   double width,
 ) {
-  final widest = text
-      .split(RegExp(r'\s+'))
-      .map((word) => _widthOf(context, word, style))
-      .reduce(math.max);
+  final widest = widestWord(context, text, style);
   if (widest <= width) return style;
   return style.copyWith(
     letterSpacing: 0,

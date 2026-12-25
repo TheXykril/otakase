@@ -20,12 +20,22 @@ export const maxNumbers = 6000;
 /** A look is planned at most this many days ahead, and lasts no longer. */
 export const maxDays = 366;
 
+/** How long an app that was closed still hears that a gate opened, and that what is behind it is ready. */
+export const openedDays = 7;
+export const readyDays = 30;
+const maxGates = 12;
+const maxWishes = 500;
+
 /** Cloudflare lets one object hold 32,768 sockets. */
 const maxApps = 30000;
-const maxBody = 48 * 1024;
+export const maxBody = 48 * 1024;
 
 // People behind one mobile network share an address, so this is wide.
 const connectLimit = new RateLimit(120, 10 * 60 * 1000);
+
+/** After a vote the apps hear the new count within this time, not at once:
+ * many votes in one second would else be as many messages to every app. */
+const countEvery = 2000;
 
 export class World extends DurableObject {
   constructor(ctx, env) {
@@ -60,7 +70,83 @@ export class World extends DurableObject {
   }
 
   async stands() {
-    return { message: await this.standing('message'), summon: await this.standing('summon'), looks: await this.looks() };
+    return {
+      message: await this.standing('message'),
+      summon: await this.standing('summon'),
+      looks: await this.looks(),
+      question: await this.question(),
+      gates: await this.gates(),
+    };
+  }
+
+  /**
+   * The last question with its votes counted, or null. It stays after its
+   * time is over, until the owner opens a gate and asks the next one.
+   */
+  async question() {
+    return (await this.ctx.storage.get('question')) ?? null;
+  }
+
+  /** The gates the owner opened, the last one first. */
+  async gates() {
+    return (await this.ctx.storage.get('gates')) ?? [];
+  }
+
+  /** Asks everybody, or takes the question back with null. */
+  async ask(question) {
+    const { sql } = this.ctx.storage;
+    sql.exec("CREATE TABLE IF NOT EXISTS votes (voter TEXT PRIMARY KEY, answer INTEGER NOT NULL, wish TEXT NOT NULL, at INTEGER NOT NULL)");
+    sql.exec('DELETE FROM votes');
+    return this.put('question', question && { ...question, votes: question.answers.map(() => 0) });
+  }
+
+  /** Counts a vote, or changes the one this voter gave. Null when it is too late. */
+  async vote({ question, voter, answer, wish }) {
+    const { storage } = this.ctx;
+    const asked = await this.question();
+    if (!asked || asked.id !== question || asked.opened !== undefined || asked.until <= now() || !asked.answers[answer]) return null;
+    const [before] = storage.sql.exec('SELECT answer FROM votes WHERE voter = ?', voter).toArray();
+    storage.sql.exec(
+      'INSERT OR REPLACE INTO votes (voter, answer, wish, at) VALUES (?, ?, ?, ?)',
+      voter, answer, asked.answers[answer].own ? wish : '', now(),
+    );
+    if (before) asked.votes[before.answer]--;
+    asked.votes[answer]++;
+    // Counting the rows for every app that connects would read too many.
+    await storage.put('question', asked);
+    if ((await storage.getAlarm()) === null) await storage.setAlarm(now() + countEvery);
+    return asked;
+  }
+
+  async alarm() {
+    await this.tell();
+  }
+
+  /** What people wrote themselves, the last one first. Whose it is stays here. */
+  async wishes() {
+    if (!(await this.question())) return [];
+    return this.ctx.storage.sql.exec("SELECT wish FROM votes WHERE wish != '' ORDER BY at DESC LIMIT ?", maxWishes).toArray().map((row) => row.wish);
+  }
+
+  /** Opens the gate of an answer in every app and ends the vote. Null for one that is not there. */
+  async open(answer) {
+    const { storage } = this.ctx;
+    const asked = await this.question();
+    if (!asked?.answers[answer] || asked.opened !== undefined) return null;
+    const { kanji, name } = asked.answers[answer];
+    const gate = { id: asked.id, answer, kanji, name, ready: false, at: now(), until: now() + openedDays * day };
+    await storage.put({ question: { ...asked, opened: answer }, gates: [gate, ...(await this.gates())].slice(0, maxGates) });
+    return this.tell();
+  }
+
+  /** Says that what is behind a gate is in the app now, or forgets the gate. Null for one that is not there. */
+  async finish(id, ready) {
+    const gates = await this.gates();
+    if (!gates.some((gate) => gate.id === id)) return null;
+    await this.ctx.storage.put('gates', ready
+      ? gates.map((gate) => (gate.id === id ? { ...gate, ready: true, until: now() + readyDays * day } : gate))
+      : gates.filter((gate) => gate.id !== id));
+    return this.tell();
   }
 
   async state() {
@@ -101,7 +187,7 @@ export class World extends DurableObject {
   }
 }
 
-const world = (env) => env.WORLD.get(env.WORLD.idFromName('world'));
+export const world = (env) => env.WORLD.get(env.WORLD.idFromName('world'));
 
 /** GET /world: the connection of an app. */
 export function joinWorld(request, env) {
@@ -111,7 +197,7 @@ export function joinWorld(request, env) {
 }
 
 /** Only the owner's account, whatever roles others have. */
-async function requireOwner(request, env) {
+export async function requireOwner(request, env) {
   const auth = await authorize(request, env);
   if (!(await isOwner(env, auth.account))) throw new HttpError(403, 'Only the owner can do this.');
 }
@@ -198,7 +284,7 @@ function readTitle(t) {
 }
 
 /** What stands for hours from now on. */
-function standsFor(hours, thing) {
+export function standsFor(hours, thing) {
   const at = now();
   const kept = Math.min(Math.max(Math.round(Number(hours) || 24), 1), maxHours);
   return { id: crypto.randomUUID(), ...thing, at, until: at + kept * hour };

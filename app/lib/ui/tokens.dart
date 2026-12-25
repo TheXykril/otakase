@@ -54,6 +54,25 @@ const sealGold = Color(0xffd9971f),
     sealEmber = Color(0xffff7a24),
     sealChar = Color(0xff2b160b);
 
+/// The ruler's gates: the hall they stand in, their wood, iron and brass, the
+/// gold of the kanji on them, and the light behind their doors from the
+/// middle out.
+const gateHall = Color(0xff24160c),
+    gateDeep = Color(0xff120c09),
+    gateDark = Color(0xff060403),
+    gateWood = Color(0xff241b16),
+    gateGrain = Color(0xff3a2d25),
+    gateIron = Color(0xff43352b),
+    gateBrass = Color(0xff8a5f22),
+    gateGold = Color(0xffb07a28),
+    gateGlare = Color(0xffffe8a8),
+    gateLight = Color(0xffffba54),
+    gateEmber = Color(0xffbe5a0a),
+    gateFire = Color(0xffff8c28);
+
+/// The bamboo people's wishes hang from.
+const bamboo = Color(0xff2f5527), bambooLeaf = Color(0xff44793a);
+
 /// The night over the ruler's world from high up to the horizon, and what
 /// shines in it.
 const nightHigh = Color(0xff07080d),
@@ -320,6 +339,10 @@ abstract final class KageMotion {
 
   /// A title the ruler summoned rising on Home.
   static const arrive = Duration(milliseconds: 900);
+
+  /// The doors of a gate swinging open, and how they do.
+  static const gate = Duration(milliseconds: 1500);
+  static const gateSwing = Curves.easeOutCubic;
 
   /// How long the logo and "Hold to send" are held.
   static const hold = Duration(milliseconds: 1100);

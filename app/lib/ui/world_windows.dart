@@ -7,9 +7,11 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../data/question.dart';
 import '../data/world.dart';
 import 'components.dart';
 import 'floating_world.dart';
+import 'gate.dart';
 import 'gold_fire.dart';
 import 'gold_ink.dart';
 import 'look_scenes.dart';
@@ -229,6 +231,7 @@ enum _Device {
     canvas.restore();
     if (decree?.message case final message?) _message(canvas, message);
     if (decree?.summoned != null) _summoned(canvas, picture);
+    if (decree?.asked case final answers?) _asked(canvas, answers);
     return recorder.endRecording().toImageSync(
       (size.width * sharp).round(),
       (size.height * sharp).round(),
@@ -313,13 +316,41 @@ enum _Device {
     }
   }
 
+  void _asked(Canvas canvas, List<Answer> answers) {
+    canvas.drawRRect(_frame, Paint()..color = gateDeep);
+    final room = hero.deflate(hero.width * .04);
+    final across = room.width / answers.length;
+    final width = math.min(across * .92, room.height * .68);
+    for (final (i, answer) in answers.indexed) {
+      paintGate(
+        canvas,
+        Rect.fromCenter(
+          center: Offset(room.left + across * (i + .5), room.center.dy),
+          width: width,
+          height: width / .75,
+        ),
+        answer.kanji,
+        lit: 1,
+      );
+    }
+    _gold(canvas);
+  }
+
+  RRect get _frame => RRect.fromRectXY(hero, wide ? 0 : 20, wide ? 0 : 20);
+
+  void _gold(Canvas canvas) => canvas.drawRRect(
+    _frame.deflate(3),
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6
+      ..color = sealGold,
+  );
+
   void _summoned(Canvas canvas, ui.Image? picture) {
-    final round = wide ? 0.0 : 20.0;
-    final frame = RRect.fromRectXY(hero, round, round);
     if (picture != null) {
       canvas
         ..save()
-        ..clipRRect(frame);
+        ..clipRRect(_frame);
       paintImage(
         canvas: canvas,
         rect: hero,
@@ -329,13 +360,7 @@ enum _Device {
       );
       canvas.restore();
     }
-    canvas.drawRRect(
-      frame.deflate(3),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 6
-        ..color = sealGold,
-    );
+    _gold(canvas);
   }
 }
 
