@@ -60,6 +60,7 @@ The player takes mpv's keys. **?** shows this list in the player.
 | Z / X | Subtitles earlier / later |
 | # | Next audio track |
 | [ / ] | Slower / faster ({ / } halve or double, Backspace back to normal) |
+| Hold the mouse button on the picture | Double speed while you hold |
 | , / . | Frame back / forward |
 | S | Screenshot, saved in Pictures/Otakase |
 | Q | Leave the player |

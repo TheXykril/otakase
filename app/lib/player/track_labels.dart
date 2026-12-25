@@ -1,4 +1,5 @@
 import '../data/movies.dart';
+import '../data/play_request.dart';
 
 /// Language names for the codes players and files usually carry.
 const _languageCodes = <String, String>{
@@ -29,6 +30,8 @@ const _languageCodes = <String, String>{
   'kor': 'Korean',
   'ar': 'Arabic',
   'ara': 'Arabic',
+  'id': 'Indonesian',
+  'ind': 'Indonesian',
 };
 
 /// A language code or name as people read it: "eng" is "English".
@@ -64,6 +67,27 @@ String trackLabel(
   if (lang.isNotEmpty) return lang;
   if (fallback != null && fallback.isNotEmpty) return languageLabel(fallback);
   return id.isEmpty ? kind : '$kind $id';
+}
+
+/// The languages [tracks] could add as second subtitles, by the value the
+/// setting keeps, with Off first. One without a language can't be found again
+/// in the next episode, so it is no choice.
+Map<String, String> secondChoices(
+  Iterable<({String? language, String? title})> tracks,
+) {
+  final out = {'off': 'Off'};
+  for (final t in tracks) {
+    final code = (t.language ?? '').trim().toLowerCase();
+    final known = subtitleNames
+        .where((name) => languageMatches(code, t.title, name))
+        .firstOrNull;
+    if (known != null) {
+      out[known] = languageTitle(known);
+    } else if (code.isNotEmpty && code != 'und') {
+      out[code] = languageLabel(code);
+    }
+  }
+  return out;
 }
 
 /// [labels] made tellable apart: a name that appears again gets a number,

@@ -18,6 +18,7 @@ import 'genre_grid.dart';
 import 'update_page.dart';
 import '../desktop/desktop_core.dart';
 import '../desktop/launcher_shortcut.dart';
+import '../player/track_labels.dart' show languageLabel;
 import '../desktop/system_install.dart';
 import '../host.dart';
 
@@ -38,6 +39,7 @@ Future<void> openSettings(
 const settingLabels = <String, String>{
   'HideEpisodeSpoilers': 'Hide episode spoilers',
   'SubsLanguage': 'Subtitle language',
+  'SecondSubtitle': 'Second subtitles',
   'AudioLanguages': 'Audio languages',
   'SubtitleFont': 'Subtitle font',
   'SubtitleSize': 'Subtitle size',
@@ -96,6 +98,19 @@ const subtitleLanguages = {
   'Indonesian': 'indonesian',
   'Lithuanian': 'lithuanian',
 };
+
+/// When openings are skipped, and the two settings behind each choice.
+const openingSkips = {
+  'After the first time': (skip: true, once: true),
+  'Always': (skip: true, once: false),
+  'Never': (skip: false, once: true),
+};
+
+int openingSkipOf(AppStore store) => !store.flag('SkipOp')
+    ? 2
+    : store.flag('OpeningOnce')
+    ? 0
+    : 1;
 
 /// Plain names for stored values the viewer picks from a list. The stored
 /// value stays the same; only what the viewer reads changes.
@@ -272,6 +287,20 @@ class _SettingsPageState extends State<SettingsPage> {
     );
     if (result != null) {
       await store.set(key, int.parse(result));
+    }
+  }
+
+  Future<void> chooseOpenings() async {
+    final names = openingSkips.keys.toList();
+    final result = await chooseValue(
+      context,
+      settingLabel('SkipOp'),
+      names,
+      selected: names[openingSkipOf(store)],
+    );
+    if (openingSkips[result] case final picked?) {
+      await store.set('OpeningOnce', picked.once);
+      await store.set('SkipOp', picked.skip);
     }
   }
 
@@ -462,6 +491,18 @@ class _SettingsPageState extends State<SettingsPage> {
           onTap: () => chooseLanguages('SubsLanguage', subtitleLanguages),
         ),
         row(
+          'SecondSubtitle',
+          'Another language, small above the first. Good for learning, or '
+              'when two people read different ones.',
+          value: languageListLabel(languageLabel(store.text('SecondSubtitle'))),
+          onTap: () => chooseLanguages('SecondSubtitle', const {
+            ...subtitleLanguages,
+            'Japanese': 'japanese',
+            'Chinese': 'chinese',
+            'Korean': 'korean',
+          }),
+        ),
+        row(
           'AudioLanguages',
           'Which audio to pick first when an episode has several.',
           value: languageListLabel(store.text('AudioLanguages')),
@@ -595,7 +636,13 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       ]),
       group('Skipping', section: 'Playback', [
-        toggle('SkipOp', 'Jump past the opening when its times are known.'),
+        row(
+          'SkipOp',
+          'The opening plays once for each show, then it is skipped. A new '
+              'song after 12 episodes plays once more.',
+          value: openingSkips.keys.elementAt(openingSkipOf(store)),
+          onTap: chooseOpenings,
+        ),
         toggle('SkipEd', 'Jump past the ending when its times are known.'),
         toggle('SkipRecap', 'Jump past recaps when their times are known.'),
         row(

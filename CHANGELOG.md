@@ -45,6 +45,15 @@
   is written from AniList, MyAnimeList, Trakt and what you watched on this
   device, and nobody else gets it. The last page is a picture to save or
   share; on a TV you fetch it with your phone.
+- **Every opening once.** A show's opening plays the first time and is skipped
+  from then on, with a button to hear it after all. After 12 episodes there is
+  usually a new song, so it plays once more. Playback, Skip openings has
+  Always and Never too.
+- **Hold for double speed.** Keep a finger or the mouse on the picture, or hold
+  OK on a TV, and it runs twice as fast until you let go.
+- **Two subtitles at once.** Pick a second language in the player's Subtitles
+  & audio, or in More, Subtitles & languages. It stands small and gold over the
+  first one, for learning or for two people who read different ones.
 - **Fireworks for everybody at once.** Every open app counts down from ten and
   lights up on the same second. They never interrupt a video.
 - **You vote on what comes next.** The Shihaisha can ask everybody a question.
@@ -163,6 +172,8 @@
 
 ### Fixed
 
+- Portuguese, Italian, Arabic, Indonesian and Korean subtitles are found when a
+  video names them only by a code.
 - **Movie and series categories hold every year.** A genre used to show little
   but this year's titles, and typing a title switched the filters off.
 - **Works with a screen reader.** Buttons, episodes, tabs, switches and the

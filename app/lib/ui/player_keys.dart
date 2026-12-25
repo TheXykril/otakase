@@ -186,6 +186,8 @@ List<(String, List<PlayerKeyHelp>)> playerKeyHelp({
       const PlayerKeyHelp('[ / ]', 'Slower / faster'),
       const PlayerKeyHelp('{ / }', 'Half / double speed'),
       const PlayerKeyHelp('Backspace', 'Normal speed'),
+      if (!party)
+        const PlayerKeyHelp('Hold mouse', 'Double speed while you hold'),
       const PlayerKeyHelp(', / .', 'Frame back / forward'),
       const PlayerKeyHelp('Q', 'Quit the player'),
     ],

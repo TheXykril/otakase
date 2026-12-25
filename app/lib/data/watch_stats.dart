@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'app_log.dart';
 import 'store.dart';
@@ -165,11 +166,12 @@ class WatchStats {
     return _save();
   }
 
-  /// [seconds] of an opening, recap or ending of [key] were skipped.
+  /// [seconds] of an opening, recap or ending of [key] were skipped, or
+  /// played after all when below zero.
   Future<void> skipped(String key, int seconds) {
-    if (seconds <= 0) return Future.value();
+    if (seconds == 0) return Future.value();
     final s = _stats.putIfAbsent(key, ShowStats.new);
-    s.skipped += seconds;
+    s.skipped = max(0, s.skipped + seconds);
     return _save();
   }
 

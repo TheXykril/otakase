@@ -54,6 +54,9 @@ const sealGold = Color(0xffd9971f),
     sealEmber = Color(0xffff7a24),
     sealChar = Color(0xff2b160b);
 
+/// The second subtitles, told apart from the first ones by their colour.
+const subtitleGold = Color(0xfff6cf74);
+
 /// The ruler's gates: the hall they stand in, their wood, iron and brass, the
 /// gold of the kanji on them, and the light behind their doors from the
 /// middle out.

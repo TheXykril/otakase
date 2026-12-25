@@ -10,6 +10,11 @@ of the two, or for neither.
 Skipping the ending jumps to the end of the credits, so a scene after them
 still plays.
 
+The opening plays the first time you watch a show and is skipped after that,
+with a **Play it** button in case you want to hear it. After 12 episodes there
+is usually a new song, so it plays once more. **Skip openings** can also be set
+to **Always** or **Never**.
+
 TheIntroDB files episodes under TMDB show numbers, so the first time it is
 needed Otakase downloads a small lookup table (about 6 MB, refreshed monthly).
 Playback is never held up for it.

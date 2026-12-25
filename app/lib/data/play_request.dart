@@ -125,21 +125,31 @@ class PlayRequest {
   openLanguage;
 }
 
+/// The languages tracks are matched by, with the codes and names they carry.
+const _aliases = <String, List<String>>{
+  'english': ['en', 'eng', 'english'],
+  'lithuanian': ['lt', 'lit', 'lithuanian', 'lietuvių'],
+  'japanese': ['ja', 'jpn', 'japanese'],
+  'chinese': ['zh', 'chi', 'zho', 'chinese'],
+  'russian': ['ru', 'rus', 'russian'],
+  'spanish': ['es', 'spa', 'spanish'],
+  'french': ['fr', 'fra', 'fre', 'french'],
+  'german': ['de', 'deu', 'ger', 'german'],
+  'portuguese': ['pt', 'por', 'portuguese'],
+  'italian': ['it', 'ita', 'italian'],
+  'arabic': ['ar', 'ara', 'arabic'],
+  'indonesian': ['id', 'ind', 'indonesian'],
+  'korean': ['ko', 'kor', 'korean'],
+};
+
+/// Those languages as settings name them.
+Iterable<String> get subtitleNames => _aliases.keys;
+
 /// Whether a track's [language] code or [title] names the [preferred]
 /// language, given as a name ("english") or a code ("en").
 bool languageMatches(String? language, String? title, String preferred) {
-  const aliases = <String, List<String>>{
-    'english': ['en', 'eng', 'english'],
-    'lithuanian': ['lt', 'lit', 'lithuanian', 'lietuvių'],
-    'japanese': ['ja', 'jpn', 'japanese'],
-    'chinese': ['zh', 'chi', 'zho', 'chinese'],
-    'russian': ['ru', 'rus', 'russian'],
-    'spanish': ['es', 'spa', 'spanish'],
-    'french': ['fr', 'fra', 'fre', 'french'],
-    'german': ['de', 'deu', 'ger', 'german'],
-  };
   final p = preferred.toLowerCase().trim();
-  final values = aliases[p] ?? [p];
+  final values = _aliases[p] ?? [p];
   final lang = (language ?? '')
       .trim()
       .toLowerCase()

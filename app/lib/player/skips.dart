@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import '../data/app_log.dart';
 import '../core.dart';
 import '../data/models.dart';
 import '../data/play_request.dart';
 import '../data/skip_times.dart';
 import '../services.dart';
+import 'openings.dart';
 
 /// What the player does about the skip span playback is in.
 enum SkipCue {
@@ -35,13 +38,31 @@ class PlayerSkips {
 
   final _kept = <String>{};
 
+  /// The spans that were skipped without asking.
+  final _skipped = <String>{};
+
+  /// The show or season and episode playing, which its opening is known by;
+  /// null for a film.
+  ({String show, int episode})? song;
+
+  /// Whether others watch along: a room skips the same for everyone.
+  bool Function() together = () => false;
+
+  late final openings = KnownOpenings(services.store);
+
+  /// How much of the opening played so far, and where playback was last.
+  double _heard = 0, _last = 0;
+
   static String _key(SkipSpan s) => '${s.type}:${s.start}';
 
   /// A new episode or copy starts.
   void reset() {
     spans = [];
     active = null;
+    song = null;
+    _heard = _last = 0;
     _kept.clear();
+    _skipped.clear();
   }
 
   /// [span] was skipped or is being watched on purpose: automatic
@@ -60,20 +81,65 @@ class PlayerSkips {
     _ => 'SkipRecap',
   };
 
+  /// How this opening is known already, when that is why it is skipped.
+  KnownOpening? known(SkipSpan span) {
+    final now = song;
+    return span.type == 'op' &&
+            now != null &&
+            services.store.flag('OpeningOnce') &&
+            !together()
+        ? openings.before(now.show, now.episode)
+        : null;
+  }
+
+  /// Whether [span] is skipped without asking.
+  bool _skipsItself(SkipSpan span) =>
+      services.store.flag(setting(span.type)) &&
+      (span.type != 'op' ||
+          song == null ||
+          together() ||
+          !services.store.flag('OpeningOnce') ||
+          known(span) != null);
+
+  /// Follows the opening from the last position to [seconds]: most of it
+  /// played makes it known, and so does a jump past its end.
+  void _listen(double seconds) {
+    final from = _last, step = seconds - _last, now = song;
+    _last = seconds;
+    if (now == null) return;
+    final span = spans
+        .where((s) => s.type == 'op' && s.contains(from))
+        .firstOrNull;
+    if (span == null || step <= 0) return;
+    if (step <= 5) {
+      final most = (span.end - span.start) * .6, before = _heard;
+      _heard += step;
+      if (before < most && _heard >= most) {
+        unawaited(openings.learn(now.show, now.episode, heard: true));
+      }
+    } else if (_heard > 0 &&
+        seconds >= span.end - 1 &&
+        !_skipped.contains(_key(span))) {
+      unawaited(openings.learn(now.show, now.episode, heard: false));
+    }
+  }
+
   /// Playback is at [seconds]. Returns whether [active] changed and what
   /// to do about it.
   ({bool changed, SkipCue cue}) at(double seconds) {
+    _listen(seconds);
     final current = spans.where((s) => s.contains(seconds)).firstOrNull;
     final entered =
         active?.type != current?.type || active?.start != current?.start;
     final changed = !identical(active, current);
     active = current;
     if (current == null) return (changed: changed, cue: SkipCue.none);
-    final auto = services.store.flag(setting(current.type));
+    final auto = _skipsItself(current);
     if (auto &&
         !kept(current) &&
         seconds >= current.start + services.store.integer('SkipDelay')) {
       keep(current);
+      _skipped.add(_key(current));
       return (changed: changed, cue: SkipCue.skip);
     }
     return (

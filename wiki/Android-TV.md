@@ -18,6 +18,7 @@ it switches to a layout made for the remote.
 - In the player, **Back** hides the controls. With the controls hidden it
   leaves the player. The play, pause, seek and next buttons on the remote
   work too.
+- Hold **OK** while something plays and it runs twice as fast until you let go.
 - **Back** on Home asks whether to leave, with Exit already selected.
 
 Menus scale to your screen by themselves, and Android's larger text setting

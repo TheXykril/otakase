@@ -47,6 +47,8 @@ const settingDefaults = <String, dynamic>{
   'MyAnimeListUsername': '',
   'SubOrDub': 'sub',
   'SubsLanguage': 'english',
+  // A second language shown small over the first subtitles.
+  'SecondSubtitle': 'off',
   'AudioLanguages': 'japanese,chinese,english',
   'AutoAudioFallback': true,
   'SubStyle': 'soft',
@@ -59,6 +61,8 @@ const settingDefaults = <String, dynamic>{
   'HideEpisodeSpoilers': false,
   'NextEpisodePrompt': false,
   'SkipOp': true,
+  // Openings play the first time and are skipped from then on.
+  'OpeningOnce': true,
   'SkipEd': true,
   'SkipRecap': true,
   'NormalizeVolume': true,

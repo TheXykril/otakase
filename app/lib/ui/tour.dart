@@ -300,7 +300,8 @@ class JumpNote extends StatelessWidget {
             : 'Left and right jump 10 seconds',
         text: isDesktop
             ? 'Space pauses and F fills the screen. Press ? for every key.'
-            : 'OK pauses. Up or down shows everything else.',
+            : 'OK pauses, and held down it plays at double speed. Up or down '
+                  'shows everything else.',
       );
     }
     final safe = MediaQuery.viewPaddingOf(context);
@@ -318,7 +319,9 @@ class JumpNote extends StatelessWidget {
             Positioned.fill(
               child: note(
                 title: 'Double tap here',
-                text: 'Jumps 10 seconds ahead. Left side goes back.',
+                text:
+                    'Jumps 10 seconds ahead. Left side goes back. Hold the '
+                    'picture for double speed.',
                 spot: spot,
               ),
             ),

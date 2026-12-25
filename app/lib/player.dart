@@ -39,6 +39,7 @@ import 'ui/tour.dart';
 import 'ui/player_keys.dart';
 import 'ui/phone_player.dart';
 import 'ui/playback_report.dart';
+import 'ui/player_notes.dart';
 import 'ui/watch_party_page.dart';
 import 'ui/mpv.dart';
 import 'host.dart';
@@ -51,10 +52,12 @@ import 'ui/movies_pages.dart' show TitlePage;
 import 'ui/rate_prompt.dart';
 import 'ui/show_page.dart';
 import 'player/next_up.dart';
+import 'player/openings.dart';
 import 'player/other_audio.dart';
 import 'player/resume_guard.dart';
 import 'player/playback_log.dart';
 import 'player/progress.dart';
+import 'player/second_subtitles.dart';
 import 'player/skips.dart';
 import 'player/system_volume.dart';
 import 'player/track_labels.dart';
@@ -247,6 +250,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   final markerFocus = FocusNode(debugLabel: 'Skip marker');
   final errorFocus = FocusNode(debugLabel: 'Player error');
   final loadingFocus = FocusNode(debugLabel: 'Loading back');
+  final openingFocus = FocusNode(debugLabel: 'Play the opening');
 
   /// Where Up or Down goes from the picture: the first button of what is on
   /// screen, so a remote is never left on the picture behind an error.
@@ -301,7 +305,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   static const reconnecting = 'Reconnecting';
   List<int> episodes = [];
   List<int> availableQualities = [];
-  late final skips = PlayerSkips(widget.services);
+  late final skips = PlayerSkips(widget.services)..together = () => together;
+
+  /// Whether a watch party follows this player.
+  bool get together => !isTitle && widget.services.party.active;
+
+  /// Subtitles in a second language, over the first ones.
+  late final secondSubtitles = SecondSubtitles(player, loadSecondFile);
   List<SkipSpan> get spans => skips.spans;
   SkipSpan? get active => skips.active;
 
@@ -455,7 +465,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         }
       }),
       player.stream.tracks.listen((_) {
-        if (!busy) unawaited(preferredTracks(generation));
+        if (busy) return;
+        unawaited(preferredTracks(generation));
+        unawaited(showSecondSubtitles());
+      }),
+      player.stream.track.listen((track) async {
+        if (await secondSubtitles.giveUp(track.subtitle.id)) {
+          await showSecondSubtitles();
+        }
       }),
       player.stream.playing.listen((playing) {
         if (mounted) {
@@ -591,6 +608,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   bool? subsLifted;
 
+  /// Whether the desktop control bar shows.
+  bool get barShown =>
+      isDesktop && overlay && !busy && error.isEmpty && endStage == null;
+
   /// Moves subtitles above the desktop control bar while it shows.
   void liftSubtitles(bool up) {
     if (!isDesktop || subsLifted == up) return;
@@ -609,6 +630,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final s = widget.services.store;
     if (softwareDecoding) await property('hwdec', 'no');
     await property('sub-visibility', 'yes');
+    await property('secondary-sub-visibility', 'no');
+    await secondSubtitles.reset();
     await property('sub-font', s.text('SubtitleFont'));
     await property('sub-font-size', s.integer('SubtitleSize').toString());
     await property('sub-color', s.text('SubtitleColour'));
@@ -789,6 +812,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     String? onlyProvider,
   }) async {
     marking = null;
+    letGo();
+    closeOpeningNote();
     if (profileStopped) return;
     appLog(
       'player',
@@ -1039,6 +1064,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       setState(() => busy = false);
       await resumePlayback();
       if (!mounted || g != generation) return;
+      unawaited(showSecondSubtitles());
       if (isTitle) {
         started = true;
         scrobble('start');
@@ -1167,7 +1193,20 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           );
     if (found == null || !mounted || g != generation) return;
     if (title != isTitle) return;
-    setState(() => skips.spans = found);
+    setState(() {
+      skips
+        ..spans = found
+        ..song = openingOf;
+    });
+  }
+
+  /// What the opening playing is known by: the show and its episode, or the
+  /// season of a series. A film has none.
+  ({String show, int episode})? get openingOf {
+    if (!isTitle) return (show: anime.key, episode: episode);
+    final show = statsKey, season = number(request!.remote?['season']);
+    final n = number(request!.remote?['episode']);
+    return show == null || n <= 0 ? null : (show: '$show:$season', episode: n);
   }
 
   Future<SubtitleFailure?> preferredTracks(int g) async {
@@ -1301,6 +1340,75 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     return failure;
   }
 
+  /// Shows the second subtitles this copy has in the language picked for
+  /// them, if any.
+  Future<void> showSecondSubtitles() async {
+    final from = source;
+    if (from == null || !mounted || casting || profileStopped) return;
+    await secondSubtitles.show(
+      widget.services.store.text('SecondSubtitle'),
+      files: externalSubtitleTracks(from.streams[copy]),
+      first: externalTrack,
+    );
+    if (mounted) setState(() {});
+  }
+
+  /// Puts a subtitle file into the player's tracks for the second
+  /// subtitles; returns its track id.
+  Future<String?> loadSecondFile(Json track) async {
+    final g = generation;
+    Directory? temporary;
+    try {
+      final subtitle = await readSubtitle(
+        track['url'] as String? ?? '',
+        Duration(seconds: Host.android ? 23 : 15),
+      );
+      final cache = await getTemporaryDirectory();
+      temporary = await cache.createTemp('otakase-subtitle-');
+      final file = File('${temporary.path}/second.${subtitle.extension}');
+      await file.writeAsBytes(subtitle.bytes, flush: true);
+      if (!mounted || g != generation) return null;
+      await player.mpvCommand([
+        'sub-add',
+        file.path,
+        'auto',
+        track['label'] as String? ?? 'Subtitles',
+        track['language'] as String? ?? 'auto',
+      ]);
+      final last =
+          (int.tryParse(await player.mpvGet('track-list/count') ?? '') ?? 0) -
+          1;
+      final added = await player.mpvGet('track-list/$last/external-filename');
+      if (!isActiveSubtitleFile(file, added ?? '')) return null;
+      final id = await player.mpvGet('track-list/$last/id');
+      if (!mounted || g != generation || id == null) return null;
+      fileSubtitleIds.add(id);
+      subtitleDirectories.add(temporary);
+      temporary = null;
+      return id;
+    } catch (caught) {
+      logCaught('player', caught);
+      return null;
+    } finally {
+      if (temporary != null) await deleteSubtitleDirectory(temporary);
+    }
+  }
+
+  /// Reads a subtitle file, from its site or from beside a download.
+  Future<({List<int> bytes, String extension})> readSubtitle(
+    String link,
+    Duration timeout,
+  ) => link.startsWith('http') || !isTitle
+      ? downloadSubtitle(
+          widget.services.catalog.client,
+          source!.streams[copy],
+          link,
+          nativeCore: Host.android ? widget.services.core : null,
+          scope: scope,
+          timeout: timeout,
+        )
+      : localSubtitle(link);
+
   final subtitleDirectories = <Directory>{};
 
   Future<void> clearSubtitleFiles() async {
@@ -1324,28 +1432,20 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     Directory? temporary;
     bool current() => mounted && g == generation && request == subtitleRequest;
     try {
-      final link = track['url'] as String? ?? '';
-      final subtitle = link.startsWith('http') || !isTitle
-          ? await downloadSubtitle(
-              widget.services.catalog.client,
-              source!.streams[copy],
-              link,
-              nativeCore: Host.android ? widget.services.core : null,
-              scope: scope,
-              timeout:
-                  !manual &&
-                      busy &&
-                      audioMode == 'sub' &&
-                      source?.mode == 'sub' &&
-                      !isTitle
-                  ? const Duration(seconds: 6)
-                  // A slow subtitle host must not hold a film back until
-                  // the start limit gives the whole copy up.
-                  : !manual && busy && isTitle
-                  ? const Duration(seconds: 12)
-                  : Duration(seconds: Host.android ? 23 : 15),
-            )
-          : await localSubtitle(link);
+      final subtitle = await readSubtitle(
+        track['url'] as String? ?? '',
+        !manual &&
+                busy &&
+                audioMode == 'sub' &&
+                source?.mode == 'sub' &&
+                !isTitle
+            ? const Duration(seconds: 6)
+            // A slow subtitle host must not hold a film back until the
+            // start limit gives the whole copy up.
+            : !manual && busy && isTitle
+            ? const Duration(seconds: 12)
+            : Duration(seconds: Host.android ? 23 : 15),
+      );
       if (!current()) return false;
       final title = track['label'] as String? ?? 'Subtitles';
       final language = track['language'] as String?;
@@ -1387,6 +1487,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       if (sid != null && sid != 'no') fileSubtitleIds.add(sid);
       if (!current()) return false;
       externalTrack = track;
+      if (!busy) unawaited(showSecondSubtitles());
       return true;
     } catch (e) {
       if (e is SubtitleFailure && current()) onFailure?.call(e);
@@ -1491,7 +1592,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (creditsMoment(p)) return;
     switch (skip.cue) {
       case SkipCue.skip:
-        unawaited(skipSpan(active!));
+        final span = active!, known = skips.known(span);
+        unawaited(skipSpan(span));
+        if (known != null) noteOpening(span, known);
       case SkipCue.offer when !panelOpen && !scrubbing:
         setState(() => overlay = true);
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1500,6 +1603,48 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       default:
     }
   }
+
+  /// The opening that was just left out because the viewer knows it, while
+  /// its note is up.
+  ({SkipSpan span, KnownOpening known})? leftOut;
+  Timer? leftOutTimer;
+
+  void noteOpening(SkipSpan span, KnownOpening known) {
+    leftOutTimer?.cancel();
+    leftOutTimer = Timer(const Duration(seconds: 8), closeOpeningNote);
+    setState(() => leftOut = (span: span, known: known));
+    if (hasRemote && !overlay) focusOnTV(openingFocus);
+  }
+
+  void closeOpeningNote() {
+    leftOutTimer?.cancel();
+    if (leftOut == null || !mounted) return;
+    final focused = openingFocus.hasFocus;
+    setState(() => leftOut = null);
+    if (focused) (overlay ? playFocus : surface).requestFocus();
+  }
+
+  /// Goes back to the opening that was left out.
+  void playOpening() {
+    final span = leftOut?.span;
+    if (span == null) return;
+    closeOpeningNote();
+    final key = statsKey;
+    if (key != null) {
+      unawaited(
+        WatchStats.of(widget.services.store)
+            .skipped(key, (span.start - span.end).round()),
+      );
+    }
+    unawaited(seekTo(Duration(milliseconds: (span.start * 1000).round())));
+  }
+
+  Widget openingNote() => OpeningNote(
+    known: leftOut!.known,
+    isTV: widget.isTV,
+    focusNode: openingFocus,
+    onPlay: playOpening,
+  );
 
   /// Marks what is playing watched as soon as leaving it would, once it has
   /// played a moment there, instead of waiting for the player to close: an
@@ -1863,6 +2008,49 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   Future<void> playPause() => isPlaying ? pausePlayback() : resumePlayback();
+
+  /// A real TV: computers draw their screens with isTV on.
+  bool get hasRemote => widget.isTV && !isDesktop;
+
+  /// The speed to go back to once the picture or OK is let go, and the one it
+  /// runs at until then.
+  double? rateBefore, heldRate;
+
+  /// OK is down on the picture. It pauses when let go at once and speeds up
+  /// when held.
+  bool okDown = false;
+
+  /// Runs at double speed until [letGo]. Not in a watch party, where everyone
+  /// keeps the same pace.
+  void hold() {
+    if (rateBefore != null ||
+        !isPlaying ||
+        casting ||
+        together ||
+        busy ||
+        error.isNotEmpty ||
+        endStage != null) {
+      return;
+    }
+    closeJumpNote();
+    final now = player.state.rate;
+    setState(() {
+      rateBefore = now;
+      heldRate = now < 2 ? 2 : now + 1;
+      overlay = false;
+    });
+    if (hasRemote) surface.requestFocus();
+    unawaited(player.setRate(heldRate!));
+  }
+
+  void letGo() {
+    final before = rateBefore;
+    okDown = false;
+    if (before == null) return;
+    rateBefore = heldRate = null;
+    unawaited(player.setRate(before));
+    if (mounted) setState(() {});
+  }
 
   Future<void> pausePlayback() async {
     if (!casting) {
@@ -2535,6 +2723,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           kind: 'Subtitles',
         ),
     ]);
+    final wanted = widget.services.store.text('SecondSubtitle');
+    final second = casting
+        ? const <String, String>{}
+        : secondChoices([
+            for (final track in subtitleRows)
+              if (realTrackId(track.id) &&
+                  (fileSubtitleOn || track.id != chosen.subtitle.id))
+                (language: track.language, title: track.title),
+            for (final track in files)
+              if (!fileSubtitleOn || track['url'] != externalTrack?['url'])
+                (
+                  language: track['language'] as String?,
+                  title: track['label'] as String?,
+                ),
+          ]);
     // Turning the sound off is the mute key's job.
     final audioRows = [
       for (final track in player.state.tracks.audio)
@@ -2577,6 +2780,32 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     );
                   },
                 ),
+              if (second.length > 1) ...[
+                const Divider(),
+                Text(
+                  'Second subtitles',
+                  style: TextStyle(color: context.accentText),
+                ),
+                for (final MapEntry(key: language, value: name)
+                    in second.entries)
+                  ChoiceRow(
+                    key: ValueKey('second-subtitles-$language'),
+                    selected: secondSubtitles.id == null
+                        ? language == 'off'
+                        : wanted
+                              .split(',')
+                              .any((w) => languageMatches(language, name, w)),
+                    title: Text(name),
+                    onTap: () {
+                      Navigator.pop(dialog);
+                      unawaited(
+                        widget.services.store
+                            .set('SecondSubtitle', language)
+                            .then((_) => showSecondSubtitles()),
+                      );
+                    },
+                  ),
+              ],
               const Divider(),
               Text('Audio', style: TextStyle(color: context.accentText)),
               for (final (i, track) in audioRows.indexed)
@@ -2909,7 +3138,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     };
   }
 
+  static const _okKeys = [LogicalKeyboardKey.select, LogicalKeyboardKey.enter];
+
   KeyEventResult remote(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent && okDown && _okKeys.contains(event.logicalKey)) {
+      if (heldRate == null) {
+        unawaited(playPause());
+        showControls();
+      }
+      letGo();
+      return KeyEventResult.handled;
+    }
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
@@ -2988,7 +3227,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       unawaited(skipBy(10, held: held));
       return KeyEventResult.handled;
     }
-    if (surface.hasPrimaryFocus) {
+    final hinted = !overlay && openingFocus.hasPrimaryFocus;
+    if (hinted && _okKeys.contains(key)) return KeyEventResult.ignored;
+    if (surface.hasPrimaryFocus || hinted) {
       // Nothing plays behind an error: every key goes to its buttons.
       if (widget.isTV && error.isNotEmpty) {
         errorFocus.requestFocus();
@@ -3001,9 +3242,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         );
         return KeyEventResult.handled;
       }
-      if ([LogicalKeyboardKey.select, LogicalKeyboardKey.enter].contains(key)) {
-        unawaited(playPause());
-        showControls();
+      if (_okKeys.contains(key)) {
+        if (hasRemote) {
+          if (held && okDown) hold();
+          if (!held) okDown = true;
+        } else {
+          unawaited(playPause());
+          showControls();
+        }
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.arrowDown ||
@@ -3290,6 +3536,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     markerFocus.dispose();
     errorFocus.dispose();
     loadingFocus.dispose();
+    openingFocus.dispose();
+    secondSubtitles.close();
+    leftOutTimer?.cancel();
     final availability = widget.services.availability;
     final core = widget.services.core;
     unawaited(
@@ -3444,6 +3693,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             onFullscreen: () => unawaited(toggleFullscreen()),
           ),
         ),
+        if (leftOut != null)
+          Positioned(left: 40, bottom: 170, child: openingNote()),
         Positioned(
           right: 40,
           bottom: 170,
@@ -3459,6 +3710,29 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       ],
     );
   }
+
+  /// The second subtitles follow what both say now and stay over the first.
+  Widget secondLine() => StreamBuilder<List<String>>(
+    stream: player.stream.subtitle,
+    initialData: player.state.subtitle,
+    builder: (context, said) {
+      final store = widget.services.store, track = player.state.track.subtitle;
+      final position = store.integer('SubtitlePosition');
+      final video = player.state;
+      return SecondSubtitleLine(
+        first: said.data!.first,
+        second: said.data!.last,
+        picture: Size(
+          (video.width ?? 0).toDouble(),
+          (video.height ?? 0).toDouble(),
+        ),
+        size: store.integer('SubtitleSize'),
+        lift: (100 - position + (barShown ? 16 : 0)) / 100,
+        styled: track.codec == 'ass',
+        alone: track.id == 'no',
+      );
+    },
+  );
 
   Widget skipButton() => Align(
     alignment: Alignment.centerRight,
@@ -4093,6 +4367,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         : widget.isTV
                         ? null
                         : doubleTapSeek,
+                    onLongPressStart: (_) => hold(),
+                    onLongPressEnd: (_) => letGo(),
+                    onLongPressCancel: letGo,
                     onTap: () {
                       if (overlay) {
                         setState(() => overlay = false);
@@ -4107,9 +4384,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       // on it reaches the detector above (on the web the video
                       // is a page element that would otherwise keep them).
                       child: IgnorePointer(
-                        child: Video(
-                          controller: video,
-                          controls: NoVideoControls,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Video(controller: video, controls: NoVideoControls),
+                            if (secondSubtitles.id != null &&
+                                !busy &&
+                                !casting &&
+                                endStage == null)
+                              secondLine(),
+                          ],
                         ),
                       ),
                     ),
@@ -4136,6 +4420,20 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   party: widget.services.party,
                   controls: overlay && !busy,
                   isTV: widget.isTV,
+                ),
+              if (heldRate case final rate?) HeldSpeed(rate, isTV: widget.isTV),
+              if (leftOut != null && !overlay && !busy && endStage == null)
+                Positioned(
+                  left: widget.isTV ? 48 : 16,
+                  right: 16,
+                  bottom: widget.isTV ? 48 : 16,
+                  child: SafeArea(
+                    top: false,
+                    child: Align(
+                      alignment: Alignment.bottomLeft,
+                      child: openingNote(),
+                    ),
+                  ),
                 ),
               ValueListenableBuilder<String>(
                 valueListenable: flash,
@@ -4246,11 +4544,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-              if (overlay &&
-                  !busy &&
-                  error.isEmpty &&
-                  isDesktop &&
-                  endStage == null)
+              if (barShown)
                 desktopControls(context)
               else if (isDesktop)
                 Builder(
@@ -4311,6 +4605,19 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         ),
                     ],
                     above: [
+                      if (leftOut != null)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              widget.isTV ? 48 : 16,
+                              8,
+                              16,
+                              8,
+                            ),
+                            child: openingNote(),
+                          ),
+                        ),
                       if (active != null) skipButton(),
                       if (countdownSeconds > 0) nextCard(context),
                     ],
