@@ -60,6 +60,12 @@
   what played while you slept: press the episode you were awake in and it goes
   on there. What you slept through is unwatched again, in your lists too. The
   switch is in More, Playback.
+- **Tonight's menu.** Say when you go to bed and Otakase puts an evening
+  together from your lists that is over by then: something short first, a film
+  or a few episodes, one more to finish. Don't like it? Press Something else.
+  It plays through by itself, says "Kitchen is closed" and turns the screen
+  dark. A phone can serve it on your TV. It is under More, and in the evening
+  on Home.
 - **Fireworks for everybody at once.** Every open app counts down from ten and
   lights up on the same second. They never interrupt a video.
 - **You vote on what comes next.** The Shihaisha can ask everybody a question.

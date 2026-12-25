@@ -54,6 +54,12 @@ const sealGold = Color(0xffd9971f),
     sealEmber = Color(0xffff7a24),
     sealChar = Color(0xff2b160b);
 
+/// Gold that is not lit: what the evening has still to serve.
+const goldRest = Color(0xff6b4c1a);
+
+/// The light on a fold of the shop curtain.
+const curtainFold = Color(0xff2b201b);
+
 /// The second subtitles, told apart from the first ones by their colour.
 const subtitleGold = Color(0xfff6cf74);
 
@@ -406,6 +412,9 @@ abstract final class KageMotion {
   /// A page of the book of someone's year turning over, and how it does.
   static const pageTurn = Duration(milliseconds: 750);
   static const pageSwing = Curves.easeInOutCubic;
+
+  /// The shop curtain coming down after an evening.
+  static const curtain = Duration(milliseconds: 900);
 
   /// A look coming into an open app, from the first tile to the last.
   static const arrival = Duration(milliseconds: 4800);

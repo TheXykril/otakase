@@ -10,6 +10,7 @@ import '../data/app_log.dart';
 import '../data/app_updates.dart';
 import '../data/auth.dart';
 import '../data/catalog.dart';
+import '../data/evening.dart';
 import '../cast/car_screen.dart';
 import '../core.dart';
 import '../data/models.dart';
@@ -28,6 +29,7 @@ import 'seal.dart';
 import 'show_page.dart';
 import 'tour.dart';
 import 'community_page.dart';
+import 'evening_dishes.dart';
 import 'fireworks.dart';
 import 'movie_page.dart';
 import 'movies_pages.dart';
@@ -158,6 +160,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (widget.isTV) {
       widget.services.tvRemote.start = startFromPhone;
       widget.services.tvRemote.startTitle = startTitleFromPhone;
+      widget.services.tvRemote.startMenu = serveFromPhone;
       widget.services.hostRemote(true);
     }
     // Trakt sits with the other trackers in Accounts and on More.
@@ -648,6 +651,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       if (widget.services.tvRemote.startTitle == startTitleFromPhone) {
         widget.services.tvRemote.startTitle = null;
       }
+      if (widget.services.tvRemote.startMenu == serveFromPhone) {
+        widget.services.tvRemote.startMenu = null;
+      }
     }
     super.dispose();
   }
@@ -967,6 +973,28 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               episode: episode,
               episodes: episodes,
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// A paired phone put an evening together for this TV.
+  Future<void> serveFromPhone(Json sent) async {
+    final services = widget.services;
+    final menu = await menuFromPhone(services, sent);
+    if (!mounted) return;
+    await services.stopPlayback?.call();
+    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    navigator.popUntil((route) => route.isFirst);
+    unawaited(
+      navigator.push(
+        OtakaseRoute<void>(
+          builder: (_) => eveningPlayer(
+            services,
+            Evening(menu, began: eveningClock()),
+            widget.isTV,
           ),
         ),
       ),

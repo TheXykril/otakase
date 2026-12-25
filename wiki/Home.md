@@ -49,6 +49,26 @@ around** starts it again.
   **More > Display > Genres you like**.
 - **Trending**: what is popular now, without the shows you already have.
 
+## Tonight's menu
+
+**More > Tonight's menu** plans an evening that is over by bedtime. It takes
+what you are in the middle of first, then what you saved, and fills up with
+popular titles if there is little of your own.
+
+- **−** and **+** move your bedtime by a quarter of an hour. It is remembered.
+- **Something else** puts another evening together.
+- Press a course to open its page.
+- **Serve it** plays everything in order, with a short pause between courses.
+  On a phone with a paired TV, **Serve it on the TV** plays it there.
+
+A course that would run past your bedtime is left out. After the last one the
+kitchen is closed: watch **One more episode**, or say **Good night** and the
+screen goes dark. After three minutes it does that by itself. Any key or touch
+turns the light back on.
+
+In the evening Home leads to the menu too. If you don't open it on five
+evenings, Home stops asking.
+
 ## Notifications
 
 The bell at the top opens news about Otakase and new versions. A dot marks

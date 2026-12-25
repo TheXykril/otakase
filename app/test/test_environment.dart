@@ -1,3 +1,4 @@
+import 'package:otakase/data/evening.dart';
 import 'package:otakase/data/your_year.dart';
 import 'package:otakase/host.dart';
 
@@ -33,4 +34,6 @@ void pinTestHost(Map<String, String> env) {
   Host.debugTimeZoneName = 'UTC';
   // Home points at the book of the year only around New Year.
   yearClock = () => DateTime(2026, 6, 15, 20);
+  // And at an evening's menu only in the evening.
+  eveningClock = () => DateTime(2026, 6, 15, 12);
 }

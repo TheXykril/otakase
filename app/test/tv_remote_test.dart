@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otakase/data/evening.dart';
 import 'package:otakase/data/lan_page.dart';
 import 'package:otakase/data/profiles.dart';
+import 'package:otakase/data/trakt.dart';
 import 'package:otakase/data/tv_remote.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -660,6 +662,66 @@ void lookupTests() {
     expect(tv.playQueued(), isFalse);
     await settle();
     expect(started, ['1:1', 'Film:0:0', '3:2']);
+  });
+
+  test("a phone serves tonight's menu on the TV", () async {
+    final (tv, phone, device) = await tvAndPhone();
+    final code = await tv.beginPair();
+    await phone.pair(device, code.code);
+    const long = 'A very long name of a series, with a second half to it';
+    final menu = Menu([
+      for (final course in Course.values)
+        (
+          course,
+          Dish.ofTitle(
+            MediaTitle(
+              kind: 'show',
+              trakt: 9,
+              title: long,
+              overview: long * 40,
+              poster:
+                  'https://example.com/a-poster-with-a-rather-long-address.jpg',
+            ),
+            episode: const TitleEpisode(season: 2, number: 3),
+          ),
+        ),
+    ], bed: DateTime(2026, 12, 30, 23, 45)).toJson();
+    await expectLater(
+      phone.send(device, action: 'menu', args: menu),
+      throwsStateError,
+    );
+
+    final served = <Map<String, dynamic>>[];
+    tv.startMenu = (sent) async => served.add(sent);
+    await phone.send(device, action: 'menu', args: menu);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(served.single, jsonDecode(jsonEncode(menu)));
+
+    final course = (menu['courses'] as List).first as Map;
+    for (final bad in [
+      {'courses': <dynamic>[], 'bed': 1},
+      {
+        'courses': [course],
+      },
+      {
+        'courses': [
+          {...course, 'count': 0},
+        ],
+        'bed': 1,
+      },
+      {
+        'courses': [
+          {'course': 'main', 'count': 1, 'anilist_id': 0, 'episode': 1},
+        ],
+        'bed': 1,
+      },
+    ]) {
+      await expectLater(
+        phone.send(device, action: 'menu', args: bad),
+        throwsStateError,
+      );
+    }
+    expect(served, hasLength(1));
   });
 
   test('a phone starts an episode on the TV with nothing playing', () async {

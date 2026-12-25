@@ -25,6 +25,7 @@ import 'home_market.dart';
 import 'home_question.dart';
 import 'list_shelf.dart';
 import 'market.dart';
+import 'evening_page.dart' show EveningStrip, openEvening;
 import 'nap_page.dart' show NapCard;
 import 'next_episodes.dart';
 import 'stalls.dart' show coverOf;
@@ -978,6 +979,17 @@ class _HomePageState extends State<HomePage>
     // 18+ shows stay off Home here too.
     final slept = Naps(s).last;
     final nap = slept?.anime?.isAdult ?? false ? null : slept;
+    // One question an evening is enough.
+    final evening =
+        nap == null &&
+        question == null &&
+        !YearStrip.shown(s) &&
+        EveningStrip.shown(s);
+    if (evening && widget.active) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => EveningStrip.offered(s),
+      );
+    }
     final combined = s.auth.signedIn('AniList') && s.auth.signedIn('MAL');
     final lists = combined ? ['AniList'] : configured;
     return RefreshIndicator(
@@ -1067,6 +1079,18 @@ class _HomePageState extends State<HomePage>
                 answer: asked.answers[s.world.pickedFor(asked.id)!],
                 until: asked.until,
                 onOpen: answerQuestion,
+              ),
+            ),
+          if (evening)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                wide ? desktopSide : 20,
+                20,
+                wide ? desktopSide : 20,
+                wide ? 12 : 0,
+              ),
+              child: EveningStrip(
+                onOpen: () => unawaited(openEvening(context, s, widget.isTV)),
               ),
             ),
           if (YearStrip.shown(s))

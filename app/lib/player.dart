@@ -18,6 +18,7 @@ import 'cast/cast.dart';
 import 'core.dart';
 import 'data/app_log.dart';
 import 'data/episode_completion.dart';
+import 'data/evening.dart';
 import 'data/external_subtitles.dart';
 import 'data/hls_quality.dart';
 import 'data/models.dart';
@@ -50,6 +51,8 @@ import 'player/cast.dart';
 import 'player/copy_load.dart';
 import 'player/ending.dart';
 import 'ui/end_screen.dart';
+import 'ui/evening_dishes.dart' show eveningPlayer;
+import 'ui/kitchen_closed.dart' show kitchenClosedRoute;
 import 'ui/movies_pages.dart' show TitlePage;
 import 'ui/nap_page.dart' show napRoute;
 import 'ui/rate_prompt.dart';
@@ -80,6 +83,7 @@ class PlayerPage extends StatefulWidget {
     required this.mode,
     this.startAt = 0,
     this.castTo,
+    this.evening,
   }) : request = null;
 
   /// A film, a series episode or a download: the request finds the copy and
@@ -91,6 +95,7 @@ class PlayerPage extends StatefulWidget {
     required this.isTV,
     this.startAt = 0,
     this.castTo,
+    this.evening,
   }) : anime = null,
        episode = 0,
        mode = 'sub';
@@ -102,6 +107,9 @@ class PlayerPage extends StatefulWidget {
 
   /// A cast device picked before the player opened: it casts right away.
   final CastDevice? castTo;
+
+  /// The evening this is a course of: what comes after it is on its menu.
+  final Evening? evening;
   final Anime? anime;
   final PlayRequest? request;
   final int episode;
@@ -169,6 +177,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   /// The up-next countdown, and the title it leads to.
   final upcoming = NextUp();
+
+  /// The evening as it goes on, null when this plays by itself.
+  Evening? evening;
+
+  /// The course the up-next countdown leads to, when another one is next.
+  Evening? nextCourse;
 
   /// The end screen of a film, a show's last episode or the newest episode
   /// out: what it shows now (null while playing) and what it says.
@@ -339,12 +353,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     await Naps(widget.services).save(nap);
     night.onWoken = () {
       if (!mounted) return;
-      unawaited(
-        Navigator.pushReplacement(
-          context,
-          napRoute(widget.services, nap, widget.isTV),
-        ),
-      );
+      replaceWith(napRoute(widget.services, nap, widget.isTV));
     };
   }
 
@@ -474,7 +483,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   ({String provider, int copy})? unsubtitledCopy;
   bool get casting => cast.active;
   bool get isPlaying => casting ? !cast.paused : player.state.playing;
-  bool get canNext => isTitle
+  bool get canNext => afterThis != null || hasNext;
+
+  /// Whether the show itself goes on after this episode.
+  bool get hasNext => isTitle
       ? upNext != null || request!.next != null
       : episodes.isNotEmpty
       ? episodes.any((e) => e > episode)
@@ -492,6 +504,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     FullBleed.enter();
     WidgetsBinding.instance.addObserver(this);
     request = widget.request;
+    evening = widget.evening;
     anime = widget.anime ?? Anime(id: 0, title: request!.title);
     if (isTitle) status = 'Finding a copy';
     episode = widget.episode;
@@ -1856,7 +1869,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
     unawaited(save(completed: true));
     if (playQueue()) return;
-    if (lastOne) {
+    if (evening != null) {
+      goOnEvening();
+    } else if (lastOne) {
       unawaited(showEnding());
     } else {
       offerNext();
@@ -1872,14 +1887,67 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
     sendStop();
     if (playQueue()) return;
-    final next = request!.next?.call();
     if (!mounted) return;
+    if (evening != null) {
+      goOnEvening();
+      return;
+    }
+    final next = request!.next?.call();
     if (next == null) {
       unawaited(showEnding());
       return;
     }
     upcoming.title = next;
     offerNext();
+  }
+
+  /// What the evening has after this film or episode, or null at its end.
+  Evening? get afterThis => evening?.after(
+    season: number(request?.remote?['season']),
+    episode: isTitle ? number(request?.remote?['episode']) : episode,
+    at: eveningClock(),
+  );
+
+  /// Whether [next] is another course and not one more episode of this show.
+  bool isCourse(Evening next) => next.course != evening!.course || !hasNext;
+
+  /// Offers what the evening has next. The kitchen closes after the last of
+  /// it.
+  void goOnEvening() {
+    final next = afterThis;
+    if (next == null) {
+      return replaceWith(
+        kitchenClosedRoute(widget.services, evening!, widget.isTV),
+      );
+    }
+    final course = isCourse(next);
+    setState(() {
+      nextCourse = course ? next : null;
+      if (isTitle && !course) upcoming.title = request!.next?.call();
+    });
+    offerNext();
+  }
+
+  Future<void> serve(Evening next) async {
+    upcoming.stop();
+    await pausePlayback();
+    await save(leaving: true, toNext: true);
+    await watchProgress.flush();
+    if (!mounted || profileStopped) return;
+    final device = casting ? cast.device : null;
+    replaceWith(
+      OtakaseRoute<void>(
+        builder: (_) =>
+            eveningPlayer(widget.services, next, widget.isTV, castTo: device),
+      ),
+    );
+  }
+
+  /// Puts [route] in place of the player, with whatever sheet lies on it.
+  void replaceWith(Route<void> route) {
+    final navigator = Navigator.of(context), mine = ModalRoute.of(context);
+    navigator.popUntil((r) => r == mine);
+    unawaited(navigator.pushReplacement(route));
   }
 
   /// What a phone remote queued on this TV plays once this ends, in place
@@ -2660,6 +2728,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Future<void> next({bool automatic = false}) async {
     if (!canNext) return;
     upcoming.stop();
+    if (afterThis case final next?) {
+      if (isCourse(next)) return serve(next);
+      evening = next;
+    }
     if (isTitle) {
       await switchTitle(upNext ?? request!.next?.call(), toNext: true);
       return;
@@ -2679,6 +2751,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         // Only filler was left, so this was the end of the show.
         if (!mounted) return;
         setState(upcoming.hide);
+        if (evening != null) {
+          episode = target - 1;
+          return goOnEvening();
+        }
         endFor = endKey;
         endLoading = animeEnding(
           widget.services,
@@ -2700,10 +2776,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     await open();
   }
 
+  /// An evening was asked for as a whole, so it goes on by itself.
+  bool get asksBeforeNext =>
+      evening == null && widget.services.store.flag('NextEpisodePrompt');
+
   void offerNext() {
     if (!canNext) return;
     final offered = upcoming.offer(
-      prompt: widget.services.store.flag('NextEpisodePrompt'),
+      prompt: asksBeforeNext,
       done: () {
         if (!mounted) return;
         setState(() {});
@@ -3932,10 +4012,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   void cancelNext() => setState(upcoming.cancel);
 
+  String get nextName =>
+      nextCourse?.dish.name ??
+      (isTitle ? upNext?.subtitle ?? '' : 'Episode $episodeAfter');
+
   /// Phones get one slim line: a mono kicker with the countdown, what plays
   /// next, a small Play next and a close icon.
   Widget phoneNextCard(BuildContext context) {
-    final prompt = widget.services.store.flag('NextEpisodePrompt');
+    final prompt = asksBeforeNext;
     return Align(
       alignment: Alignment.centerRight,
       child: Container(
@@ -3957,7 +4041,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    prompt ? 'UP NEXT' : 'UP NEXT · ${countdownSeconds}S',
+                    prompt
+                        ? 'UP NEXT'
+                        : '${nextCourse?.kind.label.toUpperCase() ?? 'UP NEXT'}'
+                              ' · ${countdownSeconds}S',
                     style: mono.copyWith(
                       fontSize: 11,
                       letterSpacing: 1.2,
@@ -3966,7 +4053,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    isTitle ? upNext?.subtitle ?? '' : 'Episode $episodeAfter',
+                    nextName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -4025,12 +4112,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (anime.cover.isNotEmpty) ...[
+                if (nextCourse?.dish.cover ?? anime.cover case final cover
+                    when cover.isNotEmpty) ...[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(KageRadius.md),
                     child: widget.isTV
-                        ? CoverImage(anime.cover, width: 54, height: 81)
-                        : CoverImage(anime.cover, width: 40, height: 60),
+                        ? CoverImage(cover, width: 54, height: 81)
+                        : CoverImage(cover, width: 40, height: 60),
                   ),
                   SizedBox(width: widget.isTV ? 16 : 12),
                 ],
@@ -4040,9 +4128,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isTitle
-                            ? 'Next · ${upNext?.subtitle ?? ''}'
-                            : 'Next · Episode $episodeAfter',
+                        nextCourse == null
+                            ? 'Next · $nextName'
+                            : '${nextCourse!.kind.label} · $nextName',
                         style: uiStyle(
                           context,
                           size: 15,
@@ -4051,7 +4139,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       ),
                       SizedBox(height: widget.isTV ? 6 : 2),
                       Text(
-                        widget.services.store.flag('NextEpisodePrompt')
+                        asksBeforeNext
                             ? 'Continue the story?'
                             : 'Playing in $countdownSeconds seconds',
                         style: uiStyle(
@@ -4105,6 +4193,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// Whether nothing plays after this: a film, a show's last episode or the
   /// newest episode out.
   bool get lastOne {
+    // The next course follows where the end screen would be.
+    if (evening != null) return false;
     if (!isTitle) return !canNext;
     // A title builds its next request to tell; once per title is enough.
     if (lastFor != endKey || lastKnown == null) {

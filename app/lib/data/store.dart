@@ -63,6 +63,8 @@ const settingDefaults = <String, dynamic>{
   'NextEpisodePrompt': false,
   // Asks at night when episodes play on and nobody touches anything.
   'AskAwake': true,
+  // When the evening ends, in minutes past midnight.
+  'Bedtime': 23 * 60 + 45,
   'SkipOp': true,
   // Openings play the first time and are skipped from then on.
   'OpeningOnce': true,

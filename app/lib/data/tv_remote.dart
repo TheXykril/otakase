@@ -420,6 +420,9 @@ class TVRemote extends ChangeNotifier {
   /// to start in seconds.
   Future<void> Function(Json title, int season, int episode, int position)?
   startTitle;
+
+  /// Serves an evening for a phone, as `Menu.toJson` sends it.
+  Future<void> Function(Json menu)? startMenu;
   Json Function()? status;
 
   /// What every phone sees: the player's [status], the score asked for and
@@ -917,6 +920,7 @@ class TVRemote extends ChangeNotifier {
     'rate',
     'queue',
     'unqueue',
+    'menu',
   ];
 
   /// Checks one control from a phone and queues it for the player.
@@ -928,6 +932,7 @@ class TVRemote extends ChangeNotifier {
       return args['title'] is Map ? _startTitle(args) : _start(args);
     }
     if (action == 'rate') return _rate(args);
+    if (action == 'menu') return _serve(args);
     if (action == 'queue') return _enqueue(args);
     if (action == 'unqueue') {
       final before = _queue.length;
@@ -1049,6 +1054,30 @@ class TVRemote extends ChangeNotifier {
       () => begin(title, season, episode, position),
       'Could not start what the phone sent.',
     );
+  }
+
+  /// Serves an evening a phone put together.
+  (int, Json) _serve(Json args) {
+    final courses = args['courses'], bed = args['bed'];
+    if (bed is! int ||
+        courses is! List ||
+        courses.isEmpty ||
+        courses.length > 6 ||
+        courses.any(
+          (c) =>
+              c is! Map ||
+              c['count'] is! int ||
+              c['count'] < 1 ||
+              c['count'] > 12 ||
+              _badStart(c.cast<String, dynamic>()) != null,
+        )) {
+      return (400, {'error': 'Choose what to serve.'});
+    }
+    final begin = startMenu;
+    if (begin == null) {
+      return (409, {'error': 'Open Otakase on the TV first.'});
+    }
+    return _queueRun(() => begin(args), 'Could not serve what the phone sent.');
   }
 
   /// A phone's answer to [askScore]: a score from 1 to 10, or 0 to skip.

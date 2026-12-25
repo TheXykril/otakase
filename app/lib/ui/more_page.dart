@@ -17,6 +17,7 @@ import 'tracker_sign_in.dart';
 import 'update_page.dart';
 import 'settings.dart';
 import 'downloads_page.dart';
+import 'evening_page.dart' show openEvening;
 import '../data/movies.dart';
 import 'movies_pages.dart' show openTitle, titleCardsOf, traktSignIn;
 import 'show_page.dart';
@@ -349,6 +350,13 @@ List<(String, List<MoreDestination>)> moreDestinations(
             subtitle: 'Watch offline',
             open: () => openDownloads(context, services, isTV),
           ),
+        MoreDestination(
+          "Tonight's menu",
+          LucideIcons.utensils,
+          '献',
+          subtitle: 'An evening that ends at bedtime',
+          open: () => unawaited(openEvening(context, services, isTV)),
+        ),
         if (scheduleShown(services))
           MoreDestination(
             'Schedule',
