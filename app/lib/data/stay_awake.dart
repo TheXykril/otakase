@@ -13,7 +13,7 @@ class StayAwake {
   static final instance = StayAwake();
 
   final Future<void> Function(bool screen, String? work) _apply;
-  final Map<String, String> _work = {};
+  final Map<String, ({String text, bool screen})> _work = {};
   bool _always = false, _night = false;
   (bool, String?)? _sent;
 
@@ -30,18 +30,20 @@ class StayAwake {
     _sync();
   }
 
-  bool get screen => _always && !_night || _work.isNotEmpty;
+  bool get screen =>
+      _always && !_night || _work.values.any((work) => work.screen);
 
   /// What the background notification says, or null with nothing running.
-  String? get work => _work.isEmpty ? null : _work.values.last;
+  String? get work => _work.isEmpty ? null : _work.values.last.text;
 
   /// Marks [reason] busy with [text] shown while it runs, or done when
-  /// [text] is null.
-  void busy(String reason, String? text) {
+  /// [text] is null. Without [screen] it goes on in the background when the
+  /// screen turns off.
+  void busy(String reason, String? text, {bool screen = true}) {
     if (text == null) {
       _work.remove(reason);
     } else {
-      _work[reason] = text;
+      _work[reason] = (text: text, screen: screen);
     }
     _sync();
   }

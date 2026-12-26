@@ -19,8 +19,9 @@ class PlayerCast {
 
   /// Keeps this device awake and on Wi-Fi while it casts, with [text]
   /// shown, or lets it sleep with null: a phone feeds the stream to the
-  /// device, so a sleeping phone stalls the cast.
-  final void Function(String? text)? awake;
+  /// device, so a sleeping phone stalls the cast. Paused, only its [screen]
+  /// may go dark.
+  final void Function(String? text, {bool screen})? awake;
 
   /// The device playing instead of this screen, or null.
   CastDevice? device;
@@ -43,8 +44,8 @@ class PlayerCast {
   /// [to] takes over playback; nothing is sent until [send].
   void begin(CastDevice to) {
     device = to;
-    awake?.call('Casting to ${to.name}');
     status = null;
+    _stayAwake();
     playing = false;
     _ended = -1;
   }
@@ -83,12 +84,17 @@ class PlayerCast {
     _polling = true;
     try {
       final s = await client.status();
-      if (active) status = s;
-      return active ? s : null;
+      if (!active) return null;
+      status = s;
+      _stayAwake();
+      return s;
     } finally {
       _polling = false;
     }
   }
+
+  void _stayAwake() =>
+      awake?.call('Casting to ${device!.name}', screen: !paused);
 
   /// Whether the device reports a load that ended, once per load.
   bool endedNow(CastStatus s) {

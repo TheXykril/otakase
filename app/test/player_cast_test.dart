@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/cast/cast.dart';
 import 'package:otakase/core.dart';
+import 'package:otakase/data/models.dart';
 import 'package:otakase/player/cast.dart';
 
 ResolvedStream stream({
@@ -27,6 +28,17 @@ const localFile = {
   'language': 'en',
   'label': 'English',
 };
+
+class PausableCore extends CoreClient {
+  var paused = false;
+  @override
+  Future<Json> request(
+    Json input, {
+    void Function(int)? onHandle,
+    RequestScope? scope,
+    Duration timeout = const Duration(seconds: 40),
+  }) async => {'state': paused ? 'paused' : 'playing', 'paused': paused};
+}
 
 void main() {
   group('cast subtitle', () {
@@ -137,4 +149,25 @@ void main() {
     expect(cast.active, isFalse);
     expect(cast.status, isNull);
   });
+
+  test(
+    'the screen of the phone may go dark while the cast is paused',
+    () async {
+      final core = PausableCore(), told = <(String?, bool)>[];
+      final cast = PlayerCast(
+        core,
+        awake: (text, {screen = true}) => told.add((text, screen)),
+      )..begin(CastDevice.fromJson({'id': 'tv', 'name': 'TV'}));
+      await cast.read();
+      expect(told.last, ('Casting to TV', true));
+      core.paused = true;
+      await cast.read();
+      expect(told.last, ('Casting to TV', false));
+      core.paused = false;
+      await cast.read();
+      expect(told.last, ('Casting to TV', true));
+      cast.drop();
+      expect(told.last, (null, true));
+    },
+  );
 }

@@ -18,6 +18,9 @@ it switches to a layout made for the remote.
 - In the player, **Back** hides the controls. With the controls hidden it
   leaves the player. The play, pause, seek and next buttons on the remote
   work too.
+- Two minutes after you pause, the picture goes dark so that it does not burn
+  into the screen. **OK** or play plays on, any other button shows the picture
+  again.
 - Hold **OK** while something plays and it runs twice as fast until you let go.
 - **Back** on Home asks whether to leave, with Exit already selected.
 

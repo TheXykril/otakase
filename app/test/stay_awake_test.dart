@@ -31,6 +31,10 @@ void main() {
     expect(calls.last, (true, null));
     awake.always = false;
     expect(calls.last, (false, null));
+
+    // A paused cast.
+    awake.busy('cast', 'Casting to TV', screen: false);
+    expect(calls.last, (false, 'Casting to TV'));
   });
 
   test('repeated states are not sent again', () async {

@@ -366,11 +366,16 @@
   You can change subtitles without stopping the cast. If the TV can't play a
   video, Play tries again and Try another copy is right there. The end screens
   fit an upright phone too.
+- **A paused video no longer burns into the screen.** After two minutes of
+  pause without a touch the picture goes dark, on TVs, phones and computers.
+  Only a small golden mark and the title stay, in a new place every minute. OK,
+  Play or Space plays on at once, and any other button shows the picture again.
+  End screens and errors go dark in the same way.
 - **A paused cast no longer burns into the TV.** After five minutes of pause a
   Chromecast or DLNA TV goes back to its own screen, and play goes on where you
   were. A paused browser goes dark after two minutes. A pause made with the
   TV's own remote shows in the app, and Stop casting no longer closes another
-  app you opened on the TV.
+  app you opened on the TV. Your phone's screen may turn off during the pause.
 - **A source that had stopped working is back.** Its site had moved. The app now
   follows a site to its new address by itself.
 - **Skip opening and Skip ending show up more often.** One source sent the times

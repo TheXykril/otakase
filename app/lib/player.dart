@@ -62,6 +62,7 @@ import 'ui/rate_prompt.dart';
 import 'ui/show_page.dart';
 import 'ui/small_player.dart';
 import 'ui/still_awake.dart';
+import 'ui/still_cover.dart';
 import 'ui/whole_story_page.dart';
 import 'player/next_up.dart';
 import 'player/openings.dart';
@@ -72,6 +73,7 @@ import 'player/progress.dart';
 import 'player/second_subtitles.dart';
 import 'player/skips.dart';
 import 'player/small_window.dart';
+import 'player/still_picture.dart';
 import 'player/system_volume.dart';
 import 'player/track_labels.dart';
 
@@ -360,6 +362,52 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// Whether it asks, or has stopped the player.
   bool get covered => night != null && night!.phase != NightPhase.watching;
 
+  /// Notices a picture that stands still here, before it burns in.
+  late final stillPicture = StillPicture(still: () => stands)
+    ..addListener(stillChanged);
+
+  /// Paused, at the end or stopped by an error, with nothing about to change.
+  /// A phone that steers a cast shows no picture, and may turn its screen off.
+  bool get stands =>
+      mounted &&
+      !steering &&
+      (!isPlaying || error.isNotEmpty) &&
+      !busy &&
+      !small &&
+      !covered &&
+      countdownSeconds == 0 &&
+      (panelOpen || ModalRoute.of(context)?.isCurrent != false);
+
+  void stillChanged() {
+    if (!mounted) return;
+    if (stillPicture.covered && panelOpen) {
+      final here = ModalRoute.of(context);
+      Navigator.popUntil(context, (route) => route == here);
+    }
+    widget.services.awake.night =
+        stillPicture.covered || night?.phase == NightPhase.stopped;
+    setState(() {});
+  }
+
+  void showPicture() {
+    stillPicture.wake();
+    showControls();
+  }
+
+  /// What the black says over a picture that stands still.
+  ({String title, String line}) get stillWords {
+    final part = isTitle ? request!.subtitle : 'Episode $episode';
+    final at = DesktopPlayerBar.time(position);
+    return (
+      title: anime.title,
+      line: error.isNotEmpty || endStage != null
+          ? part
+          : part.isEmpty
+          ? 'Paused at $at'
+          : '$part, paused at $at',
+    );
+  }
+
   /// The episode on screen for [night]: a film or a file has none to go back
   /// to.
   NapSpot? get nightSpot {
@@ -585,7 +633,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// The device the episode plays on instead of this screen.
   late final cast = PlayerCast(
     widget.services.core,
-    awake: (text) => widget.services.awake.busy('cast', text),
+    awake: (text, {screen = true}) =>
+        widget.services.awake.busy('cast', text, screen: screen),
   );
   CastDevice? get castDevice => cast.device;
   CastStatus? get castStatus => cast.status;
@@ -754,6 +803,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       }),
       player.stream.playing.listen((playing) {
         if (mounted) {
+          if (playing) stillPicture.wake();
           if (!quiet) showControls();
           watchForStall();
           if (isTitle && !busy && !casting && started) {
@@ -827,6 +877,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     setAway(outOfSight(state));
     if (state == AppLifecycleState.resumed) {
+      stillPicture.wake();
       night
         ?..touch()
         ..stir();
@@ -2303,7 +2354,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   void showControls() {
     hideTimer?.cancel();
-    if (!mounted || endStage != null || covered) return;
+    if (!mounted || endStage != null || covered || stillPicture.covered) return;
     // On a computer it waits for its button, which a mouse has to reach.
     if (!isDesktop) closeJumpNote();
     setState(() => overlay = true);
@@ -2755,6 +2806,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         ..wake()
         ..touch();
     }
+    stillPicture.wake();
     final quiet = remoteKeepsControlsHidden(
       action,
       tv: widget.isTV,
@@ -3602,19 +3654,36 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     };
   }
 
-  static const _okKeys = [LogicalKeyboardKey.select, LogicalKeyboardKey.enter];
+  static const _okKeys = [LogicalKeyboardKey.select, LogicalKeyboardKey.enter],
+      _playKeys = [
+        ..._okKeys,
+        LogicalKeyboardKey.space,
+        LogicalKeyboardKey.mediaPlayPause,
+        LogicalKeyboardKey.mediaPlay,
+      ],
+      _backKeys = [
+        LogicalKeyboardKey.goBack,
+        LogicalKeyboardKey.browserBack,
+        LogicalKeyboardKey.escape,
+      ];
 
   KeyEventResult remote(FocusNode node, KeyEvent event) {
     if (covered) {
       // Back comes as a page to close as well, which wakes it too.
-      if ([
-        LogicalKeyboardKey.goBack,
-        LogicalKeyboardKey.browserBack,
-        LogicalKeyboardKey.escape,
-      ].contains(event.logicalKey)) {
-        return KeyEventResult.ignored;
-      }
+      if (_backKeys.contains(event.logicalKey)) return KeyEventResult.ignored;
       if (event is KeyDownEvent) night!.wake();
+      return KeyEventResult.handled;
+    }
+    if (stillPicture.covered) {
+      if (_backKeys.contains(event.logicalKey)) return KeyEventResult.ignored;
+      if (event is KeyDownEvent) {
+        if (_playKeys.contains(event.logicalKey) &&
+            error.isEmpty &&
+            endStage == null) {
+          unawaited(resumePlayback());
+        }
+        showPicture();
+      }
       return KeyEventResult.handled;
     }
     if (event is KeyUpEvent && okDown && _okKeys.contains(event.logicalKey)) {
@@ -3649,11 +3718,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final key = event.logicalKey;
     // Back goes on to the system, which closes the controls or the player.
     // Showing the controls first would make every Back only hide them again.
-    if (key == LogicalKeyboardKey.goBack ||
-        key == LogicalKeyboardKey.browserBack ||
-        key == LogicalKeyboardKey.escape) {
-      return KeyEventResult.ignored;
-    }
+    if (_backKeys.contains(key)) return KeyEventResult.ignored;
     if ([
       LogicalKeyboardKey.mediaPlayPause,
       LogicalKeyboardKey.space,
@@ -3972,9 +4037,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    if (night?.phase == NightPhase.stopped) {
+    if (stillPicture.covered || night?.phase == NightPhase.stopped) {
       widget.services.awake.night = false;
     }
+    stillPicture.dispose();
     night?.dispose();
     flash.dispose();
     positionValue.dispose();
@@ -5001,6 +5067,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Widget page(BuildContext context) => PopScope(
     canPop:
         !covered &&
+        !stillPicture.covered &&
         (endStage != null ||
             marking == null &&
                 !jumpNote &&
@@ -5010,6 +5077,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         night!
           ..wake()
           ..stir();
+      } else if (!popped && stillPicture.covered) {
+        showPicture();
       } else if (popped && endStage != null) {
         endScoreAsked();
       } else if (!popped && marking != null) {
@@ -5382,6 +5451,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     JumpNote(isTV: widget.isTV, onDone: closeJumpNote),
                   if (endStage case final stage?) endScreen(stage),
                 ],
+                StillCover(
+                  picture: stillPicture,
+                  words: () => stillWords,
+                  isTV: widget.isTV,
+                  onWake: showPicture,
+                  focus: surface,
+                ),
               ],
             ),
           ),
