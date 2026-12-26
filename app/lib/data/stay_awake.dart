@@ -14,7 +14,7 @@ class StayAwake {
 
   final Future<void> Function(bool screen, String? work) _apply;
   final Map<String, ({String text, bool screen})> _work = {};
-  bool _always = false, _night = false;
+  bool _always = false, _night = false, _watched = false;
   (bool, String?)? _sent;
 
   /// The screen stays on whenever the app is open (the KeepScreenOn setting).
@@ -30,8 +30,15 @@ class StayAwake {
     _sync();
   }
 
+  /// People look at a page without touching anything here.
+  set watched(bool value) {
+    _watched = value;
+    _sync();
+  }
+
   bool get screen =>
-      _always && !_night || _work.values.any((work) => work.screen);
+      (_always || _watched) && !_night ||
+      _work.values.any((work) => work.screen);
 
   /// What the background notification says, or null with nothing running.
   String? get work => _work.isEmpty ? null : _work.values.last.text;

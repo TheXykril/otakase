@@ -13,6 +13,7 @@ import '../host.dart';
 import 'auth.dart';
 import 'lan_page.dart';
 import 'models.dart';
+import 'red_thread.dart';
 import 'remote_relay.dart';
 
 const tvDiscoveryPort = 8654;
@@ -67,7 +68,10 @@ class RemotePairCode {
   final TVDevice device;
   final String code;
   final DateTime expires;
-  Uri get qr => Uri(
+  Uri get qr => qrTo('');
+
+  /// The same, with the [page] the phone opens once it is paired.
+  Uri qrTo(String page) => Uri(
     scheme: 'otakase',
     host: 'remote',
     queryParameters: {
@@ -75,6 +79,7 @@ class RemotePairCode {
       'host': device.host,
       'port': '${device.port}',
       'code': code,
+      if (page.isNotEmpty) 'page': page,
     },
   );
   static RemotePairCode fromUri(Uri uri) {
@@ -425,10 +430,52 @@ class TVRemote extends ChangeNotifier {
   Future<void> Function(Json menu)? startMenu;
   Json Function()? status;
 
-  /// What every phone sees: the player's [status], the score asked for and
-  /// what waits in the queue.
+  /// Shows [thread] on this TV when a phone asked for it.
+  Future<void> Function()? openThread;
+
+  /// Two people picking a title together here.
+  RedThread? get thread => _thread;
+  RedThread? _thread;
+
+  RedThread beginThread() {
+    endThread();
+    final next = _thread = RedThread();
+    notifyListeners();
+    return next;
+  }
+
+  void endThread() {
+    final old = _thread;
+    if (old == null) return;
+    _thread = null;
+    old.dispose();
+    notifyListeners();
+  }
+
+  /// Plays what the two agreed on. False when it can't be read.
+  bool playThread() {
+    final thread = _thread, args = thread?.tied?.start;
+    if (thread == null || args == null) return false;
+    if (thread.starting) return true;
+    final (code, _) = args['title'] is Map ? _startTitle(args) : _start(args);
+    if (code >= 300) return false;
+    thread.starting = true;
+    // The page is still there when nothing could be started.
+    unawaited(
+      _commands!.then((_) => Future<void>.delayed(_goes)).then((_) {
+        if (_thread == thread) thread.starting = false;
+      }),
+    );
+    return true;
+  }
+
+  static const _goes = Duration(seconds: 2);
+
+  /// What every phone sees: the player's [status], the score asked for, what
+  /// waits in the queue and the titles two people pick from.
   Json _state() => {
     ...?status?.call(),
+    if (_thread case final t?) 'thread': t.toJson(),
     if (_rating case final r?)
       'rate': {
         'id': r.id,
@@ -921,6 +968,7 @@ class TVRemote extends ChangeNotifier {
     'queue',
     'unqueue',
     'menu',
+    'thread',
   ];
 
   /// Checks one control from a phone and queues it for the player.
@@ -933,6 +981,7 @@ class TVRemote extends ChangeNotifier {
     }
     if (action == 'rate') return _rate(args);
     if (action == 'menu') return _serve(args);
+    if (action == 'thread') return _pick(args);
     if (action == 'queue') return _enqueue(args);
     if (action == 'unqueue') {
       final before = _queue.length;
@@ -1078,6 +1127,69 @@ class TVRemote extends ChangeNotifier {
       return (409, {'error': 'Open Otakase on the TV first.'});
     }
     return _queueRun(() => begin(args), 'Could not serve what the phone sent.');
+  }
+
+  /// One of two phones picking a title together.
+  (int, Json) _pick(Json args) {
+    final who = args['who'], what = args['do'];
+    if (who is! String || who.length < 8 || who.length > 64) {
+      return (400, {'error': 'Unknown control.'});
+    }
+    var thread = _thread;
+    if (what == 'join') {
+      final mark = '${args['mark'] ?? ''}', color = args['color'];
+      if (openThread == null) {
+        return (409, {'error': 'Open Otakase on the TV first.'});
+      }
+      if (thread == null) {
+        if (args['stop'] != true && status?.call()['has_player'] == true) {
+          return (409, {'error': RedThread.busy});
+        }
+        thread = beginThread();
+        _queueRun(
+          () async => openThread?.call(),
+          'Could not open Pick together.',
+        );
+      }
+      if (!thread.join(
+        who,
+        name: remoteName('${args['name'] ?? ''}'),
+        mark: mark.length > 2 ? '' : mark,
+        color: color is int ? color : 0,
+      )) {
+        return (409, {'error': 'Two people are picking here already.'});
+      }
+      return (202, {'id': id, 'name': name, ..._state()});
+    }
+    if (thread == null) {
+      return (409, {'error': 'Pick together was closed on the TV.'});
+    }
+    switch (what) {
+      case 'offer':
+        thread.offer(who, [
+          for (final c in args['cards'] as List? ?? const [])
+            if (ThreadCard.fromJson(c) case final card?
+                when _badStart(card.start) == null)
+              card,
+        ], last: args['last'] == true);
+      case 'answer':
+        thread.answer(who, '${args['key'] ?? ''}', args['yes'] == true);
+      case 'back':
+        thread.takeBack(who);
+      case 'more':
+        thread.keepLooking();
+      case 'again':
+        thread.again();
+      case 'leave':
+        thread.leave(who);
+      case 'play':
+        if (!playThread()) {
+          return (409, {'error': 'Keep looking, nothing is tied yet.'});
+        }
+      default:
+        return (400, {'error': 'Unknown control.'});
+    }
+    return (202, {'id': id, 'name': name, ..._state()});
   }
 
   /// A phone's answer to [askScore]: a score from 1 to 10, or 0 to skip.
@@ -1405,6 +1517,15 @@ class TVRemote extends ChangeNotifier {
 
   bool isPaired(String id) => _paired.containsKey(id);
 
+  /// Who this phone is to the TV [id] when two pick a title there: the same
+  /// after the app was closed, once they are paired.
+  String phoneId(String id) {
+    final client = (_paired[id] as Map?)?['client'];
+    return client is String
+        ? sha256.convert(utf8.encode(client)).toString().substring(0, 24)
+        : randomSecret();
+  }
+
   Future<void> forget(String id) async {
     _paired.remove(id);
     await _persist('lan.remote', _paired);
@@ -1427,6 +1548,7 @@ class TVRemote extends ChangeNotifier {
     code = null;
     _ask = null;
     _rating?.finish(null);
+    endThread();
     _discovery?.close();
     for (final socket in _live.keys.toList()) {
       unawaited(socket.close());

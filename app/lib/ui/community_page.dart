@@ -65,7 +65,7 @@ class DiscordPage extends StatelessWidget {
         body: ListView(
           padding: pagePadding(context),
           children: [
-            const PageHeading('Discord', '縁'),
+            const PageHeading('Discord', '話'),
             const SizedBox(height: 16),
             BookTile(
               isTV: isTV,

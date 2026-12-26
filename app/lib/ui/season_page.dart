@@ -12,8 +12,8 @@ import '../data/movies.dart' show ContentMode, contentModeOf;
 import '../desktop/desktop_core.dart' show isDesktop;
 import '../desktop/desktop_home.dart' show desktopSide;
 import '../services.dart';
+import 'card_stack.dart';
 import 'components.dart';
-import 'gold.dart' show GoldStamp;
 import 'home_strip.dart';
 import 'open_book.dart' show lengthText;
 import 'profile_books.dart' show BooksHeader;
@@ -393,10 +393,19 @@ class _SeasonPageState extends State<SeasonPage> {
 
   Widget cards(SeasonStack stack, Size size) => CardStack(
     key: const Key('season-cards'),
-    shows: stack.left.take(3).toList(),
+    cardKey: const Key('season-card'),
+    cards: [
+      for (final SeasonShow(:anime) in stack.left.take(3))
+        StackedCard(
+          anime.id,
+          name: anime.title,
+          cover: anime.coverLarge.isEmpty ? anime.cover : anime.coverLarge,
+        ),
+    ],
     size: size,
-    onOpen: (show) => openShow(show.anime),
-    onAnswer: answer,
+    stamp: '旬',
+    onOpen: () => openShow(stack.left.first.anime),
+    onAnswer: (keep) => answer(stack.left.first, keep),
     draggable: !widget.isTV,
   );
 
@@ -571,190 +580,6 @@ class _SeasonPageState extends State<SeasonPage> {
                       wide ? widePage(stack) : phonePage(stack),
                 ),
         ),
-      ],
-    ),
-  );
-}
-
-/// The next cards on top of each other. The top one can be dragged: right
-/// keeps it, left skips it.
-class CardStack extends StatefulWidget {
-  const CardStack({
-    super.key,
-    required this.shows,
-    required this.size,
-    required this.onOpen,
-    required this.onAnswer,
-    this.draggable = true,
-  });
-  final List<SeasonShow> shows;
-  final Size size;
-  final ValueChanged<SeasonShow> onOpen;
-  final void Function(SeasonShow show, bool keep) onAnswer;
-  final bool draggable;
-
-  @override
-  State<CardStack> createState() => _CardStackState();
-}
-
-class _CardStackState extends State<CardStack>
-    with SingleTickerProviderStateMixin {
-  /// How far the top card was moved, in widths of a card.
-  late final moved = AnimationController.unbounded(vsync: this, value: 0);
-
-  @override
-  void didUpdateWidget(CardStack old) {
-    super.didUpdateWidget(old);
-    if (old.shows.first.anime.id != widget.shows.first.anime.id) {
-      moved
-        ..stop()
-        ..value = 0;
-    }
-  }
-
-  @override
-  void dispose() {
-    moved.dispose();
-    super.dispose();
-  }
-
-  Future<void> letGo(double speed) async {
-    final show = widget.shows.first;
-    final to = moved.value + speed / 2000;
-    final still = MediaQuery.disableAnimationsOf(context);
-    if (to.abs() < .4) {
-      if (still) {
-        moved.value = 0;
-      } else {
-        await moved.animateTo(
-          0,
-          duration: KageMotion.base,
-          curve: KageMotion.enter,
-        );
-      }
-      return;
-    }
-    if (!still) {
-      await moved.animateTo(
-        to > 0 ? 2 : -2,
-        duration: KageMotion.base,
-        curve: KageMotion.enter,
-      );
-    }
-    if (mounted) widget.onAnswer(show, to > 0);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final Size(:width, :height) = widget.size;
-    final top = widget.shows.first;
-    return SizedBox(
-      width: width + 16,
-      height: height + 16,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          for (final (i, show) in widget.shows.indexed.toList().reversed)
-            if (i > 0)
-              Positioned(
-                left: i == 1 ? 14 : -4,
-                top: i == 1 ? 2 : 8,
-                child: Transform.rotate(
-                  angle: i == 1 ? .055 : -.045,
-                  child: _Card(
-                    show,
-                    size: widget.size,
-                    shade: i == 1 ? .5 : .7,
-                  ),
-                ),
-              ),
-          Positioned(
-            left: 4,
-            top: 8,
-            child: AnimatedBuilder(
-              animation: moved,
-              builder: (context, card) => Transform.translate(
-                offset: Offset(moved.value * width, moved.value.abs() * 18),
-                child: Transform.rotate(
-                  angle: moved.value * .16,
-                  child: Stack(
-                    children: [
-                      card!,
-                      if (moved.value > .05)
-                        Positioned(
-                          left: width * .1,
-                          top: width * .1,
-                          child: Opacity(
-                            opacity: (moved.value * 2.5).clamp(0, 1),
-                            child: GoldStamp('旬', size: width * .32),
-                          ),
-                        ),
-                      if (moved.value < -.05)
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: bgDeep.withValues(
-                                  alpha: (-moved.value * 1.4).clamp(0, .7),
-                                ),
-                                borderRadius: BorderRadius.circular(
-                                  KageRadius.poster,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              child: GestureDetector(
-                onHorizontalDragUpdate: widget.draggable
-                    ? (d) => moved.value += d.delta.dx / width
-                    : null,
-                onHorizontalDragEnd: widget.draggable
-                    ? (d) => unawaited(letGo(d.velocity.pixelsPerSecond.dx))
-                    : null,
-                child: FocusBox(
-                  key: const Key('season-card'),
-                  isTV: AppLayout.tvOf(context),
-                  radius: KageRadius.poster,
-                  outsideFrame: true,
-                  semanticLabel: 'About ${top.anime.title}',
-                  onPressed: () => widget.onOpen(top),
-                  child: _Card(top, size: widget.size),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Card extends StatelessWidget {
-  const _Card(this.show, {required this.size, this.shade = 0});
-  final SeasonShow show;
-  final Size size;
-  final double shade;
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(KageRadius.poster),
-    child: Stack(
-      children: [
-        CoverImage(
-          show.anime.coverLarge.isEmpty
-              ? show.anime.cover
-              : show.anime.coverLarge,
-          width: size.width,
-          height: size.height,
-        ),
-        if (shade > 0)
-          Positioned.fill(
-            child: ColoredBox(color: bgDeep.withValues(alpha: shade)),
-          ),
       ],
     ),
   );

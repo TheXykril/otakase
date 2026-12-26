@@ -25,15 +25,12 @@ Future<T> _or<T>(T other, Future<T> Function() ask) async {
   }
 }
 
-/// What to serve, the first choice at the front: shows and films left in the
-/// middle, then the saved ones. A profile with little of its own gets what is
-/// popular now too. [ongoing] leaves only what is being watched.
-Future<List<Dish>> eveningDishes(
-  AppServices services, {
-  bool ongoing = false,
-}) async {
+/// What goes on and what is saved, for anime and for films and series.
+Future<((List<Dish>, List<Dish>), (List<Dish>, List<Dish>))> _lists(
+  AppServices services,
+) {
   final content = contentModeOf(services.store);
-  final (anime, titles) = await (
+  return (
     content == ContentMode.movies
         ? Future.value((<Dish>[], <Dish>[]))
         : _or((<Dish>[], <Dish>[]), () => _animeDishes(services)),
@@ -41,15 +38,46 @@ Future<List<Dish>> eveningDishes(
         ? Future.value((<Dish>[], <Dish>[]))
         : _or((<Dish>[], <Dish>[]), () => _titleDishes(services)),
   ).wait;
+}
+
+/// What to serve, the first choice at the front: shows and films left in the
+/// middle, then the saved ones. A profile with little of its own gets what is
+/// popular now too. [ongoing] leaves only what is being watched.
+Future<List<Dish>> eveningDishes(
+  AppServices services, {
+  bool ongoing = false,
+}) async {
+  final (anime, titles) = await _lists(services);
   if (ongoing) return _turns(anime.$1, titles.$1);
   final own = [..._turns(anime.$1, titles.$1), ..._turns(anime.$2, titles.$2)];
   if (own.length > 2) return own;
   final known = {for (final d in own) d.key};
   return [
     ...own,
-    for (final d in await _popular(services, content))
+    for (final d in await _popular(services, contentModeOf(services.store)))
       if (known.add(d.key)) d,
   ];
+}
+
+/// Everything the profile saved for one day, nothing that was begun.
+Future<List<Dish>> savedDishes(AppServices services) async {
+  final (anime, titles) = await _lists(services);
+  return [...anime.$2, ...titles.$2];
+}
+
+/// What is popular now, anime and films in turns.
+Future<List<Dish>> popularDishes(AppServices services) async {
+  final all = await _popular(services, contentModeOf(services.store));
+  return _turns(
+    [
+      for (final d in all)
+        if (d.anime != null) d,
+    ],
+    [
+      for (final d in all)
+        if (d.title != null) d,
+    ],
+  );
 }
 
 List<Dish> _turns(List<Dish> a, List<Dish> b) => [

@@ -87,6 +87,25 @@ turns the light back on.
 In the evening Home leads to the menu too. If you don't open it on five
 evenings, Home stops asking.
 
+## Pick together
+
+**Pick together** finds something two people both want to watch. You need a TV
+or a computer with Otakase, and two phones.
+
+1. On both phones open **More > Pick together** and pick the TV. If a phone is
+   not paired with it yet, scan the code that the TV shows.
+2. Go through the titles. Swipe right or press **Yes**, swipe left or press
+   **No**. The arrow at the top takes your last answer back.
+3. When you both said yes to the same title, the TV ties a gold bow around it.
+   **Play it** starts it there, **Keep looking** goes on.
+
+The titles come from both your lists, and popular ones fill them up. The last
+ones you each said yes to hang on the thread on the TV. A no is never shown to
+anyone.
+
+You can also open **More > Pick together** on the TV first. While a video plays
+there, the phone asks before it stops it.
+
 ## Bento
 
 A bento is a box of downloads for a trip. Open it from **More > Downloads**, or

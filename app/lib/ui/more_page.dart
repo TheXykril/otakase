@@ -24,6 +24,8 @@ import '../data/movies.dart';
 import 'movies_pages.dart' show openTitle, titleCardsOf, traktSignIn;
 import 'show_page.dart';
 import 'profiles_page.dart';
+import 'red_thread_page.dart';
+import 'red_thread_tv.dart';
 import 'community_page.dart';
 import 'community_extras_page.dart';
 import 'watch_party_page.dart';
@@ -359,6 +361,17 @@ List<(String, List<MoreDestination>)> moreDestinations(
           subtitle: 'An evening that ends at bedtime',
           open: () => unawaited(openEvening(context, services, isTV)),
         ),
+        MoreDestination(
+          'Pick together',
+          LucideIcons.spool,
+          '縁',
+          subtitle: 'Two phones, one title',
+          open: () => detail(
+            isTV
+                ? ThreadTVPage(services: services)
+                : RedThreadPage(services: services),
+          ),
+        ),
         if (contentModeOf(store) != ContentMode.movies)
           MoreDestination(
             'In season',
@@ -430,7 +443,7 @@ List<(String, List<MoreDestination>)> moreDestinations(
         MoreDestination(
           'Discord',
           LucideIcons.messagesSquare,
-          '縁',
+          '話',
           subtitle: services.discord.linked
               ? services.discord.name
               : 'Link this profile',

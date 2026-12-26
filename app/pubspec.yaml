@@ -70,7 +70,7 @@ flutter:
       fonts:
         - asset: assets/fonts/NotoSerifJP.ttf
           weight: 900
-    # Only 完, for the end screen's stamp.
+    # Only 完, 旬 and 見, for the golden stamps.
     - family: NotoSerifJPStamp
       fonts:
         - asset: assets/fonts/NotoSerifJP-Stamp.ttf

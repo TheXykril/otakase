@@ -18,6 +18,7 @@ import 'package:otakase/services.dart';
 import 'package:otakase/ui/app_shell.dart';
 import 'package:otakase/ui/home_page.dart';
 import 'package:otakase/ui/list_shelf.dart';
+import 'package:otakase/ui/more_page.dart';
 import 'package:otakase/ui/movies_pages.dart';
 import 'package:otakase/ui/search_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1352,7 +1353,16 @@ void main() {
       expect(find.text('Search anime'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('nav-More')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('more-Schedule')), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('more-Schedule')),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(MorePage),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.pumpWidget(const SizedBox());
       shellContent = ContentMode.anime;
     });

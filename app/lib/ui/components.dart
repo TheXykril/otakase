@@ -2019,8 +2019,11 @@ EdgeInsets pagePadding(BuildContext context) {
 /// The title at the top of a page, behind the same big red kanji as the
 /// rows of Home.
 class PageHeading extends StatelessWidget {
-  const PageHeading(this.title, this.kanji, {super.key});
+  const PageHeading(this.title, this.kanji, {super.key, this.note});
   final String title, kanji;
+
+  /// A smaller line under the title.
+  final String? note;
   @override
   Widget build(BuildContext context) {
     final wide = AppLayout.tvOf(context);
@@ -2031,21 +2034,28 @@ class PageHeading extends StatelessWidget {
           KanjiMark(kanji, size: wide ? 48 : 38),
           SizedBox(width: wide ? 16 : 14),
           Expanded(
-            // Screen readers say it when the page opens, as they do with the
-            // title of a bar.
-            child: Semantics(
-              container: true,
-              header: true,
-              namesRoute: true,
-              child: Text(
-                title,
-                style: uiStyle(
-                  context,
-                  size: wide ? 32 : 29,
-                  weight: FontWeight.w700,
-                  height: 1.2,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Screen readers say it when the page opens, as they do with
+                // the title of a bar.
+                Semantics(
+                  container: true,
+                  header: true,
+                  namesRoute: true,
+                  child: Text(
+                    title,
+                    style: uiStyle(
+                      context,
+                      size: wide ? 32 : 29,
+                      weight: FontWeight.w700,
+                      height: 1.2,
+                    ),
+                  ),
                 ),
-              ),
+                if (note case final note?)
+                  Text(note, style: roleStyle(context, TextRole.meta)),
+              ],
             ),
           ),
         ],

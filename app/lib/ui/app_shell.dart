@@ -36,6 +36,8 @@ import 'movie_page.dart';
 import 'movies_pages.dart';
 import 'notices_page.dart';
 import 'rate_prompt.dart';
+import 'red_thread_page.dart';
+import 'red_thread_tv.dart';
 import 'remote_end_picks.dart';
 import 'remote_now_playing.dart';
 import 'opened_gate.dart';
@@ -164,6 +166,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       widget.services.tvRemote.start = startFromPhone;
       widget.services.tvRemote.startTitle = startTitleFromPhone;
       widget.services.tvRemote.startMenu = serveFromPhone;
+      widget.services.tvRemote.openThread = threadFromPhone;
       widget.services.hostRemote(true);
     }
     if (!desktopLauncher.value) night = NightShift(widget.services);
@@ -667,6 +670,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       if (widget.services.tvRemote.startMenu == serveFromPhone) {
         widget.services.tvRemote.startMenu = null;
       }
+      if (widget.services.tvRemote.openThread == threadFromPhone) {
+        widget.services.tvRemote.openThread = null;
+      }
     }
     super.dispose();
   }
@@ -1014,6 +1020,21 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
   }
 
+  /// A paired phone wants to pick a title together on this TV.
+  Future<void> threadFromPhone() async {
+    await widget.services.stopPlayback?.call();
+    if (!mounted) return widget.services.tvRemote.endThread();
+    final navigator = Navigator.of(context);
+    navigator.popUntil((route) => route.isFirst);
+    unawaited(
+      navigator.push(
+        OtakaseRoute<void>(
+          builder: (_) => ThreadTVPage(services: widget.services, asked: true),
+        ),
+      ),
+    );
+  }
+
   Future<void> startRemote() async {
     await widget.services.tvRemote.initialize();
     if (widget.services.closed) return;
@@ -1044,11 +1065,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         await Navigator.push(
           context,
           OtakaseRoute<void>(
-            builder: (_) => TVRemotePage(
-              services: widget.services,
-              isTV: false,
-              pairCode: code,
-            ),
+            builder: (_) => uri.queryParameters['page'] == 'thread'
+                ? RedThreadPage(services: widget.services, pairCode: code)
+                : TVRemotePage(
+                    services: widget.services,
+                    isTV: false,
+                    pairCode: code,
+                  ),
           ),
         );
       }

@@ -66,6 +66,11 @@
   It plays through by itself, says "Kitchen is closed" and turns the screen
   dark. A phone can serve it on your TV. It is under More, and in the evening
   on Home.
+- **Pick together.** Two people can't agree what to watch? Open More, Pick
+  together on both phones, or scan the code on the TV, and go through the same
+  titles, half from your lists and half from theirs. Say yes or no to each.
+  Nobody sees your no. As soon as you both say yes to one, a gold bow is tied
+  around it on the TV and you can play it right there.
 - **The story so far.** Come back to a show after three weeks or more and its
   page offers one manga page of what happened: pictures and a line from the
   episodes you have seen, and nothing from later ones. Go on where you stopped

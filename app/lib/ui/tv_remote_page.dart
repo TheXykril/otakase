@@ -23,6 +23,7 @@ class TVRemotePage extends StatefulWidget {
     this.pairCode,
     this.findTVs = discoverTVs,
     this.firewall,
+    this.pick = false,
   });
   final AppServices services;
   final bool isTV;
@@ -31,6 +32,9 @@ class TVRemotePage extends StatefulWidget {
 
   /// Asks and opens this computer's firewall; the core's by default.
   final RemoteFirewall? firewall;
+
+  /// Goes back with the TV that was chosen in place of opening its remote.
+  final bool pick;
   @override
   State<TVRemotePage> createState() => _TVRemotePageState();
 }
@@ -172,6 +176,7 @@ class _TVRemotePageState extends State<TVRemotePage> {
 
   /// Controls a paired [tv] and opens its remote.
   void connect(TVDevice tv) {
+    if (widget.pick) return Navigator.pop(context, tv);
     widget.services.controlTV(tv, findTVs: widget.findTVs);
     setState(() => error = null);
     unawaited(openRemote());
@@ -277,10 +282,11 @@ class _TVRemotePageState extends State<TVRemotePage> {
           FrameOutdent(
             child: AppButton(
               key: const Key('tv-open-remote'),
-              label: 'Open remote',
+              label: widget.pick ? 'Use this one' : 'Open remote',
               filled: true,
               isTV: false,
-              onPressed: openRemote,
+              onPressed: () =>
+                  widget.pick ? connect(current.tv) : unawaited(openRemote()),
             ),
           ),
         ],

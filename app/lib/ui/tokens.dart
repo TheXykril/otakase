@@ -496,6 +496,9 @@ abstract final class KageMotion {
   static const pageTurn = Duration(milliseconds: 750);
   static const pageSwing = Curves.easeInOutCubic;
 
+  /// The red thread being drawn together and tied with its bow.
+  static const knot = Duration(milliseconds: 1200);
+
   /// The shop curtain coming down after an evening.
   static const curtain = Duration(milliseconds: 900);
 
