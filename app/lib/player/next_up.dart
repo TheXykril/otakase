@@ -19,6 +19,8 @@ class NextUp {
   bool cancelled = false;
 
   Timer? _timer;
+  void Function()? _done;
+  bool _held = false;
 
   bool get showing => seconds.value > 0;
 
@@ -29,19 +31,39 @@ class NextUp {
     if (cancelled || showing) return false;
     seconds.value = 10;
     if (prompt) return true;
+    _done = done;
+    _count();
+    return true;
+  }
+
+  void _count() {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       seconds.value--;
       if (seconds.value <= 0) {
         timer.cancel();
-        done();
+        _done?.call();
       }
     });
-    return true;
+  }
+
+  /// Stops counting while nobody can see the card, until [release].
+  void hold() {
+    if (_timer?.isActive != true) return;
+    stop();
+    _held = true;
+  }
+
+  void release() {
+    if (_held && showing) _count();
+    _held = false;
   }
 
   /// Stops counting; the card stays as it is.
-  void stop() => _timer?.cancel();
+  void stop() {
+    _timer?.cancel();
+    _held = false;
+  }
 
   /// Stops counting and takes the card away.
   void hide() {

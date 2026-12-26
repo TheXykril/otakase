@@ -76,6 +76,7 @@ Future<void> prepareLauncherWindow({bool fadeContent = false}) async {
     return;
   }
   if (!fadeContent) await _setLauncherOpacity(0);
+  windowMinimumSize = launcherMinimumSize;
   await windowManager.waitUntilReadyToShow(
     WindowOptions(
       title: launcherTitle,
@@ -268,9 +269,10 @@ Future<void> resizeDesktopWindow({
       : (player ? launcherPlayerSize : fullAppSize);
   if (!launcher) await _setLauncherWindowControls(false);
   await windowManager.setTitle(launcher ? launcherTitle : 'Otakase');
-  await windowManager.setMinimumSize(
-    launcher || player ? launcherMinimumSize : fullAppMinimumSize,
-  );
+  windowMinimumSize = launcher || player
+      ? launcherMinimumSize
+      : fullAppMinimumSize;
+  await windowManager.setMinimumSize(windowMinimumSize);
   await windowManager.setSize(size);
   await windowManager.center();
   if (place) {

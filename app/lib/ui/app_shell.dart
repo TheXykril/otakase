@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/home_widgets.dart';
 import '../data/app_links.dart';
 import '../data/app_log.dart';
 import '../data/app_updates.dart';
@@ -460,6 +461,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// Opens the page a pressed notification names. Playback goes on: over
   /// the player it only brings the app to the front.
   void openPage(String page) {
+    if (HomeWidgets.isPage(page)) {
+      unawaited(playFromWidget(page));
+      return;
+    }
     if (page != 'notices' && page != 'update' ||
         !mounted ||
         noticesOpen ||
@@ -1140,6 +1145,34 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         ),
       ),
     );
+  }
+
+  /// The widget on the phone's home screen was pressed. What it shows may
+  /// be playing already.
+  Future<void> playFromWidget(String page) async {
+    final services = widget.services;
+    final show = HomeWidgets.instance.pressed(
+      page,
+      preferences: services.store.preferences,
+      profile: services.profileId,
+    );
+    if (show == null || !mounted) return;
+    final entry = show.entry, title = show.title;
+    if (services.playerStatus?.call() case final playing?) {
+      final same = title != null
+          ? '${playing['title']}'.startsWith(title.title)
+          : playing['title'] == entry.anime.title &&
+                playing['episode'] == entry.episode;
+      if (same) return;
+      await services.stopPlayback?.call();
+      if (!mounted) return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    if (title != null) {
+      await resumeTitle(context, services, title, widget.isTV);
+    } else {
+      resume(entry);
+    }
   }
 
   void resume(WatchEntry h) {

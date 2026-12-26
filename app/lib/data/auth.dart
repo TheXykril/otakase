@@ -263,7 +263,10 @@ class AuthService extends ChangeNotifier {
           return;
         }
         if (call.method == 'open' && call.arguments is String) {
-          openPage?.call(call.arguments as String);
+          // Android keeps the page until the shell is there to open it.
+          final open = openPage;
+          if (open == null) throw MissingPluginException();
+          open(call.arguments as String);
           return;
         }
         if (call.method == 'login' &&

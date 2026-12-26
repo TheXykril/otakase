@@ -35,6 +35,7 @@ import 'ui/components.dart';
 import 'ui/first_start.dart';
 import 'ui/gold_fire.dart';
 import 'ui/look_arrival.dart';
+import 'ui/small_player.dart';
 import 'ui/theme.dart';
 import 'ui/profile_chooser.dart';
 import 'ui/throne_room.dart' show ThroneRoom;
@@ -432,7 +433,7 @@ class _OtakaseAppState extends State<OtakaseApp> {
             : DesktopFrame(
                 child: widget.isTV
                     ? TVViewport(child: desktopFocusTheme(child!))
-                    : CutoutInset(child: child!),
+                    : SmallWindowCover(child: CutoutInset(child: child!)),
               ),
         // Built once: switching between touch, mouse and keys no longer
         // rebuilds the whole app.

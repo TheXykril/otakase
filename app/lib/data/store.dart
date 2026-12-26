@@ -63,6 +63,8 @@ const settingDefaults = <String, dynamic>{
   'NextEpisodePrompt': false,
   // Asks at night when episodes play on and nobody touches anything.
   'AskAwake': true,
+  // Leaving the app on a phone moves the video to a small window.
+  'SmallWindow': true,
   // When the evening ends, in minutes past midnight.
   'Bedtime': 23 * 60 + 45,
   'SkipOp': true,

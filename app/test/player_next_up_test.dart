@@ -51,4 +51,38 @@ void main() {
     next.hide();
     expect(next.showing, isFalse);
   });
+
+  testWidgets('a held count goes on where it was', (tester) async {
+    final next = NextUp();
+    var played = 0;
+    next.offer(prompt: false, done: () => played++);
+    await tester.pump(const Duration(seconds: 4));
+    next.hold();
+    await tester.pump(const Duration(minutes: 5));
+    expect((next.seconds.value, played), (6, 0));
+    next.release();
+    await tester.pump(const Duration(seconds: 6));
+    expect((next.seconds.value, played), (0, 1));
+  });
+
+  testWidgets('back in the app, a stopped or waiting card stays so', (
+    tester,
+  ) async {
+    final next = NextUp();
+    var played = 0;
+    next.offer(prompt: true, done: () => played++);
+    next
+      ..hold()
+      ..release();
+    await tester.pump(const Duration(seconds: 30));
+    expect((next.seconds.value, played), (10, 0));
+    next.hide();
+    next.offer(prompt: false, done: () => played++);
+    next
+      ..hold()
+      ..cancel()
+      ..release();
+    await tester.pump(const Duration(seconds: 30));
+    expect((next.showing, played), (false, 0));
+  });
 }

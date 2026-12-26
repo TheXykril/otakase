@@ -14,6 +14,9 @@ import '../host.dart';
 const fullAppSize = Size(1440, 900);
 const fullAppMinimumSize = Size(960, 600);
 
+/// The smallest the window may be made now.
+Size windowMinimumSize = fullAppMinimumSize;
+
 /// Prepares the window before the runner renders its first frame.
 Future<void> setUpDesktopWindow({Size size = fullAppSize}) async {
   await windowManager.ensureInitialized();

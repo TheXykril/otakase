@@ -27,7 +27,8 @@ Tiler? tilerFrom(Map<String, String> env, {bool? linux}) {
 }
 
 /// Hyprland 0.55 and later (Lua config): each dispatcher is a Lua call,
-/// sent one per `hyprctl dispatch`.
+/// sent one per `hyprctl dispatch`. It takes an action it does not know for
+/// "toggle".
 List<String> hyprlandLuaDispatches(
   int pid, {
   required Size? size,
@@ -36,10 +37,10 @@ List<String> hyprlandLuaDispatches(
 }) {
   final window = 'window = "pid:$pid"';
   if (size == null) {
-    return ['hl.dsp.window.float({ action = "unset", $window })'];
+    return ['hl.dsp.window.float({ action = "disable", $window })'];
   }
   return [
-    'hl.dsp.window.float({ action = "set", $window })',
+    'hl.dsp.window.float({ action = "enable", $window })',
     if (workspace != null)
       'hl.dsp.window.move({ workspace = ${jsonEncode(workspace)}, follow = false, $window })',
     'hl.dsp.window.resize({ x = ${size.width.round()}, y = ${size.height.round()}, $window })',
@@ -244,37 +245,324 @@ Future<bool> _place(
 ) async {
   switch (tiler) {
     case Tiler.hyprland:
-      final lua = hyprlandLuaDispatches(
-        id,
-        size: size,
-        raise: raise,
-        workspace: workspace,
+      return _hyprland(
+        run,
+        lua: hyprlandLuaDispatches(
+          id,
+          size: size,
+          raise: raise,
+          workspace: workspace,
+        ),
+        legacy: hyprlandLegacyBatch(
+          id,
+          size: size,
+          raise: raise,
+          workspace: workspace,
+        ),
       );
-      final first = await run('hyprctl', ['dispatch', lua.first]);
-      if (_ok(first)) {
-        for (final d in lua.skip(1)) {
-          await run('hyprctl', ['dispatch', d]);
-        }
-        return true;
-      }
-      // An older Hyprland reads the classic dispatchers instead.
-      final out = '${first.stdout}'.toLowerCase();
-      if (out.contains('not found') || out.contains('no window')) {
-        return false; // Lua config, window not mapped yet: try again.
-      }
-      final legacy = await run('hyprctl', [
-        '--batch',
-        hyprlandLegacyBatch(id, size: size, raise: raise, workspace: workspace),
-      ]);
-      final text = '${legacy.stdout}'.toLowerCase();
-      return legacy.exitCode == 0 &&
-          !text.contains('no such window') &&
-          !text.contains('not found');
     case Tiler.sway || Tiler.i3:
-      final r = await run(tiler == Tiler.sway ? 'swaymsg' : 'i3-msg', [
+      return _sway(
+        run,
+        tiler,
         swayCommand(id, size: size, workspace: workspace),
-      ]);
-      // An unmatched criteria reports success false.
-      return r.exitCode == 0 && !'${r.stdout}'.contains('"success": false');
+      );
   }
+}
+
+Future<bool> _hyprland(
+  CommandRunner run, {
+  required List<String> lua,
+  required String legacy,
+}) async {
+  final first = await run('hyprctl', ['dispatch', lua.first]);
+  if (_ok(first)) {
+    for (final d in lua.skip(1)) {
+      await run('hyprctl', ['dispatch', d]);
+    }
+    return true;
+  }
+  // An older Hyprland reads the classic dispatchers instead.
+  final out = '${first.stdout}'.toLowerCase();
+  if (out.contains('not found') || out.contains('no window')) {
+    return false; // Lua config, window not mapped yet: try again.
+  }
+  final result = await run('hyprctl', ['--batch', legacy]);
+  final text = '${result.stdout}'.toLowerCase();
+  return result.exitCode == 0 &&
+      !text.contains('no such window') &&
+      !text.contains('not found');
+}
+
+Future<bool> _sway(CommandRunner run, Tiler tiler, String command) async {
+  final r = await run(tiler == Tiler.sway ? 'swaymsg' : 'i3-msg', [command]);
+  // An unmatched criteria reports success false.
+  return r.exitCode == 0 &&
+      !'${r.stdout}'.replaceAll(' ', '').contains('"success":false');
+}
+
+/// This window as a tiling compositor had it before it became the small
+/// one.
+typedef TiledWindow = ({
+  bool floating,
+  Rect place,
+  String? workspace,
+
+  /// The edge and title sway and i3 draw around it.
+  String? frame,
+});
+
+/// Floats this window at [size] in the bottom right corner, [margin] from
+/// the edges, and shows it on every workspace. Returns how it was before, or
+/// null when no known tiling compositor took it.
+Future<TiledWindow?> smallWindowOnTiler(
+  Size size, {
+  double margin = 24,
+  Map<String, String>? env,
+  bool? linux,
+  int? processId,
+  CommandRunner? run,
+}) async {
+  final tiler = tilerFrom(env ?? Host.environment, linux: linux);
+  if (tiler == null) return null;
+  final id = processId ?? pid, ask = _asking(run ?? _runQuickly);
+  try {
+    final hyprland = tiler == Tiler.hyprland;
+    final (before, screen) = hyprland
+        ? await _onHyprland(ask, id)
+        : await _onSway(ask, tiler, id);
+    if (before == null || screen == null) return null;
+    final place = Rect.fromLTWH(
+      screen.right - size.width - margin,
+      screen.bottom - size.height - margin,
+      size.width,
+      size.height,
+    );
+    final took = hyprland
+        ? await _hyprland(
+            run ?? _runQuickly,
+            lua: hyprlandSmallLua(id, place),
+            legacy: hyprlandSmallLegacy(id, place),
+          )
+        : await _sway(run ?? _runQuickly, tiler, swaySmall(tiler, id, place));
+    return took ? before : null;
+  } catch (caught) {
+    logCaught('tiling', caught);
+    return null;
+  }
+}
+
+/// Puts the small window back to how it was [before], on the workspace it
+/// came from when [home].
+Future<void> bigWindowOnTiler(
+  TiledWindow before, {
+  bool home = false,
+  Map<String, String>? env,
+  bool? linux,
+  int? processId,
+  CommandRunner? run,
+}) async {
+  final tiler = tilerFrom(env ?? Host.environment, linux: linux);
+  if (tiler == null) return;
+  final id = processId ?? pid, runner = run ?? _runQuickly;
+  try {
+    if (tiler == Tiler.hyprland) {
+      await _hyprland(
+        runner,
+        lua: hyprlandBigLua(id, before, home: home),
+        legacy: hyprlandBigLegacy(id, before, home: home),
+      );
+    } else {
+      await _sway(runner, tiler, swayBig(tiler, id, before, home: home));
+    }
+  } catch (caught) {
+    logCaught('tiling', caught);
+  }
+}
+
+Future<ProcessResult> _runQuickly(String executable, List<String> args) =>
+    Process.run(executable, args).timeout(const Duration(seconds: 2));
+
+typedef _Ask = Future<Object?> Function(String executable, List<String> args);
+
+_Ask _asking(CommandRunner run) => (executable, args) async {
+  final result = await run(executable, args);
+  return result.exitCode == 0 ? jsonDecode('${result.stdout}') : null;
+};
+
+Future<(TiledWindow?, Rect?)> _onHyprland(_Ask ask, int id) async {
+  final clients = await ask('hyprctl', ['-j', 'clients']);
+  final monitors = await ask('hyprctl', ['-j', 'monitors']);
+  final window = _maps(clients)
+      .where((c) => c['pid'] == id && c['mapped'] == true)
+      .firstOrNull;
+  final monitor = _maps(monitors)
+      .where((m) => m['id'] == window?['monitor'])
+      .firstOrNull;
+  if (window == null || monitor == null) return (null, null);
+  final at = _numbers(window['at']), size = _numbers(window['size']);
+  final bars = _numbers(monitor['reserved']);
+  final scale = _number(monitor['scale'], 1);
+  final turned = _number(monitor['transform']).round().isOdd;
+  final width = _number(monitor[turned ? 'height' : 'width']) / scale;
+  final height = _number(monitor[turned ? 'width' : 'height']) / scale;
+  if (at.length != 2 || size.length != 2 || width <= 0) return (null, null);
+  final x = _number(monitor['x']), y = _number(monitor['y']);
+  return (
+    (
+      floating: window['floating'] == true,
+      place: Rect.fromLTWH(at[0], at[1], size[0], size[1]),
+      workspace: switch (window['workspace']) {
+        {'id': final int id} when id > 0 => '$id',
+        _ => null,
+      },
+      frame: null,
+    ),
+    Rect.fromLTRB(
+      x + (bars.length == 4 ? bars[0] : 0),
+      y + (bars.length == 4 ? bars[1] : 0),
+      x + width - (bars.length == 4 ? bars[2] : 0),
+      y + height - (bars.length == 4 ? bars[3] : 0),
+    ),
+  );
+}
+
+Future<(TiledWindow?, Rect?)> _onSway(_Ask ask, Tiler tiler, int id) async {
+  final program = tiler == Tiler.sway ? 'swaymsg' : 'i3-msg';
+  // i3 does not tell which process a window belongs to. The one in use is
+  // this one, as it was just asked for the small window.
+  bool ours(Map node) => tiler == Tiler.sway
+      ? node['pid'] == id
+      : node['window'] != null && node['focused'] == true;
+  final home = _nodes(await ask(program, ['-t', 'get_tree']))
+      .where((n) => n['type'] == 'workspace' && _nodes(n).any(ours))
+      .firstOrNull;
+  final window = _nodes(home).where(ours).firstOrNull;
+  final workspace = _maps(await ask(program, ['-t', 'get_workspaces']))
+      .where((w) => w['focused'] == true)
+      .firstOrNull;
+  final place = _rect(window?['rect']), screen = _rect(workspace?['rect']);
+  if (window == null || place == null || screen == null) return (null, null);
+  return (
+    (
+      floating:
+          window['type'] == 'floating_con' ||
+          '${window['floating']}'.endsWith('_on'),
+      place: place,
+      workspace: home?['name'] as String?,
+      frame: switch ((window['border'], window['current_border_width'])) {
+        ('normal' || 'pixel', final int width) when width >= 0 =>
+          '${window['border']} $width',
+        (final String border, _) => border,
+        _ => null,
+      },
+    ),
+    screen,
+  );
+}
+
+Iterable<Map> _maps(Object? list) =>
+    list is List ? list.whereType<Map>() : const [];
+
+Iterable<Map> _nodes(Object? node) sync* {
+  if (node is! Map) return;
+  yield node;
+  for (final child in [
+    ..._maps(node['nodes']),
+    ..._maps(node['floating_nodes']),
+  ]) {
+    yield* _nodes(child);
+  }
+}
+
+double _number(Object? value, [double otherwise = 0]) =>
+    value is num ? value.toDouble() : otherwise;
+
+List<double> _numbers(Object? list) => list is List
+    ? [for (final n in list.whereType<num>()) n.toDouble()]
+    : const [];
+
+Rect? _rect(Object? value) => value is Map
+    ? Rect.fromLTWH(
+        _number(value['x']),
+        _number(value['y']),
+        _number(value['width']),
+        _number(value['height']),
+      )
+    : null;
+
+String _size(Rect place) => '${place.width.round()} ${place.height.round()}';
+String _spot(Rect place) => '${place.left.round()} ${place.top.round()}';
+String _lua(Offset spot) => 'x = ${spot.dx.round()}, y = ${spot.dy.round()}';
+
+@visibleForTesting
+List<String> hyprlandSmallLua(int pid, Rect place) {
+  final window = 'window = "pid:$pid"';
+  return [
+    'hl.dsp.window.float({ action = "enable", $window })',
+    'hl.dsp.window.resize({ ${_lua(place.size.bottomRight(Offset.zero))}, $window })',
+    'hl.dsp.window.move({ ${_lua(place.topLeft)}, $window })',
+    'hl.dsp.window.pin({ action = "enable", $window })',
+  ];
+}
+
+@visibleForTesting
+List<String> hyprlandBigLua(int pid, TiledWindow before, {bool home = false}) {
+  final window = 'window = "pid:$pid"', place = before.place;
+  return [
+    'hl.dsp.window.pin({ action = "disable", $window })',
+    if (before.floating) ...[
+      'hl.dsp.window.resize({ ${_lua(place.size.bottomRight(Offset.zero))}, $window })',
+      'hl.dsp.window.move({ ${_lua(place.topLeft)}, $window })',
+    ] else
+      'hl.dsp.window.float({ action = "disable", $window })',
+    if (before.workspace case final workspace? when home)
+      'hl.dsp.window.move({ workspace = ${jsonEncode(workspace)}, follow = false, $window })',
+  ];
+}
+
+@visibleForTesting
+String hyprlandSmallLegacy(int pid, Rect place) => [
+  'dispatch setfloating pid:$pid',
+  'dispatch resizewindowpixel exact ${_size(place)},pid:$pid',
+  'dispatch movewindowpixel exact ${_spot(place)},pid:$pid',
+  'dispatch pin pid:$pid',
+].join(' ; ');
+
+@visibleForTesting
+String hyprlandBigLegacy(int pid, TiledWindow before, {bool home = false}) => [
+  // The same command takes the pin out again.
+  'dispatch pin pid:$pid',
+  if (before.floating) ...[
+    'dispatch resizewindowpixel exact ${_size(before.place)},pid:$pid',
+    'dispatch movewindowpixel exact ${_spot(before.place)},pid:$pid',
+  ] else
+    'dispatch settiled pid:$pid',
+  if (before.workspace case final workspace? when home)
+    'dispatch movetoworkspacesilent $workspace,pid:$pid',
+].join(' ; ');
+
+@visibleForTesting
+String swaySmall(Tiler tiler, int pid, Rect place) =>
+    '${tiler == Tiler.sway ? '[pid=$pid] ' : 'mark --add otakase, '}'
+    'floating enable, sticky enable, border none, '
+    'resize set ${_size(place)}, '
+    'move absolute position ${_spot(place)}';
+
+@visibleForTesting
+String swayBig(Tiler tiler, int pid, TiledWindow before, {bool home = false}) {
+  final sway = tiler == Tiler.sway, place = before.place;
+  final commands = [
+    'sticky disable',
+    if (before.frame case final frame?) 'border $frame',
+    if (before.workspace case final workspace? when home)
+      'move container to workspace ${jsonEncode(workspace)}',
+    if (before.floating) ...[
+      'resize set ${_size(place)}',
+      'move absolute position ${_spot(place)}',
+    ] else
+      'floating disable',
+    if (!sway) 'unmark otakase',
+  ];
+  return '${sway ? '[pid=$pid]' : r'[con_mark="^otakase$"]'} '
+      '${commands.join(', ')}';
 }

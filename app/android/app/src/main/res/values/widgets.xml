@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="widget_radius">22dp</dimen>
+    <string name="widget_continue">Continue watching</string>
+    <string name="widget_continue_about">Your episodes and films, one tap to play</string>
+    <string name="widget_next">Next episode</string>
+    <string name="widget_next_about">Counts down to the next one you are waiting for</string>
+</resources>

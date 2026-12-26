@@ -25,6 +25,7 @@ enum PlayerAction {
   mute,
   fullscreen,
   leaveFullscreen,
+  smallWindow,
   skipSegment,
   nextSubtitle,
   previousSubtitle,
@@ -139,6 +140,7 @@ PlayerAction? playerActionFor(
     LogicalKeyboardKey.keyP => PlayerAction.playPause,
     LogicalKeyboardKey.keyM => PlayerAction.mute,
     LogicalKeyboardKey.keyF => PlayerAction.fullscreen,
+    LogicalKeyboardKey.keyT => PlayerAction.smallWindow,
     LogicalKeyboardKey.keyJ =>
       shift ? PlayerAction.previousSubtitle : PlayerAction.nextSubtitle,
     LogicalKeyboardKey.keyV => PlayerAction.toggleSubtitles,
@@ -200,6 +202,7 @@ List<(String, List<PlayerKeyHelp>)> playerKeyHelp({
       const PlayerKeyHelp('M', 'Mute'),
       const PlayerKeyHelp('F', 'Fullscreen'),
       const PlayerKeyHelp('Esc', 'Leave fullscreen'),
+      const PlayerKeyHelp('T', 'Small window on top'),
       const PlayerKeyHelp('S', 'Screenshot'),
     ],
   ),

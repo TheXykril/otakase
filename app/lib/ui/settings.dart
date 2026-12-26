@@ -39,6 +39,7 @@ Future<void> openSettings(
 const settingLabels = <String, String>{
   'HideEpisodeSpoilers': 'Hide episode spoilers',
   'AskAwake': 'Notice when you fall asleep',
+  'SmallWindow': 'Small window',
   'SubsLanguage': 'Subtitle language',
   'SecondSubtitle': 'Second subtitles',
   'AudioLanguages': 'Audio languages',
@@ -611,6 +612,11 @@ class _SettingsPageState extends State<SettingsPage> {
           'AskAwake',
           'At night it asks after an hour without a touch, then fades out and stops. Home takes you back the next day.',
         ),
+        if (Host.android && !Host.tv)
+          toggle(
+            'SmallWindow',
+            'The video goes on in a corner of the screen when you open another app.',
+          ),
         toggle(
           'ResumePlayback',
           'Start where you stopped last time on this device.',

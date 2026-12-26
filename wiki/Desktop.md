@@ -41,6 +41,21 @@ Turn on **Settings > Playback > Hide episode spoilers** to hide the titles and
 blur the pictures of episodes you have not watched. **Reveal this episode** in
 the details shows that one until you leave the page.
 
+## Small window
+
+Press **T** in the player, or its **Small window** button, and the video moves
+to a small window in the corner of the screen. It stays above your other
+windows and goes on with the next episode.
+
+- Drag it anywhere, and pull its edges to make it bigger or smaller.
+- Move the mouse over it for the buttons. The player's keys work there too.
+- Double click it, or press **T** or **Esc**, for the big window.
+- **×** stops the video and puts Otakase away in the taskbar.
+
+On Linux with Wayland only the desktop decides which window is on top. Otakase
+does it by itself on Hyprland and sway. On GNOME and KDE, right click the small
+window and choose **Always on Top** (**Keep Above Others** on KDE).
+
 ## Player keys
 
 The player takes mpv's keys. **?** shows this list in the player.
@@ -52,6 +67,7 @@ The player takes mpv's keys. **?** shows this list in the player.
 | ↑ / ↓ | Volume (9 / 0 for small steps) |
 | M | Mute |
 | F | Fullscreen (Esc leaves it) |
+| T | Small window on top, and back |
 | Enter | Skip the opening or ending |
 | < / > | Previous / next episode |
 | PgUp / PgDn | Previous / next chapter |

@@ -186,16 +186,16 @@ private class VideoScreen(context: CarContext) : Screen(context), SurfaceCallbac
         if (CarPlayer.hasEpisode) {
             strip.addAction(
                 Action.Builder()
-                    .setIcon(icon(if (CarPlayer.playing) R.drawable.car_pause else R.drawable.car_play))
+                    .setIcon(icon(if (CarPlayer.playing) R.drawable.player_pause else R.drawable.player_play))
                     .setOnClickListener { CarPlayer.togglePause() }
                     .build()
             )
             strip.addAction(
-                Action.Builder().setIcon(icon(R.drawable.car_back))
+                Action.Builder().setIcon(icon(R.drawable.player_back))
                     .setOnClickListener { CarPlayer.skip(-10) }.build()
             )
             strip.addAction(
-                Action.Builder().setIcon(icon(R.drawable.car_forward))
+                Action.Builder().setIcon(icon(R.drawable.player_forward))
                     .setOnClickListener { CarPlayer.skip(30) }.build()
             )
         }

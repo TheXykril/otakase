@@ -81,6 +81,14 @@
   Planning list and make up your week, day by day, and their first episodes
   show up in Next episodes on Home. It is under More, and on Home around the
   start of a season.
+- **A small window that stays on top.** Leave the app while a video plays on an
+  Android phone and it goes on in a small window over your other apps. There is
+  a button for it in the player too. On a computer press T: the player becomes
+  a small picture in the corner of the screen, above everything else, and goes
+  on with the next episode by itself. Double click it for the big window.
+- **Otakase on your phone's home screen.** Two widgets for Android phones. One
+  has the shows you are in the middle of, with their covers, and plays where
+  you left off. The other counts down to your next episode.
 - **Fireworks for everybody at once.** Every open app counts down from ten and
   lights up on the same second. They never interrupt a video.
 - **You vote on what comes next.** The Shihaisha can ask everybody a question.
@@ -199,6 +207,11 @@
 
 ### Fixed
 
+- **Nothing starts to play after you left the app.** An episode that was still
+  loading, or the next one in a countdown, could start with the app closed on
+  a phone or TV. Both wait for you to come back now.
+- **The launcher floats again on Hyprland 0.55 and newer.** It could end up as
+  a tile among your other windows.
 - **A watched count you set lower stays lower.** Another device that still had
   the old count could bring the episodes back.
 - Portuguese, Italian, Arabic, Indonesian and Korean subtitles are found when a

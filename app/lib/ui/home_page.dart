@@ -10,6 +10,7 @@ import '../core.dart';
 import '../data/models.dart';
 import '../data/continuation.dart';
 import '../data/festival.dart' show Stall;
+import '../data/home_widgets.dart';
 import '../data/in_season.dart';
 import '../data/movies.dart';
 import '../data/nap.dart';
@@ -799,6 +800,31 @@ class _HomePageState extends State<HomePage>
     // the phone.
     CarScreen.instance.offer(
       continuing.where((e) => !titleProgress.containsKey(e.anime.key)),
+    );
+    // Nothing of a profile behind a lock shows on the phone's home screen.
+    final locked = switch (s.profiles) {
+      final all? => all.asks(all.active),
+      _ => false,
+    };
+    HomeWidgets.instance.offer(
+      preferences: store.preferences,
+      profile: s.profileId,
+      shows: [
+        if (!locked)
+          for (final e in continuing.take(4))
+            WidgetShow(
+              e,
+              title: titleProgress[e.anime.key]?.title,
+              detail: WidgetShow.line(
+                e,
+                code: switch (titleProgress[e.anime.key]) {
+                  final t? when t.title.isShow && t.episode > 0 => t.code,
+                  _ => null,
+                },
+              ),
+            ),
+      ],
+      next: locked ? const [] : continuation.upNext,
     );
     // Long press, right click or the remote's Info key on a Continue
     // watching card offers to take it off the row.

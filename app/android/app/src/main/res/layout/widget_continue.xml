@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_panel"
+    android:orientation="horizontal"
+    android:padding="12dp">
+    <ImageView
+        android:id="@+id/widget_spine"
+        android:layout_width="34dp"
+        android:layout_height="match_parent"
+        android:layout_marginEnd="10dp"
+        android:background="@drawable/widget_plate"
+        android:contentDescription="@string/widget_continue"
+        android:scaleType="fitCenter"
+        android:src="@drawable/widget_spine" />
+    <LinearLayout
+        android:id="@+id/widget_tiles"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="horizontal" />
+    <TextView
+        android:id="@+id/widget_empty"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:text="What you start in Otakase waits here"
+        android:textColor="#B9B0A4"
+        android:textSize="15sp"
+        android:visibility="gone" />
+</LinearLayout>

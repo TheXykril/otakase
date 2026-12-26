@@ -28,6 +28,7 @@ import 'data/play_request.dart';
 import 'data/trakt.dart' show MediaTitle;
 import 'desktop/desktop_core.dart';
 import 'desktop/player_bar.dart';
+import 'desktop/small_window.dart';
 import 'desktop/window_frame.dart';
 import 'data/store.dart';
 import 'data/subtitle_fallback.dart';
@@ -58,6 +59,7 @@ import 'ui/movies_pages.dart' show TitlePage;
 import 'ui/nap_page.dart' show napRoute;
 import 'ui/rate_prompt.dart';
 import 'ui/show_page.dart';
+import 'ui/small_player.dart';
 import 'ui/still_awake.dart';
 import 'ui/whole_story_page.dart';
 import 'player/next_up.dart';
@@ -68,6 +70,7 @@ import 'player/playback_log.dart';
 import 'player/progress.dart';
 import 'player/second_subtitles.dart';
 import 'player/skips.dart';
+import 'player/small_window.dart';
 import 'player/system_volume.dart';
 import 'player/track_labels.dart';
 
@@ -252,6 +255,104 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
   }
 
+  /// The video is in its small window: over other apps on a phone, on top of
+  /// the other windows on a computer.
+  bool get small => smallWindow.value;
+
+  void smallChanged() {
+    if (!mounted) return;
+    if (small) {
+      final here = ModalRoute.of(context);
+      if (panelOpen) Navigator.popUntil(context, (route) => route == here);
+      letGo();
+    }
+    setState(() {
+      overlay = jumpNote = false;
+      marking = markingExisting = null;
+    });
+    if (isDesktop) surface.requestFocus();
+  }
+
+  /// The shape of the picture, wide over high.
+  Size get pictureSize {
+    final video = player.state.videoParams;
+    final width = video.dw ?? 0, height = video.dh ?? 0;
+    return width > 0 && height > 0
+        ? Size(width.toDouble(), height.toDouble())
+        : const Size(16, 9);
+  }
+
+  Future<void> toggleSmallWindow() async {
+    if (isDesktop) {
+      final window = DesktopSmallWindow.instance;
+      if (small) return window.leave();
+      if (casting) return;
+      return window.enter(pictureSize.aspectRatio);
+    }
+    if (await PhoneSmallWindow.instance.enter() || !mounted) return;
+    flash.show(
+      'Turn on picture in picture for Otakase in your phone settings',
+      long: true,
+    );
+  }
+
+  /// Closes the video and puts the app out of the way.
+  void closeSmallWindow() {
+    fullscreen = false;
+    unawaited(DesktopSmallWindow.instance.leave(minimize: true));
+    Navigator.pop(context);
+  }
+
+  /// Where the picture was on the phone's screen before it got small.
+  Rect smallFrom = Rect.zero;
+
+  /// Tells the phone whether the video may go on when the app is left, and
+  /// what the buttons of the small window are.
+  void offerSmallWindow() {
+    final window = PhoneSmallWindow.instance;
+    if (!window.supported) return;
+    if (casting) return window.withdraw(this);
+    final size = pictureSize;
+    if (!small) {
+      final screen =
+          MediaQuery.sizeOf(context) * MediaQuery.devicePixelRatioOf(context);
+      smallFrom = Alignment.center.inscribe(
+        applyBoxFit(BoxFit.contain, size, screen).destination,
+        Offset.zero & screen,
+      );
+    }
+    window.offer(
+      this,
+      SmallWindowOffer(
+        leaving:
+            widget.services.store.flag('SmallWindow') &&
+            isPlaying &&
+            !busy &&
+            error.isEmpty &&
+            endStage == null &&
+            !covered &&
+            (panelOpen || ModalRoute.of(context)?.isCurrent != false),
+        playing: isPlaying,
+        next: countdownSeconds > 0,
+        width: size.width.round(),
+        height: size.height.round(),
+        picture: smallFrom,
+      ),
+      smallButton,
+    );
+  }
+
+  void smallButton(String button) {
+    if (busy || endStage != null) return;
+    unawaited(switch (button) {
+      'back' => skipBy(-10),
+      'forward' => skipBy(10),
+      'next' => next(),
+      'pause' => pausePlayback(),
+      _ => resumePlayback(),
+    });
+  }
+
   /// Notices when nobody is awake any more; null when it isn't to.
   NightWatch? night;
 
@@ -299,6 +400,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           player.state.playing &&
           endStage == null &&
           countdownSeconds == 0 &&
+          // There is no room for the question in the small window.
+          !small &&
           // A panel is closed for it. Anything else over the player stays.
           (panelOpen || ModalRoute.of(context)?.isCurrent != false) &&
           left > NightWatch.fadeFor + const Duration(seconds: 30),
@@ -406,6 +509,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Timer? hideTimer, loadingTimer;
   final stall = PlaybackStallWatchdog();
   bool playRequested = false;
+
+  /// The app is out of sight, where a phone or TV must not start to play.
+  bool away = false;
+  static bool outOfSight(AppLifecycleState? state) =>
+      !isDesktop &&
+      (state == AppLifecycleState.hidden || state == AppLifecycleState.paused);
+
+  /// An episode was ready while [away]: it starts once the app is back.
+  bool playWhenBack = false;
   int copy = 0, generation = 0;
   bool overlay = true,
       fullscreen = false,
@@ -502,9 +614,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     latest = this;
+    smallWindow.addListener(smallChanged);
+    // The video before this one left it small.
+    if (isDesktop && small) {
+      fullscreen = DesktopSmallWindow.instance.fromFullScreen;
+      overlay = false;
+    }
+    unawaited(
+      PhoneSmallWindow.instance.start().then((_) {
+        if (mounted) setState(() {});
+      }),
+    );
     widget.services.availability.playerOpened();
     FullBleed.enter();
     WidgetsBinding.instance.addObserver(this);
+    away = outOfSight(WidgetsBinding.instance.lifecycleState);
     request = widget.request;
     evening = widget.evening;
     anime = widget.anime ?? Anime(id: 0, title: request!.title);
@@ -597,6 +721,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       player.stream.completed.listen((done) {
         if (done && !casting) playbackEnded();
       }),
+      player.stream.videoParams.map((_) => pictureSize).distinct().listen((
+        size,
+      ) {
+        if (!mounted) return;
+        setState(() {});
+        if (isDesktop && small) {
+          unawaited(DesktopSmallWindow.instance.reshape(size.aspectRatio));
+        }
+      }),
       player.stream.error.listen((message) {
         if (!casting &&
             player.state.duration == Duration.zero &&
@@ -655,8 +788,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     );
   }
 
+  void setAway(bool now) {
+    if (now == away) return;
+    away = now;
+    if (now) {
+      // A cast goes on with the next episode while the phone sleeps.
+      if (!casting) upcoming.hold();
+      return;
+    }
+    upcoming.release();
+    if (playWhenBack) unawaited(resumePlayback());
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    setAway(outOfSight(state));
     if (state == AppLifecycleState.resumed) {
       night
         ?..touch()
@@ -679,7 +825,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       // A cast plays on with this screen off. A computer window that only
       // lost focus (inactive) or was minimised keeps playing, as films do;
       // a phone or TV leaving the app pauses.
-      if (!casting && !isDesktop && leaving) unawaited(pausePlayback());
+      if (!casting && !isDesktop && leaving && !playWhenBack) {
+        unawaited(pausePlayback());
+      }
       // A computer keeps playing, but another device should still be able
       // to pick a title up from here.
       if (isTitle && leaving && isDesktop && !casting) scrobble('pause');
@@ -755,7 +903,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   /// Whether the desktop control bar shows.
   bool get barShown =>
-      isDesktop && overlay && !busy && error.isEmpty && endStage == null;
+      isDesktop &&
+      overlay &&
+      !small &&
+      !busy &&
+      error.isEmpty &&
+      endStage == null;
 
   /// Moves subtitles above the desktop control bar while it shows.
   void liftSubtitles(bool up) {
@@ -1207,7 +1360,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       startTimer?.cancel();
       startTimeouts = 0;
       setState(() => busy = false);
-      await resumePlayback();
+      if (away && !casting) {
+        playWhenBack = true;
+      } else {
+        await resumePlayback();
+      }
       if (!mounted || g != generation) return;
       unawaited(showSecondSubtitles());
       if (isTitle) {
@@ -2140,7 +2297,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           player.state.playing) {
         setState(() {
           overlay = false;
-          jumpNote = widget.services.store.noteWaits('player');
+          jumpNote = !small && widget.services.store.noteWaits('player');
         });
         // Loading and error buttons stay on screen and keep the remote.
         if (!busy && error.isEmpty) surface.requestFocus();
@@ -2257,6 +2414,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   Future<void> pausePlayback() async {
+    playWhenBack = false;
     if (!casting) {
       playRequested = false;
       stall.cancel();
@@ -2266,6 +2424,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   Future<void> resumePlayback() async {
+    playWhenBack = false;
     if (!casting) {
       playRequested = true;
       watchForStall();
@@ -3527,7 +3686,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       case PlayerAction.fullscreen:
         unawaited(toggleFullscreen());
         return true;
+      case PlayerAction.smallWindow:
+        unawaited(toggleSmallWindow());
+        return true;
       case PlayerAction.leaveFullscreen:
+        if (small) {
+          unawaited(toggleSmallWindow());
+          return true;
+        }
         if (fullscreen) {
           unawaited(toggleFullscreen());
           return true;
@@ -3542,7 +3708,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         unawaited(control('stop', {}));
         return true;
       case PlayerAction.keys:
-        unawaited(keysPanel());
+        if (!small) unawaited(keysPanel());
+        return true;
+      case PlayerAction.markOpening || PlayerAction.markEnding when small:
         return true;
       default:
     }
@@ -3768,7 +3936,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     for (final subscription in subscriptions) {
       unawaited(subscription.cancel());
     }
-    if (fullscreen) unawaited(setDesktopFullScreen(false));
+    smallWindow.removeListener(smallChanged);
+    PhoneSmallWindow.instance.withdraw(this);
+    if (isDesktop && small) {
+      // The next video stays small.
+      if (identical(latest, this)) {
+        unawaited(DesktopSmallWindow.instance.leave(fullScreen: false));
+      }
+    } else if (fullscreen) {
+      unawaited(setDesktopFullScreen(false));
+    }
     surface.dispose();
     playFocus.dispose();
     skipFocus.dispose();
@@ -3794,13 +3971,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           }),
     );
     availability.playerClosed();
-    unawaited(
-      SystemChrome.setEnabledSystemUIMode(
-        SystemUiMode.manual,
-        overlays: [SystemUiOverlay.bottom],
-      ),
-    );
-    if (!widget.isTV) ScreenOrientation.restore();
+    // A player that opened over this one keeps the screen as it set it.
+    if (latest == null || identical(latest, this)) {
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(
+          SystemUiMode.manual,
+          overlays: [SystemUiOverlay.bottom],
+        ),
+      );
+      if (!widget.isTV) ScreenOrientation.restore();
+    }
     FullBleed.leave();
     super.dispose();
   }
@@ -3870,6 +4050,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   Future<void> toggleFullscreen() async {
+    if (small) {
+      setState(() => fullscreen = true);
+      return DesktopSmallWindow.instance.leave(fullScreen: true);
+    }
     final on = await setDesktopFullScreen(!fullscreen);
     if (mounted) setState(() => fullscreen = on);
     showControls();
@@ -3930,6 +4114,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             onTracks: () => unawaited(trackPanel()),
             onQuality: () => unawaited(qualityPanel()),
             onSkipTimes: isTitle ? null : () => unawaited(skipPanel()),
+            extras: [
+              if (!casting)
+                (
+                  key: const Key('player-small'),
+                  icon: LucideIcons.pictureInPicture2,
+                  tooltip: 'Small window',
+                  onPressed: () => unawaited(toggleSmallWindow()),
+                ),
+            ],
             onFullscreen: () => unawaited(toggleFullscreen()),
           ),
         ),
@@ -4529,7 +4722,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Widget endVideo(Widget picture) => Positioned.fill(
     child: LayoutBuilder(
       builder: (context, box) {
-        final small = endStage == EndStage.credits;
+        final small = endStage == EndStage.credits && !this.small;
         final full = Offset.zero & box.biggest;
         return Stack(
           children: [
@@ -4620,8 +4813,58 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     );
   }
 
+  /// The small window's part of the page.
+  Widget smallPlayer() {
+    final ended = endStage != null && endStage != EndStage.credits;
+    final plays = !busy && error.isEmpty && !ended;
+    final span = active;
+    return SmallPlayer(
+      position: positionValue,
+      duration: duration,
+      loading: busy,
+      error: error,
+      ended: ended,
+      controls: !isDesktop
+          ? null
+          : SmallControls(
+              shown: overlay,
+              title: isTitle
+                  ? [
+                      anime.title,
+                      request!.subtitle,
+                    ].where((s) => s.isNotEmpty).join(', ')
+                  : '${anime.title}, episode $episode',
+              playing: isPlaying,
+              onBig: () => unawaited(toggleSmallWindow()),
+              onClose: closeSmallWindow,
+              onPlayPause: plays ? () => unawaited(playPause()) : null,
+              onSeekBy: plays ? (s) => unawaited(skipBy(s)) : null,
+              offer: !plays
+                  ? null
+                  : countdownSeconds > 0
+                  ? (
+                      icon: LucideIcons.skipForward,
+                      label: 'Play next',
+                      onPressed: () => unawaited(next()),
+                    )
+                  : span != null
+                  ? (
+                      icon: LucideIcons.chevronsRight,
+                      label: span.type == 'op' ? 'Skip opening' : span.label,
+                      onPressed: () => unawaited(skipSpan(span)),
+                    )
+                  : null,
+            ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => PopScope(
+  Widget build(BuildContext context) {
+    offerSmallWindow();
+    return page(context);
+  }
+
+  Widget page(BuildContext context) => PopScope(
     canPop:
         !covered &&
         (endStage != null ||
@@ -4653,7 +4896,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         // and the pointer hides with them.
         child: MouseRegion(
           onHover: isDesktop ? (_) => showControls() : null,
-          cursor: isDesktop && !overlay && !busy && error.isEmpty
+          onExit: isDesktop && small
+              ? (_) => setState(() => overlay = false)
+              : null,
+          cursor: isDesktop && !small && !overlay && !busy && error.isEmpty
               ? SystemMouseCursors.none
               : MouseCursor.defer,
           child: NightCover(
@@ -4715,143 +4961,67 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-                if (casting && !busy && error.isEmpty)
-                  CastPanel(
-                    status: castStatus,
-                    deviceName: castDevice!.name,
-                    isTV: widget.isTV,
-                    onStop: () => unawaited(stopCast()),
-                    onAllow: () => unawaited(allowCast()),
-                  ),
-                if (marking != null && !busy && error.isEmpty)
-                  Positioned(
-                    top: isDesktop ? 72 : 88,
-                    right: 24,
-                    left: widget.isTV || isDesktop ? null : 16,
-                    child: SafeArea(child: markerCard()),
-                  ),
-                if (!isTitle)
-                  PartyOverlay(
-                    party: widget.services.party,
-                    controls: overlay && !busy,
-                    isTV: widget.isTV,
-                  ),
-                if (heldRate case final rate?)
-                  HeldSpeed(rate, isTV: widget.isTV),
-                if (leftOut != null && !overlay && !busy && endStage == null)
-                  Positioned(
-                    left: widget.isTV ? 48 : 16,
-                    right: 16,
-                    bottom: widget.isTV ? 48 : 16,
-                    child: SafeArea(
-                      top: false,
-                      child: Align(
-                        alignment: Alignment.bottomLeft,
-                        child: openingNote(),
+                if (small)
+                  smallPlayer()
+                else ...[
+                  if (casting && !busy && error.isEmpty)
+                    CastPanel(
+                      status: castStatus,
+                      deviceName: castDevice!.name,
+                      isTV: widget.isTV,
+                      onStop: () => unawaited(stopCast()),
+                      onAllow: () => unawaited(allowCast()),
+                    ),
+                  if (marking != null && !busy && error.isEmpty)
+                    Positioned(
+                      top: isDesktop ? 72 : 88,
+                      right: 24,
+                      left: widget.isTV || isDesktop ? null : 16,
+                      child: SafeArea(child: markerCard()),
+                    ),
+                  if (!isTitle)
+                    PartyOverlay(
+                      party: widget.services.party,
+                      controls: overlay && !busy,
+                      isTV: widget.isTV,
+                    ),
+                  if (heldRate case final rate?)
+                    HeldSpeed(rate, isTV: widget.isTV),
+                  if (leftOut != null && !overlay && !busy && endStage == null)
+                    Positioned(
+                      left: widget.isTV ? 48 : 16,
+                      right: 16,
+                      bottom: widget.isTV ? 48 : 16,
+                      child: SafeArea(
+                        top: false,
+                        child: Align(
+                          alignment: Alignment.bottomLeft,
+                          child: openingNote(),
+                        ),
                       ),
                     ),
-                  ),
+                ],
                 ValueListenableBuilder<String>(
                   valueListenable: flash,
                   builder: (_, text, _) =>
                       PlayerFlash(text: text, progress: flash.progress),
                 ),
-                if (busy)
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          LoadingMark(size: widget.isTV ? 120 : 76),
-                          const SizedBox(height: 24),
-                          Text(status, style: uiStyle(context)),
-                          const SizedBox(height: 16),
-                          AppButton(
-                            label: 'Back',
-                            variant: ButtonVariant.text,
-                            focusNode: loadingFocus,
-                            onPressed: () => Navigator.pop(context),
-                            isTV: widget.isTV,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                if (error.isNotEmpty)
-                  Center(
-                    child: ColoredBox(
-                      color: bgDeep90,
-                      child: EmptyState(
-                        error: true,
-                        message: error,
-                        action: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          alignment: WrapAlignment.center,
+                if (!small) ...[
+                  if (busy)
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (unsubtitledCopy case final fallback?)
-                              AppButton(
-                                label: 'Play without subtitles',
-                                variant: ButtonVariant.secondary,
-                                onPressed: () {
-                                  skipEpisodeSubtitles = true;
-                                  unawaited(
-                                    open(
-                                      onlyProvider: fallback.provider,
-                                      mirror: fallback.copy,
-                                    ),
-                                  );
-                                },
-                                size: errorSize,
-                                isTV: widget.isTV,
-                              ),
-                            if (isTitle)
-                              AppButton(
-                                label: 'Try again',
-                                icon: LucideIcons.refreshCw,
-                                filled: true,
-                                autofocus: true,
-                                focusNode: errorFocus,
-                                onPressed: () {
-                                  failedSources.clear();
-                                  source = null;
-                                  unawaited(open(resumeFrom: resumePoint));
-                                },
-                                size: errorSize,
-                                isTV: widget.isTV,
-                              ),
-                            if (!isTitle || (media?.copy ?? '').isNotEmpty)
-                              AppButton(
-                                label: 'Try another copy',
-                                // Anime has no Try again, so this leads there.
-                                variant: isTitle
-                                    ? ButtonVariant.secondary
-                                    : ButtonVariant.primary,
-                                autofocus: !isTitle,
-                                focusNode: isTitle ? null : errorFocus,
-                                onPressed: tryAnotherCopy,
-                                size: errorSize,
-                                isTV: widget.isTV,
-                              ),
-                            PlaybackReportButton(
-                              services: widget.services,
-                              isTV: widget.isTV,
-                              title: anime.title,
-                              episode: isTitle
-                                  ? request!.subtitle
-                                  : 'Episode $episode',
-                              problem: error,
-                              position: position,
-                              provider: source?.provider ?? '',
-                              variant: ButtonVariant.text,
-                            ),
-                            // Desktop hides the title bar behind the error,
-                            // so there must be a way out besides Esc.
+                            LoadingMark(size: widget.isTV ? 120 : 76),
+                            const SizedBox(height: 24),
+                            Text(status, style: uiStyle(context)),
+                            const SizedBox(height: 16),
                             AppButton(
                               label: 'Back',
                               variant: ButtonVariant.text,
-                              size: errorSize,
+                              focusNode: loadingFocus,
                               onPressed: () => Navigator.pop(context),
                               isTV: widget.isTV,
                             ),
@@ -4859,112 +5029,205 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                  ),
-                if (barShown)
-                  desktopControls(context)
-                else if (isDesktop)
-                  Builder(
-                    builder: (_) {
-                      liftSubtitles(false);
-                      return const SizedBox.shrink();
-                    },
-                  ),
-                if (overlay &&
-                    !busy &&
-                    error.isEmpty &&
-                    !isDesktop &&
-                    endStage == null)
-                  ValueListenableBuilder<Duration>(
-                    valueListenable: positionValue,
-                    builder: (context, position, _) => PhonePlayerControls(
-                      isTV: widget.isTV,
-                      title: anime.title,
-                      subtitle: isTitle
-                          ? titleLine
-                          : 'Episode $episode · ${source?.mode ?? audioMode}',
-                      position: position,
-                      duration: duration,
-                      spans: spans,
-                      playing: isPlaying,
-                      buffering: casting
-                          ? castStatus?.state == 'buffering'
-                          : player.state.buffering,
-                      playFocus: playFocus,
-                      onBack: () => Navigator.pop(context),
-                      onPlayPause: () {
-                        unawaited(playPause());
-                        showControls();
-                      },
-                      onSeekBy: (s) => unawaited(skipBy(s)),
-                      onSeekKey: (s, held) => unawaited(skipBy(s, held: held)),
-                      onSeekStart: (_) {
-                        scrubbing = true;
-                        hideTimer?.cancel();
-                      },
-                      onSeekChanged: (v) =>
-                          position = Duration(milliseconds: v.round()),
-                      onSeekEnd: (v) {
-                        scrubbing = false;
-                        unawaited(seekTo(Duration(milliseconds: v.round())));
-                        showControls();
-                      },
-                      topActions: [
-                        if (!widget.isTV)
-                          IconButton(
-                            key: const Key('player-cast'),
-                            tooltip: casting ? 'Casting' : 'Cast',
-                            onPressed: () => unawaited(castMenu()),
-                            icon: Icon(
-                              LucideIcons.cast,
-                              color: casting ? context.accentText : fgBright,
-                            ),
-                          ),
-                      ],
-                      above: [
-                        if (leftOut != null)
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                widget.isTV ? 48 : 16,
-                                8,
-                                16,
-                                8,
+                  if (error.isNotEmpty)
+                    Center(
+                      child: ColoredBox(
+                        color: bgDeep90,
+                        child: EmptyState(
+                          error: true,
+                          message: error,
+                          action: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              if (unsubtitledCopy case final fallback?)
+                                AppButton(
+                                  label: 'Play without subtitles',
+                                  variant: ButtonVariant.secondary,
+                                  onPressed: () {
+                                    skipEpisodeSubtitles = true;
+                                    unawaited(
+                                      open(
+                                        onlyProvider: fallback.provider,
+                                        mirror: fallback.copy,
+                                      ),
+                                    );
+                                  },
+                                  size: errorSize,
+                                  isTV: widget.isTV,
+                                ),
+                              if (isTitle)
+                                AppButton(
+                                  label: 'Try again',
+                                  icon: LucideIcons.refreshCw,
+                                  filled: true,
+                                  autofocus: true,
+                                  focusNode: errorFocus,
+                                  onPressed: () {
+                                    failedSources.clear();
+                                    source = null;
+                                    unawaited(open(resumeFrom: resumePoint));
+                                  },
+                                  size: errorSize,
+                                  isTV: widget.isTV,
+                                ),
+                              if (!isTitle || (media?.copy ?? '').isNotEmpty)
+                                AppButton(
+                                  label: 'Try another copy',
+                                  // Anime has no Try again, so this leads there.
+                                  variant: isTitle
+                                      ? ButtonVariant.secondary
+                                      : ButtonVariant.primary,
+                                  autofocus: !isTitle,
+                                  focusNode: isTitle ? null : errorFocus,
+                                  onPressed: tryAnotherCopy,
+                                  size: errorSize,
+                                  isTV: widget.isTV,
+                                ),
+                              PlaybackReportButton(
+                                services: widget.services,
+                                isTV: widget.isTV,
+                                title: anime.title,
+                                episode: isTitle
+                                    ? request!.subtitle
+                                    : 'Episode $episode',
+                                problem: error,
+                                position: position,
+                                provider: source?.provider ?? '',
+                                variant: ButtonVariant.text,
                               ),
-                              child: openingNote(),
-                            ),
+                              // Desktop hides the title bar behind the error,
+                              // so there must be a way out besides Esc.
+                              AppButton(
+                                label: 'Back',
+                                variant: ButtonVariant.text,
+                                size: errorSize,
+                                onPressed: () => Navigator.pop(context),
+                                isTV: widget.isTV,
+                              ),
+                            ],
                           ),
-                        if (active != null) skipButton(),
-                        if (countdownSeconds > 0) nextCard(context),
-                      ],
-                      actions: [
-                        PlayerButton(
-                          icon: LucideIcons.skipForward,
-                          label: 'Next',
-                          onPressed: canNext ? () => next() : null,
                         ),
-                        PlayerButton(
-                          icon: LucideIcons.captions,
-                          label: 'Audio & subs',
-                          onPressed: trackPanel,
-                        ),
-                        PlayerButton(
-                          icon: LucideIcons.gauge,
-                          label: 'Quality',
-                          onPressed: qualityPanel,
-                        ),
-                        if (!isTitle)
-                          PlayerButton(
-                            icon: LucideIcons.chevronsRight,
-                            label: 'Skip times',
-                            onPressed: skipPanel,
-                          ),
-                      ],
+                      ),
                     ),
-                  ),
-                if (jumpNote && !busy && error.isEmpty && endStage == null)
-                  JumpNote(isTV: widget.isTV, onDone: closeJumpNote),
-                if (endStage case final stage?) endScreen(stage),
+                  if (barShown)
+                    desktopControls(context)
+                  else if (isDesktop)
+                    Builder(
+                      builder: (_) {
+                        liftSubtitles(false);
+                        return const SizedBox.shrink();
+                      },
+                    ),
+                  if (overlay &&
+                      !busy &&
+                      error.isEmpty &&
+                      !isDesktop &&
+                      endStage == null)
+                    ValueListenableBuilder<Duration>(
+                      valueListenable: positionValue,
+                      builder: (context, position, _) => PhonePlayerControls(
+                        isTV: widget.isTV,
+                        title: anime.title,
+                        subtitle: isTitle
+                            ? titleLine
+                            : 'Episode $episode · ${source?.mode ?? audioMode}',
+                        position: position,
+                        duration: duration,
+                        spans: spans,
+                        playing: isPlaying,
+                        buffering: casting
+                            ? castStatus?.state == 'buffering'
+                            : player.state.buffering,
+                        playFocus: playFocus,
+                        onBack: () => Navigator.pop(context),
+                        onPlayPause: () {
+                          unawaited(playPause());
+                          showControls();
+                        },
+                        onSeekBy: (s) => unawaited(skipBy(s)),
+                        onSeekKey: (s, held) =>
+                            unawaited(skipBy(s, held: held)),
+                        onSeekStart: (_) {
+                          scrubbing = true;
+                          hideTimer?.cancel();
+                        },
+                        onSeekChanged: (v) =>
+                            position = Duration(milliseconds: v.round()),
+                        onSeekEnd: (v) {
+                          scrubbing = false;
+                          unawaited(seekTo(Duration(milliseconds: v.round())));
+                          showControls();
+                        },
+                        topActions: [
+                          if (!casting && PhoneSmallWindow.instance.supported)
+                            IconButton(
+                              key: const Key('player-small'),
+                              tooltip: 'Small window',
+                              onPressed: () => unawaited(toggleSmallWindow()),
+                              icon: const Icon(
+                                LucideIcons.pictureInPicture2,
+                                color: fgBright,
+                              ),
+                            ),
+                          if (!widget.isTV)
+                            IconButton(
+                              key: const Key('player-cast'),
+                              tooltip: casting ? 'Casting' : 'Cast',
+                              onPressed: () => unawaited(castMenu()),
+                              icon: Icon(
+                                LucideIcons.cast,
+                                color: casting ? context.accentText : fgBright,
+                              ),
+                            ),
+                        ],
+                        above: [
+                          if (leftOut != null)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  widget.isTV ? 48 : 16,
+                                  8,
+                                  16,
+                                  8,
+                                ),
+                                child: openingNote(),
+                              ),
+                            ),
+                          if (active != null) skipButton(),
+                          if (countdownSeconds > 0) nextCard(context),
+                        ],
+                        actions: [
+                          PlayerButton(
+                            icon: LucideIcons.skipForward,
+                            label: 'Next',
+                            onPressed: canNext ? () => next() : null,
+                          ),
+                          PlayerButton(
+                            icon: LucideIcons.captions,
+                            label: 'Audio & subs',
+                            onPressed: trackPanel,
+                          ),
+                          PlayerButton(
+                            icon: LucideIcons.gauge,
+                            label: 'Quality',
+                            onPressed: qualityPanel,
+                          ),
+                          if (!isTitle)
+                            PlayerButton(
+                              icon: LucideIcons.chevronsRight,
+                              label: 'Skip times',
+                              onPressed: skipPanel,
+                            ),
+                        ],
+                      ),
+                    ),
+                  if (jumpNote && !busy && error.isEmpty && endStage == null)
+                    JumpNote(isTV: widget.isTV, onDone: closeJumpNote),
+                  if (endStage case final stage?) endScreen(stage),
+                ],
               ],
             ),
           ),

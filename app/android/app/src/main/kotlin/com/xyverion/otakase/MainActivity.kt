@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Build
@@ -32,6 +33,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private var appUpdates: AppUpdates? = null
+    private var smallWindow: SmallWindow? = null
     private var deviceChannel: MethodChannel? = null
     private var statusEvents: EventChannel.EventSink? = null
     private var statusReceiver: BroadcastReceiver? = null
@@ -206,7 +208,7 @@ class MainActivity : FlutterActivity() {
     }
     private var pendingPage: String? = null
 
-    /// The page a pressed notification opens. Taken out of the intent, so
+    /// The page a pressed notification or widget opens. Taken out of the intent, so
     /// turning the phone does not open it again.
     private fun noticePage(intent: Intent?): String? {
         if (intent?.action != "com.xyverion.otakase.NOTICE") return null
@@ -221,8 +223,13 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         noticePage(intent)?.let { page ->
-            if (deviceChannel != null) deviceChannel!!.invokeMethod("open", page)
-            else pendingPage = page
+            pendingPage = page
+            deviceChannel?.invokeMethod("open", page, object : MethodChannel.Result {
+                override fun success(result: Any?) { pendingPage = null }
+                override fun error(code: String, message: String?, details: Any?) { pendingPage = null }
+                // No profile is open yet: the page waits until one asks.
+                override fun notImplemented() {}
+            })
         }
         linkUri(intent)?.let { uri ->
             pendingLink = uri
@@ -250,6 +257,17 @@ class MainActivity : FlutterActivity() {
         }
         statusEvents?.success(deviceStatus())
     }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        smallWindow?.leaving()
+    }
+
+    override fun onPictureInPictureModeChanged(small: Boolean, config: Configuration) {
+        super.onPictureInPictureModeChanged(small, config)
+        smallWindow?.changed(small)
+    }
+
     private val core = Mobilecore.newCore()
     // One thread per request the core may hold at once (its own limit is
     // 16). With fewer, a few slow lookups (every source searched at once,
@@ -269,6 +287,7 @@ class MainActivity : FlutterActivity() {
         // temp directory is not writable for apps.
         core.setCacheDir(cacheDir.absolutePath)
         appUpdates = AppUpdates(this, flutterEngine.dartExecutor.binaryMessenger)
+        smallWindow = SmallWindow(this, flutterEngine.dartExecutor.binaryMessenger)
         CarPlayer.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         pendingLogin = pendingLogin ?: loginUri(intent)
         pendingRemote = pendingRemote ?: remoteUri(intent)
@@ -301,6 +320,10 @@ class MainActivity : FlutterActivity() {
                         requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 47614)
                     }
                     EpisodeAlerts.update(applicationContext, on, shows)
+                    result.success(null)
+                }
+                "widgets" -> {
+                    HomeWidgets.update(applicationContext, call.arguments as Map<*, *>)
                     result.success(null)
                 }
                 "notices" -> {
@@ -480,6 +503,8 @@ class MainActivity : FlutterActivity() {
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         appUpdates?.close()
+        smallWindow?.close()
+        smallWindow = null
         CarPlayer.detach(flutterEngine.dartExecutor.binaryMessenger)
         appUpdates = null
         multicastLock?.let { if (it.isHeld) it.release() }

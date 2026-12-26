@@ -88,6 +88,31 @@ come first, then the most awaited. Until a day is known, a show stands under
 Home leads to it around the start of a season. The first episodes of what you
 kept show up in **Next episodes** a week before they air.
 
+## Small window
+
+Leave the app while a video plays on an Android phone and it goes on in a small
+window above your other apps. The small window button at the top of the player
+does the same. Tap the window for its buttons, or drag it to the bottom of the
+screen to close it.
+
+**More > Playback > Small window** stops it from opening when you leave. If
+it never opens, allow **Picture-in-picture** for Otakase in Android's settings.
+
+On a computer it is the **T** key, see [Desktop](Desktop#small-window).
+
+## On your home screen
+
+Android phones have two widgets for Otakase. Hold an empty spot on your home
+screen, choose **Widgets** and look for Otakase.
+
+- **Continue watching** has the shows you are in the middle of. Press one to
+  play it from where you left off. Make the widget wider to see more of them.
+- **Next episode** counts down to the next new episode of something you have
+  caught up with.
+
+They follow the profile you used last. One that asks for its PIN on this phone
+shows nothing there.
+
 ## Notifications
 
 The bell at the top opens news about Otakase and new versions. A dot marks
