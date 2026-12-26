@@ -308,9 +308,13 @@ class Notices extends ChangeNotifier {
     }
   }
 
-  Future<void> markAllRead() async {
+  Future<void> markAllRead() => _markRead(_items.map((n) => n.id));
+
+  Future<void> markRead(String id) => _markRead([id]);
+
+  Future<void> _markRead(Iterable<String> ids) async {
     final before = _read.length;
-    _read.addAll(_items.map((n) => n.id));
+    _read.addAll(ids);
     if (_read.length == before) return;
     if (!_closed) notifyListeners();
     await preferences.setStringList(_readKey, _read.toList());

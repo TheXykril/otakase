@@ -617,7 +617,7 @@ void main() {
     expect(app.world.look, 'spring');
     expect(find.text('Only you see this'), findsOneWidget);
     expect(find.text('20 Mar to 31 May'), findsOneWidget);
-    await expectReadable(tester);
+    await expectReadable(tester, bar: find.byType(TryingBar));
     await tester.tap(find.byKey(const Key('trying-back')));
     await tester.pumpAndSettle();
     expect(app.world.look, isNull);

@@ -34,6 +34,7 @@ import 'evening_dishes.dart';
 import 'fireworks.dart';
 import 'movie_page.dart';
 import 'movies_pages.dart';
+import 'note_pile.dart';
 import 'notices_page.dart';
 import 'rate_prompt.dart';
 import 'red_thread_page.dart';
@@ -41,6 +42,7 @@ import 'red_thread_tv.dart';
 import 'remote_end_picks.dart';
 import 'remote_now_playing.dart';
 import 'opened_gate.dart';
+import 'pile_notes.dart';
 import 'night_packing.dart';
 import 'ruler_message.dart';
 import 'search_page.dart';
@@ -176,7 +178,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         widget.services.store.flag('CheckUpdates')) {
       unawaited(widget.services.updates.check());
     }
-    if (updates.available) updateShown = updates.update!.name;
+    if (updates.available) {
+      updateShown = updates.update!.name;
+      pile?.version = updateShown;
+    }
     updates.addListener(updateFound);
     updateTimer = Timer.periodic(
       const Duration(hours: 1),
@@ -395,6 +400,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             MediaQuery.paddingOf(context).bottom +
                 _navHeight +
                 _navBottom +
+                pileRoom(context) +
                 KageSpace.s2,
           ),
         );
@@ -427,9 +433,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   AppUpdates get updates => widget.services.updates;
   Timer? updateTimer;
 
-  /// The version whose line above a phone's tabs was opened or closed.
-  static const _bannerKey = 'Updates.bannerClosed';
-
   /// Looks again now and then, for an app that stays open for days.
   void lookForUpdate() {
     if ((Host.android || isDesktop) &&
@@ -444,27 +447,26 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final name = updates.available ? updates.update!.name : null;
     // A new check forgets the old answer for a moment.
     if (name == updateShown || updates.phase == UpdatePhase.checking) return;
-    if (mounted) setState(() => updateShown = name);
-  }
-
-  bool get updateBanner =>
-      !widget.isTV &&
-      updateShown != null &&
-      updates.available &&
-      widget.services.remoteLink.value == null &&
-      widget.services.store.preferences.getString(_bannerKey) != updateShown;
-
-  void closeUpdateBanner() {
-    unawaited(
-      widget.services.store.preferences.setString(_bannerKey, updateShown!),
-    );
-    setState(() {});
+    if (!mounted) return;
+    setState(() => updateShown = name);
+    pile?.version = name;
   }
 
   void showUpdate() {
-    if (updateBanner) closeUpdateBanner();
+    pile?.clearUpdate();
     openPage('update');
   }
+
+  /// The cards above a phone's tabs. TVs and computers have none.
+  late final pile = widget.isTV
+      ? null
+      : Pile(widget.services, onUpdate: showUpdate, onStopTrying: stopTrying);
+
+  /// How much of a page the pile and the gap under it cover.
+  double pileRoom(BuildContext context) => switch (pile?.notes.length) {
+    null || 0 => 0,
+    final cards => NotePile.heightOf(context, cards) + 10,
+  };
 
   bool noticesOpen = false;
 
@@ -642,6 +644,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     updateFocus.dispose();
     updateTimer?.cancel();
     updates.removeListener(updateFound);
+    pile?.dispose();
     widget.services.auth.remoteLink = null;
     unawaited(remoteEvents?.cancel() ?? Future<void>.value());
     widget.services.selectRoot = null;
@@ -759,7 +762,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       child: IconButton(
         key: const Key('top-control-notices'),
         tooltip: 'Notifications',
-        icon: NoticeBell(notices: widget.services.notices, size: 20, color: fg),
+        icon: NoticeBell(services: widget.services, size: 20, color: fg),
         onPressed: () => openPage('notices'),
       ),
     ),
@@ -809,7 +812,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         child: ListenableBuilder(
           listenable: FocusRings.instance,
           builder: (context, _) => NoticeBell(
-            notices: widget.services.notices,
+            services: widget.services,
             size: 20,
             color: bellHot || FocusRings.show && bellFocus.hasFocus
                 ? context.accent
@@ -1525,6 +1528,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void tryLook(AppLook look, String days) {
     choose(0);
     setState(() => trying = days);
+    pile?.trying = days;
     Navigator.of(context).popUntil((route) => route.isFirst);
     // Last, as it comes in over the page.
     widget.services.world.trying = look.name;
@@ -1535,6 +1539,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final look = AppLook.named(world.trying);
     world.trying = null;
     setState(() => trying = null);
+    pile?.trying = null;
     final door = logo();
     if (door.session() case final owner?) {
       door.enter(context, owner, look: look);
@@ -1586,30 +1591,26 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           ),
         );
 
-  /// While this phone controls a TV that plays something, a bar above the
-  /// tabs shows it and opens the full remote.
-  Widget remoteBar() => ValueListenableBuilder(
-    valueListenable: widget.services.remoteLink,
-    builder: (context, link, _) => link == null
-        ? const SizedBox.shrink()
-        : ListenableBuilder(
-            listenable: link,
-            builder: (context, _) => link.status['has_player'] != true
-                ? const SizedBox.shrink()
-                : Positioned(
-                    left: 12,
-                    right: 12,
-                    bottom:
-                        math.max(
-                          MediaQuery.viewPaddingOf(context).bottom,
-                          MediaQuery.paddingOf(context).bottom,
-                        ) +
-                        _navBottom +
-                        _navHeight +
-                        10,
-                    child: RemoteMiniBar(services: widget.services, link: link),
-                  ),
-          ),
+  /// Everything new in one pile above a phone's tabs. It keeps its place
+  /// while a keyboard hides it.
+  Widget notePile(Pile pile, {required bool hidden}) => Positioned(
+    left: 0,
+    right: 0,
+    bottom:
+        math.max(
+          MediaQuery.viewPaddingOf(context).bottom,
+          MediaQuery.paddingOf(context).bottom,
+        ) +
+        _navBottom +
+        _navHeight +
+        10,
+    child: Offstage(
+      offstage: hidden,
+      child: ListenableBuilder(
+        listenable: pile,
+        builder: (context, _) => NotePile(pile.notes),
+      ),
+    ),
   );
 
   /// How far Home has scrolled, for the look around it.
@@ -1751,27 +1752,26 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     children: [
                       if (!widget.isTV) header(),
                       Expanded(
-                        child: PageInsets(
-                          bottom: widget.isTV
-                              ? math.max(
-                                  27,
-                                  MediaQuery.paddingOf(context).bottom,
-                                )
-                              : keyboard
-                              ? 16
-                              : _navHeight +
-                                    _navBottom +
-                                    // Room for the bar of a TV this phone
-                                    // controls, or of a new version.
-                                    (widget.services.remoteLink.value == null &&
-                                            !updateBanner &&
-                                            trying == null
-                                        ? 0
-                                        : 76) +
-                                    math.max(
-                                      MediaQuery.viewPaddingOf(context).bottom,
-                                      MediaQuery.paddingOf(context).bottom,
-                                    ),
+                        child: ListenableBuilder(
+                          listenable: Listenable.merge([pile]),
+                          builder: (context, child) => PageInsets(
+                            bottom: widget.isTV
+                                ? math.max(
+                                    27,
+                                    MediaQuery.paddingOf(context).bottom,
+                                  )
+                                : keyboard
+                                ? 16
+                                : _navHeight +
+                                      _navBottom +
+                                      pileRoom(context) +
+                                      math.max(
+                                        MediaQuery.viewPaddingOf(context)
+                                            .bottom,
+                                        MediaQuery.paddingOf(context).bottom,
+                                      ),
+                            child: child!,
+                          ),
                           child: PosterNavigation(
                             onOpen: (a, tag) => open(a, heroTag: tag),
                             child: Focus(
@@ -1840,8 +1840,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                  if (!widget.isTV && !keyboard) remoteBar(),
-                  if (trying case final days? when !keyboard)
+                  if (trying case final days? when widget.isTV)
                     Positioned(
                       left: 12,
                       right: 12,
@@ -1850,32 +1849,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                             MediaQuery.viewPaddingOf(context).bottom,
                             MediaQuery.paddingOf(context).bottom,
                           ) +
-                          (widget.isTV ? 24 : _navBottom + _navHeight + 10),
+                          24,
                       child: Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 520),
                           child: TryingBar(days, onBack: stopTrying),
                         ),
                       ),
-                    )
-                  else if (updateBanner && !keyboard)
-                    Positioned(
-                      left: 12,
-                      right: 12,
-                      bottom:
-                          math.max(
-                            MediaQuery.viewPaddingOf(context).bottom,
-                            MediaQuery.paddingOf(context).bottom,
-                          ) +
-                          _navBottom +
-                          _navHeight +
-                          10,
-                      child: UpdateBanner(
-                        update: updates.update!,
-                        onOpen: showUpdate,
-                        onClose: closeUpdateBanner,
-                      ),
                     ),
+                  if (pile case final pile?) notePile(pile, hidden: keyboard),
                   if (!widget.isTV && !keyboard) phoneNav(),
                   if (selected == 0)
                     Positioned.fill(

@@ -93,8 +93,9 @@ subtitles, audio, quality and stop. A skip button shows when the TV offers one.
 The remote stays upright when you turn the phone.
 
 The TV button at the top of the phone app opens the remote. While a TV or
-computer of yours plays something, a bar above the phone's tabs shows what is
-on and opens the remote too.
+computer of yours plays something, a card above the phone's tabs shows what is
+on, pauses it, and opens the remote too. Other news may lie behind it: swipe up
+or down to see it.
 
 On Android TVs the volume slider sets the TV's own volume. When an amplifier
 or sound bar sets the volume instead, the slider changes the player's volume.

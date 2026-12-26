@@ -105,6 +105,14 @@
   bento. A phone saves them on Wi-Fi while it charges, also with Otakase
   closed, a computer while Otakase is open. Up to four wait for you, and what
   you have seen is deleted by itself.
+- **Everything new in one pile.** On a phone, what your TV plays, new
+  episodes, downloads, a new version and messages from Otakase lie on each
+  other above the tabs. Swipe up or down to go between them, and sideways to
+  clear one. What plays on the TV stays. A new card looks out from behind for
+  a moment, so nothing moves away under your finger.
+- **New episodes wait behind the bell.** With New episode alerts on, every
+  episode that came out stays there until you saw or watched it, on phones,
+  TVs and computers.
 - **Sharper lines for anime and cartoons.** A small copy looks soft on a large
   screen. When one plays, Otakase offers once to show you the difference: the
   same picture with a gold line to drag, as it is on one side and sharper on

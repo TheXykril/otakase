@@ -195,10 +195,22 @@ shows nothing there.
 
 ## Notifications
 
-The bell at the top opens news about Otakase and new versions. A dot marks
-something you have not read. Phones and computers also show each one once as a
-pop-up. A phone checks about once an hour, even with Otakase closed, and a
-computer only while Otakase is open. A TV has no pop-ups.
+The bell at the top opens news about Otakase and new versions. With **New
+episode alerts** on, it also has the episodes that came out and that you have
+not watched yet. A dot marks something you have not read. Phones and computers
+also show each one once as a pop-up. A phone checks about once an hour, even
+with Otakase closed, and a computer only while Otakase is open. A TV has no
+pop-ups.
+
+On a phone, everything new also lies in one pile above the tabs: what your TV
+plays, new episodes, messages from Otakase, downloads and a new version.
+
+- Swipe up or down to go from one card to the next.
+- Swipe sideways to clear a card. News and episodes stay behind the bell, and a
+  download goes on.
+- What plays on your TV stays there until it stops.
+- A new card looks out from behind the one in front for a few seconds. Press it
+  to bring it forward.
 
 **More > Notifications** switches the pop-ups off, and **New episode alerts**
 on. On Android 13 and later, allow notifications for Otakase when it asks.

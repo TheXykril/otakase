@@ -403,10 +403,15 @@ class _HomePageState extends State<HomePage>
     // while building it.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      s.episodeAlerts.watch([
-        ...built.upNext,
-        ...starting,
-      ], on: store.flag('EpisodeAlerts'));
+      s.episodeAlerts.watch(
+        [...built.upNext, ...starting],
+        on: store.flag('EpisodeAlerts'),
+        watched: (anime, episode) =>
+            (store.entry(anime)?.watched.contains(episode) ?? false) ||
+            snapshots.values
+                .expand((e) => e)
+                .any((e) => sameShow(e.anime, anime) && e.progress >= episode),
+      );
     });
     return result;
   }

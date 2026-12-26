@@ -519,6 +519,12 @@ abstract final class KageMotion {
   /// Moving something already on screen, such as scrolling it into view.
   static const move = Curves.ease;
 
+  /// Something pushed that does not give way.
+  static const springBack = Curves.easeOutBack;
+
+  /// How long a new card in the pile above the tabs looks out from behind.
+  static const lookOut = Duration(seconds: 3);
+
   /// Lightning, from the first flash until its light is gone.
   static const lightning = Duration(milliseconds: 900);
 

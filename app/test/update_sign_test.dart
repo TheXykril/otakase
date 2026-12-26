@@ -67,8 +67,8 @@ void main() {
         await tester.pump();
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       } else {
-        // Closing the line keeps the dot, and More opens the update.
-        await tester.tap(find.byKey(const Key('update-banner-close')));
+        // Clearing the card keeps the dot, and More opens the update.
+        await tester.drag(banner, const Offset(500, 0));
         await settle();
         expect(banner, findsNothing);
         expect(sign, findsOneWidget);

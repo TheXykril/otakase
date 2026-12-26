@@ -254,7 +254,10 @@ class AppServices {
   );
 
   /// New episode alerts for the shows this profile watches.
-  late final episodeAlerts = EpisodeAlerts(store.preferences);
+  late final episodeAlerts = EpisodeAlerts(
+    store.preferences,
+    namespace: store.namespace,
+  );
 
   /// Whether this TV or computer answers phone remotes away from home.
   final hostsRemote = ValueNotifier<bool>(false);

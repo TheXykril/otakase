@@ -7,6 +7,8 @@ import '../data/models.dart';
 import '../data/tv_remote.dart';
 import '../services.dart';
 import 'components.dart';
+import 'gold.dart';
+import 'note_pile.dart';
 import 'now_playing.dart';
 import 'screen_orientation.dart';
 
@@ -207,128 +209,73 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
   }
 }
 
-/// The bar above the phone's tabs while a TV this phone controls plays
+/// The card above the phone's tabs while a TV this phone controls plays
 /// something: art, title, connection and play/pause. Tap opens the full
 /// remote.
-class RemoteMiniBar extends StatelessWidget {
+class RemoteMiniBar extends StatefulWidget {
   const RemoteMiniBar({super.key, required this.services, required this.link});
   final AppServices services;
   final RemoteLink link;
 
   @override
+  State<RemoteMiniBar> createState() => _RemoteMiniBarState();
+}
+
+class _RemoteMiniBarState extends State<RemoteMiniBar> {
+  /// What played last, which stays on the card while it goes away.
+  Json last = const {};
+
+  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: link,
+    listenable: widget.link,
     builder: (context, _) {
-      final status = link.status,
-          visible = remoteVisible(services, status),
-          cover = visible ? '${status['cover'] ?? ''}' : '',
+      final link = widget.link;
+      if (link.status['has_player'] == true) last = link.status;
+      final status = last,
+          visible = remoteVisible(widget.services, status),
+          episode = remoteEpisode(status),
           duration = number(status['duration']),
-          playing = status['playing'] == true;
-      final title = visible
-          ? [
-              '${status['title'] ?? ''}',
-              if (remoteEpisode(status) > 0) 'Ep ${remoteEpisode(status)}',
-            ].where((s) => s.isNotEmpty).join(' · ')
-          : 'Playing on ${link.tv.name}';
-      return Material(
+          playing = status['playing'] == true,
+          near = link.live && !link.away;
+      return PileCard(
         key: const Key('remote-mini-bar'),
-        color: panelRaised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(KageRadius.panel),
-          side: const BorderSide(color: line),
+        band: PileCover(
+          visible ? '${status['cover'] ?? ''}' : '',
+          icon: LucideIcons.tv,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => Navigator.push(
-            context,
-            OtakaseRoute<void>(
-              builder: (_) => RemoteNowPlaying(services: services),
-            ),
+        title: visible ? '${status['title'] ?? ''}' : 'Playing',
+        tail: visible && episode > 0 ? episodeTail(context, episode) : '',
+        icon: LucideIcons.tv,
+        caption: near
+            ? link.tv.name
+            : '${link.tv.name} · ${remoteStateText(link)}',
+        captionColor: near ? sealGold : warn,
+        trailing: IconButton.filled(
+          key: const Key('remote-mini-play'),
+          style: IconButton.styleFrom(
+            backgroundColor: context.accent,
+            foregroundColor: bgDeep,
+            fixedSize: const Size.square(48),
+            shape: const CircleBorder(),
           ),
-          child: Stack(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(KageRadius.thumb),
-                      child: SizedBox(
-                        width: 36,
-                        height: 50,
-                        child: cover.isEmpty
-                            ? const ColoredBox(
-                                color: panel,
-                                child: Icon(LucideIcons.tv, color: muted),
-                              )
-                            : CoverImage(cover, width: 36, height: 50),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: uiStyle(
-                              context,
-                              size: 15,
-                              weight: FontWeight.w600,
-                              color: fgBright,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            link.live && !link.away
-                                ? link.tv.name
-                                : '${link.tv.name} · ${remoteStateText(link)}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: uiStyle(
-                              context,
-                              size: 12,
-                              color: link.live && !link.away ? muted : warn,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton.filled(
-                      key: const Key('remote-mini-play'),
-                      style: IconButton.styleFrom(
-                        backgroundColor: context.accent,
-                        foregroundColor: bgDeep,
-                      ),
-                      tooltip: playing ? 'Pause' : 'Play',
-                      icon: Icon(
-                        playing ? LucideIcons.pause : LucideIcons.play,
-                      ),
-                      onPressed: () => unawaited(
-                        link
-                            .send(playing ? 'pause' : 'play')
-                            .catchError((Object _) {}),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (duration > 0)
-                Positioned(
-                  left: 12,
-                  right: 12,
-                  bottom: 0,
-                  height: 2,
-                  child: LinearProgressIndicator(
-                    value: (number(status['position']) / duration).clamp(0, 1),
-                    color: context.accent,
-                    backgroundColor: trackRest,
-                  ),
-                ),
-            ],
+          tooltip: playing ? 'Pause' : 'Play',
+          icon: Icon(playing ? LucideIcons.pause : LucideIcons.play),
+          onPressed: () => unawaited(
+            link.send(playing ? 'pause' : 'play').catchError((Object _) {}),
+          ),
+        ),
+        progress: duration > 0
+            ? GoldBar(
+                number(status['position']) / duration,
+                height: 4,
+                track: trackRest,
+                burning: playing,
+              )
+            : null,
+        onPressed: () => Navigator.push(
+          context,
+          OtakaseRoute<void>(
+            builder: (_) => RemoteNowPlaying(services: widget.services),
           ),
         ),
       );
