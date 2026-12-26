@@ -27,8 +27,11 @@ Future<T> _or<T>(T other, Future<T> Function() ask) async {
 
 /// What to serve, the first choice at the front: shows and films left in the
 /// middle, then the saved ones. A profile with little of its own gets what is
-/// popular now too.
-Future<List<Dish>> eveningDishes(AppServices services) async {
+/// popular now too. [ongoing] leaves only what is being watched.
+Future<List<Dish>> eveningDishes(
+  AppServices services, {
+  bool ongoing = false,
+}) async {
   final content = contentModeOf(services.store);
   final (anime, titles) = await (
     content == ContentMode.movies
@@ -38,6 +41,7 @@ Future<List<Dish>> eveningDishes(AppServices services) async {
         ? Future.value((<Dish>[], <Dish>[]))
         : _or((<Dish>[], <Dish>[]), () => _titleDishes(services)),
   ).wait;
+  if (ongoing) return _turns(anime.$1, titles.$1);
   final own = [..._turns(anime.$1, titles.$1), ..._turns(anime.$2, titles.$2)];
   if (own.length > 2) return own;
   final known = {for (final d in own) d.key};
@@ -194,45 +198,59 @@ Future<List<Dish>> _popular(AppServices services, ContentMode content) async {
   ];
 }
 
-/// The evening a phone sent, with what this TV has to look up for it. Throws
-/// when nothing of it can be served.
-Future<Menu> menuFromPhone(AppServices services, Json sent) async {
+/// A dish another device sent, with what has to be looked up for it. Null
+/// when it cannot be served here.
+Future<Dish?> dishFrom(AppServices services, Json sent) async {
   final adult = services.store.adultAllowed;
+  final season = number(sent['season']), episode = number(sent['episode']);
+  final position = number(sent['position']);
+  final Dish dish;
+  if (sent['title'] case final Map t) {
+    var title = MediaTitle.fromJson(t.cast<String, dynamic>());
+    title = await _or(title, () => services.trakt.details(title));
+    final episodes = title.isShow
+        ? await _or(
+            const <TitleEpisode>[],
+            () => services.trakt.episodes(title),
+          )
+        : const <TitleEpisode>[];
+    dish = Dish.ofTitle(
+      title,
+      episode: title.isShow
+          ? episodes.firstWhere(
+              (e) => e.season == season && e.number == episode,
+              orElse: () => TitleEpisode(season: season, number: episode),
+            )
+          : null,
+      episodes: episodes,
+      position: position,
+    );
+  } else {
+    final anime = await services.catalog.detail(
+      Anime(id: number(sent['anilist_id']), title: ''),
+      adult: adult,
+    );
+    if (anime.isAdult && !adult) return null;
+    dish = Dish.ofAnime(anime, episode, position: position);
+  }
+  return dish.take(number(sent['count']));
+}
+
+/// What another device sent, without what cannot be served here.
+Future<List<Dish>> dishesFrom(AppServices services, List<Json> sent) async => [
+  for (final dish in await Future.wait([
+    for (final d in sent) _or(null, () => dishFrom(services, d)),
+  ]))
+    ?dish,
+];
+
+/// The evening a phone sent. Throws when nothing of it can be served.
+Future<Menu> menuFromPhone(AppServices services, Json sent) async {
   Future<(Course, Dish)?> course(Json c) async {
     final kind = Course.values.asNameMap()[c['course']];
     if (kind == null) return null;
-    final season = number(c['season']), episode = number(c['episode']);
-    final position = number(c['position']), count = number(c['count']);
-    final Dish dish;
-    if (c['title'] case final Map t) {
-      var title = MediaTitle.fromJson(t.cast<String, dynamic>());
-      title = await _or(title, () => services.trakt.details(title));
-      final episodes = title.isShow
-          ? await _or(
-              const <TitleEpisode>[],
-              () => services.trakt.episodes(title),
-            )
-          : const <TitleEpisode>[];
-      dish = Dish.ofTitle(
-        title,
-        episode: title.isShow
-            ? episodes.firstWhere(
-                (e) => e.season == season && e.number == episode,
-                orElse: () => TitleEpisode(season: season, number: episode),
-              )
-            : null,
-        episodes: episodes,
-        position: position,
-      );
-    } else {
-      final anime = await services.catalog.detail(
-        Anime(id: number(c['anilist_id']), title: ''),
-        adult: adult,
-      );
-      if (anime.isAdult && !adult) return null;
-      dish = Dish.ofAnime(anime, episode, position: position);
-    }
-    return (kind, dish.take(count));
+    final dish = await dishFrom(services, c);
+    return dish == null ? null : (kind, dish);
   }
 
   final courses = await Future.wait([

@@ -87,6 +87,31 @@ turns the light back on.
 In the evening Home leads to the menu too. If you don't open it on five
 evenings, Home stops asking.
 
+## Bento
+
+A bento is a box of downloads for a trip. Open it from **More > Downloads**, or
+from Home while there is something left in it. TVs don't have it.
+
+1. **−** and **+** set how long the trip is.
+2. The box fills up with films and the next episodes from your lists. Press one
+   to swap it, leave it out or open its page. The paper compartment is time
+   nothing is packed for; press it to add something that fits.
+3. **Pack it** saves everything. You can leave the page meanwhile, but keep
+   Otakase open. On mobile data it asks first.
+
+Without internet press **Keep watching** and it goes on where you were. What you
+have finished leaves an empty compartment. **Throw it out** deletes the box with
+its files. Packing another one replaces it. Episodes you downloaded yourself
+always stay.
+
+On a computer, **Send to my phone** passes the box on, and Home on your phone
+offers to pack it. For that both need your Otakase account.
+
+**Pack my next episodes every night** keeps up to four episodes of what you are
+watching ready and deletes them once you have seen them. A phone does it at
+night on Wi-Fi while it charges, also with Otakase closed. A computer does it
+once a day while Otakase is open.
+
 ## In season
 
 **More > In season** has the new anime of the season as a stack of cards. From

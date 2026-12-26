@@ -38,6 +38,7 @@ const deviceOnlySettings = {
   'EpisodeAlerts',
   'NoticePopups',
   'TorrentOnMobileData',
+  'NightPacking',
   'CheckUpdates',
   'DevBuilds',
   'ContentAsked',

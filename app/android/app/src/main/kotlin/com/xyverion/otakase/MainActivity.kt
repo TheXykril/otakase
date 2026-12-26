@@ -23,7 +23,6 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import com.xyverion.otakase.car.CarPlayer
-import com.xyverion.otakase.mobilecore.Mobilecore
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterShellArgs
@@ -182,14 +181,7 @@ class MainActivity : FlutterActivity() {
     // whole screen with Impeller.
     override fun getFlutterShellArgs(): FlutterShellArgs {
         val args = super.getFlutterShellArgs()
-        val saved = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-            .getString("flutter.Renderer", null)
-        val tv = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
-            !packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
-        when (saved?.takeIf { it != "auto" } ?: if (tv) "skia" else "impeller") {
-            "skia" -> args.add("--enable-impeller=false")
-            "opengl" -> args.add("--impeller-backend=opengles")
-        }
+        drawing(this).forEach(args::add)
         return args
     }
 
@@ -203,6 +195,7 @@ class MainActivity : FlutterActivity() {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
+        NightPacking.makeWay()
         super.onCreate(savedInstanceState)
         UpdateDone.clear(this)
     }
@@ -268,14 +261,9 @@ class MainActivity : FlutterActivity() {
         smallWindow?.changed(small)
     }
 
-    private val core = Mobilecore.newCore()
-    // One thread per request the core may hold at once (its own limit is
-    // 16). With fewer, a few slow lookups (every source searched at once,
-    // availability checks while browsing) queue the request that starts
-    // playback behind them.
-    private val workers = Executors.newFixedThreadPool(16)
+    private var core: CoreChannel? = null
+    private val workers = Executors.newFixedThreadPool(4)
     private val main = Handler(Looper.getMainLooper())
-    private var channel: MethodChannel? = null
     private var detached = false
     private var voiceResult: MethodChannel.Result? = null
     private val voiceRequest = 3101
@@ -283,9 +271,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         detached = false
-        // Torrent sources keep the episode being played here; Go's default
-        // temp directory is not writable for apps.
-        core.setCacheDir(cacheDir.absolutePath)
+        NightPacking.attach(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         appUpdates = AppUpdates(this, flutterEngine.dartExecutor.binaryMessenger)
         smallWindow = SmallWindow(this, flutterEngine.dartExecutor.binaryMessenger)
         CarPlayer.attach(this, flutterEngine.dartExecutor.binaryMessenger)
@@ -417,61 +403,18 @@ class MainActivity : FlutterActivity() {
                 statusEvents = null
             }
         })
-        channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "otakase/core")
-        channel!!.setMethodCallHandler { call, result ->
-            when (call.method) {
-                "device" -> result.success(
-                    packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
-                        !packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
-                )
-                // Downloads for watching offline. The app's own folder needs
-                // no storage permission and is removed with the app.
-                "downloadsDir" -> result.success(
-                    (getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES) ?: java.io.File(filesDir, "downloads")).absolutePath
-                )
-                "metered" -> result.success(
-                    (getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)
-                        ?.isActiveNetworkMetered ?: false
-                )
-                "voiceSearch" -> {
-                    if (voiceResult != null) result.error("busy", "Voice search already open", null)
-                    else try {
-                        voiceResult = result
-                        startActivityForResult(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                            putExtra(RecognizerIntent.EXTRA_PROMPT, call.arguments as? String ?: "Search Otakase")
-                        }, voiceRequest)
-                    } catch (_: Exception) {
-                        voiceResult = null
-                        result.error("unavailable", "Voice search unavailable", null)
-                    }
-                }
-                "start" -> {
-                    val input = call.arguments as? String
-                    if (input == null) result.error("invalid_request", "JSON required", null)
-                    else {
-                        val id = core.start(input)
-                        if (id == 0L) result.error("busy", "Core closed or busy", null)
-                        else result.success(id)
-                    }
-                }
-                "result" -> {
-                    val id = (call.arguments as? Number)?.toLong()
-                    if (id == null) result.error("invalid_handle", "Handle required", null)
-                    else workers.execute {
-                        try {
-                            val response = core.result(id)
-                            main.post { if (!detached) result.success(response) }
-                        } catch (_: Exception) {
-                            main.post { if (!detached) result.error("core_error", "Core request failed", null) }
-                        }
-                    }
-                }
-                "cancel" -> {
-                    (call.arguments as? Number)?.toLong()?.let { core.cancel(it) }
-                    result.success(null)
-                }
-                else -> result.notImplemented()
+        core = CoreChannel(applicationContext, flutterEngine.dartExecutor.binaryMessenger) { call, result ->
+            if (call.method != "voiceSearch") result.notImplemented()
+            else if (voiceResult != null) result.error("busy", "Voice search already open", null)
+            else try {
+                voiceResult = result
+                startActivityForResult(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_PROMPT, call.arguments as? String ?: "Search Otakase")
+                }, voiceRequest)
+            } catch (_: Exception) {
+                voiceResult = null
+                result.error("unavailable", "Voice search unavailable", null)
             }
         }
     }
@@ -520,12 +463,23 @@ class MainActivity : FlutterActivity() {
         statusEvents = null
         deviceChannel?.setMethodCallHandler(null)
         deviceChannel = null
-        channel?.setMethodCallHandler(null)
-        channel = null
-        // Closing tells a cast device to stop, and one that does not answer
-        // would hold up the screen's thread for many seconds.
-        Thread { core.close() }.start()
+        NightPacking.detach()
+        core?.close()
+        core = null
         workers.shutdown()
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    companion object {
+        /** What the engine starts with, from the Screen drawing setting. */
+        fun drawing(context: Context): List<String> {
+            val saved = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                .getString("flutter.Renderer", null)
+            return when (saved?.takeIf { it != "auto" } ?: if (CoreChannel.isTV(context)) "skia" else "impeller") {
+                "skia" -> listOf("--enable-impeller=false")
+                "opengl" -> listOf("--impeller-backend=opengles")
+                else -> emptyList()
+            }
+        }
     }
 }

@@ -27,6 +27,7 @@ import 'home_market.dart';
 import 'home_question.dart';
 import 'list_shelf.dart';
 import 'market.dart';
+import 'bento_page.dart' show BentoStrip;
 import 'evening_page.dart' show EveningStrip, openEvening;
 import 'season_page.dart' show SeasonStrip, openSeason, stackOf;
 import 'nap_page.dart' show NapCard;
@@ -266,8 +267,15 @@ class _HomePageState extends State<HomePage>
       if (mounted && showsTitles) {
         unawaited(widget.services.movies.syncIfStale());
       }
+      if (mounted) lookOnline();
     },
   );
+
+  /// Without internet the bento is what there is to watch.
+  void lookOnline() {
+    final bento = widget.services.bento;
+    if (bento.bento != null) unawaited(bento.look());
+  }
 
   /// Whether this profile's Home has films and series, and whether it has
   /// anime.
@@ -457,6 +465,7 @@ class _HomePageState extends State<HomePage>
     widget.services.world.addListener(worldChanged);
     widget.services.store.addListener(storeChanged);
     if (isDesktop) unawaited(loadFeatured());
+    lookOnline();
     clock = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() => minute++);
       // Picks up films and episodes watched on other devices meanwhile.
@@ -1163,6 +1172,16 @@ class _HomePageState extends State<HomePage>
                 onOpen: answerQuestion,
               ),
             ),
+          BentoStrip(
+            services: s,
+            isTV: widget.isTV,
+            padding: EdgeInsets.fromLTRB(
+              wide ? desktopSide : 20,
+              20,
+              wide ? desktopSide : 20,
+              wide ? 12 : 0,
+            ),
+          ),
           if (evening)
             Padding(
               padding: EdgeInsets.fromLTRB(

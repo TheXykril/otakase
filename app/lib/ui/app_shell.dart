@@ -39,6 +39,7 @@ import 'rate_prompt.dart';
 import 'remote_end_picks.dart';
 import 'remote_now_playing.dart';
 import 'opened_gate.dart';
+import 'night_packing.dart';
 import 'ruler_message.dart';
 import 'search_page.dart';
 import 'throne_room.dart';
@@ -165,6 +166,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       widget.services.tvRemote.startMenu = serveFromPhone;
       widget.services.hostRemote(true);
     }
+    if (!desktopLauncher.value) night = NightShift(widget.services);
     // Trakt sits with the other trackers in Accounts and on More.
     unawaited(widget.services.trakt.load());
     if ((Host.android || isDesktop) &&
@@ -216,6 +218,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       }
     });
   }
+
+  /// Packs the bento by night.
+  NightShift? night;
 
   World get world => widget.services.world;
   bool telling = false;
@@ -605,6 +610,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    night?.close();
     catalogRead?.cancel();
     exitArmed?.cancel();
     if (widget.services.party.open == partyOpen) {

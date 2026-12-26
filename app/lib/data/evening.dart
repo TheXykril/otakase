@@ -139,6 +139,16 @@ class Dish {
     );
   }
 
+  /// As another device gets it, which looks the rest up.
+  Json toJson() => {
+    if (anime case final a?) 'anilist_id': a.id,
+    if (title case final t?) 'title': {...t.remote}..remove('poster'),
+    if (servings.first.season > 0) 'season': servings.first.season,
+    if (servings.first.episode > 0) 'episode': servings.first.episode,
+    if (begun) 'position': servings.first.position,
+    'count': servings.length,
+  };
+
   /// One more of the same show, or null when nothing is left of it.
   Dish? get another => rest.isEmpty
       ? null
@@ -213,24 +223,12 @@ class Menu {
   String get signature =>
       [for (final (_, d) in courses) '${d.key}x${d.servings.length}'].join(' ');
 
-  /// As the phone remote sends it, which has room for little; the TV looks
-  /// the rest up.
+  /// As the phone remote sends it, which has room for little.
   Json toJson() => {
     'bed': bed.millisecondsSinceEpoch,
     'courses': [
       for (final (course, dish) in courses)
-        {
-          'course': course.name,
-          if (dish.anime case final a?) 'anilist_id': a.id,
-          if (dish.title case final t?)
-            'title': {...t.remote}..remove('poster'),
-          if (dish.servings.first.season > 0)
-            'season': dish.servings.first.season,
-          if (dish.servings.first.episode > 0)
-            'episode': dish.servings.first.episode,
-          if (dish.begun) 'position': dish.servings.first.position,
-          'count': dish.servings.length,
-        },
+        {'course': course.name, ...dish.toJson()},
     ],
   };
 }

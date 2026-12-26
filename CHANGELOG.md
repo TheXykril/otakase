@@ -89,6 +89,17 @@
 - **Otakase on your phone's home screen.** Two widgets for Android phones. One
   has the shows you are in the middle of, with their covers, and plays where
   you left off. The other counts down to your next episode.
+- **Pack a bento for a trip.** Say how long the trip is and Otakase fills a box
+  with films and the next episodes of your shows that takes that long, and says
+  how much room it needs. Swap or leave out what you don't want, then Pack it
+  saves everything for watching without internet. What you finish leaves an
+  empty compartment. It is in Downloads, and on Home while there is something
+  left in it. A computer can send a box to your phone if both use your Otakase
+  account.
+- **Your next episodes, saved every night.** Turn it on in Downloads, Pack a
+  bento. A phone saves them on Wi-Fi while it charges, also with Otakase
+  closed, a computer while Otakase is open. Up to four wait for you, and what
+  you have seen is deleted by itself.
 - **The sky outside, around Home.** Home stands over a small old town now, and
   the weather there is the weather at your place: rain runs off the covers,
   snow piles up on them, fog drifts by, and lightning gives them golden edges.

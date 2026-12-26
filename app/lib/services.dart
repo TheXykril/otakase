@@ -26,6 +26,7 @@ import 'data/outside.dart';
 import 'data/world.dart';
 import 'data/your_year.dart';
 import 'data/app_updates.dart';
+import 'data/bento_kitchen.dart';
 import 'data/downloads.dart';
 import 'data/availability.dart';
 import 'data/movies.dart';
@@ -164,6 +165,10 @@ class AppServices {
   late final Availability availability;
   late final YearReader year;
   late final DownloadManager downloads;
+
+  /// The profile's box of downloads for a trip.
+  BentoKitchen get bento => _bento ??= BentoKitchen(this);
+  BentoKitchen? _bento;
   late final DiscordService discord;
   late final SkipTimes skipTimes;
   late final DiscordPresence presence;
@@ -386,6 +391,7 @@ class AppServices {
       ..busy('downloads', null)
       ..always = false;
     updates.dispose();
+    _bento?.dispose();
     auth.removeListener(_adultPreference);
     listSync.dispose();
     availability.dispose();

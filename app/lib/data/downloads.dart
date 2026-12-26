@@ -12,6 +12,9 @@ import '../desktop/desktop_core.dart';
 import 'models.dart';
 import '../host.dart';
 
+/// Marks a download as [DownloadItem.packed].
+const packedMeta = {'packed': true};
+
 /// An episode or a film saved for watching offline.
 class DownloadItem {
   DownloadItem({
@@ -47,6 +50,9 @@ class DownloadItem {
   /// {anime, episode} for an anime episode, {title, season, episode,
   /// runtime} for a film or series episode. Empty for older downloads.
   final Json meta;
+
+  /// Saved by a bento, which deletes it once it was watched.
+  bool get packed => meta['packed'] == true;
   bool get running => state == 'running' || state == 'queued';
   bool get done => state == 'done';
   double get progress => partsTotal > 0
@@ -363,6 +369,20 @@ class DownloadManager extends ChangeNotifier {
     }
     _notify();
     if (changed) await _persist();
+  }
+
+  /// How many bytes still fit on the device, or null when it cannot tell.
+  Future<int?> freeSpace() async {
+    try {
+      final d = await core.request({
+        'operation': 'download_space',
+        'path': await _folder(),
+      }, timeout: const Duration(seconds: 5));
+      return number(d['free']);
+    } catch (caught) {
+      logCaught('downloads', caught);
+      return null;
+    }
   }
 
   /// Stops the download if it is running, then deletes the item and its

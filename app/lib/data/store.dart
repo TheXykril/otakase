@@ -89,6 +89,8 @@ const settingDefaults = <String, dynamic>{
   'DisabledProviders': <String>[],
   'TorrentSources': true,
   'TorrentOnMobileData': false,
+  // The next episodes are saved by night and thrown out once seen.
+  'NightPacking': false,
   // Titles no source can play are greyed; on, browse lists leave them out.
   'HideUnplayable': false,
   // Search leaves out what is finished, until a title is typed.

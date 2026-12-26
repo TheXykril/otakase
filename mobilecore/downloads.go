@@ -8,6 +8,7 @@ import (
 	"crypto/cipher"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -33,7 +34,8 @@ import (
 // A whole file is fetched as it is, resuming a .part left by an earlier try.
 // A playlist (HLS) goes to ffmpeg when the desktop has one, which also joins
 // a separate audio track; otherwise its segments are fetched one by one,
-// decrypted when the playlist says so, and joined into one .ts or .mp4.
+// decrypted when the playlist says so, and joined into one .ts or .mp4. That
+// one resumes too, ffmpeg starts over.
 
 const (
 	downloadRunning   = "running"
@@ -187,8 +189,33 @@ func (c *Core) executeDownload(req movieRequest) string {
 			d.cancel()
 		}
 		return encode(response{Version: 1, Data: map[string]bool{"ok": d != nil}})
+	case "download_space":
+		free, err := spaceFor(req.Path)
+		if err != nil {
+			return failure("storage", "The free space cannot be read.", false)
+		}
+		return encode(response{Version: 1, Data: map[string]int64{"free": free}})
 	}
 	return failure("invalid_request", "Unknown operation.", false)
+}
+
+// spaceFor is how many bytes a file at path may still take. The folder may
+// not be there yet, so its nearest parent is asked.
+func spaceFor(path string) (int64, error) {
+	if !filepath.IsAbs(path) {
+		return 0, errors.New("not a full path")
+	}
+	dir := filepath.Clean(path)
+	for {
+		if _, err := os.Stat(dir); err == nil {
+			return freeSpace(dir)
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return 0, os.ErrNotExist
+		}
+		dir = parent
+	}
 }
 
 type downloadJob struct {
@@ -691,14 +718,32 @@ func (j downloadJob) playlist(ctx context.Context) (string, error) {
 	}
 	final := j.base + ext
 	part := final + ".part"
-	out, err := os.Create(part)
+	out, err := os.OpenFile(part, os.O_CREATE|os.O_RDWR, 0o644)
 	if err != nil {
 		return "", err
 	}
 	defer out.Close()
 	j.d.update(func(d *download) { d.partsTotal = len(segments) })
 	keys := map[string][]byte{}
-	if initURI != "" {
+	segment := func(s hlsSegment) ([]byte, error) {
+		data, err := j.fetchSegment(ctx, s.uri)
+		if err != nil || s.key == nil {
+			return data, err
+		}
+		secret, ok := keys[s.key.uri]
+		if !ok {
+			if secret, err = j.fetchSegment(ctx, s.key.uri); err != nil {
+				return nil, err
+			}
+			keys[s.key.uri] = secret
+		}
+		return decryptSegment(data, secret, s)
+	}
+	mark, err := resumePlaylist(out, segments, segment)
+	if err != nil {
+		return "", err
+	}
+	if mark.Done == 0 && initURI != "" {
 		data, err := j.fetchSegment(ctx, initURI)
 		if err != nil {
 			return "", err
@@ -706,33 +751,91 @@ func (j downloadJob) playlist(ctx context.Context) (string, error) {
 		if _, err := out.Write(data); err != nil {
 			return "", err
 		}
+		mark.Size = int64(len(data))
 	}
-	for _, s := range segments {
-		data, err := j.fetchSegment(ctx, s.uri)
+	j.d.update(func(d *download) { d.parts, d.bytes = mark.Done, mark.Size })
+	for _, s := range segments[mark.Done:] {
+		data, err := segment(s)
 		if err != nil {
 			return "", err
-		}
-		if s.key != nil {
-			secret, ok := keys[s.key.uri]
-			if !ok {
-				if secret, err = j.fetchSegment(ctx, s.key.uri); err != nil {
-					return "", err
-				}
-				keys[s.key.uri] = secret
-			}
-			if data, err = decryptSegment(data, secret, s); err != nil {
-				return "", err
-			}
 		}
 		if _, err := out.Write(data); err != nil {
 			return "", err
 		}
-		j.d.update(func(d *download) { d.parts++; d.bytes += int64(len(data)) })
+		mark.Done++
+		mark.Last = len(data)
+		mark.Size += int64(len(data))
+		mark.save(part)
+		j.d.update(func(d *download) { d.parts, d.bytes = mark.Done, mark.Size })
 	}
 	if err := out.Close(); err != nil {
 		return "", err
 	}
-	return final, os.Rename(part, final)
+	if err := os.Rename(part, final); err != nil {
+		return "", err
+	}
+	os.Remove(part + markSuffix)
+	return final, nil
+}
+
+// playlistMark says how far a playlist's .part got: Done of Segments, Size
+// bytes with the last segment's Last at their end.
+type playlistMark struct {
+	Segments int   `json:"segments"`
+	Done     int   `json:"done"`
+	Last     int   `json:"last"`
+	Size     int64 `json:"size"`
+}
+
+const markSuffix = ".at"
+
+// save is best effort: without the mark a retry starts over.
+func (m playlistMark) save(part string) {
+	if raw, err := json.Marshal(m); err == nil {
+		os.WriteFile(part+markSuffix, raw, 0o644)
+	}
+}
+
+// resumePlaylist leaves out where the next segment goes. The last one it has
+// is fetched again: a retry may have found another copy of the film.
+func resumePlaylist(out *os.File, segments []hlsSegment, fetch func(hlsSegment) ([]byte, error)) (playlistMark, error) {
+	fresh := playlistMark{Segments: len(segments)}
+	startOver := func() (playlistMark, error) {
+		if err := out.Truncate(0); err != nil {
+			return fresh, err
+		}
+		_, err := out.Seek(0, io.SeekStart)
+		return fresh, err
+	}
+	var m playlistMark
+	raw, err := os.ReadFile(out.Name() + markSuffix)
+	if err != nil || json.Unmarshal(raw, &m) != nil {
+		return startOver()
+	}
+	info, err := out.Stat()
+	if err != nil {
+		return fresh, err
+	}
+	if m.Segments != len(segments) || m.Done < 1 || m.Done > len(segments) ||
+		m.Last < 1 || int64(m.Last) > m.Size || m.Size > info.Size() {
+		return startOver()
+	}
+	kept := make([]byte, m.Last)
+	if _, err := out.ReadAt(kept, m.Size-int64(m.Last)); err != nil {
+		return fresh, err
+	}
+	again, err := fetch(segments[m.Done-1])
+	if err != nil {
+		return fresh, err
+	}
+	if !bytes.Equal(again, kept) {
+		return startOver()
+	}
+	if err := out.Truncate(m.Size); err != nil {
+		return fresh, err
+	}
+	_, err = out.Seek(m.Size, io.SeekStart)
+	return m, err
 }
 
 func (j downloadJob) fetchSegment(ctx context.Context, link string) ([]byte, error) {

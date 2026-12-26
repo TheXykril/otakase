@@ -12,7 +12,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -207,6 +209,73 @@ func TestDownloadPlaylistPicksQualityAndDecrypts(t *testing.T) {
 	got, _ := os.ReadFile(base + ".ts")
 	if string(got) != "first-segmentsecond-plain" {
 		t.Fatalf("joined = %q", got)
+	}
+}
+
+func TestDownloadPlaylistGoesOn(t *testing.T) {
+	old := findFFmpeg
+	findFFmpeg = func() string { return "" }
+	defer func() { findFFmpeg = old }()
+	for name, tc := range map[string]struct {
+		kept string
+		asks []string
+	}{
+		"from the segment it had": {"onetwo+cut off", []string{"/b.ts", "/c.ts"}},
+		"over with another copy":  {"ONETWO", []string{"/b.ts", "/a.ts", "/b.ts", "/c.ts"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var mu sync.Mutex
+			var asks []string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/index.m3u8" {
+					fmt.Fprint(w, "#EXTM3U\n#EXTINF:4,\na.ts\n#EXTINF:4,\nb.ts\n#EXTINF:4,\nc.ts\n#EXT-X-ENDLIST\n")
+					return
+				}
+				mu.Lock()
+				asks = append(asks, r.URL.Path)
+				mu.Unlock()
+				fmt.Fprint(w, map[string]string{"/a.ts": "one", "/b.ts": "two", "/c.ts": "three"}[r.URL.Path])
+			}))
+			defer server.Close()
+			base := filepath.Join(t.TempDir(), "Show")
+			part := base + ".ts.part"
+			if err := os.WriteFile(part, []byte(tc.kept), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			playlistMark{Segments: 3, Done: 2, Last: 3, Size: 6}.save(part)
+			c := NewCore()
+			defer c.Close()
+			s := waitDownload(t, c, startDownload(t, c, map[string]any{"url": server.URL + "/index.m3u8", "path": base, "hls": true}))
+			if s.State != downloadDone || s.Parts != 3 || s.Bytes != 11 {
+				t.Fatalf("status = %+v", s)
+			}
+			if got, _ := os.ReadFile(base + ".ts"); string(got) != "onetwothree" {
+				t.Fatalf("joined = %q", got)
+			}
+			if !slices.Equal(asks, tc.asks) {
+				t.Fatalf("asked for %q", asks)
+			}
+			if left, _ := filepath.Glob(base + ".ts.*"); len(left) > 0 {
+				t.Fatalf("left behind %q", left)
+			}
+		})
+	}
+}
+
+func TestDownloadSpace(t *testing.T) {
+	c := NewCore()
+	defer c.Close()
+	ask := func(path string) response {
+		raw, _ := json.Marshal(map[string]any{"version": 1, "operation": "download_space", "path": path})
+		return call(t, c, string(raw))
+	}
+	var free int64
+	movieData(t, ask(filepath.Join(t.TempDir(), "not", "there")), "free", &free)
+	if free <= 0 {
+		t.Fatalf("free = %d", free)
+	}
+	if got := ask("Videos"); got.Error == nil || got.Error.Code != "storage" {
+		t.Fatalf("answer = %+v", got)
 	}
 }
 

@@ -35,6 +35,7 @@ import 'ui/components.dart';
 import 'ui/first_start.dart';
 import 'ui/gold_fire.dart';
 import 'ui/look_arrival.dart';
+import 'ui/night_packing.dart';
 import 'ui/small_player.dart';
 import 'ui/theme.dart';
 import 'ui/profile_chooser.dart';
@@ -195,6 +196,20 @@ Future<void> main([List<String> args = const []]) async {
       });
     }
   }
+}
+
+/// Where Android's job by night comes in, without a window.
+@pragma('vm:entry-point')
+Future<void> packByNight() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  logUncaughtErrors();
+  await openAppLog(launcher: false);
+  try {
+    await packWhileClosed();
+  } catch (e) {
+    logCaught('night', e);
+  }
+  await closedForTheNight();
 }
 
 /// Opens [link], the one this process was started for, and those opened

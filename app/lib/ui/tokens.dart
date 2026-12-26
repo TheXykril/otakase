@@ -57,6 +57,13 @@ const sealGold = Color(0xffd9971f),
 /// Gold that is not lit: what the evening has still to serve.
 const goldRest = Color(0xff6b4c1a);
 
+/// A bento: the box, its red lacquer inside, a compartment that was emptied,
+/// and the gold around the one being eaten.
+const bentoBox = Color(0xff070606),
+    bentoRed = Color(0xff8d2b1c),
+    bentoEaten = Color(0xff2a0f0a),
+    bentoGold = Color(0xfff6cf74);
+
 /// The light on a fold of the shop curtain.
 const curtainFold = Color(0xff2b201b);
 
@@ -433,6 +440,9 @@ abstract final class KageRadius {
   static const navTile = navBar - 4;
   static const dialog = lg;
   static const sheet = lg;
+
+  /// A bento and the tray in it.
+  static const bento = 20.0, bentoTray = 13.0;
 
   /// The 完 stamp's frame on the end screen.
   static const stamp = lg;

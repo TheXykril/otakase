@@ -7,8 +7,10 @@ import '../core.dart';
 import '../data/downloads.dart';
 import '../data/episode_metadata.dart';
 import '../data/models.dart';
+import '../data/save.dart';
 import '../data/trakt.dart';
 import '../services.dart';
+import 'bento_page.dart' show BentoStrip;
 import 'components.dart';
 import 'device_status.dart';
 import 'gold.dart';
@@ -36,43 +38,23 @@ void _notice(BuildContext context, String text) {
 String _startedText(DownloadItem item, String what) =>
     item.done ? '$what is already downloaded.' : 'Downloading $what.';
 
-int _quality(AppServices services) =>
-    int.tryParse(services.store.text('Quality')) ?? 0;
-
 /// Finds a copy of a film or episode and saves it.
 Future<void> downloadTitle(
   BuildContext context,
   AppServices services,
   MediaTitle title, {
   TitleEpisode? episode,
+  Json extra = const {},
 }) async {
-  final label = episode?.code ?? (title.year > 0 ? '${title.year}' : '');
   _notice(context, 'Finding a copy to download…');
   try {
-    final p = await services.movies.resolve(
+    final saved = await saveTitle(
+      services,
       title,
-      season: episode?.season ?? 0,
-      episode: episode?.number ?? 0,
-      scope: RequestScope(),
-      status: (_) {},
+      episode: episode,
+      extra: extra,
     );
-    final saved = await services.downloads.start(
-      id: 'title:${title.key}:${episode?.code ?? ''}',
-      kind: title.kind,
-      title: title.title,
-      label: label,
-      stream: p.stream,
-      poster: title.poster,
-      quality: _quality(services),
-      meta: {
-        'title': title.toJson(),
-        'season': episode?.season ?? 0,
-        'episode': episode?.number ?? 0,
-        'runtime': episode != null && episode.runtime > 0
-            ? episode.runtime
-            : title.runtime,
-      },
-    );
+    final label = saved.label;
     if (context.mounted) {
       _notice(
         context,
@@ -121,28 +103,12 @@ Future<void> _downloadAnime(
   AppServices services,
   Anime anime,
   int episode,
-  String mode,
-) async {
+  String mode, {
+  Json extra = const {},
+}) async {
   _notice(context, 'Finding episode $episode…');
   try {
-    final source = await services.resolver.resolve(
-      anime,
-      episode,
-      scope: RequestScope(),
-      status: (_) {},
-      mode: mode,
-      exclude: torrentSources,
-    );
-    final saved = await services.downloads.start(
-      id: 'anime:${anime.key}:$episode:${source.mode}',
-      kind: 'anime',
-      title: anime.title,
-      label: 'Episode $episode',
-      stream: source.streams.first,
-      poster: anime.cover,
-      quality: _quality(services),
-      meta: {'anime': anime.toJson(), 'episode': episode, 'mode': source.mode},
-    );
+    final saved = await saveAnime(services, anime, episode, mode, extra: extra);
     if (context.mounted) {
       _notice(context, _startedText(saved, '${anime.title} episode $episode'));
     }
@@ -164,10 +130,18 @@ Future<void> retryDownload(
 ) async {
   final meta = d.meta;
   final episode = number(meta['episode']);
+  final extra = {if (d.packed) ...packedMeta};
   if (meta['anime'] case final Map a when episode > 0) {
     final anime = Anime.fromJson(a.cast<String, dynamic>());
     final mode = meta['mode'] as String? ?? d.id.split(':').last;
-    return _downloadAnime(context, services, anime, episode, mode);
+    return _downloadAnime(
+      context,
+      services,
+      anime,
+      episode,
+      mode,
+      extra: extra,
+    );
   }
   if (meta['title'] case final Map t) {
     final title = MediaTitle.fromJson(t.cast<String, dynamic>());
@@ -176,6 +150,7 @@ Future<void> retryDownload(
       context,
       services,
       title,
+      extra: extra,
       episode: episode > 0
           ? TitleEpisode(
               season: season,
@@ -196,7 +171,7 @@ bool canRetryDownload(DownloadItem d) =>
     d.meta['title'] is Map ||
     (d.meta['anime'] is Map && number(d.meta['episode']) > 0);
 
-String _size(int bytes) {
+String fileSize(int bytes) {
   if (bytes <= 0) return '';
   const units = ['B', 'KB', 'MB', 'GB'];
   var value = bytes.toDouble();
@@ -214,16 +189,16 @@ class DownloadsPage extends StatelessWidget {
   final bool isTV;
 
   String status(DownloadItem d) => switch (d.state) {
-    'done' => _size(d.bytes),
+    'done' => fileSize(d.bytes),
     'failed' => downloadErrorText(d.error),
     'cancelled' => 'Cancelled',
     'queued' => 'Waiting',
     _ => [
       if (d.progress > 0) '${(d.progress * 100).round()}%' else 'Downloading',
       if (d.partsTotal <= 0 && d.total > 0)
-        'of ${_size(d.total)}'
+        'of ${fileSize(d.total)}'
       else if (d.bytes > 0)
-        '· ${_size(d.bytes)}',
+        '· ${fileSize(d.bytes)}',
     ].join(' '),
   };
 
@@ -261,6 +236,12 @@ class DownloadsPage extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const PageHeading('Downloads', '蔵'),
+                    BentoStrip(
+                      services: services,
+                      isTV: isTV,
+                      always: true,
+                      padding: const EdgeInsets.only(top: KageSpace.s3),
+                    ),
                     if (items.isEmpty)
                       const EmptyState(
                         message:
@@ -294,7 +275,7 @@ class DownloadsPage extends StatelessWidget {
               SectionLabel(group.first.title),
               if (group.length > 1 && total > 0)
                 Text(
-                  _size(total),
+                  fileSize(total),
                   style: uiStyle(context, size: 15, color: muted),
                 ),
             ],
