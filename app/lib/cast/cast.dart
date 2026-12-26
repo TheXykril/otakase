@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -237,7 +236,8 @@ class CoreFirewall implements RemoteFirewall {
   Future<bool> allow() => client.allow();
 }
 
-/// Shown in place of the picture while an episode plays on another screen.
+/// Shown in place of the picture on a computer while an episode plays on
+/// another screen. A phone shows CastScreen instead.
 class CastPanel extends StatelessWidget {
   const CastPanel({
     super.key,
@@ -263,45 +263,20 @@ class CastPanel extends StatelessWidget {
     final link = s?.link ?? '';
     return ColoredBox(
       color: bgDeep,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          // A phone on its side has no room under the player's middle
-          // buttons and seek bar, so the panel sits above them instead. A
-          // browser link keeps the full layout: its code needs the room.
-          final short =
-              !isTV && !isDesktop && link.isEmpty && box.maxHeight < 820;
-          final column = Column(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 96, 24, 200),
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (short)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(LucideIcons.cast, size: 28, color: context.accentText),
-                    const SizedBox(width: 12),
-                    Flexible(
-                      child: Text(
-                        label,
-                        key: const Key('cast-label'),
-                        style: uiStyle(
-                          context,
-                          size: 20,
-                          weight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-              else ...[
-                Icon(LucideIcons.cast, size: 56, color: context.accentText),
-                const SizedBox(height: 16),
-                Text(
-                  label,
-                  key: const Key('cast-label'),
-                  textAlign: TextAlign.center,
-                  style: uiStyle(context, size: 22, weight: FontWeight.w600),
-                ),
-              ],
+              Icon(LucideIcons.cast, size: 56, color: context.accentText),
+              const SizedBox(height: 16),
+              Text(
+                label,
+                key: const Key('cast-label'),
+                textAlign: TextAlign.center,
+                style: uiStyle(context, size: 22, weight: FontWeight.w600),
+              ),
               if (s != null && s.error.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 ConstrainedBox(
@@ -309,8 +284,6 @@ class CastPanel extends StatelessWidget {
                   child: Text(
                     s.error,
                     textAlign: TextAlign.center,
-                    maxLines: short ? 3 : null,
-                    overflow: short ? TextOverflow.ellipsis : null,
                     style: uiStyle(context, color: context.accentText),
                   ),
                 ),
@@ -363,7 +336,7 @@ class CastPanel extends StatelessWidget {
                   isTV: isTV,
                 ),
               ],
-              SizedBox(height: short ? 12 : 20),
+              const SizedBox(height: 20),
               AppButton(
                 key: const Key('cast-stop'),
                 label: 'Stop casting',
@@ -372,29 +345,8 @@ class CastPanel extends StatelessWidget {
                 isTV: isTV,
               ),
             ],
-          );
-          if (short) {
-            // Room from under the title bar to above the middle buttons.
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(24, 88, 24, 0),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: max(0, box.maxHeight / 2 - 60 - 88),
-                  ),
-                  child: SingleChildScrollView(child: column),
-                ),
-              ),
-            );
-          }
-          return Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 96, 24, 200),
-              child: column,
-            ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }

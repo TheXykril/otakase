@@ -283,7 +283,9 @@ class SkipMarkerCardState extends State<SkipMarkerCard> {
     }
   }
 
-  Widget point(String label, double value, ValueChanged<double> change) => Row(
+  /// The buttons go under the time where the card is narrow.
+  Widget point(String label, double value, ValueChanged<double> change) => Wrap(
+    crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       SizedBox(
         width: 56,
@@ -296,29 +298,27 @@ class SkipMarkerCardState extends State<SkipMarkerCard> {
           style: mono.copyWith(fontSize: widget.isTV ? 20 : 16, color: fg),
         ),
       ),
-      Expanded(
-        child: Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            AppButton(
-              label: '−1s',
-              isTV: widget.isTV,
-              onPressed: () => change(value - 1),
-            ),
-            AppButton(
-              label: '+1s',
-              isTV: widget.isTV,
-              onPressed: () => change(value + 1),
-            ),
-            AppButton(
-              label: 'Now',
-              icon: LucideIcons.mapPin,
-              isTV: widget.isTV,
-              onPressed: () => change(widget.position()),
-            ),
-          ],
-        ),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          AppButton(
+            label: '−1s',
+            isTV: widget.isTV,
+            onPressed: () => change(value - 1),
+          ),
+          AppButton(
+            label: '+1s',
+            isTV: widget.isTV,
+            onPressed: () => change(value + 1),
+          ),
+          AppButton(
+            label: 'Now',
+            icon: LucideIcons.mapPin,
+            isTV: widget.isTV,
+            onPressed: () => change(widget.position()),
+          ),
+        ],
       ),
     ],
   );

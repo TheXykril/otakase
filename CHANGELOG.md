@@ -360,6 +360,12 @@
   browser saved the wrong spot after a resume or skip, and its page showed no
   length. An episode without subtitles no longer gets those of the one
   before it, and skipping while paused plays on everywhere.
+- **Casting no longer turns your phone sideways.** While a TV plays, the phone
+  shows the same upright screen as the phone remote, for anime, films and
+  shows: cover, seek bar, big buttons, volume, episodes, subtitles and audio.
+  You can change subtitles without stopping the cast. If the TV can't play a
+  video, Play tries again and Try another copy is right there. The end screens
+  fit an upright phone too.
 - **A paused cast no longer burns into the TV.** After five minutes of pause a
   Chromecast or DLNA TV goes back to its own screen, and play goes on where you
   were. A paused browser goes dark after two minutes. A pause made with the

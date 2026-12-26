@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'data/tv_remote.dart';
 import 'ui/remote_now_playing.dart';
+import 'ui/cast_screen.dart';
 import 'ui/play_on.dart';
 
 import 'dart:convert';
@@ -596,6 +597,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   bool skipEpisodeSubtitles = false;
   ({String provider, int copy})? unsubtitledCopy;
   bool get casting => cast.active;
+
+  /// Whether this is a phone whose video shows on the cast device: it is held
+  /// upright then and only steers.
+  bool get steering => casting && !widget.isTV && !isDesktop;
   bool get isPlaying => casting ? !cast.paused : player.state.playing;
   bool get canNext => afterThis != null || hasNext;
 
@@ -767,23 +772,41 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       const Duration(seconds: 5),
       () => unawaited(save(quiet: true)),
     );
-    unawaited(
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
-    );
-    if (!widget.isTV) {
-      unawaited(
-        SystemChrome.setPreferredOrientations([
-          DeviceOrientation.landscapeLeft,
-          DeviceOrientation.landscapeRight,
-        ]),
-      );
-    }
     if (widget.castTo case final CastDevice to) cast.begin(to);
     unawaited(
       open(
         resumeFrom: widget.startAt > 0
             ? Duration(seconds: widget.startAt)
             : null,
+      ),
+    );
+  }
+
+  /// How the phone was last asked to be held.
+  bool? upright;
+
+  /// Turns the phone sideways for the picture, and upright while the video
+  /// shows on a cast device.
+  void turnScreen() {
+    if (upright == steering || !identical(latest, this)) return;
+    upright = steering;
+    unawaited(
+      steering
+          ? SystemChrome.setEnabledSystemUIMode(
+              SystemUiMode.manual,
+              overlays: [SystemUiOverlay.bottom],
+            )
+          : SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+    );
+    if (widget.isTV) return;
+    unawaited(
+      SystemChrome.setPreferredOrientations(
+        steering
+            ? const [DeviceOrientation.portraitUp]
+            : const [
+                DeviceOrientation.landscapeLeft,
+                DeviceOrientation.landscapeRight,
+              ],
       ),
     );
   }
@@ -871,6 +894,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     started = false;
     upcoming.reset();
     savedResume = 0;
+    skipEpisodeSubtitles = false;
     failedSources.clear();
   }
 
@@ -2583,6 +2607,49 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     dubbedTitle: dubbedTitle,
   );
 
+  /// The subtitle files a cast can take along, by the id they are picked
+  /// with.
+  Map<String, Json> get castSubtitles => {
+    if (source case final source?)
+      for (final (i, track) in externalSubtitleTracks(
+        source.streams[copy],
+      ).indexed)
+        if (!isTitle || castsFile || '${track['url']}'.startsWith('http'))
+          'file:$i': track,
+  };
+
+  /// [castSubtitles] as a phone lists them, with Off first.
+  List<Json> castSubtitleChoices() {
+    final tracks = castSubtitles;
+    if (tracks.isEmpty) return const [];
+    final sent = castSubtitle(source!.streams[copy]);
+    final labels = distinctLabels([
+      for (final t in tracks.values)
+        trackLabel(
+          '',
+          t['label'] as String?,
+          t['language'] as String?,
+          kind: 'Subtitles',
+        ),
+    ]);
+    return [
+      {'id': 'no', 'label': 'Off', 'on': sent.isEmpty},
+      for (final (i, MapEntry(key: id, value: t)) in tracks.entries.indexed)
+        {'id': id, 'label': labels[i], 'on': t['url'] == sent},
+    ];
+  }
+
+  /// Casts again from the same spot with the subtitles [id], or without any.
+  Future<void> pickCastSubtitle(String id) async {
+    final track = castSubtitles[id];
+    if (track == null && id != 'no') return;
+    setState(() {
+      externalTrack = track;
+      skipEpisodeSubtitles = track == null;
+    });
+    await castCurrent(start: position.inSeconds.toDouble());
+  }
+
   /// Sends the current copy of the episode to the cast device.
   Future<void> castCurrent({double start = 0}) async {
     if (!casting || source == null) return;
@@ -2765,6 +2832,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         }
       case 'subtitle':
         final id = '${args['id']}';
+        if (casting) {
+          if (!busy) await pickCastSubtitle(id);
+          break;
+        }
         for (final track in player.state.tracks.subtitle) {
           if (track.id != id) continue;
           subSelected = true;
@@ -3401,11 +3472,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   Future<void> qualityPanel() async {
     const another = 'Try another copy';
-    final values = [
-      ...qualityChoices,
-      // A download has no other copy.
-      if (!isTitle || (media?.copy ?? '').isNotEmpty) another,
-    ];
+    final values = [...qualityChoices, if (hasOtherCopy) another];
     panelOpen = true;
     final chosen = await chooseQuality(
       (labels, selected) =>
@@ -3422,6 +3489,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       showControls();
     }
   }
+
+  /// Whether another copy may be tried; a download has none.
+  bool get hasOtherCopy => !isTitle || (media?.copy ?? '').isNotEmpty;
 
   List<String> get qualityChoices => [
     'best',
@@ -3497,7 +3567,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       'can_next': canNext,
       'can_previous': canPrevious,
       'subtitles': casting
-          ? const []
+          ? castSubtitleChoices()
           : [
               for (final t in tracks.subtitle)
                 {
@@ -3507,6 +3577,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 },
             ],
       'audio': [
+        if (casting && otherAudio.isNotEmpty)
+          {
+            'id': 'playing',
+            'label': languageTitle(
+              isTitle
+                  ? media?.language ?? ''
+                  : animeAudioLanguage(source?.mode ?? audioMode),
+            ),
+            'on': true,
+          },
         if (!casting)
           for (final t in tracks.audio)
             {'id': t.id, 'label': audioLabel(t), 'on': t.id == chosen.audio.id},
@@ -3516,7 +3596,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         ))
           {'id': 'copy:${other.language}', 'label': other.label, 'on': false},
       ],
-      'qualities': casting ? const [] : qualityChoices,
+      // A cast device always gets the best one.
+      if (!casting) 'qualities': qualityChoices,
       'quality': widget.services.store.text('Quality'),
     };
   }
@@ -4216,7 +4297,80 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// Phones get one slim line: a mono kicker with the countdown, what plays
   /// next, a small Play next and a close icon.
   Widget phoneNextCard(BuildContext context) {
-    final prompt = asksBeforeNext;
+    final words = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          asksBeforeNext
+              ? 'UP NEXT'
+              : '${nextCourse?.kind.label.toUpperCase() ?? 'UP NEXT'}'
+                    ' · ${countdownSeconds}S',
+          style: mono.copyWith(
+            fontSize: 11,
+            letterSpacing: 1.2,
+            color: context.accentText,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          nextName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: fgBright,
+          ),
+        ),
+      ],
+    );
+    final buttons = [
+      AppButton(
+        label: 'Play next',
+        variant: ButtonVariant.primary,
+        size: ButtonSize.sm,
+        autofocus: isTitle,
+        onPressed: () => next(),
+      ),
+      AppButton(
+        label: 'Cancel',
+        icon: LucideIcons.x,
+        iconOnly: true,
+        variant: ButtonVariant.text,
+        size: ButtonSize.sm,
+        onPressed: cancelNext,
+      ),
+    ];
+    final look = BoxDecoration(
+      color: panel.withValues(alpha: .92),
+      border: Border.all(color: line),
+      borderRadius: BorderRadius.circular(KageRadius.md),
+    );
+    if (steering) {
+      // A line of its own on the cast screen, two with large text.
+      return Container(
+        key: const Key('player-next'),
+        padding: const EdgeInsets.fromLTRB(12, 3, 4, 3),
+        decoration: look,
+        child: MediaQuery.textScalerOf(context).scale(10) > 13
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  words,
+                  Row(children: buttons),
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(child: words),
+                  const SizedBox(width: 10),
+                  ...buttons,
+                ],
+              ),
+      );
+    }
     return Align(
       alignment: Alignment.centerRight,
       child: Container(
@@ -4224,61 +4378,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         constraints: const BoxConstraints(maxWidth: 300),
         margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
         padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-        decoration: BoxDecoration(
-          color: panel.withValues(alpha: .92),
-          border: Border.all(color: line),
-          borderRadius: BorderRadius.circular(KageRadius.md),
-        ),
+        decoration: look,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Flexible(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    prompt
-                        ? 'UP NEXT'
-                        : '${nextCourse?.kind.label.toUpperCase() ?? 'UP NEXT'}'
-                              ' · ${countdownSeconds}S',
-                    style: mono.copyWith(
-                      fontSize: 11,
-                      letterSpacing: 1.2,
-                      color: context.accentText,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    nextName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: fgBright,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            Flexible(child: words),
             const SizedBox(width: 10),
-            AppButton(
-              label: 'Play next',
-              variant: ButtonVariant.primary,
-              size: ButtonSize.sm,
-              autofocus: isTitle,
-              onPressed: () => next(),
-            ),
-            AppButton(
-              label: 'Cancel',
-              icon: LucideIcons.x,
-              iconOnly: true,
-              variant: ButtonVariant.text,
-              size: ButtonSize.sm,
-              onPressed: cancelNext,
-            ),
+            ...buttons,
           ],
         ),
       ),
@@ -4858,8 +4964,36 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     );
   }
 
+  /// This phone while it steers a cast.
+  Widget castScreen() => ValueListenableBuilder<Duration>(
+    valueListenable: positionValue,
+    builder: (context, _, _) => CastScreen(
+      status: remoteStatus(),
+      device: castDevice!,
+      cast: castStatus,
+      // After an error nothing is left to resume, so Play casts again.
+      send: (action, {args = const {}}) =>
+          action == 'play' && castStatus?.state == 'error'
+          ? castCurrent(start: position.inSeconds.toDouble())
+          : control(action, args),
+      offer: leftOut != null
+          ? openingNote()
+          : countdownSeconds > 0
+          ? nextCard(context)
+          : null,
+      onBack: () => unawaited(Navigator.maybePop(context)),
+      onStop: () => unawaited(stopCast()),
+      onDevices: () => unawaited(castMenu()),
+      onOtherCopy: hasOtherCopy
+          ? () => unawaited(tryAnotherCopy(resumeFrom: resumePoint))
+          : null,
+      onSkipTimes: isTitle ? null : () => unawaited(skipPanel()),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    turnScreen();
     offerSmallWindow();
     return page(context);
   }
@@ -4885,6 +5019,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       } else if (!popped) {
         setState(() => overlay = false);
         surface.requestFocus();
+        if (steering) {
+          // Leaving ends the cast, so it takes a second Back soon after.
+          flash.show('Go back again to stop casting', long: true);
+          hideTimer?.cancel();
+          hideTimer = Timer(const Duration(seconds: 4), showControls);
+        }
       }
     },
     child: Scaffold(
@@ -4964,7 +5104,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 if (small)
                   smallPlayer()
                 else ...[
-                  if (casting && !busy && error.isEmpty)
+                  if (steering) ...[
+                    if (!busy && error.isEmpty && endStage == null)
+                      BlockSemantics(child: castScreen()),
+                  ] else if (casting && !busy && error.isEmpty)
                     CastPanel(
                       status: castStatus,
                       deviceName: castDevice!.name,
@@ -4977,7 +5120,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       top: isDesktop ? 72 : 88,
                       right: 24,
                       left: widget.isTV || isDesktop ? null : 16,
-                      child: SafeArea(child: markerCard()),
+                      bottom: 16,
+                      child: SafeArea(
+                        child: Align(
+                          alignment: Alignment.topRight,
+                          child: SingleChildScrollView(child: markerCard()),
+                        ),
+                      ),
                     ),
                   if (!isTitle)
                     PartyOverlay(
@@ -4987,7 +5136,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     ),
                   if (heldRate case final rate?)
                     HeldSpeed(rate, isTV: widget.isTV),
-                  if (leftOut != null && !overlay && !busy && endStage == null)
+                  if (leftOut != null &&
+                      !overlay &&
+                      !steering &&
+                      !busy &&
+                      endStage == null)
                     Positioned(
                       left: widget.isTV ? 48 : 16,
                       right: 16,
@@ -5072,7 +5225,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                   size: errorSize,
                                   isTV: widget.isTV,
                                 ),
-                              if (!isTitle || (media?.copy ?? '').isNotEmpty)
+                              if (hasOtherCopy)
                                 AppButton(
                                   label: 'Try another copy',
                                   // Anime has no Try again, so this leads there.
@@ -5124,6 +5277,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       !busy &&
                       error.isEmpty &&
                       !isDesktop &&
+                      !steering &&
                       endStage == null)
                     ValueListenableBuilder<Duration>(
                       valueListenable: positionValue,
@@ -5174,11 +5328,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                           if (!widget.isTV)
                             IconButton(
                               key: const Key('player-cast'),
-                              tooltip: casting ? 'Casting' : 'Cast',
+                              tooltip: 'Cast',
                               onPressed: () => unawaited(castMenu()),
-                              icon: Icon(
+                              icon: const Icon(
                                 LucideIcons.cast,
-                                color: casting ? context.accentText : fgBright,
+                                color: fgBright,
                               ),
                             ),
                         ],

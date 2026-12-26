@@ -6,7 +6,11 @@ Philips) are DLNA renderers and show up in the list on their own. The last
 entry, **Any phone, TV or console on this network**, shows a link and a QR
 code: open it in any browser on the network and the episode plays there.
 
-While casting, the player controls drive the TV. **Stop casting** ends it.
+While casting, your phone turns into the TV's remote: play, skip, volume,
+episodes, subtitles and audio on one upright screen. The menu at the top right
+moves the cast to another device or tries another copy. **Stop casting**
+brings the video back to the phone. Leaving the screen ends the cast, so it
+asks for a second Back. On a computer the player's own controls drive the TV.
 
 A picture that stands still can burn into a TV. So after five minutes of pause
 the TV goes back to its own screen. Press play and the episode goes on where

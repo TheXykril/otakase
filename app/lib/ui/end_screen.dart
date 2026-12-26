@@ -141,7 +141,15 @@ class EndingInfo {
 double _scaleOf(Size size) =>
     math.min(size.width / 1280, size.height / 720).clamp(.5, 1.6);
 
-/// A phone held sideways.
+/// Whether the page is higher than wide: a phone that steers a cast is held
+/// upright.
+bool _tall(Size size) => size.height > size.width;
+
+/// [_scaleOf] for a page that puts its parts under each other when [_tall].
+double _pageScale(Size size) =>
+    _tall(size) ? (size.width / 640).clamp(.5, 1.2) : _scaleOf(size);
+
+/// A phone.
 bool _low(double s) => s < .7;
 
 TextStyle _words(
@@ -177,7 +185,7 @@ class EndBackdrop extends StatelessWidget {
 }
 
 /// The last page of the book: the book itself on the left, and beside it
-/// [children].
+/// [children], or under it on an upright phone.
 class _LastPage extends StatelessWidget {
   const _LastPage({
     super.key,
@@ -192,8 +200,46 @@ class _LastPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
-      final s = _scaleOf(c.biggest), notch = MediaQuery.viewPaddingOf(context);
+      final s = _pageScale(c.biggest);
+      final notch = MediaQuery.viewPaddingOf(context);
       final edge = 72 * s;
+      if (_tall(c.biggest)) {
+        final across = c.maxWidth - edge;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            behind,
+            SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: edge / 2,
+                    vertical: edge,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ExcludeSemantics(
+                        child: Center(
+                          child: book(
+                            math.min(
+                              c.maxHeight * .36,
+                              across * .9 / OpenBook.aspect,
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: edge * .7),
+                      ...children(s),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      }
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -831,8 +877,9 @@ class EndPicksView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
-      final s = _scaleOf(c.biggest), notch = MediaQuery.viewPaddingOf(context);
-      final edge = math.max(72 * s, notch.left + 8);
+      final s = _pageScale(c.biggest), tall = _tall(c.biggest);
+      final notch = MediaQuery.viewPaddingOf(context);
+      final edge = tall ? 36 * s : math.max(72 * s, notch.left + 8);
       final picks = info.picks;
       final first = !_low(s) && picks.isNotEmpty && picks.first.follows;
       // The covers take what the heading and their own two lines leave, and
@@ -841,7 +888,56 @@ class EndPicksView extends StatelessWidget {
       final double least = 124 * math.max(1.0, large * .85);
       final widest = math.max(
         least * .8,
-        (c.maxHeight - large * 170 - 64 * s) / 1.5,
+        ((tall ? c.maxHeight / 2 : c.maxHeight) - large * 170 - 64 * s) / 1.5,
+      );
+      final head = _Head(
+        heading,
+        kanji: '次',
+        note: info.why.isNotEmpty
+            ? info.why
+            : '${info.caughtUp ? 'All caught up with' : 'You finished'} '
+                  '${info.title}',
+        scale: s,
+      );
+      final buttons = _Buttons(
+        isTV: isTV,
+        children: [
+          if (info.play case (final label, final play)?)
+            AppButton(
+              key: const Key('end-play'),
+              label: label,
+              icon: LucideIcons.play,
+              filled: true,
+              autofocus: isTV,
+              onPressed: play,
+              isTV: isTV,
+            ),
+          if (info.whole case final whole?)
+            AppButton(
+              key: const Key('end-whole'),
+              label: 'The whole story',
+              variant: ButtonVariant.secondary,
+              onPressed: whole,
+              isTV: isTV,
+            ),
+          // A phone has no room for four buttons, and the page
+          // of the show can do this too.
+          if (onAgain != null && (info.play == null || !_low(s)))
+            AppButton(
+              label: 'Watch again',
+              icon: LucideIcons.rotateCcw,
+              variant: ButtonVariant.secondary,
+              onPressed: onAgain,
+              isTV: isTV,
+            ),
+          AppButton(
+            key: const Key('end-back'),
+            label: 'Back',
+            variant: ButtonVariant.secondary,
+            onPressed: onBack,
+            isTV: isTV,
+          ),
+        ],
       );
       return Stack(
         key: const Key('end-picks'),
@@ -852,64 +948,21 @@ class EndPicksView extends StatelessWidget {
             children: [
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: edge),
-                child: Row(
+                child: Flex(
+                  direction: tall ? Axis.vertical : Axis.horizontal,
+                  crossAxisAlignment: tall
+                      ? CrossAxisAlignment.start
+                      : CrossAxisAlignment.center,
                   children: [
-                    Expanded(
-                      child: _Head(
-                        heading,
-                        kanji: '次',
-                        note: info.why.isNotEmpty
-                            ? info.why
-                            : '${info.caughtUp ? 'All caught up with' : 'You finished'} '
-                                  '${info.title}',
-                        scale: s,
+                    if (tall) head else Expanded(child: head),
+                    SizedBox.square(dimension: 28 * s),
+                    if (tall)
+                      buttons
+                    else
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: c.maxWidth * .58),
+                        child: buttons,
                       ),
-                    ),
-                    SizedBox(width: 28 * s),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: c.maxWidth * .58),
-                      child: _Buttons(
-                        isTV: isTV,
-                        children: [
-                          if (info.play case (final label, final play)?)
-                            AppButton(
-                              key: const Key('end-play'),
-                              label: label,
-                              icon: LucideIcons.play,
-                              filled: true,
-                              autofocus: isTV,
-                              onPressed: play,
-                              isTV: isTV,
-                            ),
-                          if (info.whole case final whole?)
-                            AppButton(
-                              key: const Key('end-whole'),
-                              label: 'The whole story',
-                              variant: ButtonVariant.secondary,
-                              onPressed: whole,
-                              isTV: isTV,
-                            ),
-                          // A phone has no room for four buttons, and the page
-                          // of the show can do this too.
-                          if (onAgain != null &&
-                              (info.play == null || !_low(s)))
-                            AppButton(
-                              label: 'Watch again',
-                              icon: LucideIcons.rotateCcw,
-                              variant: ButtonVariant.secondary,
-                              onPressed: onAgain,
-                              isTV: isTV,
-                            ),
-                          AppButton(
-                            key: const Key('end-back'),
-                            label: 'Back',
-                            variant: ButtonVariant.secondary,
-                            onPressed: onBack,
-                            isTV: isTV,
-                          ),
-                        ],
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -1198,7 +1251,7 @@ class _EndQuietViewState extends State<EndQuietView>
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
-      final s = _scaleOf(c.biggest);
+      final s = _pageScale(c.biggest);
       return ColoredBox(
         key: const Key('end-quiet'),
         color: bgDeep,

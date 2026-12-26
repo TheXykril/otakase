@@ -522,5 +522,70 @@ void main() {
       expect(picture.bottom, lessThan(phone.height));
       expect(find.byKey(const Key('end-skip-credits')), findsOneWidget);
     });
+
+    // A phone that steers a cast is held upright when the show ends.
+    for (final (size, text) in [
+      (const Size(412, 915), 1.0),
+      (const Size(360, 640), 2.0),
+    ]) {
+      testWidgets('the end pages fit an upright phone, '
+          '${size.width.round()} wide at ${text}x text', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = text;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final asked = <String>[];
+        final info = EndingInfo(
+          title: 'A rather long show title that needs two lines',
+          kicker: 'Series complete · 24 / 24',
+          tracker: 'Marked completed on AniList',
+          hero: const EndStat('You watched', '9h 12m', '24 episodes'),
+          stats: const [
+            EndStat('Longest night', '7 eps', 'Sat 15 Nov, until 02:40'),
+            EndStat('Took you', '17 days', 'Mostly on the TV'),
+          ],
+          canScore: true,
+          whole: () => asked.add('whole'),
+          picks: picks,
+        );
+        Future<void> page(Widget child) async {
+          await tester.pumpWidget(MaterialApp(home: Scaffold(body: child)));
+          await tester.pump(const Duration(seconds: 1));
+          expect(tester.takeException(), isNull);
+        }
+
+        Future<void> tap(Finder found) async {
+          await tester.ensureVisible(found);
+          await tester.pump();
+          await tester.tap(found);
+        }
+
+        await page(
+          EndStatsView(
+            info: info,
+            isTV: false,
+            score: 8,
+            onStep: (by) => asked.add('score $by'),
+            onNext: () => asked.add('next'),
+            onBack: () => asked.add('back'),
+          ),
+        );
+        await tap(find.byKey(const Key('end-score-higher')));
+        await tap(find.byKey(const Key('end-where-next')));
+        await page(
+          EndPicksView(
+            info: info,
+            isTV: false,
+            heading: 'Where to next?',
+            onBack: () => asked.add('back'),
+          ),
+        );
+        await tap(find.byKey(const Key('end-whole')));
+        await tap(find.byKey(const Key('end-back')));
+        expect(find.byKey(const Key('end-pick-0')), findsOneWidget);
+        expect(asked, ['score 1', 'next', 'whole', 'back']);
+      });
+    }
   });
 }

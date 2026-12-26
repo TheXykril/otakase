@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -54,11 +55,14 @@ class _PartyOverlayState extends State<PartyOverlay> {
       final lines = p.recentLines();
       return Positioned(
         left: 24,
-        top: 72,
+        // Under the top bar, which an upright phone has below its camera.
+        top: 72 + MediaQuery.viewPaddingOf(context).top,
         child: IgnorePointer(
           ignoring: !widget.controls,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints: BoxConstraints(
+              maxWidth: math.min(420, MediaQuery.sizeOf(context).width - 48),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
