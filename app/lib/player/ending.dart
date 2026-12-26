@@ -5,9 +5,11 @@ import '../data/models.dart';
 import '../data/play_request.dart';
 import '../data/trakt.dart' show MediaTitle;
 import '../data/watch_stats.dart';
+import '../data/whole_story.dart';
 import '../services.dart';
 import '../ui/end_screen.dart';
 import '../ui/movies_pages.dart' show titleCardsOf;
+import '../ui/whole_story_page.dart' show seenOf;
 
 /// How many picks the end screen offers besides the sequel.
 const endPicks = 6;
@@ -135,6 +137,8 @@ Future<EndingInfo> animeEnding(
   Anime anime,
   int episode, {
   required void Function(Anime) open,
+  void Function(Anime, int episode)? play,
+  void Function(WholeStory)? whole,
 }) async {
   var show = anime;
   try {
@@ -148,10 +152,29 @@ Future<EndingInfo> animeEnding(
   }
   final finished = animeFinished(show, episode);
   final store = services.store;
-  final sequel = show.sequel;
+  final story = await _storyOf(services, show);
+  final part = story?.part(show);
+  final place = story == null
+      ? null
+      : StoryPlace(story, (a) => seenOf(services, a));
+  final next = part == null ? null : place?.after(part);
+  // The part that came out next may only tell this one again.
+  final repeat = part == null || next == null
+      ? null
+      : story!.main
+            .where((p) => p.number > part.number && p.number < next.number)
+            .where((p) => place!.sameAs(p) == part)
+            .firstOrNull;
+  final sequel = next?.anime ?? (part == null ? show.sequel : null);
   final picks = <EndPick>[
     if (sequel != null && store.visible(sequel))
-      EndPick(card: sequel, note: 'Sequel', open: () => open(sequel)),
+      EndPick(
+        card: sequel,
+        note: next == null ? 'Sequel' : 'Part ${next.number}',
+        name: next?.name,
+        follows: true,
+        open: () => open(sequel),
+      ),
     for (final a
         in services.availability
             .visible(show.recommended.where(store.visible).toList())
@@ -204,7 +227,31 @@ Future<EndingInfo> animeEnding(
     hero: numbers.hero,
     stats: numbers.stats,
     canScore: true,
+    why: repeat == null
+        ? ''
+        : '${repeat.name} tells the same story again, so part '
+              '${next!.number} is next.',
+    play: play == null || next == null || !store.visible(next.anime)
+        ? null
+        : (
+            'Play part ${next.number}',
+            () => play(next.anime, place!.episode(next)),
+          ),
+    whole: whole == null || story == null ? null : () => whole(story),
   );
+}
+
+/// The whole story of [show] when it is known soon enough for the end.
+Future<WholeStory?> _storyOf(AppServices services, Anime show) async {
+  if (show.related.isEmpty) return null;
+  try {
+    return await services.catalog
+        .wholeStory(show, adult: services.store.flag('AdultContent'))
+        .timeout(const Duration(seconds: 5));
+  } catch (caught) {
+    logCaught('ending', caught);
+    return null;
+  }
 }
 
 /// Gathers the end of a film or a series' last episode: related titles

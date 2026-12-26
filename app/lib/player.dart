@@ -46,6 +46,7 @@ import 'ui/watch_party_page.dart';
 import 'ui/mpv.dart';
 import 'host.dart';
 import 'data/watch_stats.dart';
+import 'data/whole_story.dart';
 import 'player/awake.dart';
 import 'player/cast.dart';
 import 'player/copy_load.dart';
@@ -58,6 +59,7 @@ import 'ui/nap_page.dart' show napRoute;
 import 'ui/rate_prompt.dart';
 import 'ui/show_page.dart';
 import 'ui/still_awake.dart';
+import 'ui/whole_story_page.dart';
 import 'player/next_up.dart';
 import 'player/openings.dart';
 import 'player/other_audio.dart';
@@ -2761,6 +2763,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           anime,
           target - 1,
           open: openAnimeAtEnd,
+          play: playPartAtEnd,
+          whole: openWholeAtEnd,
         );
         return showEnding();
       }
@@ -4210,7 +4214,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       endFor = endKey;
       endLoading = isTitle
           ? titleEnding(widget.services, request!, open: openTitleAtEnd)
-          : animeEnding(widget.services, anime, episode, open: openAnimeAtEnd);
+          : animeEnding(
+              widget.services,
+              anime,
+              episode,
+              open: openAnimeAtEnd,
+              play: playPartAtEnd,
+              whole: openWholeAtEnd,
+            );
     }
     return endLoading!;
   }
@@ -4420,6 +4431,50 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         OtakaseRoute<void>(
           builder: (_) =>
               ShowPage(services: widget.services, anime: a, isTV: widget.isTV),
+        ),
+      ),
+    );
+  }
+
+  void playPartAtEnd(Anime a, int episode) {
+    endScoreAsked();
+    unawaited(
+      Navigator.pushReplacement(
+        context,
+        OtakaseRoute<void>(
+          builder: (_) => PlayerPage(
+            services: widget.services,
+            anime: a,
+            episode: episode,
+            isTV: widget.isTV,
+            mode: audioMode,
+          ),
+        ),
+      ),
+    );
+  }
+
+  void openWholeAtEnd(WholeStory story) {
+    endScoreAsked();
+    final navigator = Navigator.of(context);
+    unawaited(
+      navigator.pushReplacement(
+        OtakaseRoute<void>(
+          builder: (_) => WholeStoryPage(
+            services: widget.services,
+            story: story,
+            from: anime,
+            isTV: widget.isTV,
+            onOpen: (a) => navigator.push(
+              OtakaseRoute<void>(
+                builder: (_) => ShowPage(
+                  services: widget.services,
+                  anime: a,
+                  isTV: widget.isTV,
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

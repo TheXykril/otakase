@@ -114,3 +114,13 @@ episodes you have seen, never from later ones. Press a picture to read about
 that episode. Below you go on where you stopped or start again from the
 beginning. The card needs three watched episodes that have a picture and a
 description.
+
+## The whole story
+
+When an anime has more seasons, films or side stories, its page has a card
+**The whole story**. It opens a shelf with every part in the order to watch
+them. Parts you have seen carry a stamp, the next one has a gold edge, and
+below it says how long the rest takes. When a season and a film tell the same
+story, one watched part is enough: the other is dimmed and left out of the
+count. **Side stories** shows or hides what lies beside the main story. The order
+and the dates come from AniList.

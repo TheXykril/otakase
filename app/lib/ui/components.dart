@@ -2948,6 +2948,7 @@ class PosterCard extends StatefulWidget {
     required this.isTV,
     this.width = 140,
     this.progress,
+    this.name,
     this.caption,
     this.autofocus = false,
     this.onFocused,
@@ -2968,6 +2969,9 @@ class PosterCard extends StatefulWidget {
   final bool isTV, autofocus, landscape, cropped;
   final double width;
   final double? progress;
+
+  /// Said in place of the title, where a shorter name is enough.
+  final String? name;
   final String? caption;
   final VoidCallback? onFocused;
   @override
@@ -3015,6 +3019,7 @@ class _PosterCardState extends State<PosterCard> {
 
   Widget card(BuildContext context, Playable playable) {
     final a = widget.anime;
+    final name = widget.name ?? a.title;
     final unplayable = playable == Playable.no;
     final caption = unplayable
         ? (a.status == 'NOT_YET_RELEASED'
@@ -3029,7 +3034,7 @@ class _PosterCardState extends State<PosterCard> {
         // button, not three.
         child: Semantics(
           container: true,
-          label: caption.isEmpty ? a.title : '${a.title}\n$caption',
+          label: caption.isEmpty ? name : '$name\n$caption',
           button: true,
           // The card's own focus node sits under excludeSemantics, so say
           // here that the remote rests on it.
@@ -3111,7 +3116,7 @@ class _PosterCardState extends State<PosterCard> {
               GestureDetector(
                 onTap: open,
                 child: Text(
-                  a.title,
+                  name,
                   maxLines: widget.isTV || widget.landscape ? 1 : 2,
                   overflow: TextOverflow.ellipsis,
                   style: uiStyle(

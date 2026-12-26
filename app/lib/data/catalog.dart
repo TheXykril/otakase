@@ -8,6 +8,7 @@ import 'memory.dart';
 import 'models.dart';
 import 'episode_metadata.dart';
 import 'search_filters.dart';
+import 'whole_story.dart';
 
 class CatalogFailure implements Exception {
   const CatalogFailure(this.message, {this.statusCode, this.detail});
@@ -45,10 +46,12 @@ class Catalog {
   final DateTime Function() now;
   final Map<String, ({DateTime expires, Json data})> _cache = {};
   final Map<String, Anime> _details = {};
+  final Map<String, ({DateTime expires, WholeStory? story})> _stories = {};
   late final _episodes = EpisodeMetadata(client: client, log: log, now: now);
   void clear() {
     _cache.clear();
     _details.clear();
+    _stories.clear();
     _episodes.clear();
   }
 
@@ -279,6 +282,31 @@ class Catalog {
         rethrow;
       }
     }
+  }
+
+  /// Every part of the story [anime] is one of, or null when it stands alone.
+  Future<WholeStory?> wholeStory(Anime anime, {required bool adult}) async {
+    if (anime.id <= 0) return null;
+    String keyOf(int id) => '$adult:$id';
+    final kept = _stories[keyOf(anime.id)];
+    if (kept != null && kept.expires.isAfter(now())) return kept.story;
+    const ttl = Duration(hours: 12);
+    final walk = StoryWalk(anime.id);
+    // The longest story there is takes seven requests.
+    for (var i = 0; i < 10 && walk.next.isNotEmpty; i++) {
+      final data = await graph(familyQuery, {'ids': walk.next}, ttl: ttl);
+      walk.add(
+        ((data['Page'] as Map?)?['media'] as List? ?? []).whereType<Map>().map(
+          (m) => m.cast<String, dynamic>(),
+        ),
+      );
+    }
+    final story = walk.story(adult: adult);
+    final entry = (expires: now().add(ttl), story: story);
+    for (final id in {anime.id, ...?story?.parts.map((p) => p.anime.id)}) {
+      remember(_stories, keyOf(id), entry, max: 400);
+    }
+    return story;
   }
 
   static const _unavailable = CatalogFailure(

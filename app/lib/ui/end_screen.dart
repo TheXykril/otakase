@@ -40,8 +40,16 @@ class EndPick {
     required this.note,
     required this.open,
     this.title,
+    this.name,
+    this.follows = false,
   });
   final Anime card;
+
+  /// What the part of a story is called, shorter than its title.
+  final String? name;
+
+  /// It goes on with what was just watched, so it stands first and bigger.
+  final bool follows;
 
   /// The film or show behind [card], for a pick that is no anime.
   final MediaTitle? title;
@@ -54,7 +62,7 @@ class EndPick {
     if (title case final t?) 'title': t.remote else 'anilist_id': card.id,
   };
 
-  /// Why it is offered: Sequel, Similar.
+  /// Why it is offered: Part 4, Sequel, Similar.
   final String note;
   final VoidCallback open;
 }
@@ -83,6 +91,9 @@ class EndingInfo {
     this.hero,
     this.stats = const [],
     this.canScore = false,
+    this.why = '',
+    this.play,
+    this.whole,
   });
   final String title;
 
@@ -112,6 +123,15 @@ class EndingInfo {
 
   /// Whether a score can be given here.
   final bool canScore;
+
+  /// Why the first pick is not simply the part that came out next.
+  final String why;
+
+  /// Plays the first pick right away, and what its button says.
+  final (String, VoidCallback)? play;
+
+  /// Opens the whole story this is a part of.
+  final VoidCallback? whole;
 
   bool get hasStats => hero != null || stats.isNotEmpty;
 }
@@ -814,8 +834,7 @@ class EndPicksView extends StatelessWidget {
       final s = _scaleOf(c.biggest), notch = MediaQuery.viewPaddingOf(context);
       final edge = math.max(72 * s, notch.left + 8);
       final picks = info.picks;
-      final first =
-          !_low(s) && picks.isNotEmpty && picks.first.note == 'Sequel';
+      final first = !_low(s) && picks.isNotEmpty && picks.first.follows;
       // The covers take what the heading and their own two lines leave, and
       // stay wide enough for a word of the title.
       final double large = MediaQuery.textScalerOf(context).scale(1);
@@ -839,31 +858,57 @@ class EndPicksView extends StatelessWidget {
                       child: _Head(
                         heading,
                         kanji: '次',
-                        note:
-                            '${info.caughtUp ? 'All caught up with' : 'You finished'} '
-                            '${info.title}',
+                        note: info.why.isNotEmpty
+                            ? info.why
+                            : '${info.caughtUp ? 'All caught up with' : 'You finished'} '
+                                  '${info.title}',
                         scale: s,
                       ),
                     ),
-                    _Buttons(
-                      isTV: isTV,
-                      children: [
-                        if (onAgain != null)
+                    SizedBox(width: 28 * s),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: c.maxWidth * .58),
+                      child: _Buttons(
+                        isTV: isTV,
+                        children: [
+                          if (info.play case (final label, final play)?)
+                            AppButton(
+                              key: const Key('end-play'),
+                              label: label,
+                              icon: LucideIcons.play,
+                              filled: true,
+                              autofocus: isTV,
+                              onPressed: play,
+                              isTV: isTV,
+                            ),
+                          if (info.whole case final whole?)
+                            AppButton(
+                              key: const Key('end-whole'),
+                              label: 'The whole story',
+                              variant: ButtonVariant.secondary,
+                              onPressed: whole,
+                              isTV: isTV,
+                            ),
+                          // A phone has no room for four buttons, and the page
+                          // of the show can do this too.
+                          if (onAgain != null &&
+                              (info.play == null || !_low(s)))
+                            AppButton(
+                              label: 'Watch again',
+                              icon: LucideIcons.rotateCcw,
+                              variant: ButtonVariant.secondary,
+                              onPressed: onAgain,
+                              isTV: isTV,
+                            ),
                           AppButton(
-                            label: 'Watch again',
-                            icon: LucideIcons.rotateCcw,
+                            key: const Key('end-back'),
+                            label: 'Back',
                             variant: ButtonVariant.secondary,
-                            onPressed: onAgain,
+                            onPressed: onBack,
                             isTV: isTV,
                           ),
-                        AppButton(
-                          key: const Key('end-back'),
-                          label: 'Back',
-                          variant: ButtonVariant.secondary,
-                          onPressed: onBack,
-                          isTV: isTV,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -886,10 +931,11 @@ class EndPicksView extends StatelessWidget {
                         child: PosterCard(
                           key: Key('end-pick-$i'),
                           anime: pick.card,
+                          name: pick.name,
                           caption: pick.note,
                           onOpen: pick.open,
                           isTV: isTV,
-                          autofocus: i == 0,
+                          autofocus: i == 0 && info.play == null,
                           width: math.min(
                             widest,
                             i == 0 && first

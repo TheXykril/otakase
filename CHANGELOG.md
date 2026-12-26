@@ -70,6 +70,11 @@
   page offers one manga page of what happened: pictures and a line from the
   episodes you have seen, and nothing from later ones. Go on where you stopped
   or start over. Works for anime and series.
+- **The whole story.** An anime with more seasons or films has a new card on
+  its page. It puts every part on one shelf in the order to watch them, shows
+  which you have seen and how many hours are left, and plays the next one. When
+  a season only tells a film again, it says so. The end of a part now goes on
+  with the right next one and can play it at once.
 - **Fireworks for everybody at once.** Every open app counts down from ten and
   lights up on the same second. They never interrupt a video.
 - **You vote on what comes next.** The Shihaisha can ask everybody a question.

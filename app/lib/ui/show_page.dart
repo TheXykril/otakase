@@ -10,6 +10,7 @@ import '../data/models.dart';
 import '../data/story.dart';
 import '../data/synced_resume.dart';
 import '../data/tracking.dart';
+import '../data/whole_story.dart';
 import '../player.dart';
 import '../services.dart';
 import 'book_spine.dart';
@@ -21,6 +22,7 @@ import 'open_book.dart';
 import 'status_editor.dart';
 import 'story_page.dart';
 import 'tour.dart';
+import 'whole_story_page.dart';
 import 'play_on.dart';
 import 'remote_now_playing.dart';
 import '../desktop/desktop_core.dart';
@@ -62,6 +64,9 @@ class _ShowPageState extends State<ShowPage> {
   bool loading = true;
   String? error;
   SyncedResume remote = noResume;
+
+  /// The seasons and films this belongs with, once they are found.
+  WholeStory? whole;
   late int? askedEpisode = widget.episode;
   final playFocus = FocusNode(debugLabel: 'Resume or Play');
 
@@ -197,6 +202,7 @@ class _ShowPageState extends State<ShowPage> {
         adult: widget.services.store.flag('AdultContent'),
       );
       if (mounted) setState(() => anime = a);
+      unawaited(findStory());
     } catch (caught) {
       logCaught('show_page', caught);
       if (mounted) {
@@ -215,6 +221,36 @@ class _ShowPageState extends State<ShowPage> {
       await showNoteOnce(context, widget.services, titleListNote);
     }
   }
+
+  Future<void> findStory() async {
+    if (anime.related.isEmpty) return;
+    try {
+      final found = await widget.services.catalog.wholeStory(
+        anime,
+        adult: widget.services.store.flag('AdultContent'),
+      );
+      if (mounted && found != null) setState(() => whole = found);
+    } catch (caught) {
+      // The page still has its row of related shows.
+      logCaught('show_page', caught);
+    }
+  }
+
+  void openWhole(WholeStory story) => unawaited(
+    Navigator.push(
+      context,
+      OtakaseRoute<void>(
+        builder: (_) => WholeStoryPage(
+          services: widget.services,
+          story: story,
+          from: anime,
+          isTV: widget.isTV,
+          onOpen: (a) =>
+              a.id == anime.id ? Navigator.pop(context) : openShow(a),
+        ),
+      ),
+    ),
+  );
 
   @override
   void dispose() {
@@ -754,9 +790,30 @@ class _ShowPageState extends State<ShowPage> {
                   ),
                   still: (i, width) => still(i + 1, width),
                 ),
+              if (whole case final story?)
+                Padding(
+                  padding: side.copyWith(top: KageSpace.s5),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 680),
+                      child: WholeStoryStrip(
+                        story: story,
+                        from: anime,
+                        onOpen: () => openWhole(story),
+                      ),
+                    ),
+                  ),
+                ),
               if (!wide && !about.isEmpty) AboutSection(about),
               for (final (title, items) in [
-                ('Related', anime.related),
+                (
+                  'Related',
+                  [
+                    for (final a in anime.related)
+                      if (whole?.part(a) == null) a,
+                  ],
+                ),
                 (
                   'More like this',
                   widget.services.availability.visible(anime.recommended),
