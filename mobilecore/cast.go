@@ -78,6 +78,20 @@ var castNoFetchGrace = 15 * time.Second
 // still read as it settling, not as it giving up on the stream.
 var castIdleGrace = 20 * time.Second
 
+// castRestAfter is how long a paused picture may stand on a TV before the cast
+// lets go of it, so that it does not burn in.
+var castRestAfter = 5 * time.Minute
+
+// castPauseSettles is how long after a pause or play order the device may
+// still describe the state before it.
+var castPauseSettles = 3 * time.Second
+
+// castConnect opens the connection to a device; tests replace it.
+var castConnect = cast.Connect
+
+// castRestNote tells the viewer why the TV no longer shows the paused picture.
+const castRestNote = "The TV is resting, so the paused picture does not burn in. Press play to go on."
+
 // castBlockedMessage is the error for a device that never reached this
 // machine.
 const castBlockedMessage = "The device could not reach this computer. A firewall is probably blocking it."
@@ -135,6 +149,10 @@ type castSession struct {
 	pending  float64
 	state    string
 	paused   bool
+	// pausedAt is when paused last changed. resting is set once the TV no
+	// longer shows the paused picture; play loads the episode again.
+	pausedAt time.Time
+	resting  bool
 	seen     bool
 	position float64
 	volume   float64
@@ -307,12 +325,19 @@ func (k *caster) start(c *Core, in castRequest) (any, error) {
 	if old != nil && old != s {
 		old.close()
 	}
+	s.open(in)
+	return map[string]any{"device": device.Name}, nil
+}
+
+// open starts in on the device and returns at once.
+func (s *castSession) open(in castRequest) {
 	s.mu.Lock()
 	s.load++
 	load := s.load
 	s.req = in
 	s.state, s.err, s.note = "connecting", "", ""
-	s.seen, s.paused, s.position = false, false, in.Start
+	s.seen, s.resting, s.position = false, false, in.Start
+	s.setPausedLocked(false)
 	s.fetchCheck, s.direct, s.blocked = false, false, false
 	s.lost = false
 	s.duration = in.Duration
@@ -320,9 +345,13 @@ func (k *caster) start(c *Core, in castRequest) (any, error) {
 	s.mu.Unlock()
 	go func() {
 		defer s.guardLoad(load)
-		s.begin(c, load)
+		s.begin(s.core, load)
 	}()
-	return map[string]any{"device": device.Name}, nil
+}
+
+// setPausedLocked notes a pause or its end. Called with mu held.
+func (s *castSession) setPausedLocked(paused bool) {
+	s.paused, s.pausedAt = paused, time.Now()
 }
 
 // guardLoad is guard for the work of one load: it also ends the load with an
@@ -362,7 +391,7 @@ func (s *castSession) begin(c *Core, load int) {
 	req := s.req
 	s.mu.Unlock()
 	if player == nil {
-		p, err := cast.Connect(s.device)
+		p, err := castConnect(s.device)
 		if err != nil {
 			s.fail(load, err)
 			return
@@ -804,6 +833,23 @@ func (s *castSession) poll() {
 			return
 		}
 	}
+	if s.seen && !p.Buffering && time.Since(s.pausedAt) > castPauseSettles {
+		// Paused or played on with the TV's own remote. A device that never
+		// says it is paused is only taken for playing once it moves.
+		if p.Paused && !s.paused {
+			s.setPausedLocked(true)
+		} else if !p.Paused && s.paused && s.offset+p.Position-s.position > 0.5 {
+			s.setPausedLocked(false)
+		}
+	}
+	// A TV that gives up a paused picture by itself rests just the same.
+	if s.seen && s.paused && s.burnsIn() && (p.Idle || time.Since(s.pausedAt) > castRestAfter) {
+		go func() {
+			defer guard("cast")
+			s.rest(load)
+		}()
+		return
+	}
 	if p.Idle {
 		if s.seen {
 			s.state = "ended"
@@ -845,6 +891,34 @@ func (s *castSession) poll() {
 				cast.Log("cast: could not move to the resume point: " + err.Error())
 			}
 		}()
+	}
+}
+
+// burnsIn reports whether a paused picture stands on the device for as long as
+// this app holds it. Kodi dims itself, and the browser page covers its own.
+func (s *castSession) burnsIn() bool {
+	kind := s.device.Kind
+	return kind == "" || kind == cast.KindChromecast || kind == cast.KindDLNA
+}
+
+// rest takes a paused picture off the TV, which goes back to its own screens.
+// The episode's place is kept for when the viewer plays on.
+func (s *castSession) rest(load int) {
+	s.op.Lock()
+	defer s.op.Unlock()
+	s.mu.Lock()
+	player := s.player
+	if s.load != load || !s.paused || player == nil {
+		s.mu.Unlock()
+		return
+	}
+	s.player, s.resting = nil, true
+	s.state, s.note = "paused", castRestNote
+	s.mu.Unlock()
+	cast.Log("cast: " + s.device.Name + " rests from the paused picture")
+	s.stopRemux()
+	if err := player.Stop(); err != nil {
+		cast.Log("cast: could not let the device rest: " + err.Error())
 	}
 }
 
@@ -956,8 +1030,19 @@ func (k *caster) control(in castRequest) (any, error) {
 		return nil, castRefusal("Unknown cast action.")
 	}
 	s.mu.Lock()
-	player := s.player
+	player, resting, wake := s.player, s.resting, s.req
+	wake.Start, wake.Duration = s.position, s.duration
 	s.mu.Unlock()
+	if resting {
+		switch in.Action {
+		case "seek":
+			wake.Start = max(in.Value, 0)
+			s.open(wake)
+		case "play":
+			s.open(wake)
+		}
+		return map[string]any{"ok": true}, nil
+	}
 	if player == nil {
 		return nil, castRefusal("The device is still connecting.")
 	}
@@ -967,14 +1052,15 @@ func (k *caster) control(in castRequest) (any, error) {
 		err = player.Pause()
 		if err == nil {
 			s.mu.Lock()
-			s.paused, s.state = true, "paused"
+			s.setPausedLocked(true)
+			s.state = "paused"
 			s.mu.Unlock()
 		}
 	case "play":
 		err = player.Unpause()
 		if err == nil {
 			s.mu.Lock()
-			s.paused = false
+			s.setPausedLocked(false)
 			s.mu.Unlock()
 		}
 	case "volume":
@@ -1024,7 +1110,7 @@ func (s *castSession) seek(target float64) {
 				return
 			}
 			s.mu.Lock()
-			s.paused = false
+			s.setPausedLocked(false)
 			s.mu.Unlock()
 		}
 		return
@@ -1032,7 +1118,8 @@ func (s *castSession) seek(target float64) {
 	s.mu.Lock()
 	s.load++
 	load := s.load
-	s.seen, s.state, s.paused = false, "loading", false
+	s.seen, s.state = false, "loading"
+	s.setPausedLocked(false)
 	s.mu.Unlock()
 	if err := s.play(s.core, load, req, target); err != nil && !s.stale(load) {
 		s.fail(load, err)

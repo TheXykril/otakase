@@ -326,6 +326,9 @@ func TestDLNAPlayerCountsAFrozenPositionFromTheClock(t *testing.T) {
 	if got := at(100); got != 40 {
 		t.Fatalf("paused time counted: %v", got)
 	}
+	if progress, _ := p.Progress(); !progress.Paused {
+		t.Fatal("the pause is not reported")
+	}
 	fake.setState("PLAYING")
 	at(110)
 	if got := at(120); got != 50 {

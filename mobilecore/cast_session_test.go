@@ -26,6 +26,7 @@ type fakeDevice struct {
 	idle     bool
 	down     bool
 	paused   bool
+	stops    int
 }
 
 func (f *fakeDevice) PlayMedia(m cast.Media) error {
@@ -40,7 +41,7 @@ func (f *fakeDevice) Progress() (cast.Progress, error) {
 	if f.down {
 		return cast.Progress{}, errors.New("no answer")
 	}
-	return cast.Progress{Position: f.position, Idle: f.idle}, nil
+	return cast.Progress{Position: f.position, Idle: f.idle, Paused: f.paused}, nil
 }
 func (f *fakeDevice) SeekToTime(s float64) error {
 	f.mu.Lock()
@@ -52,12 +53,22 @@ func (f *fakeDevice) Pause() error            { return f.setPaused(true) }
 func (f *fakeDevice) Unpause() error          { return f.setPaused(false) }
 func (f *fakeDevice) SetVolume(float64) error { return nil }
 func (f *fakeDevice) Volume() float64         { return 0.5 }
-func (f *fakeDevice) Stop() error             { return nil }
 func (f *fakeDevice) setPaused(paused bool) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.paused = paused
 	return nil
+}
+func (f *fakeDevice) Stop() error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.stops++
+	return nil
+}
+func (f *fakeDevice) set(change func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	change()
 }
 func (f *fakeDevice) last() (cast.Media, int) {
 	f.mu.Lock()
@@ -350,5 +361,100 @@ func TestCastDeviceSilentForAWhilePlaysOn(t *testing.T) {
 	got := status(t, c)
 	if got["state"] != "playing" || got["error"] != nil || got["position"] != 12.0 {
 		t.Fatalf("device back: %v", got)
+	}
+}
+
+// restAfter lowers the waits around a pause for one test, and hands the device
+// back to a cast that connects to it again.
+func restAfter(t *testing.T, device *fakeDevice, rest time.Duration) {
+	t.Helper()
+	oldRest, oldSettles, oldConnect := castRestAfter, castPauseSettles, castConnect
+	castRestAfter, castPauseSettles = rest, 0
+	castConnect = func(cast.Device) (cast.Player, error) { return device, nil }
+	t.Cleanup(func() { castRestAfter, castPauseSettles, castConnect = oldRest, oldSettles, oldConnect })
+}
+
+// A paused picture is taken off the TV after a while, and playing on or
+// skipping puts the episode back where it was asked to be.
+func TestCastPausedPictureLeavesTheTV(t *testing.T) {
+	if cast.LocalSubnet() == "" {
+		t.Skip("no LAN address in this environment")
+	}
+	for _, tc := range []struct {
+		name, control string
+		gaveUp        bool
+		want          float64
+	}{
+		{"play", `"action":"play"`, false, 754},
+		{"seek", `"action":"seek","value":900`, false, 900},
+		{"the TV gave up first", `"action":"play"`, true, 754},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			device := &fakeDevice{position: 754}
+			rest := 50 * time.Millisecond
+			if tc.gaveUp {
+				rest = time.Hour
+			}
+			restAfter(t, device, rest)
+			c := NewCore()
+			defer c.Close()
+			s := fakeSession(t, c, cast.KindChromecast, device)
+			startOn(t, c, s, `"url":"https://cdn.example/ep.mp4","duration":1420,"title":"Ep 5"`)
+			waitFor(t, "it to play", func() bool { return status(t, c)["state"] == "playing" })
+			run(t, c, `{"version":1,"operation":"cast_control","cast":{"action":"pause"}}`)
+			device.set(func() { device.idle = tc.gaveUp })
+			waitFor(t, "the TV to rest", func() bool {
+				status(t, c)
+				device.mu.Lock()
+				defer device.mu.Unlock()
+				return device.stops == 1
+			})
+			got := status(t, c)
+			if got["state"] != "paused" || got["position"] != 754.0 || got["note"] != castRestNote {
+				t.Fatalf("resting: %v", got)
+			}
+			if out := run(t, c, `{"version":1,"operation":"cast_control","cast":{"action":"volume","value":0.3}}`); errorCode(out) != "" {
+				t.Fatalf("volume while resting: %v", out)
+			}
+			device.set(func() { device.idle, device.paused = false, false })
+			run(t, c, `{"version":1,"operation":"cast_control","cast":{`+tc.control+`}}`)
+			waitFor(t, "it to play on", func() bool { return status(t, c)["state"] == "playing" })
+			media, n := device.last()
+			if n != 2 || media.Start != tc.want || media.Title != "Ep 5" {
+				t.Fatalf("load %d played %+v", n, media)
+			}
+			if got := status(t, c); got["note"] != nil || got["duration"] != 1420.0 {
+				t.Fatalf("playing on: %v", got)
+			}
+		})
+	}
+}
+
+// The TV's own remote pauses and plays as well, and an episode played on that
+// way is neither taken off the TV nor kept from ending.
+func TestCastFollowsTheTVsOwnRemote(t *testing.T) {
+	device := &fakeDevice{position: 10}
+	restAfter(t, device, time.Hour)
+	c := NewCore()
+	defer c.Close()
+	s := fakeSession(t, c, cast.KindDLNA, device)
+	s.mu.Lock()
+	s.state, s.seen, s.lastOK = "playing", true, time.Now()
+	s.mu.Unlock()
+	device.set(func() { device.paused = true })
+	if got := status(t, c); got["state"] != "paused" || got["paused"] != true {
+		t.Fatalf("paused on the TV: %v", got)
+	}
+	device.set(func() { device.paused = false })
+	if got := status(t, c); got["state"] != "paused" {
+		t.Fatalf("taken for playing before it moved: %v", got)
+	}
+	device.set(func() { device.position = 11 })
+	if got := status(t, c); got["state"] != "playing" || got["paused"] != false {
+		t.Fatalf("played on: %v", got)
+	}
+	device.set(func() { device.idle = true })
+	if got := status(t, c); got["state"] != "ended" {
+		t.Fatalf("at the end: %v", got)
 	}
 }

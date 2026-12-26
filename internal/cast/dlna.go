@@ -579,6 +579,7 @@ func (p *dlnaPlayer) Progress() (Progress, error) {
 		Duration: parseUPnPTime(position["TrackDuration"]),
 		// UPnP's word for a renderer filling its buffer.
 		Buffering: state == "TRANSITIONING",
+		Paused:    state == "PAUSED_PLAYBACK",
 	}
 
 	p.mu.Lock()

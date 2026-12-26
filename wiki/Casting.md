@@ -8,6 +8,11 @@ code: open it in any browser on the network and the episode plays there.
 
 While casting, the player controls drive the TV. **Stop casting** ends it.
 
+A picture that stands still can burn into a TV. So after five minutes of pause
+the TV goes back to its own screen. Press play and the episode goes on where
+it was. In a browser the picture goes dark after two minutes; press any key or
+tap to see it again.
+
 Downloaded episodes and films cast the same way: the TV fetches the file
 from this device, so keep it on and on the same network while it plays.
 

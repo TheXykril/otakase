@@ -52,6 +52,12 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   #toast { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(8, 7, 7, .8);
     padding: 12px 20px; border-radius: 12px; font-size: 18px; display: none; }
+  #cover { position: absolute; top: 0; right: 0; bottom: 0; left: 0; padding: 7%; box-sizing: border-box; background: #000;
+    opacity: 0; pointer-events: none; transition: opacity .2s; }
+  #cover.on { opacity: 1; pointer-events: auto; cursor: none; transition-duration: 1.2s; }
+  #cover div { position: relative; height: 100%; }
+  #rest { position: absolute; margin: 0; width: max-content; max-width: 60%; color: #655e54; font-size: 18px; transition: opacity 1s; }
+  #rest b { display: block; margin-bottom: 6px; color: #8a8276; font-size: 26px; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -73,6 +79,7 @@
   <div id="tap" class="layer"><div><svg viewBox="0 0 24 24" width="48" height="48" fill="#fff8ec"><path d="M8 5v14l11-7z"/></svg></div><p>Tap to play</p></div>
   <div id="waiting" class="layer"><h1>otakase<span>.</span></h1><p id="waittext">Connecting…</p><p id="fullhint">Tap anywhere for full screen</p></div>
   <div id="spinner"></div>
+  <div id="cover"><div><p id="rest"><b id="resttitle"></b><span id="resttext"></span></p></div></div>
   <div id="toast"></div>
 </div>
 <script src="hls.js"></script>
@@ -158,7 +165,50 @@
   }
   setInterval(redraw, 500);
 
+  // A picture that stands still burns into a screen. After two minutes black
+  // covers it, and the few words on the black change place every minute.
+  var REST_AFTER = 120000, MOVE_EVERY = 60000;
+  var cover = document.getElementById("cover");
+  var rest = document.getElementById("rest");
+  var stillSince = 0, movedAt = 0, seenAt = -1, spot = 0;
+
+  // uncover brings the picture back, and says whether it was covered.
+  function uncover() {
+    var was = cover.className === "on";
+    cover.className = "";
+    stillSince = Date.now();
+    return was;
+  }
+
+  function moveWords() {
+    spot += 1;
+    var x = spot * 75.49 % 100, y = spot * 56.98 % 100;
+    rest.style.left = x + "%";
+    rest.style.top = y + "%";
+    rest.style.transform = "translate(-" + x + "%, -" + y + "%)";
+    rest.style.opacity = 1;
+  }
+
+  setInterval(function () {
+    var now = Date.now();
+    if (video.currentTime !== seenAt) { seenAt = video.currentTime; uncover(); return; }
+    if (now - stillSince < REST_AFTER) { return; }
+    if (cover.className !== "on") {
+      document.getElementById("resttitle").textContent = load && document.getElementById("title").textContent || "otakase";
+      document.getElementById("resttext").textContent = waiting.style.display !== "none" ? waitText.textContent :
+        video.ended ? "Finished" : video.paused ? "Paused at " + clockText(seenAt) : "Loading…";
+      cover.className = "on";
+      movedAt = now;
+      moveWords();
+    } else if (now - movedAt >= MOVE_EVERY) {
+      movedAt = now;
+      rest.style.opacity = 0;
+      setTimeout(moveWords, 1000);
+    }
+  }, 1000);
+
   function showControls() {
+    uncover();
     controls.className = "";
     top.className = "";
     if (hideTimer) { clearTimeout(hideTimer); }
@@ -316,6 +366,7 @@
     showControls();
   });
   video.addEventListener("play", function () {
+    uncover();
     tap.style.display = "none";
     if (load && wantPaused) { wantPaused = false; post("command", { cmd: "toggle" }); }
     redraw();
@@ -430,14 +481,22 @@
     lastTap = now;
     showControls();
   });
-  document.addEventListener("mousemove", showControls);
+  // Browsers also send a move when the page changes under a mouse at rest.
+  var mouse = "";
+  document.addEventListener("mousemove", function (e) {
+    var at = e.screenX + "," + e.screenY;
+    if (at !== mouse) { mouse = at; showControls(); }
+  });
 
   // The same keys as the terminal, and the media keys TV remotes send.
   document.addEventListener("keydown", function (e) {
     var key = e.keyCode;
     var focused = document.activeElement && document.activeElement.tagName === "BUTTON";
     var name = null;
-    if (key === 32 || key === 179 || key === 415 || key === 19 || key === 10252 || (key === 13 && !focused)) { name = "toggle"; }
+    var toggles = key === 32 || key === 179 || key === 415 || key === 19 || key === 10252 || (key === 13 && !focused);
+    // On a covered picture only play does more than bring it back.
+    if (uncover() && !toggles) { e.preventDefault(); showControls(); return; }
+    if (toggles) { name = "toggle"; }
     else if (key === 37 || key === 412) { name = "back"; }
     else if (key === 39 || key === 417) { name = "forward"; }
     else if (key === 38) { name = "volup"; }

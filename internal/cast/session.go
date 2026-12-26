@@ -24,6 +24,19 @@ type Progress struct {
 	// Buffering reports that the device is waiting for more of the stream
 	// rather than playing it.
 	Buffering bool
+	// Paused reports that the device says it is paused, whoever paused it.
+	// Only a Chromecast and a DLNA renderer say so.
+	Paused bool
+}
+
+// receiverID is the app a Chromecast plays every stream here in, Google's
+// Default Media Receiver.
+const receiverID = "CC1AD845"
+
+// ours reports whether the device still runs that receiver, and not its idle
+// screen or an app somebody started since.
+func ours(app *cast.Application) bool {
+	return app != nil && app.AppId == receiverID
 }
 
 // Session is a connected cast device.
@@ -104,13 +117,13 @@ func (s *Session) Progress() (Progress, error) {
 
 	app, media, _ := s.app.Status()
 	s.logStatus(app, media)
-	// The receiver going back to its idle screen is the clearest signal the
-	// episode is over. It is checked first because the vendored library never
-	// clears a media status once it has seen one -- relying on PlayerState
-	// alone would leave a caller polling a frozen "PLAYING" forever after the
-	// session goes away (the viewer stops the cast from the Google Home app,
-	// or casts something else to the same device).
-	if app == nil || app.IsIdleScreen {
+	// The receiver giving way to the idle screen or another app is the
+	// clearest signal the episode is over. It is checked first because the
+	// vendored library never clears a media status once it has seen one --
+	// relying on PlayerState alone would leave a caller polling a frozen
+	// "PLAYING" forever after the session goes away (the viewer stops the cast
+	// from the Google Home app, or casts something else to the same device).
+	if !ours(app) {
 		return Progress{Idle: true}, nil
 	}
 	if media == nil {
@@ -127,6 +140,7 @@ func (s *Session) Progress() (Progress, error) {
 		Duration:  float64(media.Media.Duration),
 		Idle:      media.PlayerState == "IDLE",
 		Buffering: media.PlayerState == "BUFFERING",
+		Paused:    media.PlayerState == "PAUSED",
 	}, nil
 }
 
@@ -208,6 +222,10 @@ func (s *Session) Volume() float64 {
 // is the connection closed. The sends are queued on the one connection in
 // that order, so the device reads both stops before it sees it close.
 func (s *Session) Stop() error {
+	if app, _, _ := s.app.Status(); !ours(app) {
+		// The receiver is gone, and what runs instead is not ours to stop.
+		return s.app.Close(false)
+	}
 	if err := s.app.StopMedia(); err != nil && !errors.Is(err, application.ErrNoMediaStop) {
 		Log(fmt.Sprintf("cast: could not stop the media: %v", err))
 	}
