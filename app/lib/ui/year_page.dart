@@ -359,8 +359,8 @@ class _YearRingState extends State<YearRing> {
             child: RawGestureDetector(
               key: const Key('year-ring'),
               gestures: {
-                _Grab: GestureRecognizerFactoryWithHandlers<_Grab>(
-                  _Grab.new,
+                Grab: GestureRecognizerFactoryWithHandlers<Grab>(
+                  Grab.new,
                   (grab) => grab
                     ..takes = ((finger) => endAt(finger, year) != null)
                     ..dragStartBehavior = DragStartBehavior.down
@@ -499,18 +499,6 @@ class _Year {
 
   Offset on(int at, {double inside = 0}) =>
       middle + Offset.fromDirection(turn(at), radius - inside);
-}
-
-/// Takes a finger at once where [takes] says so, before the page scrolls.
-class _Grab extends PanGestureRecognizer {
-  bool Function(Offset finger)? takes;
-
-  @override
-  void addAllowedPointer(PointerDownEvent event) {
-    if (takes?.call(event.localPosition) != true) return;
-    super.addAllowedPointer(event);
-    resolve(GestureDisposition.accepted);
-  }
 }
 
 class _RingPainter extends CustomPainter {

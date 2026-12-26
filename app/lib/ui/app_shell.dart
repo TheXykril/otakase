@@ -49,6 +49,7 @@ import 'watch_party_page.dart';
 import '../data/tv_remote.dart';
 import '../data/world.dart';
 import '../desktop/desktop_core.dart';
+import '../desktop/desktop_home.dart' show DesktopHero;
 import '../desktop/top_bar.dart';
 import '../desktop/window_frame.dart';
 import '../desktop/launcher.dart';
@@ -209,6 +210,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           ..addListener(rulerSpeaks)
           ..addListener(skyLights)
           ..start();
+        widget.services.outside.start();
         // They may have begun before the app was opened.
         unawaited(skyLights());
       }
@@ -1599,6 +1601,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   double get phoneHeader =>
       math.max(MediaQuery.viewPaddingOf(context).top, 25) + 50;
 
+  /// Where the first row of Home begins when nothing is put before it.
+  double get homeGround => widget.isTV
+      ? DesktopHero.heightOf(context, remote: !isDesktop) + 80
+      : phoneHeader + ResumeCard.heightOf(context) + 111;
+
   // Floating plate: hairline, one soft shadow, flat tiles.
   Widget phoneNav() => Positioned(
     left: 40,
@@ -1614,6 +1621,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       child: LookLies(
         deep: 12,
         seed: 5,
+        radius: KageRadius.navBar,
+        bar: true,
         child: Container(
           key: const Key('phone-bottom-bar'),
           height: _navHeight,
@@ -1696,155 +1705,156 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             if (!popped) unawaited(back());
           },
           child: Scaffold(
-            body: Stack(
-              children: [
-                Positioned.fill(
-                  child: LookSky(
-                    wide: widget.isTV,
-                    header: phoneHeader,
-                    scrolled: selected == 0 ? homeScroll : _farDown,
+            body: LookStage(
+              outside: widget.services.outside,
+              wide: widget.isTV,
+              header: widget.isTV ? tvHeaderExtent(context) : phoneHeader,
+              ground: homeGround,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: LookSky(
+                      scrolled: selected == 0 ? homeScroll : _farDown,
+                    ),
                   ),
-                ),
-                Column(
-                  children: [
-                    if (!widget.isTV) header(),
-                    Expanded(
-                      child: PageInsets(
-                        bottom: widget.isTV
-                            ? math.max(27, MediaQuery.paddingOf(context).bottom)
-                            : keyboard
-                            ? 16
-                            : _navHeight +
-                                  _navBottom +
-                                  // Room for the bar of a TV this phone
-                                  // controls, or of a new version.
-                                  (widget.services.remoteLink.value == null &&
-                                          !updateBanner &&
-                                          trying == null
-                                      ? 0
-                                      : 76) +
-                                  math.max(
-                                    MediaQuery.viewPaddingOf(context).bottom,
-                                    MediaQuery.paddingOf(context).bottom,
-                                  ),
-                        child: PosterNavigation(
-                          onOpen: (a, tag) => open(a, heroTag: tag),
-                          child: Focus(
-                            canRequestFocus: false,
-                            onKeyEvent: contentKey,
-                            child: IndexedStack(
-                              index: selected,
-                              children: [
-                                for (var i = 0; i < pages.length; i++)
-                                  // Two pages can hold the same cover, and only the one
-                                  // on screen may animate it into a show.
-                                  HeroMode(
-                                    enabled: i == selected,
-                                    child: ExcludeFocus(
-                                      excluding: i != selected,
-                                      child: FocusScope(
-                                        node: scopes[i],
-                                        child: FocusTraversalGroup(
-                                          policy: widget.isTV
-                                              ? TVViewport.traversal
-                                              : null,
-                                          child: !widget.isTV
-                                              ? pages[i]
-                                              : i == 0
-                                              ? ScrollClearance(
-                                                  top: tvHeaderExtent(context),
-                                                  child: pages[i],
-                                                )
-                                              : Padding(
-                                                  padding: EdgeInsets.only(
+                  const Positioned.fill(child: LookBolt()),
+                  Column(
+                    children: [
+                      if (!widget.isTV) header(),
+                      Expanded(
+                        child: PageInsets(
+                          bottom: widget.isTV
+                              ? math.max(
+                                  27,
+                                  MediaQuery.paddingOf(context).bottom,
+                                )
+                              : keyboard
+                              ? 16
+                              : _navHeight +
+                                    _navBottom +
+                                    // Room for the bar of a TV this phone
+                                    // controls, or of a new version.
+                                    (widget.services.remoteLink.value == null &&
+                                            !updateBanner &&
+                                            trying == null
+                                        ? 0
+                                        : 76) +
+                                    math.max(
+                                      MediaQuery.viewPaddingOf(context).bottom,
+                                      MediaQuery.paddingOf(context).bottom,
+                                    ),
+                          child: PosterNavigation(
+                            onOpen: (a, tag) => open(a, heroTag: tag),
+                            child: Focus(
+                              canRequestFocus: false,
+                              onKeyEvent: contentKey,
+                              child: IndexedStack(
+                                index: selected,
+                                children: [
+                                  for (var i = 0; i < pages.length; i++)
+                                    // Two pages can hold the same cover, and only the one
+                                    // on screen may animate it into a show.
+                                    HeroMode(
+                                      enabled: i == selected,
+                                      child: ExcludeFocus(
+                                        excluding: i != selected,
+                                        child: FocusScope(
+                                          node: scopes[i],
+                                          child: FocusTraversalGroup(
+                                            policy: widget.isTV
+                                                ? TVViewport.traversal
+                                                : null,
+                                            child: !widget.isTV
+                                                ? pages[i]
+                                                : i == 0
+                                                ? ScrollClearance(
                                                     top: tvHeaderExtent(
                                                       context,
                                                     ),
+                                                    child: pages[i],
+                                                  )
+                                                : Padding(
+                                                    padding: EdgeInsets.only(
+                                                      top: tvHeaderExtent(
+                                                        context,
+                                                      ),
+                                                    ),
+                                                    child: pages[i],
                                                   ),
-                                                  child: pages[i],
-                                                ),
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                if (selected == 0)
-                  Positioned.fill(
-                    child: LookHang(
-                      wide: widget.isTV,
-                      header: phoneHeader,
-                      scrolled: homeScroll,
-                    ),
+                    ],
                   ),
-                if (widget.isTV)
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: SizedBox(
-                      height: tvHeaderExtent(context),
-                      child: DecoratedBox(
-                        key: const Key('tv-header-scrim'),
-                        // The islands keep the bar readable over art and
-                        // scrolled pages, on desktop and TV alike.
-                        decoration: const BoxDecoration(),
-                        child: WindowDragArea(child: header()),
+                  if (selected == 0)
+                    Positioned.fill(child: LookHang(scrolled: homeScroll)),
+                  if (widget.isTV)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: SizedBox(
+                        height: tvHeaderExtent(context),
+                        child: DecoratedBox(
+                          key: const Key('tv-header-scrim'),
+                          // The islands keep the bar readable over art and
+                          // scrolled pages, on desktop and TV alike.
+                          decoration: const BoxDecoration(),
+                          child: WindowDragArea(child: header()),
+                        ),
                       ),
                     ),
-                  ),
-                if (!widget.isTV && !keyboard) remoteBar(),
-                if (trying case final days? when !keyboard)
-                  Positioned(
-                    left: 12,
-                    right: 12,
-                    bottom:
-                        math.max(
-                          MediaQuery.viewPaddingOf(context).bottom,
-                          MediaQuery.paddingOf(context).bottom,
-                        ) +
-                        (widget.isTV ? 24 : _navBottom + _navHeight + 10),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 520),
-                        child: TryingBar(days, onBack: stopTrying),
+                  if (!widget.isTV && !keyboard) remoteBar(),
+                  if (trying case final days? when !keyboard)
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      bottom:
+                          math.max(
+                            MediaQuery.viewPaddingOf(context).bottom,
+                            MediaQuery.paddingOf(context).bottom,
+                          ) +
+                          (widget.isTV ? 24 : _navBottom + _navHeight + 10),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: TryingBar(days, onBack: stopTrying),
+                        ),
+                      ),
+                    )
+                  else if (updateBanner && !keyboard)
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      bottom:
+                          math.max(
+                            MediaQuery.viewPaddingOf(context).bottom,
+                            MediaQuery.paddingOf(context).bottom,
+                          ) +
+                          _navBottom +
+                          _navHeight +
+                          10,
+                      child: UpdateBanner(
+                        update: updates.update!,
+                        onOpen: showUpdate,
+                        onClose: closeUpdateBanner,
                       ),
                     ),
-                  )
-                else if (updateBanner && !keyboard)
-                  Positioned(
-                    left: 12,
-                    right: 12,
-                    bottom:
-                        math.max(
-                          MediaQuery.viewPaddingOf(context).bottom,
-                          MediaQuery.paddingOf(context).bottom,
-                        ) +
-                        _navBottom +
-                        _navHeight +
-                        10,
-                    child: UpdateBanner(
-                      update: updates.update!,
-                      onOpen: showUpdate,
-                      onClose: closeUpdateBanner,
+                  if (!widget.isTV && !keyboard) phoneNav(),
+                  if (selected == 0)
+                    Positioned.fill(
+                      child: LookFall(slow: widget.isTV && !isDesktop),
                     ),
-                  ),
-                if (!widget.isTV && !keyboard) phoneNav(),
-                if (selected == 0)
-                  Positioned.fill(
-                    child: LookFall(
-                      wide: widget.isTV,
-                      header: phoneHeader,
-                      slow: widget.isTV && !isDesktop,
-                    ),
-                  ),
-              ],
+                  const Positioned.fill(child: LookStruck()),
+                ],
+              ),
             ),
           ),
         ),

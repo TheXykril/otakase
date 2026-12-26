@@ -17,6 +17,7 @@ import 'package:otakase/ui/more_page.dart';
 import 'package:otakase/ui/notices_page.dart';
 import 'package:otakase/ui/rate_prompt.dart';
 import 'package:otakase/ui/settings.dart';
+import 'package:otakase/ui/sky_town.dart';
 import 'package:otakase/ui/status_editor.dart';
 import 'package:otakase/ui/theme.dart';
 import 'package:otakase/ui/tv_remote_page.dart';
@@ -35,6 +36,7 @@ final pages = <String, Widget Function(AppServices, bool tv)>{
   'Notifications': (s, tv) => NoticesPage(services: s, isTV: tv),
   'Report a problem': (s, tv) => ReportPage(services: s, isTV: tv),
   'Watch parties': (s, tv) => WatchPartiesPage(services: s, isTV: tv),
+  'Your town': (s, tv) => SkyTownPage(services: s, isTV: tv),
   for (final section in SettingsPage.sections.keys)
     section: (s, tv) => SettingsPage(services: s, isTV: tv, section: section),
 };

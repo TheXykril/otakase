@@ -81,6 +81,15 @@ class DesktopHero extends StatelessWidget {
   /// The first button's.
   final FocusNode? playFocus;
 
+  /// A TV screen is short in logical pixels, so its hero leaves room for a
+  /// full row of Continue watching below it. Larger text needs a taller one.
+  static double heightOf(BuildContext context, {required bool remote}) =>
+      (MediaQuery.sizeOf(context).height * .6).clamp(
+        remote ? 380.0 : 520.0,
+        720.0,
+      ) +
+      roomForText(context, 260);
+
   /// Goes back to the title the ruler put on Home, on a TV whose hero moved
   /// on with the remote.
   final VoidCallback? onSummoned;
@@ -89,14 +98,7 @@ class DesktopHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final asks = fronts.length, count = picks.length + asks;
     if (count == 0) return SizedBox(height: topInset);
-    // A TV screen is short in logical pixels, so its hero leaves room for a
-    // full row of Continue watching below it. Larger text needs a taller one.
-    final height =
-        (MediaQuery.sizeOf(context).height * .6).clamp(
-          remote ? 380.0 : 520.0,
-          720.0,
-        ) +
-        roomForText(context, 260);
+    final height = heightOf(context, remote: remote);
     final at = index % count;
     final dots = count < 2 || remote || onPick == null
         ? null

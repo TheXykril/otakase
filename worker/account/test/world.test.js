@@ -65,7 +65,7 @@ afterEach(async () => {
 describe('the world', () => {
   it('hears a message at once and shows it to apps opened later', async () => {
     const first = await app();
-    expect(await first.next()).toEqual({ t: 'world', message: null, summon: null, looks: [], question: null, gates: [] });
+    expect(await first.next()).toEqual({ t: 'world', message: null, summon: null, looks: [], sky: null, question: null, gates: [] });
     const fallback = await app('/account/world');
     await fallback.next();
     const sent = await owner('POST', { text: ' Happy New Year ', hours: 2 });
@@ -94,7 +94,7 @@ describe('the world', () => {
     await a.next();
     expect((await owner('DELETE')).body.message).toBeNull();
     expect((await a.next()).message).toBeNull();
-    expect((await owner('GET')).body).toEqual({ apps: 1, message: null, summon: null, looks: [], question: null, gates: [] });
+    expect((await owner('GET')).body).toEqual({ apps: 1, message: null, summon: null, looks: [], sky: null, question: null, gates: [] });
   });
 
   it('forgets a message whose time is over', async () => {
@@ -223,5 +223,44 @@ describe('the world', () => {
       if (last.webSocket) { last.webSocket.accept(); last.webSocket.close(); }
     }
     expect(last.status).toBe(429);
+  });
+
+  it('puts a sky over every app until its time is over or it is taken back', async () => {
+    const sky = (method, body, token = boss.access_token) => callJSON('/owner/world/sky', { method, body, token });
+    const first = await app();
+    await first.next();
+    const until = Date.now() + 3600000;
+    const sent = await sky('POST', { kind: 'rain', until });
+    expect(sent.status).toBe(200);
+    expect(sent.body.sky).toMatchObject({ kind: 'rain', hour: null, until });
+    expect((await first.next()).sky).toEqual(sent.body.sky);
+    vi.spyOn(Date, 'now').mockReturnValue(until + 1);
+    expect((await (await app()).next()).sky).toBeNull();
+    vi.mocked(Date.now).mockRestore();
+
+    // Without a time it stays until it is taken back.
+    const evening = await sky('POST', { hour: 18.25 });
+    expect(evening.body.sky).toMatchObject({ kind: null, hour: 18.25, until: null });
+    expect((await (await app()).next()).sky.hour).toBe(18.25);
+    expect((await sky('DELETE')).body.sky).toBeNull();
+
+    for (const wrong of [{}, { kind: 'lava' }, { hour: 24 }, { hour: '5' }, { kind: 'rain', until: 5 }, { kind: 'rain', until: until + 1e10 }]) {
+      expect((await sky('POST', wrong)).status, JSON.stringify(wrong)).toBe(400);
+    }
+    const alice = await signedIn('discord', 'alice');
+    expect((await sky('POST', { kind: 'rain' }, alice.access_token)).status).toBe(403);
+  });
+
+  it('lets lightning strike in every app at once, and keeps nothing of it', async () => {
+    const apps = [await app(), await app()];
+    for (const one of apps) await one.next();
+    const strike = (token) => callJSON('/owner/world/sky/strike', { method: 'POST', body: {}, token });
+    expect((await strike(boss.access_token)).body.apps).toBe(2);
+    const heard = await Promise.all(apps.map((one) => one.next()));
+    expect(heard[0]).toEqual({ t: 'strike', at: expect.any(Number) });
+    expect(heard[1]).toEqual(heard[0]);
+    expect((await (await app()).next()).t).toBe('world');
+    const alice = await signedIn('discord', 'alice');
+    expect((await strike(alice.access_token)).status).toBe(403);
   });
 });

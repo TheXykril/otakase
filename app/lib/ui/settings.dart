@@ -9,12 +9,14 @@ import '../diagnostics.dart';
 import '../services.dart';
 import '../data/crash_reports.dart';
 import '../data/movies.dart';
+import '../data/outside.dart';
 import '../data/store.dart';
 import 'community_extras_page.dart';
 import 'components.dart';
 import 'device_status.dart';
 import 'app_updates.dart';
 import 'genre_grid.dart';
+import 'sky_town.dart';
 import 'update_page.dart';
 import '../desktop/desktop_core.dart';
 import '../desktop/launcher_shortcut.dart';
@@ -194,6 +196,8 @@ class _SettingsPageState extends State<SettingsPage> {
   final systemInstall = SystemInstall();
   final scope = RequestScope();
   AppStore get store => widget.services.store;
+  Outside get outside => widget.services.outside;
+  late final changes = Listenable.merge([store, outside]);
   @override
   void dispose() {
     scope.cancel();
@@ -425,7 +429,7 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) => widget.embedded
       ? ListenableBuilder(
-          listenable: store,
+          listenable: changes,
           builder: (context, _) => content(context),
         )
       : Scaffold(
@@ -436,7 +440,7 @@ class _SettingsPageState extends State<SettingsPage> {
           body: SafeArea(
             top: false,
             child: ListenableBuilder(
-              listenable: store,
+              listenable: changes,
               builder: (context, child) => content(context),
             ),
           ),
@@ -478,6 +482,30 @@ class _SettingsPageState extends State<SettingsPage> {
             isTV: widget.isTV,
           ),
         ),
+        Padding(
+          padding: rowPadding,
+          child: AppRow(
+            key: const Key('sky-outside'),
+            isTV: widget.isTV,
+            title: 'Sky outside',
+            subtitle:
+                'Home has the weather and the hour where you are, in dark '
+                'colours. The Shihaisha’s weather comes either way.',
+            toggle: outside.on,
+            onTap: () => outside.on = !outside.on,
+          ),
+        ),
+        if (outside.on)
+          row(
+            'Your town',
+            '$weatherSource.',
+            value: outside.place.isEmpty ? 'Not known' : outside.place,
+            onTap: () => openSubPage<void>(
+              context,
+              SkyTownPage(services: widget.services, isTV: widget.isTV),
+              isTV: widget.isTV,
+            ),
+          ),
         if (Host.android)
           toggle(
             'KeepScreenOn',

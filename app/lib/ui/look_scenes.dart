@@ -9,15 +9,37 @@ import 'tokens.dart';
 // What a look is drawn with. Every drawing takes a seed, so it comes out the
 // same each time it is painted.
 
+/// A card on the page as it stands now. Its [seed] keeps two of them from
+/// looking the same.
+typedef LookCard = ({RRect edge, int seed});
+
 /// The page a scene is drawn on.
 class LookPage {
-  const LookPage(this.size, {required this.wide, required this.header});
+  const LookPage(
+    this.size, {
+    required this.wide,
+    required this.header,
+    this._ground,
+    this.cards = const [],
+    this.bar,
+  });
   final Size size;
+
+  /// Where the cards of the page are now, for what comes down on them.
+  final List<LookCard> cards;
+
+  /// The phone's bar at the foot of the page. It stands before the cards.
+  final LookCard? bar;
+
+  /// How far down the first row of cards stands, where the land begins.
+  double get ground =>
+      _ground ?? (wide ? height * .6 + 80 : header + 403 * scale);
+  final double? _ground;
 
   /// A TV or a computer, whose top bar floats over the picture.
   final bool wide;
 
-  /// Where the phone's top bar ends.
+  /// Where the top bar ends.
   final double header;
 
   /// How far the picture behind the app moves up as the page scrolls. It
@@ -59,6 +81,7 @@ void drawStars(
   int count,
   Color color, {
   required int seed,
+  double strength = 1,
 }) {
   final random = math.Random(seed);
   for (var i = 0; i < count; i++) {
@@ -70,7 +93,7 @@ void drawStars(
     canvas.drawCircle(
       at,
       .5 + near * near * 1.3,
-      Paint()..color = color.withValues(alpha: .12 + near * .6),
+      Paint()..color = color.withValues(alpha: (.12 + near * .6) * strength),
     );
   }
 }

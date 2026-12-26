@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -9,6 +10,7 @@ import '../core.dart' show errorMessage;
 import '../data/festival.dart';
 import '../data/question.dart';
 import '../data/search.dart' show SearchHit;
+import '../data/sky.dart' show RuledSky;
 import '../data/watch_party.dart' show monthNames, partyStartLabel;
 import '../data/world.dart';
 import '../desktop/window_frame.dart';
@@ -46,6 +48,12 @@ class Reign extends ChangeNotifier {
         ? heard
         : known;
   }
+
+  /// The sky that is over every app, or null while each has its own.
+  RuledSky? get ruled => switch (world?.sky) {
+    final sky? when sky.onAt(DateTime.now().millisecondsSinceEpoch) => sky,
+    _ => null,
+  };
 
   /// The fireworks that every app counts down to or shows now, or null.
   LookDays? get sky => live?.sky;
@@ -304,11 +312,13 @@ class Decree {
     this.dressed,
     this.stalls,
     this.fireworks,
+    this.sky,
   });
   final RulerMessage? message;
   final List<Answer>? asked;
   final SearchHit? summoned;
   final LookDays? dressed, fireworks;
+  final RuledSky? sky;
 
   /// The open ones of a night market.
   final Set<Stall>? stalls;
@@ -339,6 +349,9 @@ class Decree {
       return '${one ? 'app lights' : 'apps light'} up '
           '${untilLabel(fireworks.from)}';
     }
+    if (sky != null) {
+      return one ? 'app is under your sky' : 'apps are under your sky';
+    }
     final from = DateTime.fromMillisecondsSinceEpoch(dressed!.from);
     if (from.isAfter(AppLook.clock())) {
       return '${one ? 'app wears' : 'apps wear'} it from ${dayLabel(from)}';
@@ -348,12 +361,13 @@ class Decree {
 }
 
 /// Fills up while it is held and calls [onHeld] once full. Letting go or
-/// sliding off empties it.
+/// sliding off empties it. A short press is a tap.
 class HoldToFill extends StatefulWidget {
   const HoldToFill({
     super.key,
     required this.builder,
     required this.onHeld,
+    this.onTap,
     this.canHold,
     this.focusable = false,
     this.autofocus = false,
@@ -361,6 +375,7 @@ class HoldToFill extends StatefulWidget {
   final Widget Function(BuildContext context, double filled, bool focused)
   builder;
   final VoidCallback onHeld;
+  final VoidCallback? onTap;
 
   /// Asked as it is pressed.
   final bool Function()? canHold;
@@ -381,20 +396,29 @@ class _HoldToFillState extends State<HoldToFill>
     animationBehavior: AnimationBehavior.preserve,
   )..addStatusListener(full);
   Offset pressed = Offset.zero;
-  bool focused = false;
+  bool focused = false, down = false;
 
   void full(AnimationStatus status) {
     if (status != AnimationStatus.completed) return;
+    down = false;
     unawaited(HapticFeedback.heavyImpact());
     unawaited(filled.reverse());
     widget.onHeld();
   }
 
   void hold() {
+    down = true;
     if (widget.canHold?.call() ?? true) unawaited(filled.forward());
   }
 
+  void lift() {
+    final tapped = down && filled.value < .3;
+    leave();
+    if (tapped) widget.onTap?.call();
+  }
+
   void leave() {
+    down = false;
     if (filled.status == AnimationStatus.forward) unawaited(filled.reverse());
   }
 
@@ -408,7 +432,7 @@ class _HoldToFillState extends State<HoldToFill>
       return KeyEventResult.ignored;
     }
     if (event is KeyDownEvent) hold();
-    if (event is KeyUpEvent) leave();
+    if (event is KeyUpEvent) lift();
     return KeyEventResult.handled;
   }
 
@@ -437,7 +461,7 @@ class _HoldToFillState extends State<HoldToFill>
       onPointerMove: (event) {
         if ((event.position - pressed).distance > 24) leave();
       },
-      onPointerUp: (_) => leave(),
+      onPointerUp: (_) => lift(),
       onPointerCancel: (_) => leave(),
       child: AnimatedBuilder(
         animation: filled,
@@ -687,4 +711,16 @@ class StaysFor extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// Takes a finger at once where [takes] says so, before the page scrolls.
+class Grab extends PanGestureRecognizer {
+  bool Function(Offset finger)? takes;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    if (takes?.call(event.localPosition) != true) return;
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
+  }
 }

@@ -16,6 +16,7 @@ import 'live_socket.dart';
 import 'models.dart';
 import 'question.dart';
 import 'search.dart' show SearchHit;
+import 'sky.dart';
 
 // What the owner of Otakase does to every open app at once. Each app on
 // screen keeps one connection to the account server for it
@@ -213,7 +214,8 @@ class World extends ChangeNotifier {
       _questionKey = 'World.question',
       _votesKey = 'World.votes',
       _voterKey = 'World.voter',
-      _gatesKey = 'World.gates';
+      _gatesKey = 'World.gates',
+      _skyKey = 'World.sky';
 
   late final _socket = KeptSocket(
     open: _open,
@@ -269,6 +271,14 @@ class World extends ChangeNotifier {
         : null;
   }
 
+  late RuledSky? _ruled = RuledSky.read(_kept(_skyKey));
+
+  /// The sky the ruler put over every app, or null for each its own.
+  RuledSky? get ruled => _ruled?.onAt(_now) ?? false ? _ruled : null;
+
+  /// When lightning last struck in every app, by the server's clock.
+  final struck = ValueNotifier(0);
+
   /// A look only this app wears, while the ruler tries it.
   String? _trying;
   String? get trying => _trying;
@@ -306,6 +316,7 @@ class World extends ChangeNotifier {
       if (fireworks case final fireworks?)
         fireworks.from - countdown.inMilliseconds,
       ?question?.until,
+      ?_ruled?.until,
     ].where((turn) => turn > now);
     if (turns.isEmpty || _life == null) return;
     _turn = Timer(Duration(milliseconds: turns.reduce(min) - now + 1), () {
@@ -442,7 +453,11 @@ class World extends ChangeNotifier {
   void hear(String text) {
     if (_closed) return;
     try {
-      if (jsonDecode(text) case {'t': 'world'} && final Map frame) {
+      final said = jsonDecode(text);
+      if (said case {'t': 'strike', 'at': final num at}) {
+        struck.value = at.toInt();
+      }
+      if (said case {'t': 'world'} && final Map frame) {
         message = RulerMessage.read(frame['message']);
         final summon = frame['summon'], was = _summoned?.id;
         _summoned = Summoned.read(summon);
@@ -469,6 +484,12 @@ class World extends ChangeNotifier {
           _awaitTurn();
         }
         gates = OpenedGate.readAll(frame['gates']);
+        final sky = jsonEncode(frame['sky']);
+        if (sky != (preferences.getString(_skyKey) ?? 'null')) {
+          _ruled = RuledSky.read(frame['sky']);
+          unawaited(preferences.setString(_skyKey, sky));
+          _awaitTurn();
+        }
         notifyListeners();
       }
     } catch (caught) {
@@ -485,6 +506,7 @@ class World extends ChangeNotifier {
     _turn?.cancel();
     _life?.dispose();
     _socket.close();
+    struck.dispose();
     super.dispose();
   }
 }
@@ -496,6 +518,7 @@ typedef WorldState = ({
   Summoned? summoned,
   List<LookDays> looks,
   List<LookDays> market,
+  RuledSky? sky,
   Question? question,
   List<OpenedGate> gates,
 });
@@ -558,6 +581,17 @@ class Throne {
     return world;
   }
 
+  /// Puts a sky over every app.
+  Future<WorldState> rule(RuledSky sky) => _ask('POST', sky.toJson(), _sky);
+
+  /// Gives every app its own sky back.
+  Future<WorldState> letGo() => _ask('DELETE', null, _sky);
+
+  /// Lightning in every app at once.
+  Future<WorldState> strike() => _ask('POST', const {}, '$_sky/strike');
+
+  static const _sky = '/owner/world/sky';
+
   /// Asks everybody.
   Future<WorldState> ask(
     String question,
@@ -605,6 +639,7 @@ class Throne {
       summoned: Summoned.read(world['summon']),
       looks: planned.looks,
       market: planned.market,
+      sky: RuledSky.read(world['sky']),
       question: Question.read(world['question']),
       gates: OpenedGate.readAll(world['gates']),
     );

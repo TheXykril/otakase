@@ -9,10 +9,13 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../data/festival.dart' show festivalName;
+import '../data/sky.dart';
 import '../data/world.dart' show LookDays;
 import 'look_market.dart';
 import 'look_scenes.dart';
 import 'look_seasons.dart';
+import 'look_sky.dart';
+import 'look_stage.dart';
 import 'look_winter.dart';
 import 'tokens.dart';
 
@@ -211,16 +214,43 @@ extension Accent on BuildContext {
   Color get accentDeep => AppLook.of(this)?.accentDeep ?? _redDeep;
 }
 
-/// The sky of the look behind the app. It moves up a little with the page.
+/// What is around the tabs now: a look, the sky outside, or the weather over
+/// a look.
+class Scenery {
+  const Scenery._(this.look, this.sky);
+  final AppLook? look;
+  final SkyNow? sky;
+
+  static Scenery of(BuildContext context) =>
+      Scenery._(AppLook.of(context), LookStage.of(context)?.sky);
+
+  PrintScene? get _print => sky == null ? null : PrintScene(sky!);
+
+  /// What is behind the page, or null for the plain one.
+  LookScene? get back => look?.scene ?? _print;
+
+  /// What comes down over it. Real rain and snow go before a look's own
+  /// leaves and petals, and so does any weather the ruler sent.
+  LookScene? get falling {
+    final sky = this.sky, look = this.look;
+    if (sky == null) return look?.scene;
+    if (look != null && !sky.ruled && !sky.weather.kind.falls) {
+      return look.scene;
+    }
+    return _print!.moves ? _print : null;
+  }
+
+  /// What lies on the cards.
+  LookScene? get lying => switch ((_print, look?.scene)) {
+    (final print?, _) when print.lies => print,
+    (_, final scene?) when scene.lies => scene,
+    _ => null,
+  };
+}
+
+/// The sky behind the app. It moves up a little with the page.
 class LookSky extends StatelessWidget {
-  const LookSky({
-    super.key,
-    required this.wide,
-    required this.header,
-    required this.scrolled,
-  });
-  final bool wide;
-  final double header;
+  const LookSky({super.key, required this.scrolled});
 
   /// How far Home has scrolled.
   final ValueListenable<double> scrolled;
@@ -230,21 +260,25 @@ class LookSky extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = AppLook.of(context);
+    final scenery = Scenery.of(context), look = scenery.look;
+    final scene = scenery.back, sky = scenery.sky;
     return AnimatedSwitcher(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : KageMotion.hero,
-      child: look == null
+      child: scene == null
           ? const SizedBox.expand()
           : DecoratedBox(
-              key: ValueKey(look.name),
+              // The sun moves on a little at a time, which needs no fading.
+              key: ValueKey(look?.name ?? (sky!.weather.kind, sky.hour ~/ 1)),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: look.sky,
-                ),
+                gradient: look == null
+                    ? null
+                    : LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: look.sky,
+                      ),
               ),
               child: ClipRect(
                 child: ValueListenableBuilder(
@@ -264,7 +298,7 @@ class LookSky extends StatelessWidget {
                   child: RepaintBoundary(
                     child: SizedBox.expand(
                       child: CustomPaint(
-                        painter: _Scenery(look.scene, wide, header),
+                        painter: _Behind(scene, LookStage.of(context)!),
                       ),
                     ),
                   ),
@@ -275,50 +309,44 @@ class LookSky extends StatelessWidget {
   }
 }
 
-class _Scenery extends CustomPainter {
-  const _Scenery(this.scene, this.wide, this.header, {this.hangs = false});
+class _Behind extends CustomPainter {
+  _Behind(this.scene, this.stage, {this.hangs = false}) : place = stage.place;
   final LookScene scene;
-  final bool wide, hangs;
-  final double header;
+  final LookStageState stage;
+  final Object place;
+  final bool hangs;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final page = LookPage(size, wide: wide, header: header);
+    final page = stage.page(size);
     hangs ? scene.hang(canvas, page) : scene.back(canvas, page);
   }
 
   @override
-  bool shouldRepaint(_Scenery old) =>
-      old.scene != scene || old.wide != wide || old.header != header;
+  bool shouldRepaint(_Behind old) => old.scene != scene || old.place != place;
 }
 
 /// What the look hangs over the top of Home: icicles, a rope. It leaves with
 /// the page as that scrolls.
 class LookHang extends StatelessWidget {
-  const LookHang({
-    super.key,
-    required this.wide,
-    required this.header,
-    required this.scrolled,
-  });
-  final bool wide;
-  final double header;
+  const LookHang({super.key, required this.scrolled});
   final ValueListenable<double> scrolled;
 
   @override
   Widget build(BuildContext context) {
     final look = AppLook.of(context);
     if (look == null) return const SizedBox.shrink();
+    final stage = LookStage.of(context)!;
     return IgnorePointer(
       child: ValueListenableBuilder(
         valueListenable: scrolled,
-        builder: (context, scrolled, child) => wide
+        builder: (context, scrolled, child) => stage.widget.wide
             ? Transform.translate(offset: Offset(0, -scrolled), child: child)
             : Opacity(opacity: (1 - scrolled / 90).clamp(0, 1), child: child),
         child: RepaintBoundary(
           child: SizedBox.expand(
             child: CustomPaint(
-              painter: _Scenery(look.scene, wide, header, hangs: true),
+              painter: _Behind(look.scene, stage, hangs: true),
             ),
           ),
         ),
@@ -330,14 +358,7 @@ class LookHang extends StatelessWidget {
 /// What comes down over Home. It thins out and stops once nobody has touched
 /// the app for a while, so an app left open costs nothing.
 class LookFall extends StatefulWidget {
-  const LookFall({
-    super.key,
-    required this.wide,
-    required this.header,
-    required this.slow,
-  });
-  final bool wide;
-  final double header;
+  const LookFall({super.key, required this.slow});
 
   /// Half the pictures a second, for a TV.
   final bool slow;
@@ -355,6 +376,10 @@ class _LookFallState extends State<LookFall>
   /// Seconds that things have been falling, and since the last touch.
   double seconds = 20, idle = 0;
 
+  /// When a storm has its next lightning.
+  double _thunder = 24;
+  final _random = math.Random();
+
   static final _lasts = KageMotion.drift.inMilliseconds / 1000,
       _sinks = KageMotion.driftSink.inMilliseconds / 1000;
 
@@ -367,6 +392,10 @@ class _LookFallState extends State<LookFall>
     idle += step;
     seconds += step;
     if (idle > _lasts + _sinks) ticker.stop();
+    if (scene case PrintScene(kind: SkyKind.thunder) when seconds > _thunder) {
+      stage.strike();
+      _thunder = seconds + 14 + _random.nextDouble() * 26;
+    }
     if ((elapsed - shown).inMilliseconds >= (widget.slow ? 30 : 14) ||
         !ticker.isActive) {
       shown = elapsed;
@@ -392,6 +421,8 @@ class _LookFallState extends State<LookFall>
   }
 
   bool _still = true;
+  LookScene? scene;
+  late LookStageState stage;
 
   @override
   void initState() {
@@ -403,8 +434,9 @@ class _LookFallState extends State<LookFall>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _still =
-        MediaQuery.disableAnimationsOf(context) || AppLook.of(context) == null;
+    stage = LookStage.of(context)!;
+    scene = Scenery.of(context).falling;
+    _still = MediaQuery.disableAnimationsOf(context) || scene == null;
     _still ? ticker.stop() : touched();
   }
 
@@ -418,21 +450,18 @@ class _LookFallState extends State<LookFall>
   }
 
   @override
-  Widget build(BuildContext context) {
-    final look = AppLook.of(context);
-    return look == null || _still
-        ? const SizedBox.shrink()
-        : IgnorePointer(
-            child: RepaintBoundary(
-              child: SizedBox.expand(
-                child: CustomPaint(
-                  painter: _Falling(look.scene, this),
-                  willChange: true,
-                ),
+  Widget build(BuildContext context) => _still
+      ? const SizedBox.shrink()
+      : IgnorePointer(
+          child: RepaintBoundary(
+            child: SizedBox.expand(
+              child: CustomPaint(
+                painter: _Falling(scene!, this),
+                willChange: true,
               ),
             ),
-          );
-  }
+          ),
+        );
 }
 
 class _Falling extends CustomPainter {
@@ -447,7 +476,7 @@ class _Falling extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     scene.move(
       canvas,
-      LookPage(size, wide: state.widget.wide, header: state.widget.header),
+      state.stage.page(size, cards: true),
       state.frame.value,
       strength,
     );
@@ -457,13 +486,16 @@ class _Falling extends CustomPainter {
   bool shouldRepaint(_Falling old) => old.scene != scene || old.state != state;
 }
 
-/// Leaves what the look gathers, such as snow, on the top edge of [child].
+/// A card in the look or the weather: snow gathers on its top edge, rain
+/// bursts on it.
 class LookLies extends StatelessWidget {
   const LookLies({
     super.key,
     required this.child,
     this.deep = 10,
     this.seed = 0,
+    this.radius = KageRadius.poster,
+    this.bar = false,
   });
   final Widget child;
 
@@ -473,14 +505,29 @@ class LookLies extends StatelessWidget {
   /// Two cards beside each other should not look the same.
   final int seed;
 
+  /// How round its corners are.
+  final double radius;
+
+  /// The phone's bar, before the cards.
+  final bool bar;
+
   @override
   Widget build(BuildContext context) {
-    final look = AppLook.of(context);
-    return CustomPaint(
-      foregroundPainter: look == null || !look.scene.lies
-          ? null
-          : _Lying(look.scene, deep * AppLook.gathered, seed % 997),
-      child: child,
+    final lying = Scenery.of(context).lying;
+    return CardOnStage(
+      radius: radius,
+      seed: seed % 997,
+      bar: bar,
+      child: CustomPaint(
+        foregroundPainter: lying == null
+            ? null
+            : _Lying(
+                lying,
+                lying is PrintScene ? deep : deep * AppLook.gathered,
+                seed % 997,
+              ),
+        child: child,
+      ),
     );
   }
 }

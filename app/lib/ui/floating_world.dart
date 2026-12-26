@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'components.dart';
 import 'gold.dart';
 import 'gold_fire.dart';
+import 'isle_sky.dart';
+import 'look_sky.dart' show Strike, boltLight;
 import 'world_windows.dart';
 
 double _part(double v, double from, double to) =>
@@ -72,6 +74,15 @@ class _Sky extends CustomPainter {
   bool shouldRepaint(_Sky old) => old.clock != clock;
 }
 
+/// Draws on the [ring] around the island: what is behind the island, or what
+/// is in [front] of it.
+typedef RingMarks = void Function(
+  Canvas canvas,
+  Rect ring,
+  double seconds, {
+  bool front,
+});
+
 /// The island in the middle of its box. Its light and ring reach beyond.
 class FloatingWorld extends StatefulWidget {
   const FloatingWorld({
@@ -81,6 +92,10 @@ class FloatingWorld extends StatefulWidget {
     required this.rise,
     required this.strike,
     required this.windows,
+    this.weather = const IsleWeather(),
+    this.lightning = kAlwaysCompleteAnimation,
+    this.bolt = 0,
+    this.marks,
   });
 
   /// How many apps are open. The sky has room for [mostLights] of them.
@@ -98,11 +113,29 @@ class FloatingWorld extends StatefulWidget {
   /// Everybody's windows around it. The world steps back for them.
   final Animation<double> windows;
 
+  /// What is over the island.
+  final IsleWeather weather;
+
+  /// How far the last lightning has gone, and which [bolt] it is.
+  final Animation<double> lightning;
+  final int bolt;
+
+  /// What stands on the ring instead of the world's own mark, behind the
+  /// island and then in front of it.
+  final RingMarks? marks;
+
   /// Where the middle of the island is in a box of [size].
   static Offset middleOf(Size size) => _Place(size).center;
 
   /// The ring around it there.
   static Rect ringOf(Size size) => _Place(size).ring;
+
+  /// Where the sun or the moon is at an [hour] there.
+  static Offset bodyAt(Size size, double hour) => _Place(size).body(hour);
+
+  /// The hour with the sun, or with the moon at [night], next to a [finger].
+  static double hourUnder(Size size, Offset finger, {required bool night}) =>
+      _Place(size).hour(finger, night: night);
 
   static const mostLights = 240;
 
@@ -114,27 +147,26 @@ class FloatingWorld extends StatefulWidget {
 }
 
 class _FloatingWorldState extends State<FloatingWorld> {
-  ImageStream? stream;
-  ImageInfo? isle;
-  late final listener = ImageStreamListener((image, _) {
-    isle?.dispose();
-    setState(() => isle = image);
-  });
+  late final isle = _Picture('isle', () => setState(() {}));
+  late final snowy = _Picture('isle-snow', () => setState(() {}));
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final now = const AssetImage('assets/world/isle.webp')
-        .resolve(createLocalImageConfiguration(context));
-    if (now.key == stream?.key) return;
-    stream?.removeListener(listener);
-    stream = now..addListener(listener);
+    isle.load(context);
+    if (widget.weather.snow > 0) snowy.load(context);
+  }
+
+  @override
+  void didUpdateWidget(FloatingWorld old) {
+    super.didUpdateWidget(old);
+    if (widget.weather.snow > 0) snowy.load(context);
   }
 
   @override
   void dispose() {
-    stream?.removeListener(listener);
-    isle?.dispose();
+    isle.dispose();
+    snowy.dispose();
     super.dispose();
   }
 
@@ -144,10 +176,46 @@ class _FloatingWorldState extends State<FloatingWorld> {
       lasting: true,
       builder: (clock) => CustomPaint(
         size: Size.infinite,
-        painter: _World(widget, isle?.image, clock),
+        painter: _World(
+          widget,
+          isle.image,
+          snowy.image,
+          clock,
+          still: MediaQuery.disableAnimationsOf(context),
+        ),
       ),
     ),
   );
+}
+
+/// A picture of the world, once it is there.
+class _Picture {
+  _Picture(this.name, VoidCallback onChange) {
+    _listener = ImageStreamListener((image, _) {
+      _info?.dispose();
+      _info = image;
+      onChange();
+    });
+  }
+  final String name;
+  late final ImageStreamListener _listener;
+  ImageStream? _stream;
+  ImageInfo? _info;
+
+  ui.Image? get image => _info?.image;
+
+  void load(BuildContext context) {
+    final now = AssetImage('assets/world/$name.webp')
+        .resolve(createLocalImageConfiguration(context));
+    if (now.key == _stream?.key) return;
+    _stream?.removeListener(_listener);
+    _stream = now..addListener(_listener);
+  }
+
+  void dispose() {
+    _stream?.removeListener(_listener);
+    _info?.dispose();
+  }
 }
 
 /// Where everything stands. The island was drawn on a sheet 1000 wide with
@@ -177,20 +245,49 @@ class _Place {
     middle - math.cos(math.pi * way) * reach * .92,
     ground + 20 - math.sin(math.pi * way) * 530 * scale,
   );
+
+  /// The hours that the sun and the moon are up.
+  static const rises = 6.0, sets = 20.0;
+  static bool isDay(double hour) => hour > rises && hour < sets;
+
+  Offset body(double hour) => sky(
+    isDay(hour)
+        ? (hour - rises) / (sets - rises)
+        : (hour - sets) % 24 / (24 - sets + rises),
+  );
+
+  double hour(Offset finger, {required bool night}) {
+    final up = (ground + 20 - finger.dy) / (530 * scale);
+    final along = (middle - finger.dx) / (reach * .92);
+    final way = up <= 0
+        ? (along > 0 ? 0.0 : 1.0)
+        : math.atan2(up, along) / math.pi;
+    // Never quite down, or it would be the other one.
+    final near = way.clamp(.02, .98);
+    return night
+        ? (sets + near * (24 - sets + rises)) % 24
+        : rises + near * (sets - rises);
+  }
 }
 
 class _World extends CustomPainter {
-  _World(this.world, this.isle, this.clock)
+  _World(this.world, this.isle, this.snowy, this.clock, {required this.still})
     : super(
         repaint: Listenable.merge([
           clock,
           world.rise,
           world.strike,
           world.windows,
+          world.lightning,
         ]),
       );
   final FloatingWorld world;
-  final ui.Image? isle;
+
+  /// The island, and the same under snow.
+  final ui.Image? isle, snowy;
+
+  /// Whether less motion is asked for.
+  final bool still;
   final FireClock clock;
 
   double get seconds => clock.seconds;
@@ -198,6 +295,9 @@ class _World extends CustomPainter {
 
   /// How long ago the seal hit, from 0 to 1.
   double get since => _part(strike, FloatingWorld.hit, 1);
+
+  Strike get bolt =>
+      (light: boltLight(world.lightning.value, still: still), seed: world.bolt);
 
   /// How far everybody's windows are up.
   double get up => WindowTimes.up(WindowTimes.at(world.windows));
@@ -230,13 +330,15 @@ class _World extends CustomPainter {
       _heavens(canvas, at);
     });
     _ring(canvas, at, front: false);
+    world.marks?.call(canvas, at.ring, seconds, front: false);
     _island(canvas, at);
     fading(() => _clouds(canvas, at));
     _ring(canvas, at, front: true);
+    world.marks?.call(canvas, at.ring, seconds, front: true);
     canvas.restore();
     _wave(canvas, at);
     fading(() {
-      _bead(canvas, at);
+      if (world.marks == null) _bead(canvas, at);
       _lights(canvas, at);
     });
     _seal(canvas, at);
@@ -266,15 +368,22 @@ class _World extends CustomPainter {
         ..color = sealGold.withValues(alpha: .35),
     );
     final size = 24 + 14 * at.scale;
-    final day = _part(world.hour, 6, 20), night = (world.hour - 20) % 24 / 10;
-    if (day > 0 && day < 1) {
-      final sun = at.sky(day);
-      _glow(canvas, sun, size * 2.4, sunFace.withValues(alpha: .5));
-      canvas.drawCircle(sun, size / 2, Paint()..color = sunFace);
+    final body = at.body(world.hour), seen = 1 - .7 * world.weather.cloud;
+    if (_Place.isDay(world.hour)) {
+      _glow(canvas, body, size * 2.4, sunFace.withValues(alpha: .5 * seen));
+      canvas.drawCircle(
+        body,
+        size / 2,
+        Paint()..color = sunFace.withValues(alpha: seen),
+      );
     } else {
-      final moon = at.sky(night);
-      _glow(canvas, moon, size * 2.4, moonLight.withValues(alpha: .38));
-      canvas.drawCircle(moon, size / 2, Paint()..color = moonFace);
+      final moon = body;
+      _glow(canvas, moon, size * 2.4, moonLight.withValues(alpha: .38 * seen));
+      canvas.drawCircle(
+        moon,
+        size / 2,
+        Paint()..color = moonFace.withValues(alpha: seen),
+      );
       for (final (place, wide) in const [
         (Offset(-.14, -.12), .11),
         (Offset(.16, .04), .08),
@@ -283,7 +392,7 @@ class _World extends CustomPainter {
         canvas.drawCircle(
           moon + place * size,
           wide * size,
-          Paint()..color = muted.withValues(alpha: .3),
+          Paint()..color = muted.withValues(alpha: .3 * seen),
         );
       }
     }
@@ -338,20 +447,39 @@ class _World extends CustomPainter {
     final shake = math.sin(k * 42) * math.max(0, 1 - k * 2.2) * 20;
     final dip = math.sin(math.min(1, k * 2.5) * math.pi) * 34;
     final near = at.scale * (.35 + .65 * world.rise.value);
+    final weather = world.weather, bolt = this.bolt;
+    final place = Offset(
+      at.middle + shake * at.scale,
+      at.ground + (math.sin(seconds * .9) * 9 + dip) * at.scale,
+    );
+    void draw(ui.Image isle, double strength) => canvas.drawImageRect(
+      isle,
+      Offset.zero & Size(isle.width * 1.0, isle.height * 1.0),
+      const Rect.fromLTRB(-400, -436.7, 400, 495.3),
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..color = fgBright.withValues(alpha: strength)
+        ..colorFilter = weather == const IsleWeather() && bolt.light == 0
+            ? null
+            : weather.light(bolt.light),
+    );
     canvas
       ..save()
-      ..translate(
-        at.middle + shake * at.scale,
-        at.ground + (math.sin(seconds * .9) * 9 + dip) * at.scale,
-      )
-      ..scale(near)
-      ..drawImageRect(
-        isle,
-        Offset.zero & Size(isle.width * 1.0, isle.height * 1.0),
-        const Rect.fromLTRB(-400, -436.7, 400, 495.3),
-        Paint()..filterQuality = FilterQuality.medium,
-      )
-      ..restore();
+      ..translate(place.dx, place.dy)
+      ..scale(near);
+    draw(isle, 1);
+    if (snowy case final snowy? when weather.snow > 0) {
+      draw(snowy, weather.snow);
+    }
+    canvas.restore();
+    paintIsleWeather(
+      canvas,
+      weather,
+      ground: place,
+      scale: near,
+      seconds: seconds,
+      bolt: bolt,
+    );
   }
 
   void _clouds(Canvas canvas, _Place at) {
@@ -577,6 +705,11 @@ class _World extends CustomPainter {
   @override
   bool shouldRepaint(_World old) =>
       old.isle != isle ||
+      old.snowy != snowy ||
+      old.world.weather != world.weather ||
+      old.world.bolt != world.bolt ||
+      old.world.lightning != world.lightning ||
+      old.world.marks != world.marks ||
       old.clock != clock ||
       old.world.lights != world.lights ||
       old.world.hour != world.hour ||

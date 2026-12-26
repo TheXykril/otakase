@@ -276,6 +276,79 @@ abstract final class HalloweenColors {
       wisp = [Color(0xfff4f8ff), Color(0xffa9c0ff), Color(0xff6a5af0)];
 }
 
+/// The sky outside in dark colours: a deep blue by day, red and violet when
+/// the sun is low. It is never light, whatever the hour.
+abstract final class SkyColors {
+  /// The sky from the top down to the roofs, by the hour of the sky.
+  static const hours = [
+        (0.0, _night),
+        (5.0, [Color(0xff080914), Color(0xff12112a), Color(0xff201830)]),
+        (6.2, [Color(0xff0a0d1a), Color(0xff1c1426), Color(0xff46201c)]),
+        (8.0, [Color(0xff08111a), Color(0xff0f1f2a), Color(0xff2a2420)]),
+        (12.4, [Color(0xff07141d), Color(0xff0a222d), Color(0xff123038)]),
+        (16.4, [Color(0xff08111a), Color(0xff121e26), Color(0xff30261a)]),
+        (18.3, [Color(0xff0b0a18), Color(0xff201020), Color(0xff5a2014)]),
+        (19.8, [Color(0xff080914), Color(0xff140f1e), Color(0xff2c141a)]),
+        (21.0, _night),
+        (24.0, _night),
+      ],
+      covered = [Color(0xff090c10), Color(0xff0f151a), Color(0xff182026)],
+      /// Below the town.
+      ground = Color(
+        0xff080b11,
+      );
+  static const _night = [
+    Color(0xff070a12),
+    Color(0xff0a1122),
+    Color(0xff0f1a2c),
+  ];
+
+  static const star = Color(0xffeaf0ff),
+      moon = Color(0xfff3ead0),
+      moonGlow = Color(0xff6f7a9c),
+      sun = Color(0xfff4d9a0),
+      sunLow = Color(0xffd2492f),
+      sunGlow = Color(0xffffe2a8),
+      sunGlowLow = Color(0xffff6a3a),
+      sunFoot = Color(0xff5a1008);
+
+  /// Clouds at night and by day, thin and thick, and the dark in them.
+  static const cloud = [Color(0xff1c212c), Color(0xff3a4448)],
+      thickCloud = [Color(0xff171a1f), Color(0xff2b3236)],
+      cloudShade = Color(0xff05070a);
+
+  /// The town: the roofs far and near with the walls below them, their
+  /// ridges, and the light along them by day, at night and from a low sun.
+  static const farTown = [Color(0xff141b26), Color(0xff161e2a)],
+      nearTown = [Color(0xff080b11), Color(0xff0b1018)],
+      pagoda = [Color(0xff0b1018), Color(0xff0c121b)],
+      tiles = Color(0x10ffffff),
+      ridge = Color(0xff05070a),
+      edge = Color(0xffcfd8d2),
+      edgeNight = Color(0xff8fa8d0),
+      edgeLow = Color(0xffff7a4a),
+      farWindow = Color(0x88ffb45a),
+      windows = [Color(0xffffb250), Color(0xffffc06a), Color(0xffffd08a)],
+      windowFrame = Color(0xff3a2208),
+      farSnow = Color(0xff36485a),
+      nearSnow = Color(0xff4e6378);
+
+  static const rain = Color(0xffdeeaf4),
+      farRain = Color(0xffa8bed4),
+      splash = Color(0xffe8f2fa),
+      drop = [Color(0xff9fb6c8), Color(0xffc9dae6), Color(0xffffffff)],
+      flake = Color(0xfff7f3ea),
+      farFlake = Color(0xffd5dfe8),
+      mist = Color(0xff59636a),
+      mistVeil = Color(0xffb0bac0);
+
+  static const bolt = Color(0xffe8a22a),
+      boltHeart = Color(0xfffff3c8),
+      boltGlow = Color(0xffffb02e),
+      boltEdge = Color(0xffffc85a),
+      boltLight = Color(0xffffce78);
+}
+
 /// The desktop header island, a step darker than [bgDeep].
 const islandFill = Color(0xff0b0a09);
 
@@ -432,6 +505,9 @@ abstract final class KageMotion {
 
   /// Moving something already on screen, such as scrolling it into view.
   static const move = Curves.ease;
+
+  /// Lightning, from the first flash until its light is gone.
+  static const lightning = Duration(milliseconds: 900);
 
   /// Slow crossfades between big pictures, such as hero banners.
   static const hero = Duration(milliseconds: 600);

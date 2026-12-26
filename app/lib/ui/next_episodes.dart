@@ -60,6 +60,7 @@ class _NextEpisodesState extends State<NextEpisodes> {
         LookLies(
           deep: wide ? 12 : 9,
           seed: 7,
+          radius: KageRadius.panel,
           child: Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(

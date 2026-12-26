@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../data/account.dart' show AccountSession;
 import '../data/question.dart';
+import '../data/sky.dart';
 import '../data/world.dart';
 import '../desktop/desktop_core.dart' show isDesktop;
 import 'ask_side.dart';
@@ -17,9 +18,11 @@ import 'fireworks_side.dart';
 import 'floating_world.dart';
 import 'gold.dart';
 import 'gold_fire.dart';
+import 'isle_sky.dart';
 import 'market_side.dart';
 import 'ruler_page.dart';
 import 'ruler_parts.dart';
+import 'sky_side.dart';
 import 'summon_side.dart';
 import 'vote_watch.dart';
 import 'world_windows.dart';
@@ -115,6 +118,7 @@ enum Power {
   summon('召', 'Summon', 'Title on every Home'),
   ask('問', 'Ask', 'Everybody votes'),
   theme('季', 'Theme', 'Dress every app'),
+  sky('天', 'Sky', 'Weather over every app'),
   festival('祭', 'Festival', 'Open a night market'),
   fireworks('花', 'Fireworks', 'Light every sky');
 
@@ -149,6 +153,19 @@ class ThroneRoom extends StatefulWidget {
   @override
   State<ThroneRoom> createState() => _ThroneRoomState();
 }
+
+/// The words that call a weather.
+const _weathers = {
+  'clear': SkyKind.clear,
+  'cloud': SkyKind.clouds,
+  'clouds': SkyKind.clouds,
+  'rain': SkyKind.rain,
+  'storm': SkyKind.thunder,
+  'thunder': SkyKind.thunder,
+  'lightning': SkyKind.thunder,
+  'snow': SkyKind.snow,
+  'fog': SkyKind.fog,
+};
 
 class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
   late final reign = Reign(widget.throne, live: widget.world);
@@ -229,6 +246,7 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
     String words = '',
     bool draw = false,
     AppLook? look,
+    SkyKind? weather,
   }) async {
     // A phone's keyboard would come back with the room.
     if (!isDesktop) FocusManager.instance.primaryFocus?.unfocus();
@@ -253,6 +271,7 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
           Power.ask =>
             asking == null ? AskPage(reign, words: words) : VoteWatch(reign),
           Power.theme => YearPage(reign, look: look, onTry: widget.onTry),
+          Power.sky => SkyPage(reign, kind: weather),
           Power.festival => MarketPage(reign),
           Power.fireworks => LightPage(reign),
         },
@@ -293,12 +312,19 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
         unawaited(use(Power.fireworks));
       case 'theme' || 'set':
         unawaited(use(Power.theme, look: AppLook.called(words)));
+      case 'sky' || 'weather' || 'sun':
+        unawaited(use(Power.sky));
       default:
-        // A look answers to its own name too.
+        // A look or a weather answers to its own name too.
+        final weather = _weathers[verb.toLowerCase()];
         final look = AppLook.called(said);
-        look == null
-            ? setState(() => misheard = true)
-            : unawaited(use(Power.theme, look: look));
+        if (look != null) {
+          unawaited(use(Power.theme, look: look));
+        } else if (weather != null) {
+          unawaited(use(Power.sky, weather: weather));
+        } else {
+          setState(() => misheard = true);
+        }
     }
   }
 
@@ -470,6 +496,10 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
         },
         // The next of the year, or the one that is on.
         Power.theme => AppLook.named(world?.looks.firstOrNull?.name)?.label,
+        Power.sky => switch (reign.ruled) {
+          null => null,
+          final sky => until(sky.until) ?? 'Until you let go',
+        },
         Power.festival => until(
           world?.market.streetAt(now.millisecondsSinceEpoch)?.until,
         ),
@@ -537,20 +567,21 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
     // Beside each other, large words have no room.
     final large = MediaQuery.textScalerOf(context).scale(10) > 13;
     final row = wide
-        ? 3
+        ? Power.values.length
         : large
         ? 1
         : 2;
     final powers = [
       for (var i = 0; i < Power.values.length; i += row)
-        Power.values.sublist(i, i + row),
+        Power.values.sublist(i, math.min(i + row, Power.values.length)),
     ];
     final world = ListenableBuilder(
       listenable: reign,
       builder: (context, _) => FloatingWorld(
         key: island,
         lights: reign.world?.apps ?? 0,
-        hour: now.hour + now.minute / 60,
+        hour: reign.ruled?.hour ?? now.hour + now.minute / 60,
+        weather: IsleWeather.of(reign.ruled?.kind),
         rise: rise,
         strike: strike,
         windows: windows,
@@ -608,33 +639,19 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
                           ),
                         ),
                       ),
+                      Center(
+                        child: SizedBox(width: 460, child: line(wide: true)),
+                      ),
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(48, 0, 48, 32),
-                        child: IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (final side in [powers[0], null, powers[1]])
-                                Expanded(
-                                  // Three powers need more room than the line.
-                                  flex: side == null ? 3 : 4,
-                                  child: side == null
-                                      ? Center(child: line(wide: true))
-                                      : Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            for (final it in side)
-                                              Expanded(
-                                                child: Center(
-                                                  child: power(it, wide: true),
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                ),
-                            ],
-                          ),
+                        padding: const EdgeInsets.fromLTRB(40, 12, 40, 24),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final it in powers.single)
+                              Expanded(
+                                child: Center(child: power(it, wide: true)),
+                              ),
+                          ],
                         ),
                       ),
                     ] else ...[
@@ -657,13 +674,17 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
                             const SizedBox(height: KageSpace.s4),
                             line(wide: false),
                             const SizedBox(height: KageSpace.s3),
+                            // The odd one stands under the middle.
                             for (final pair in powers)
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  for (final it in pair)
-                                    Expanded(child: power(it, wide: false)),
-                                ],
+                              FractionallySizedBox(
+                                widthFactor: pair.length / row,
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    for (final it in pair)
+                                      Expanded(child: power(it, wide: false)),
+                                  ],
+                                ),
                               ),
                           ],
                         ),

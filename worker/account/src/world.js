@@ -7,6 +7,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { isOwner } from './owner.js';
 import { authorize } from './sessions.js';
+import { skyKinds } from './sky.js';
 import { HttpError, clip, json, errorResponse, readJSON, now, RateLimit, clientIP } from './util.js';
 
 const hour = 60 * 60 * 1000;
@@ -55,10 +56,10 @@ export class World extends DurableObject {
     return this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN).length;
   }
 
-  /** The message or summon that still stands, or null. */
+  /** The message, summon or sky that still stands, or null. */
   async standing(kind) {
     const kept = await this.ctx.storage.get(kind);
-    if (kept && kept.until > now()) return kept;
+    if (kept && (kept.until === null || kept.until > now())) return kept;
     if (kept) await this.ctx.storage.delete(kind);
     return null;
   }
@@ -74,6 +75,7 @@ export class World extends DurableObject {
       message: await this.standing('message'),
       summon: await this.standing('summon'),
       looks: await this.looks(),
+      sky: await this.standing('sky'),
       question: await this.question(),
       gates: await this.gates(),
     };
@@ -153,7 +155,7 @@ export class World extends DurableObject {
     return { apps: this.apps(), ...(await this.stands()) };
   }
 
-  /** Puts a message or summon in every app, or takes it back with null. */
+  /** Puts a message, summon or sky in every app, or takes it back with null. */
   async put(kind, thing) {
     if (thing) await this.ctx.storage.put(kind, thing);
     else await this.ctx.storage.delete(kind);
@@ -170,10 +172,19 @@ export class World extends DurableObject {
 
   /** Tells every app how the world stands now. */
   async tell() {
-    const text = await this.frame();
+    this.send(await this.frame());
+    return this.state();
+  }
+
+  send(text) {
     for (const ws of this.ctx.getWebSockets()) {
       try { ws.send(text); } catch { /* closing */ }
     }
+  }
+
+  /** Lets lightning strike in every app at once. Nothing of it stays. */
+  async strike() {
+    this.send(JSON.stringify({ t: 'strike', at: now() }));
     return this.state();
   }
 
@@ -325,6 +336,32 @@ export async function ownerLook(request, env, name) {
   if (request.method === 'DELETE') return json(await world(env).plan(name, null));
   if (request.method !== 'POST') throw new HttpError(404, 'not found');
   return json(await world(env).plan(name, readDates(await readJSON(request, maxBody))));
+}
+
+/**
+ * The sky the owner puts over every app: its weather, its hour or both, until
+ * a moment or until it is taken back. What is left out stays the app's own.
+ */
+function readSky({ kind = null, hour: at = null, until = null }) {
+  if (kind !== null && !skyKinds.includes(kind)) throw new HttpError(400, 'No such weather.');
+  if (at !== null && !(typeof at === 'number' && at >= 0 && at < 24)) throw new HttpError(400, 'No such hour.');
+  if (kind === null && at === null) throw new HttpError(400, 'Pick a weather or an hour first.');
+  if (until !== null && (!whole(until) || until <= now() || until > now() + maxHours * hour)) {
+    throw new HttpError(400, 'Pick a time that is still to come.');
+  }
+  return { id: crypto.randomUUID(), kind, hour: at, at: now(), until };
+}
+
+/**
+ * /owner/world/sky: POST puts a sky over every app, DELETE gives each its own
+ * back. POST /owner/world/sky/strike is one lightning, everywhere at once.
+ */
+export async function ownerSky(request, env, strike = false) {
+  await requireOwner(request, env);
+  if (strike) return json(await world(env).strike());
+  if (request.method === 'DELETE') return json(await world(env).put('sky', null));
+  if (request.method !== 'POST') throw new HttpError(404, 'not found');
+  return json(await world(env).put('sky', readSky(await readJSON(request, maxBody))));
 }
 
 /**

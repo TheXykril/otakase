@@ -22,6 +22,7 @@ import 'tokens.dart';
 
 export 'package:lucide_icons_flutter/lucide_icons.dart';
 
+export 'look_stage.dart' show LookBolt, LookStage, LookStruck;
 export 'looks.dart';
 export 'note_spot.dart';
 export 'tokens.dart';
@@ -2536,7 +2537,7 @@ class HeroArt extends StatelessWidget {
   final Anime anime;
   final double height;
 
-  /// Lies on the page itself, so it fades into the sky of a look.
+  /// Lies on the page itself, so it fades into the sky behind that.
   final bool melts;
 
   /// Space kept around the poster shown when there is no banner, so it stays
@@ -2560,7 +2561,7 @@ class HeroArt extends StatelessWidget {
     final posterHeight = posterPadding == EdgeInsets.zero
         ? height * .74
         : height - posterPadding.vertical;
-    final melt = melts && AppLook.of(context) != null;
+    final melt = melts && Scenery.of(context).back != null;
     final art = ClipRect(
       child: Stack(
         fit: StackFit.expand,

@@ -89,6 +89,15 @@
 - **Otakase on your phone's home screen.** Two widgets for Android phones. One
   has the shows you are in the middle of, with their covers, and plays where
   you left off. The other counts down to your next episode.
+- **The sky outside, around Home.** Home stands over a small old town now, and
+  the weather there is the weather at your place: rain runs off the covers,
+  snow piles up on them, fog drifts by, and lightning gives them golden edges.
+  The hour is yours too, with a red line at sunset and lit windows at night. It
+  stays dark at every hour. Otakase only knows your town roughly, from your
+  connection. Type in another one or turn the sky off in More, Display.
+- **The Shihaisha rules the weather.** Now and then the same rain, snow or
+  sunset comes over everybody's Home, and lightning strikes in every app at
+  once. After that you have your own sky again.
 - **Fireworks for everybody at once.** Every open app counts down from ten and
   lights up on the same second. They never interrupt a video.
 - **You vote on what comes next.** The Shihaisha can ask everybody a question.

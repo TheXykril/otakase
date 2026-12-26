@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 
 import '../data/festival.dart';
 import '../data/question.dart';
+import '../data/sky.dart';
 import '../data/world.dart';
 import 'components.dart';
 import 'festival_art.dart';
@@ -18,6 +19,7 @@ import 'gate.dart';
 import 'gold_fire.dart';
 import 'gold_ink.dart';
 import 'look_scenes.dart';
+import 'look_sky.dart';
 import 'ruler_parts.dart';
 
 double _part(double v, double from, double to) =>
@@ -116,6 +118,11 @@ class _WorldWindowsState extends State<WorldWindows> {
       look(changed),
       changed ? widget.decree : null,
       picture?.image,
+      sky: widget.decree?.sky == null
+          ? null
+          : changed
+          ? device.under(widget.decree!.sky!)
+          : device.own,
     ),
   );
 
@@ -147,12 +154,21 @@ Offset _middle(GlobalKey around, BuildContext page) {
 /// The devices Otakase runs on. A window is a page of it without any title:
 /// nobody's own Home is ever shown here.
 enum _Device {
-  phone(Size(412, 892), .5),
-  tv(Size(1280, 720), .4),
-  computer(Size(1440, 900), .36);
+  phone(Size(412, 892), .5, SkyNow(Weather(SkyKind.clouds, cloud: .6), 18.4)),
+  tv(Size(1280, 720), .4, SkyNow(Weather(SkyKind.clear, cloud: .1), 22)),
+  computer(Size(1440, 900), .36, SkyNow(Weather(SkyKind.clear, cloud: .3), 12));
 
-  const _Device(this.size, this.sharp);
+  const _Device(this.size, this.sharp, this.own);
   final Size size;
+
+  /// The sky it has before the ruler sends one.
+  final SkyNow own;
+
+  SkyNow under(RuledSky ruled) => SkyNow(
+    ruled.kind == null ? own.weather : Weather.ruled(ruled.kind!),
+    ruled.hour ?? own.hour,
+    ruled: ruled.kind != null,
+  );
 
   /// How large it is drawn.
   final double sharp;
@@ -214,7 +230,12 @@ enum _Device {
   };
 
   /// One window, drawn once: dozens of whole pages are too much for a frame.
-  ui.Image draw(AppLook? look, Decree? decree, ui.Image? picture) {
+  ui.Image draw(
+    AppLook? look,
+    Decree? decree,
+    ui.Image? picture, {
+    SkyNow? sky,
+  }) {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)
       ..scale(sharp)
@@ -230,7 +251,7 @@ enum _Device {
           0, 0, 0, 1, 0, //
         ]),
     );
-    _app(canvas, look, market: decree?.stalls != null);
+    _app(canvas, look, sky: sky, market: decree?.stalls != null);
     canvas.restore();
     if (decree?.message case final message?) _message(canvas, message);
     if (decree?.summoned != null) _summoned(canvas, picture);
@@ -244,9 +265,24 @@ enum _Device {
   }
 
   /// What a [market] stands on is left out.
-  void _app(Canvas canvas, AppLook? look, {bool market = false}) {
-    final scene = look?.scene;
-    final sheet = LookPage(size, wide: wide, header: 72);
+  void _app(Canvas canvas, AppLook? look, {SkyNow? sky, bool market = false}) {
+    final weather = sky == null ? null : PrintScene(sky);
+    // As on Home: a look keeps its page, and the weather comes down on it.
+    final scene = look?.scene ?? weather;
+    final falling =
+        weather != null && (weather.kind.falls || sky!.ruled || look == null)
+        ? weather
+        : look?.scene;
+    final lying = weather?.kind == SkyKind.snow ? weather : look?.scene;
+    final sheet = LookPage(
+      size,
+      wide: wide,
+      header: 72,
+      cards: [
+        for (final (i, card) in [if (!wide) hero, ...cards].indexed)
+          (edge: RRect.fromRectXY(card, 12, 12), seed: i),
+      ],
+    );
     canvas.drawRect(
       page,
       look == null
@@ -275,18 +311,17 @@ enum _Device {
       box(mark, 8, look?.accent ?? shu);
     }
     if (!wide) box(const Rect.fromLTWH(40, 802, 332, 64), 16, bg);
-    if (scene == null) return;
-    scene.hang(canvas, sheet);
-    if (scene.lies) {
+    look?.scene.hang(canvas, sheet);
+    if (lying != null && lying.lies) {
       for (final (i, card) in [if (!wide) hero, ...cards].indexed) {
         canvas
           ..save()
           ..translate(card.left, card.top);
-        scene.lie(canvas, card.width, 16, i);
+        lying.lie(canvas, card.width, 16, i);
         canvas.restore();
       }
     }
-    scene.move(canvas, sheet, 3, 1);
+    falling?.move(canvas, sheet, 3, 1);
   }
 
   void _message(Canvas canvas, RulerMessage message) {

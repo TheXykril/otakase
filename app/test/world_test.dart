@@ -12,7 +12,7 @@ import 'package:otakase/data/world.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/app_shell.dart';
-import 'package:otakase/ui/looks.dart';
+import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/ruler_message.dart';
 import 'package:otakase/ui/ruler_page.dart';
 import 'package:otakase/ui/ruler_parts.dart';
@@ -41,6 +41,7 @@ String said(
   Object? looks,
   Object? question,
   Object? gates,
+  Object? sky,
 }) => jsonEncode({
   't': 'world',
   'message': id == null
@@ -50,6 +51,7 @@ String said(
   'looks': looks ?? const [],
   'question': question,
   'gates': gates ?? const [],
+  'sky': sky,
 });
 
 /// An account that answers for the server.
@@ -58,7 +60,7 @@ class FakeSession implements AccountSession {
   @override
   final bool owner;
   final asked = <(String, String, Object?)>[];
-  Json? standing, summoned, question;
+  Json? standing, summoned, question, sky;
   final looks = <Json>[], gates = <Json>[];
   final wishes = <String>[];
   Object? failure;
@@ -73,12 +75,14 @@ class FakeSession implements AccountSession {
     asked.add((method, path, body));
     if (failure case final failure?) throw failure;
     final now = method == 'POST'
-        ? {...body! as Json, 'id': 'm${asked.length}', 'until': 9}
+        ? {'until': 9, ...body! as Json, 'id': 'm${asked.length}'}
         : null;
     if (path.contains('/looks/')) {
       final name = path.split('/').last;
       looks.removeWhere((look) => look['name'] == name);
       if (now != null) looks.add({...body! as Json, 'name': name});
+    } else if (path.contains('/sky')) {
+      if (!path.endsWith('/strike')) sky = now;
     } else if (path.endsWith('/wishes')) {
       return {'wishes': wishes};
     } else if (path.contains('/gates/')) {
@@ -111,6 +115,7 @@ class FakeSession implements AccountSession {
       'looks': looks,
       'question': question,
       'gates': gates,
+      'sky': sky,
     };
   }
 
@@ -139,6 +144,7 @@ Future<AppServices> open(WidgetTester tester, {bool tv = false}) async {
 Future<void> shut(WidgetTester tester, AppServices app) async {
   expect(tester.takeException(), isNull);
   await tester.pumpWidget(const SizedBox());
+  app.outside.dispose();
   app.world.dispose();
   app.notices.dispose();
   await tester.pump(const Duration(minutes: 1));
@@ -163,11 +169,13 @@ Future<void> hold(WidgetTester tester, Finder what, Duration time) async {
 }
 
 /// The ruler's room, on a device that takes down what is [said] if it can.
+/// With [tv] it is laid out as the app does it on TVs and computers.
 Future<FakeSession> room(
   WidgetTester tester, {
   Size size = const Size(412, 915),
   double scale = 1,
   bool desktop = false,
+  bool tv = false,
   bool still = true,
   double keyboard = 0,
   String? said,
@@ -188,7 +196,7 @@ Future<FakeSession> room(
   await tester.pumpWidget(
     art(
       MaterialApp(
-        theme: buildOtakaseTheme(isTV: desktop),
+        theme: buildOtakaseTheme(isTV: desktop || tv),
         debugShowCheckedModeBanner: false,
         builder: (context, child) => MediaQuery(
           data: MediaQueryData(
@@ -197,7 +205,9 @@ Future<FakeSession> room(
             disableAnimations: still,
             viewInsets: EdgeInsets.only(bottom: keyboard),
           ),
-          child: child!,
+          child: tv
+              ? AppLayout(isTV: true, child: TVViewport(child: child!))
+              : child!,
         ),
         home: ThroneRoom(
           Throne(session),

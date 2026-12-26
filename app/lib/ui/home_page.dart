@@ -111,15 +111,17 @@ class ResumeCard extends StatelessWidget {
 
   /// Null while it can only be read about.
   final VoidCallback? onResume;
+
+  static double heightOf(BuildContext context) => math.max(
+    MediaQuery.sizeOf(context).height < 800 ? 244.0 : 292.0,
+    292 * MediaQuery.textScalerOf(context).scale(1),
+  );
+
   @override
   Widget build(BuildContext context) {
     final anime = entry.anime;
-    final scaled = MediaQuery.textScalerOf(context).scale(1);
     final knownDuration = entry.duration > 0;
-    final height = math.max(
-      MediaQuery.sizeOf(context).height < 800 ? 244.0 : 292.0,
-      292 * scaled,
-    );
+    final height = heightOf(context);
     final titleStyle = anime.title.length > 38
         ? uiStyle(context, size: 28, weight: FontWeight.w700, height: 1.2)
         : display.copyWith(fontSize: 33, height: 1);
@@ -218,7 +220,7 @@ class ResumeCard extends StatelessWidget {
             corners: BorderRadius.circular(KageRadius.panel),
             child: card,
           )
-        : LookLies(deep: 20, seed: 3, child: card);
+        : LookLies(deep: 20, seed: 3, radius: KageRadius.panel, child: card);
   }
 }
 
@@ -1132,7 +1134,7 @@ class _HomePageState extends State<HomePage>
             Padding(
               // Snow on the card needs the room.
               padding: EdgeInsets.only(
-                top: AppLook.of(context)?.scene.lies ?? false ? 24 : 12,
+                top: Scenery.of(context).lying == null ? 12 : 24,
               ),
               child: bannerCard(),
             ),

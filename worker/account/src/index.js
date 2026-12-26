@@ -11,7 +11,8 @@ import { getVault, putKeys, putCheck, restoreKey, putServerKey, putBlob, deleteB
 import { notices } from './notices.js';
 import { relay, relayRoute, news, botRoutes, backup } from './bot.js';
 import { takeReport } from './report.js';
-import { World, joinWorld, ownerLook, ownerWorld } from './world.js';
+import { World, joinWorld, ownerLook, ownerSky, ownerWorld } from './world.js';
+import { skyHere, skyTowns } from './sky.js';
 import { castVote, ownerGate, ownerQuestion, ownerWishes } from './vote.js';
 import { sign } from './jwt.js';
 import { HttpError, json, errorResponse, readJSON, clip } from './util.js';
@@ -121,11 +122,15 @@ async function route(request, env, ctx, url, path, base) {
   if (path.startsWith('/bot/')) return botRoutes(request, env, path);
   if (path === '/v1/news' && method === 'GET') return news(request, env, ctx);
   if (path === '/v1/notices' && method === 'GET') return notices(request, env, ctx);
+  if (path === '/v1/sky' && method === 'GET') return skyHere(request, ctx, url);
+  if (path === '/v1/sky/towns' && method === 'GET') return skyTowns(request, ctx, url);
   if (path === '/world' && method === 'GET') return joinWorld(request, env);
   if (path === '/world/vote' && method === 'POST') return castVote(request, env);
   if (path === '/owner/world') return ownerWorld(request, env);
   if (path === '/owner/world/summon') return ownerWorld(request, env, 'summon');
   if (path.startsWith('/owner/world/looks/')) return ownerLook(request, env, path.slice('/owner/world/looks/'.length));
+  if (path === '/owner/world/sky') return ownerSky(request, env);
+  if (path === '/owner/world/sky/strike' && method === 'POST') return ownerSky(request, env, true);
   if (path === '/owner/world/question') return ownerQuestion(request, env);
   if (path === '/owner/world/question/open') return ownerQuestion(request, env, true);
   if (path === '/owner/world/wishes' && method === 'GET') return ownerWishes(request, env);

@@ -49,6 +49,24 @@ around** starts it again.
   **More > Display > Genres you like**.
 - **Trending**: what is popular now, without the shows you already have.
 
+## The sky outside
+
+Behind Home is a small town with the weather and the hour of your place: rain,
+snow, fog, thunder, the sun and the moon. It is always dark, so covers and words
+stay easy to read. The weather is asked for about once an hour and comes from
+[Open-Meteo](https://open-meteo.com/).
+
+- **More > Display > Sky outside** turns it off.
+- **More > Display > Your town** is for when the town is wrong, for example with
+  a VPN. Type in yours, or go back to the town of your connection.
+
+Otakase does not ask for your location. The server guesses the town from your
+connection and keeps nothing about you. With your device's setting for less
+motion, nothing falls and lightning only fades.
+
+Sometimes the Shihaisha puts one weather over every app for a while. That comes
+with the sky turned off too.
+
 ## Tonight's menu
 
 **More > Tonight's menu** plans an evening that is over by bedtime. It takes

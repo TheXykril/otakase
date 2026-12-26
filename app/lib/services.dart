@@ -22,6 +22,7 @@ import 'data/notices.dart';
 import 'data/watch_party.dart';
 import 'data/community_extras.dart';
 import 'data/tv_remote.dart';
+import 'data/outside.dart';
 import 'data/world.dart';
 import 'data/your_year.dart';
 import 'data/app_updates.dart';
@@ -240,6 +241,13 @@ class AppServices {
     account: () => profiles?.accounts?.activeRun?.session.id,
   );
 
+  /// The weather and the hour around this app.
+  late Outside outside = Outside(
+    store.preferences,
+    world,
+    client: catalog.client,
+  );
+
   /// New episode alerts for the shows this profile watches.
   late final episodeAlerts = EpisodeAlerts(store.preferences);
 
@@ -358,6 +366,7 @@ class AppServices {
     await stopPlayback?.call();
     episodeAlerts.dispose();
     notices.dispose();
+    outside.dispose();
     world.dispose();
     heritage.closed = true;
     await party.close();
