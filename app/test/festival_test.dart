@@ -669,6 +669,11 @@ void main() {
     });
 
     testWidgets('are closed with a press, but not at once', (tester) async {
+      // The clock stands still, or a busy machine takes so long to open the
+      // page that the first press is no longer an early one.
+      final start = DateTime.now();
+      FireworkSky.clock = () => start;
+      addTearDown(() => FireworkSky.clock = DateTime.now);
       final app = await open(tester, looks: [lit(const Duration(seconds: 5))]);
       await tester.tapAt(const Offset(200, 300));
       await pass(tester, 300);

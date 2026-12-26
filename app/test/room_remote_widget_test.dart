@@ -195,6 +195,14 @@ Widget page(Widget home, {bool tv = false}) => AppLayout(
   child: MaterialApp(theme: ThemeData.dark(), home: home),
 );
 void main() {
+  // Without an answer from the device, closing a remote waits for ever.
+  setUp(
+    () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('otakase/device'),
+          (_) async => null,
+        ),
+  );
   testWidgets('the film stays hidden from Search while switched off', (
     tester,
   ) async {
