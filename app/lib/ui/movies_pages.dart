@@ -271,6 +271,7 @@ PlayRequest titlePlay(
 
   return PlayRequest(
     item: title,
+    drawn: title.isDrawn,
     title: title.title,
     cover: title.poster,
     remote: {'title': title.remote, 'season': season, 'episode': number},

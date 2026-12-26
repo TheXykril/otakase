@@ -551,6 +551,9 @@ abstract final class KageMotion {
   /// The picture moving to the corner as the credits of a finale start.
   static const shrink = Duration(milliseconds: 700);
 
+  /// The line between a picture before and after coming in from the side.
+  static const compare = Duration(milliseconds: 1100);
+
   /// How long the quiet end waits before going back to the page.
   static const quietEnd = Duration(seconds: 6);
 }

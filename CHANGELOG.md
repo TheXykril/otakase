@@ -100,6 +100,12 @@
   bento. A phone saves them on Wi-Fi while it charges, also with Otakase
   closed, a computer while Otakase is open. Up to four wait for you, and what
   you have seen is deleted by itself.
+- **Sharper lines for anime and cartoons.** A small copy looks soft on a large
+  screen. When one plays, Otakase offers once to show you the difference: the
+  same picture with a gold line to drag, as it is on one side and sharper on
+  the other. Say Use it and every small copy gets it from then on. If your
+  device can't keep up, it takes a lighter version or stops by itself. You find
+  it in the player under Quality, and in More, Playback. Not on TVs.
 - **The sky outside, around Home.** Home stands over a small old town now, and
   the weather there is the weather at your place: rain runs off the covers,
   snow piles up on them, fog drifts by, and lightning gives them golden edges.

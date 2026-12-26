@@ -472,6 +472,7 @@ PlayRequest downloadPlay(AppServices services, DownloadItem d) {
       title: file.title,
       subtitle: file.subtitle,
       open: file.open,
+      drawn: true,
       cover: d.poster,
       // Another Otakase streams the same episode.
       remote: anime.id > 0
@@ -520,6 +521,7 @@ PlayRequest downloadPlay(AppServices services, DownloadItem d) {
       title: file.title,
       subtitle: file.subtitle,
       open: file.open,
+      drawn: title.isDrawn,
       cover: d.poster,
       // Another Otakase streams the same film or episode.
       remote: title.trakt > 0

@@ -85,6 +85,9 @@ class MediaTitle {
       genres.contains('anime') ||
       genres.contains('donghua') ||
       (language == 'ja' && genres.contains('animation'));
+
+  /// Whether its picture is drawn, from anywhere.
+  bool get isDrawn => isAnime || genres.contains('animation');
   String get key => '$kind:$trakt';
 
   static String _image(Json? images, String name) {

@@ -22,11 +22,40 @@ class OpeningNote extends StatelessWidget {
   final FocusNode? focusNode;
 
   @override
+  Widget build(BuildContext context) => PlayerSideNote(
+    key: const Key('opening-note'),
+    kanji: '歌',
+    text: known.heard
+        ? 'Opening skipped, you heard it in episode ${known.episode}'
+        : 'Opening skipped, like in episode ${known.episode}',
+    button: 'Play it',
+    onPressed: onPlay,
+    focusNode: focusNode,
+    isTV: isTV,
+  );
+}
+
+/// A line at the side of the picture with one thing to do about it.
+class PlayerSideNote extends StatelessWidget {
+  const PlayerSideNote({
+    super.key,
+    required this.kanji,
+    required this.text,
+    required this.button,
+    required this.onPressed,
+    required this.isTV,
+    this.focusNode,
+  });
+  final String kanji, text, button;
+  final VoidCallback onPressed;
+  final bool isTV;
+  final FocusNode? focusNode;
+
+  @override
   Widget build(BuildContext context) => Semantics(
     container: true,
     liveRegion: true,
     child: Container(
-      key: const Key('opening-note'),
       constraints: const BoxConstraints(maxWidth: 620),
       padding: EdgeInsets.fromLTRB(isTV ? 20 : 14, 8, 8, 8),
       decoration: BoxDecoration(
@@ -37,23 +66,21 @@ class OpeningNote extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          KanjiMark('歌', size: isTV ? 34 : 26),
+          KanjiMark(kanji, size: isTV ? 34 : 26),
           SizedBox(width: isTV ? 18 : 12),
           Flexible(
             child: Text(
-              known.heard
-                  ? 'Opening skipped, you heard it in episode ${known.episode}'
-                  : 'Opening skipped, like in episode ${known.episode}',
+              text,
               style: uiStyle(context, weight: FontWeight.w600, color: fgBright),
             ),
           ),
           SizedBox(width: isTV ? 18 : 12),
           AppButton(
-            label: 'Play it',
+            label: button,
             variant: ButtonVariant.secondary,
             size: isTV ? ButtonSize.md : ButtonSize.sm,
             focusNode: focusNode,
-            onPressed: onPlay,
+            onPressed: onPressed,
             isTV: isTV,
           ),
         ],

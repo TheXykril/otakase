@@ -80,6 +80,10 @@ const settingDefaults = <String, dynamic>{
   'ScoreOnCompletion': true,
   'DiscordPresence': true,
   'Quality': 'best',
+  // Sharper lines for drawn pictures, and what this device keeps up with.
+  'SharperPicture': 'off',
+  'SharperLimits': <String, dynamic>{},
+  'SharperOffered': false,
   'VideoDecoding': 'auto',
   'Renderer': 'auto',
   'ResumePlayback': true,

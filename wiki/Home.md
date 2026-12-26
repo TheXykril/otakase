@@ -131,6 +131,24 @@ come first, then the most awaited. Until a day is known, a show stands under
 Home leads to it around the start of a season. The first episodes of what you
 kept show up in **Next episodes** a week before they air.
 
+## Sharper picture
+
+Anime and cartoons in a small copy, like 480p, look soft on a large screen.
+Otakase can redraw their lines while they play. In the player open **Quality**
+and press **Sharper picture**: the picture stops, and a gold line shows it as it
+is on the left and sharper on the right. Drag the line, or tap the picture to
+look closer. **Use it** keeps it on.
+
+**More > Playback > Sharper picture** has the same choice:
+
+- **Small copies**: only copies smaller than your screen.
+- **Always**: also copies that fill it.
+
+It uses more battery. If your device can't keep up, Otakase takes a lighter
+version, then none for copies of that size. Choose it again to let it try once
+more. Films with real people stay as they are. TVs don't have it, and on Linux
+it needs Wayland.
+
 ## Small window
 
 Leave the app while a video plays on an Android phone and it goes on in a small

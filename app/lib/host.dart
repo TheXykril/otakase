@@ -25,6 +25,14 @@ abstract final class Host {
   @visibleForTesting
   static Map<String, String>? debugEnvironment;
 
+  /// A Linux window under X11, where the player draws its picture on the
+  /// processor because it finds no graphics card to share.
+  static bool get x11 =>
+      linux &&
+      (environment['GDK_BACKEND'] == 'x11' ||
+          (environment['DISPLAY'] ?? '').isNotEmpty &&
+              (environment['WAYLAND_DISPLAY'] ?? '').isEmpty);
+
   /// The short name of the local time zone, like "EET".
   static String get timeZoneName =>
       debugTimeZoneName ?? DateTime.now().timeZoneName;

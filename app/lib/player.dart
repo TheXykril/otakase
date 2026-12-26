@@ -59,6 +59,8 @@ import 'ui/kitchen_closed.dart' show kitchenClosedRoute;
 import 'ui/movies_pages.dart' show TitlePage;
 import 'ui/nap_page.dart' show napRoute;
 import 'ui/rate_prompt.dart';
+import 'ui/settings.dart' show settingLabel, settingValue, settingValueNames;
+import 'ui/sharper_compare.dart';
 import 'ui/show_page.dart';
 import 'ui/small_player.dart';
 import 'ui/still_awake.dart';
@@ -71,6 +73,7 @@ import 'player/resume_guard.dart';
 import 'player/playback_log.dart';
 import 'player/progress.dart';
 import 'player/second_subtitles.dart';
+import 'player/sharper.dart';
 import 'player/skips.dart';
 import 'player/small_window.dart';
 import 'player/still_picture.dart';
@@ -600,6 +603,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   /// Subtitles in a second language, over the first ones.
   late final secondSubtitles = SecondSubtitles(player, loadSecondFile);
+
+  /// Sharper lines for drawn pictures; null for filmed ones and on TVs,
+  /// whose chips are too slow for it.
+  SharperPicture? sharper;
   List<SkipSpan> get spans => skips.spans;
   SkipSpan? get active => skips.active;
 
@@ -716,6 +723,27 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         enableHardwareAcceleration: true,
       ),
     );
+    if (player.isMpv &&
+        !hasRemote &&
+        !Host.x11 &&
+        (!isTitle || request!.drawn)) {
+      sharper = SharperPicture(
+        player: player,
+        controller: video,
+        store: widget.services.store,
+        screen: () =>
+            WidgetsBinding
+                .instance
+                .platformDispatcher
+                .implicitView
+                ?.display
+                .size ??
+            Size.zero,
+        onTooSlow: () =>
+            tell('This copy is too large for sharper lines on this device.'),
+      );
+      offerSharper();
+    }
     if (widget.services.store.flag('AskAwake')) {
       night = NightWatch(
         here: () => nightSpot,
@@ -2020,12 +2048,112 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     unawaited(seekTo(Duration(milliseconds: (span.start * 1000).round())));
   }
 
-  Widget openingNote() => OpeningNote(
-    known: leftOut!.known,
-    isTV: widget.isTV,
-    focusNode: openingFocus,
-    onPlay: playOpening,
-  );
+  /// A line at the left of the picture with something to do about it.
+  Widget? sideNote() {
+    if (leftOut case (span: _, :final known)) {
+      return OpeningNote(
+        known: known,
+        isTV: widget.isTV,
+        focusNode: openingFocus,
+        onPlay: playOpening,
+      );
+    }
+    if (!sharperOffered || casting) return null;
+    return SharperNote(
+      quality: sharper!.quality,
+      isTV: widget.isTV,
+      onShow: () => unawaited(compareSharper()),
+    );
+  }
+
+  /// Whether the note about a small copy is up.
+  bool sharperOffered = false;
+  Timer? sharperTimer;
+
+  /// Says once on this device that a small copy can be sharper, when nothing
+  /// else is on the picture.
+  void offerSharper() {
+    final store = widget.services.store;
+    if (store.flag('SharperOffered') ||
+        SharperMode.of(store) != SharperMode.off) {
+      return;
+    }
+    sharperTimer = Timer(const Duration(seconds: 12), () {
+      if (!mounted) return;
+      final free =
+          !busy &&
+          !casting &&
+          !small &&
+          !covered &&
+          !panelOpen &&
+          !jumpNote &&
+          leftOut == null &&
+          active == null &&
+          marking == null &&
+          endStage == null &&
+          countdownSeconds == 0 &&
+          error.isEmpty &&
+          player.state.playing;
+      if (!free || sharper!.room < 1.5) return offerSharper();
+      unawaited(store.set('SharperOffered', true));
+      setState(() => sharperOffered = true);
+      sharperTimer = Timer(const Duration(seconds: 12), closeSharperNote);
+    });
+  }
+
+  void closeSharperNote() {
+    sharperTimer?.cancel();
+    if (sharperOffered && mounted) setState(() => sharperOffered = false);
+  }
+
+  /// Holds the picture still to look at it with and without sharper lines.
+  Future<void> compareSharper() async {
+    final sharper = this.sharper!, store = widget.services.store;
+    closeSharperNote();
+    final on = SharperMode.of(store) != SharperMode.off;
+    final goOn = player.state.playing;
+    panelOpen = true;
+    await pausePlayback();
+    if (!mounted) return;
+    final keep = await Navigator.push<bool>(
+      context,
+      PageRouteBuilder(
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (_, _, _) => SharperCompare(
+          picture: Video(controller: video, controls: NoVideoControls),
+          shape: pictureSize.aspectRatio,
+          prepare: sharper.compare,
+          show: sharper.show,
+          on: on,
+          isTV: widget.isTV,
+        ),
+      ),
+    );
+    panelOpen = false;
+    if (keep != null && keep != on) {
+      await setSharper(
+        store,
+        !keep
+            ? SharperMode.off
+            : sharper.room > 0
+            ? SharperMode.small
+            : SharperMode.always,
+      );
+    }
+    await sharper.compared();
+    if (!mounted) return;
+    if (goOn) await resumePlayback();
+    showControls();
+  }
+
+  /// A short line at the bottom, over the picture.
+  void tell(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(placeNote(context, SnackBar(content: Text(text))));
+  }
 
   /// Marks what is playing watched as soon as leaving it would, once it has
   /// played a moment there, instead of waiting for the player to close: an
@@ -3156,13 +3284,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     switchingAudio = true;
     final g = generation, requestScope = scope;
     final name = languageTitle(other.language);
-    void tell(String text) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(placeNote(context, SnackBar(content: Text(text))));
-    }
-
     tell('Switching to $name');
     try {
       if (isTitle) {
@@ -3523,8 +3644,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   Future<void> qualityPanel() async {
-    const another = 'Try another copy';
-    final values = [...qualityChoices, if (hasOtherCopy) another];
+    const another = 'Try another copy', sharp = 'Sharper picture';
+    final values = [
+      ...qualityChoices,
+      if (sharper != null && !casting && !busy) sharp,
+      if (hasOtherCopy) another,
+    ];
     panelOpen = true;
     final chosen = await chooseQuality(
       (labels, selected) =>
@@ -3533,13 +3658,37 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       widget.services.store.text('Quality'),
     );
     panelOpen = false;
-    if (chosen == another && mounted) {
+    if (chosen == sharp && mounted) {
+      await sharperPanel();
+    } else if (chosen == another && mounted) {
       await tryAnotherCopy(resumeFrom: resumePoint);
     } else if (chosen != null && mounted) {
       await applyQuality(chosen);
     } else if (mounted) {
       showControls();
     }
+  }
+
+  /// Which copies get sharper lines, or a look at what it does first.
+  Future<void> sharperPanel() async {
+    const look = 'See the difference';
+    final store = widget.services.store;
+    if (SharperMode.of(store) == SharperMode.off) return compareSharper();
+    panelOpen = true;
+    final chosen = await chooseValue(context, settingLabel('SharperPicture'), [
+      ...settingValueNames['SharperPicture']!.values,
+      look,
+    ], selected: settingValue(store, 'SharperPicture'));
+    panelOpen = false;
+    if (!mounted) return;
+    if (chosen == look) return compareSharper();
+    for (final MapEntry(:key, :value)
+        in settingValueNames['SharperPicture']!.entries) {
+      if (value == chosen) {
+        await setSharper(store, SharperMode.values.byName(key));
+      }
+    }
+    if (mounted) showControls();
   }
 
   /// Whether another copy may be tried; a download has none.
@@ -4102,6 +4251,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     loadingFocus.dispose();
     openingFocus.dispose();
     secondSubtitles.close();
+    sharperTimer?.cancel();
+    sharper?.close();
     leftOutTimer?.cancel();
     final availability = widget.services.availability;
     final core = widget.services.core;
@@ -4273,8 +4424,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             onFullscreen: () => unawaited(toggleFullscreen()),
           ),
         ),
-        if (leftOut != null)
-          Positioned(left: 40, bottom: 170, child: openingNote()),
+        if (sideNote() case final note?)
+          Positioned(left: 40, bottom: 170, child: note),
         Positioned(
           right: 40,
           bottom: 170,
@@ -5042,11 +5193,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           action == 'play' && castStatus?.state == 'error'
           ? castCurrent(start: position.inSeconds.toDouble())
           : control(action, args),
-      offer: leftOut != null
-          ? openingNote()
-          : countdownSeconds > 0
-          ? nextCard(context)
-          : null,
+      offer: sideNote() ?? (countdownSeconds > 0 ? nextCard(context) : null),
       onBack: () => unawaited(Navigator.maybePop(context)),
       onStop: () => unawaited(stopCast()),
       onDevices: () => unawaited(castMenu()),
@@ -5205,11 +5352,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     ),
                   if (heldRate case final rate?)
                     HeldSpeed(rate, isTV: widget.isTV),
-                  if (leftOut != null &&
-                      !overlay &&
-                      !steering &&
-                      !busy &&
-                      endStage == null)
+                  if (sideNote() case final note?
+                      when !overlay && !steering && !busy && endStage == null)
                     Positioned(
                       left: widget.isTV ? 48 : 16,
                       right: 16,
@@ -5218,7 +5362,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         top: false,
                         child: Align(
                           alignment: Alignment.bottomLeft,
-                          child: openingNote(),
+                          child: note,
                         ),
                       ),
                     ),
@@ -5406,7 +5550,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                             ),
                         ],
                         above: [
-                          if (leftOut != null)
+                          if (sideNote() case final note?)
                             Align(
                               alignment: Alignment.centerLeft,
                               child: Padding(
@@ -5416,7 +5560,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                   16,
                                   8,
                                 ),
-                                child: openingNote(),
+                                child: note,
                               ),
                             ),
                           if (active != null) skipButton(),

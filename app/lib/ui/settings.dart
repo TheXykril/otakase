@@ -66,6 +66,7 @@ const settingLabels = <String, String>{
   'DiscordPresence': 'Show what I watch in Discord',
   'SkipDelay': 'Skip delay',
   'Quality': 'Quality',
+  'SharperPicture': 'Sharper picture',
   'VideoDecoding': 'Video decoding',
   'Renderer': 'Screen drawing',
   'TorrentSources': 'Torrent sources',
@@ -133,6 +134,7 @@ const settingValueNames = <String, Map<String, String>>{
   },
   'SubStyle': {'soft': 'Original styling', 'plain': 'My subtitle settings'},
   'SubOrDub': {'sub': 'Subtitled', 'dub': 'Dubbed'},
+  'SharperPicture': {'off': 'Off', 'small': 'Small copies', 'always': 'Always'},
   'VideoDecoding': {
     'auto': 'Automatic',
     'direct': 'Hardware',
@@ -707,6 +709,18 @@ class _SettingsPageState extends State<SettingsPage> {
           value: settingValue(store, 'Quality'),
           onTap: () => choose('Quality', ['best', '1080', '720', '480', '360']),
         ),
+        if (!Host.tv && !Host.x11)
+          row(
+            'SharperPicture',
+            'Anime and cartoons get sharper lines while they play. Small '
+                'copies gain the most. Uses more power.',
+            value: settingValue(store, 'SharperPicture'),
+            onTap: () async {
+              await choose('SharperPicture', ['off', 'small', 'always']);
+              // A device that was too slow gets another try.
+              await store.set('SharperLimits', <String, dynamic>{});
+            },
+          ),
         if (Host.android)
           row(
             'VideoDecoding',

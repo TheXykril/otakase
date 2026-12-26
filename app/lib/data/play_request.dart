@@ -58,11 +58,15 @@ class PlayRequest {
     this.openLanguage,
     this.onPlaying,
     this.item,
+    this.drawn = false,
   });
 
   /// The film or series this plays, for the end screen's score, stats and
   /// what to watch next; null for a file.
   final MediaTitle? item;
+
+  /// Whether its picture is drawn, as in anime and cartoons.
+  final bool drawn;
 
   /// Called with the source's name once a copy from it has really played,
   /// so the title starts from that source next time.
