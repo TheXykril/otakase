@@ -101,11 +101,7 @@ String nightName(DateTime at, DateTime now) {
   return switch ((days.inHours / 24).round()) {
     0 => 'tonight',
     1 => 'last night',
-    _ =>
-      'on ${const [
-        'Monday', 'Tuesday', 'Wednesday', 'Thursday', //
-        'Friday', 'Saturday', 'Sunday',
-      ][evening.weekday - 1]} night',
+    _ => 'on ${weekdays[evening.weekday - 1].$2} night',
   };
 }
 

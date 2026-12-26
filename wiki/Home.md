@@ -69,6 +69,25 @@ turns the light back on.
 In the evening Home leads to the menu too. If you don't open it on five
 evenings, Home stops asking.
 
+## In season
+
+**More > In season** has the new anime of the season as a stack of cards. From
+three weeks before a season starts it is the coming one.
+
+- Swipe a card right or press **Keep** to put it on your Planning list. Swipe
+  left or press **Skip** for the next one.
+- **Take back** undoes your last answer.
+- Press the card to open the anime's page.
+- The seven boxes show your week: what you kept, on the day it airs. Press them
+  for the times. **Tell me when they start** turns new episode alerts on.
+
+You can stop any time and go on later. Anime that go on from one you finished
+come first, then the most awaited. Until a day is known, a show stands under
+**No day yet**.
+
+Home leads to it around the start of a season. The first episodes of what you
+kept show up in **Next episodes** a week before they air.
+
 ## Notifications
 
 The bell at the top opens news about Otakase and new versions. A dot marks

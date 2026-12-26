@@ -3453,6 +3453,25 @@ class FailureView extends StatelessWidget {
   );
 }
 
+/// The days of the week, Monday first, each with its kanji.
+const weekdays = [
+  ('月', 'Monday'),
+  ('火', 'Tuesday'),
+  ('水', 'Wednesday'),
+  ('木', 'Thursday'),
+  ('金', 'Friday'),
+  ('土', 'Saturday'),
+  ('日', 'Sunday'),
+];
+
+const fullMonths = [
+  'January', 'February', 'March', 'April', 'May', 'June', 'July', //
+  'August', 'September', 'October', 'November', 'December',
+];
+
+/// "6 January".
+String dayAndMonth(DateTime day) => '${day.day} ${fullMonths[day.month - 1]}';
+
 String clockTime(DateTime at) =>
     '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
 

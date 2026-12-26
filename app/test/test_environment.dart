@@ -1,4 +1,5 @@
 import 'package:otakase/data/evening.dart';
+import 'package:otakase/data/in_season.dart';
 import 'package:otakase/data/your_year.dart';
 import 'package:otakase/host.dart';
 
@@ -36,4 +37,6 @@ void pinTestHost(Map<String, String> env) {
   yearClock = () => DateTime(2026, 6, 15, 20);
   // And at an evening's menu only in the evening.
   eveningClock = () => DateTime(2026, 6, 15, 12);
+  // And at new anime only around the start of a season.
+  seasonClock = () => DateTime(2026, 5, 15, 12);
 }

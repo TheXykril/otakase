@@ -7,6 +7,7 @@ import 'app_log.dart';
 import 'memory.dart';
 import 'models.dart';
 import 'episode_metadata.dart';
+import 'in_season.dart';
 import 'search_filters.dart';
 import 'whole_story.dart';
 
@@ -282,6 +283,27 @@ class Catalog {
         rethrow;
       }
     }
+  }
+
+  /// Everything new that [season] brings, most awaited first: series for TV
+  /// and the web, without films and extras.
+  Future<List<SeasonShow>> newAnime(Season season) async {
+    final shows = <int, SeasonShow>{};
+    for (var page = 1; page <= 4; page++) {
+      final data = await graph(
+        '''query(\$season:MediaSeason,\$year:Int,\$page:Int){Page(page:\$page,perPage:50){pageInfo{hasNextPage}media(type:ANIME,isAdult:false,season:\$season,seasonYear:\$year,format_in:[TV,TV_SHORT,ONA],sort:POPULARITY_DESC){$mediaFields startDate{month day}
+      relations{edges{relationType node{id type format episodes title{romaji english native}}}}}}}''',
+        {'season': season.code, 'year': season.year, 'page': page},
+        ttl: const Duration(hours: 6),
+      );
+      final found = data['Page'] as Map? ?? const {};
+      for (final m in (found['media'] as List? ?? []).whereType<Map>()) {
+        final show = SeasonShow.fromJson(m.cast<String, dynamic>());
+        if (!show.anime.isAdult) shows.putIfAbsent(show.anime.id, () => show);
+      }
+      if ((found['pageInfo'] as Map?)?['hasNextPage'] != true) break;
+    }
+    return shows.values.toList();
   }
 
   /// Every part of the story [anime] is one of, or null when it stands alone.

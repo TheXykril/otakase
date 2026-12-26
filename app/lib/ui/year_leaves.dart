@@ -602,27 +602,17 @@ class YearWeek extends StatelessWidget {
   const YearWeek(this.book, {super.key});
   final YearBook book;
 
-  static const _days = [
-    ('月', 'Monday'),
-    ('火', 'Tuesday'),
-    ('水', 'Wednesday'),
-    ('木', 'Thursday'),
-    ('金', 'Friday'),
-    ('土', 'Saturday'),
-    ('日', 'Sunday'),
-  ];
-
   @override
   Widget build(BuildContext context) {
     final wide = AppLayout.tvOf(context);
     final most = book.week.reduce(math.max);
     final best = book.week.indexOf(most), tall = wide ? 270.0 : 380.0;
-    return _Words(heading: '${_days[best].$2} was your day', [
+    return _Words(heading: '${weekdays[best].$2} was your day', [
       SizedBox(height: wide ? 0 : KageSpace.s4),
       Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          for (final (i, (kanji, name)) in _days.indexed)
+          for (final (i, (kanji, name)) in weekdays.indexed)
             Expanded(
               child: Semantics(
                 label: '$name: ${_hours(book.week[i])}',

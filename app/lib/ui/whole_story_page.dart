@@ -32,11 +32,6 @@ Seen seenOf(AppServices services, Anime anime) {
   );
 }
 
-const _months = [
-  'January', 'February', 'March', 'April', 'May', 'June', 'July', //
-  'August', 'September', 'October', 'November', 'December',
-];
-
 String _count(int n, String one, [String? more]) =>
     n == 1 ? '1 $one' : '$n ${more ?? '${one}s'}';
 
@@ -47,7 +42,7 @@ String partFacts(StoryPart part, {bool short = false}) {
   if (!part.out) {
     if (y == 0) return 'No date yet';
     if (month == 0) return short ? '$y' : 'Comes in $y';
-    final name = _months[month - 1];
+    final name = fullMonths[month - 1];
     if (short) return [if (day > 0) day, name.substring(0, 3), y].join(' ');
     return day == 0 ? 'Comes in $name $y' : 'Comes on $day $name $y';
   }

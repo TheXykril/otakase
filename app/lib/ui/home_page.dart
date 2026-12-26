@@ -10,6 +10,7 @@ import '../core.dart';
 import '../data/models.dart';
 import '../data/continuation.dart';
 import '../data/festival.dart' show Stall;
+import '../data/in_season.dart';
 import '../data/movies.dart';
 import '../data/nap.dart';
 import '../data/profiles.dart' show profileMarks;
@@ -26,6 +27,7 @@ import 'home_question.dart';
 import 'list_shelf.dart';
 import 'market.dart';
 import 'evening_page.dart' show EveningStrip, openEvening;
+import 'season_page.dart' show SeasonStrip, openSeason, stackOf;
 import 'nap_page.dart' show NapCard;
 import 'next_episodes.dart';
 import 'stalls.dart' show coverOf;
@@ -362,23 +364,69 @@ class _HomePageState extends State<HomePage>
     }
     HomePage.continuationBuilds++;
     final s = widget.services, store = s.store;
-    final result = buildContinuation(
+    final now = DateTime.now();
+    final built = buildContinuation(
       snapshots.values.expand((e) => e).toList(),
       store.history,
       // 18+ titles stay off Home even when watched; lists and search keep
       // them.
       adult: false,
-      now: DateTime.now(),
+      now: now,
     );
+    final starting = firstEpisodes(keptOfSeason(), now);
+    final week = now.add(const Duration(days: 7)).millisecondsSinceEpoch;
+    final soon = [
+      for (final e in starting)
+        if (e.airsAt.isAfter(now) && e.airingAt * 1000 < week) e,
+    ];
+    final result = soon.isEmpty
+        ? built
+        : Continuation(
+            built.continueWatching,
+            [...built.upNext, ...soon]
+              ..sort((a, b) => a.airingAt.compareTo(b.airingAt)),
+          );
     continuationKey = key;
     continuationCache = result;
     // Telling the alerts what is coming happens after the frame, not
     // while building it.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      s.episodeAlerts.watch(result.upNext, on: store.flag('EpisodeAlerts'));
+      s.episodeAlerts.watch([
+        ...built.upNext,
+        ...starting,
+      ], on: store.flag('EpisodeAlerts'));
     });
     return result;
+  }
+
+  /// The new anime of the season, for somebody who went through it.
+  List<SeasonShow>? newAnime;
+  bool newAnimeAsked = false;
+
+  List<SeasonShow> keptOfSeason() {
+    final s = widget.services, season = Season.due(seasonClock());
+    final picks = SeasonPicks.read(s.store, season);
+    if (picks.count == 0) return const [];
+    if (newAnime == null && !newAnimeAsked) {
+      newAnimeAsked = true;
+      unawaited(
+        s.catalog
+            .newAnime(season)
+            .then((found) {
+              if (!mounted) return;
+              setState(() {
+                newAnime = found;
+                continuationKey = null;
+              });
+            })
+            .catchError((Object caught) => logCaught('home_page', caught)),
+      );
+    }
+    return switch (newAnime) {
+      final shows? => stackOf(s, shows, picks).kept,
+      _ => const [],
+    };
   }
 
   /// Pulls the film and series watchlist and progress once titles show.
@@ -985,9 +1033,15 @@ class _HomePageState extends State<HomePage>
         question == null &&
         !YearStrip.shown(s) &&
         EveningStrip.shown(s);
-    if (evening && widget.active) {
+    final newSeason =
+        nap == null &&
+        question == null &&
+        !YearStrip.shown(s) &&
+        !evening &&
+        SeasonStrip.shown(s);
+    if ((evening || newSeason) && widget.active) {
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => EveningStrip.offered(s),
+        (_) => evening ? EveningStrip.offered(s) : SeasonStrip.offered(s),
       );
     }
     final combined = s.auth.signedIn('AniList') && s.auth.signedIn('MAL');
@@ -1091,6 +1145,19 @@ class _HomePageState extends State<HomePage>
               ),
               child: EveningStrip(
                 onOpen: () => unawaited(openEvening(context, s, widget.isTV)),
+              ),
+            ),
+          if (newSeason)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                wide ? desktopSide : 20,
+                20,
+                wide ? desktopSide : 20,
+                wide ? 12 : 0,
+              ),
+              child: SeasonStrip(
+                services: s,
+                onOpen: () => unawaited(openSeason(context, s, widget.isTV)),
               ),
             ),
           if (YearStrip.shown(s))

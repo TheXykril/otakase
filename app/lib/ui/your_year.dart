@@ -15,6 +15,7 @@ import '../data/your_year.dart';
 import '../desktop/desktop_core.dart' show isDesktop;
 import '../services.dart';
 import 'components.dart';
+import 'home_strip.dart';
 import 'gold.dart';
 import 'more_page.dart' show openAccounts;
 import 'profile_books.dart' show BooksHeader;
@@ -607,56 +608,13 @@ class YearStrip extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final wide = AppLayout.tvOf(context);
-    return FrameOutdent(
-      child: FocusBox(
-        key: const Key('your-year'),
-        isTV: wide,
-        radius: KageRadius.panel,
-        onPressed: onOpen,
-        child: Container(
-          decoration: BoxDecoration(
-            color: panel,
-            border: Border.all(color: sealGold),
-            borderRadius: BorderRadius.circular(KageRadius.panel),
-          ),
-          padding: EdgeInsets.symmetric(
-            horizontal: wide ? 22 : 16,
-            vertical: wide ? 14 : 12,
-          ),
-          child: Row(
-            children: [
-              ExcludeSemantics(
-                child: MoltenMark.kanji('年', size: wide ? 58 : 46),
-              ),
-              SizedBox(width: wide ? 20 : 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Your ${bookYear(yearClock())} is written',
-                      style: roleStyle(
-                        context,
-                        TextRole.body,
-                        color: fgBright,
-                        weight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      'A book of what you watched',
-                      style: roleStyle(context, TextRole.meta),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: KageSpace.s2),
-              const Icon(LucideIcons.chevronRight, color: muted),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => HomeStrip(
+    key: const Key('your-year'),
+    mark: (wide) =>
+        ExcludeSemantics(child: MoltenMark.kanji('年', size: wide ? 58 : 46)),
+    title: 'Your ${bookYear(yearClock())} is written',
+    words: 'A book of what you watched',
+    edge: sealGold,
+    onOpen: onOpen,
+  );
 }

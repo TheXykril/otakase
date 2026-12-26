@@ -390,7 +390,7 @@ void main() {
       await tester.pumpWidget(art(OtakaseApp(services: app, isTV: true)));
       await settle(tester);
       await reach(tester, app, main, Device.desktop, 'more');
-      final trail = await walk(tester, 16);
+      final trail = await walk(tester, 20);
       expect(
         trail.indexOf('Hide episode spoilers'),
         greaterThan(trail.indexOf('Report a problem')),

@@ -65,7 +65,8 @@ class EpisodeAlerts {
     var changed = false;
     for (final u in _shows) {
       final key = '${u.anime.id}:${u.episode}';
-      if (u.airingAt > at || sent.contains(key)) continue;
+      // Without a time nobody knows yet when it airs.
+      if (u.airingAt <= 0 || u.airingAt > at || sent.contains(key)) continue;
       sent.add(key);
       changed = true;
       show?.call('Episode ${u.episode} of ${u.anime.title} is out');

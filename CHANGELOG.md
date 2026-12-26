@@ -75,6 +75,12 @@
   which you have seen and how many hours are left, and plays the next one. When
   a season only tells a film again, it says so. The end of a part now goes on
   with the right next one and can play it at once.
+- **In season.** From three weeks before a new season you can go through its
+  new anime like a stack of cards. Swipe right to keep one, left to skip it.
+  What goes on from an anime you finished comes first. Kept ones land on your
+  Planning list and make up your week, day by day, and their first episodes
+  show up in Next episodes on Home. It is under More, and on Home around the
+  start of a season.
 - **Fireworks for everybody at once.** Every open app counts down from ten and
   lights up on the same second. They never interrupt a video.
 - **You vote on what comes next.** The Shihaisha can ask everybody a question.

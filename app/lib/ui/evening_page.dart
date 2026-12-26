@@ -14,6 +14,7 @@ import '../services.dart';
 import 'components.dart';
 import 'evening_dishes.dart';
 import 'gold.dart';
+import 'home_strip.dart';
 import 'movies_pages.dart' show openTitle;
 import 'play_on.dart';
 import 'profile_books.dart' show BooksHeader;
@@ -23,9 +24,7 @@ import 'show_page.dart';
 /// The time somebody goes to bed, in minutes past midnight.
 const bedtimeKey = 'Bedtime';
 
-/// How often Home offered the menu without it being opened, and the last day
-/// it did, as "3 2026-12-31".
-const _offersKey = 'EveningOffers';
+const _offers = HomeOffers('EveningOffers');
 
 Future<void> openEvening(
   BuildContext context,
@@ -86,7 +85,7 @@ class _EveningPageState extends State<EveningPage> {
   @override
   void initState() {
     super.initState();
-    unawaited(services.store.set(_offersKey, null));
+    unawaited(_offers.clear(services));
     unawaited(look());
     clock = Timer.periodic(const Duration(seconds: 20), (_) {
       if (!mounted || menu == null) return;
@@ -756,18 +755,6 @@ class EveningStrip extends StatelessWidget {
   const EveningStrip({super.key, required this.onOpen});
   final VoidCallback onOpen;
 
-  /// So many evenings it is offered without an answer.
-  static const _patience = 5;
-
-  static (int, String) _offers(AppServices services) {
-    final parts = services.store.text(_offersKey).split(' ');
-    return parts.length == 2
-        ? (int.tryParse(parts.first) ?? 0, parts.last)
-        : (0, '');
-  }
-
-  static String _day(DateTime now) => '${now.year}-${now.month}-${now.day}';
-
   static bool shown(AppServices services) {
     final now = eveningClock();
     if (now.hour < 17 || now.hour >= 23) return false;
@@ -780,68 +767,18 @@ class EveningStrip extends StatelessWidget {
     }
     final bed = bedtimeAt(services.store.integer(bedtimeKey), now);
     if (bed.difference(now) < const Duration(minutes: 45)) return false;
-    final (count, day) = _offers(services);
-    return count < _patience || day == _day(now);
+    return _offers.open(services, now);
   }
 
-  /// Counts this evening, once.
-  static void offered(AppServices services) {
-    final today = _day(eveningClock());
-    final (count, day) = _offers(services);
-    if (day != today) {
-      unawaited(services.store.set(_offersKey, '${count + 1} $today'));
-    }
-  }
+  static void offered(AppServices services) =>
+      unawaited(_offers.count(services, eveningClock()));
 
   @override
-  Widget build(BuildContext context) {
-    final wide = AppLayout.tvOf(context);
-    return FrameOutdent(
-      child: FocusBox(
-        key: const Key('evening-strip'),
-        isTV: wide,
-        radius: KageRadius.panel,
-        onPressed: onOpen,
-        child: Container(
-          decoration: BoxDecoration(
-            color: panel,
-            border: Border.all(color: line),
-            borderRadius: BorderRadius.circular(KageRadius.panel),
-          ),
-          padding: EdgeInsets.symmetric(
-            horizontal: wide ? 22 : 16,
-            vertical: wide ? 14 : 12,
-          ),
-          child: Row(
-            children: [
-              KanjiMark('献', size: wide ? 50 : 40),
-              SizedBox(width: wide ? 20 : 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "Tonight's menu",
-                      style: roleStyle(
-                        context,
-                        TextRole.body,
-                        color: fgBright,
-                        weight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      'An evening that ends at bedtime',
-                      style: roleStyle(context, TextRole.meta),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: KageSpace.s2),
-              const Icon(LucideIcons.chevronRight, color: muted),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => HomeStrip(
+    key: const Key('evening-strip'),
+    mark: (wide) => KanjiMark('献', size: wide ? 50 : 40),
+    title: "Tonight's menu",
+    words: 'An evening that ends at bedtime',
+    onOpen: onOpen,
+  );
 }

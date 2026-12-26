@@ -7,6 +7,7 @@ import '../core.dart';
 import '../data/auth.dart';
 import '../desktop/desktop_core.dart';
 import '../host.dart';
+import '../data/in_season.dart';
 import '../data/models.dart';
 import '../services.dart';
 import 'catalog_pages.dart';
@@ -18,6 +19,7 @@ import 'update_page.dart';
 import 'settings.dart';
 import 'downloads_page.dart';
 import 'evening_page.dart' show openEvening;
+import 'season_page.dart' show openSeason;
 import '../data/movies.dart';
 import 'movies_pages.dart' show openTitle, titleCardsOf, traktSignIn;
 import 'show_page.dart';
@@ -357,6 +359,14 @@ List<(String, List<MoreDestination>)> moreDestinations(
           subtitle: 'An evening that ends at bedtime',
           open: () => unawaited(openEvening(context, services, isTV)),
         ),
+        if (contentModeOf(store) != ContentMode.movies)
+          MoreDestination(
+            'In season',
+            LucideIcons.leaf,
+            '旬',
+            subtitle: 'The new anime of ${Season.due(seasonClock()).name}',
+            open: () => unawaited(openSeason(context, services, isTV)),
+          ),
         if (scheduleShown(services))
           MoreDestination(
             'Schedule',
