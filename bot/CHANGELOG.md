@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 26.6.0
 
+- The pictures above the welcome, rules and FAQ posts are about 6 KB smaller each: hidden file data that nothing used is gone. They look the same.
 - The bot's version number is now the app's. A bot update between two app releases adds a number at the end, like 27.1.0.1.
 
 ## 1.32.10
