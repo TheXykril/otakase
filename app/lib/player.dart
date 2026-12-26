@@ -3,6 +3,7 @@ import 'dart:async';
 import 'data/tv_remote.dart';
 import 'ui/remote_now_playing.dart';
 import 'ui/cast_screen.dart';
+import 'ui/community_page.dart' show communityMessage;
 import 'ui/play_on.dart';
 
 import 'dart:convert';
@@ -22,6 +23,7 @@ import 'data/episode_completion.dart';
 import 'data/evening.dart';
 import 'data/external_subtitles.dart';
 import 'data/hls_quality.dart';
+import 'data/lit_windows.dart';
 import 'data/models.dart';
 import 'data/movies.dart' show languageTitle;
 import 'data/nap.dart';
@@ -518,6 +520,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   late final Future<void> Function() profileStop;
   late final Future<void> Function(String, Json) commandHandler;
   late final Json Function() statusHandler;
+  late final Playing Function() windowHandler;
   Timer? discordMeter;
   int savedResume = 0;
   var settle = SeekSettle();
@@ -532,7 +535,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   final markerFocus = FocusNode(debugLabel: 'Skip marker');
   final errorFocus = FocusNode(debugLabel: 'Player error');
   final loadingFocus = FocusNode(debugLabel: 'Loading back');
-  final openingFocus = FocusNode(debugLabel: 'Play the opening');
+  final noteFocus = FocusNode(debugLabel: 'Note over the picture');
 
   /// Where Up or Down goes from the picture: the first button of what is on
   /// screen, so a remote is never left on the picture behind an error.
@@ -596,10 +599,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   static const reconnecting = 'Reconnecting';
   List<int> episodes = [];
   List<int> availableQualities = [];
-  late final skips = PlayerSkips(widget.services)..together = () => together;
+  late final skips = PlayerSkips(widget.services)
+    ..together = (() => together)
+    ..led = (() => led);
 
-  /// Whether a watch party follows this player.
-  bool get together => !isTitle && widget.services.party.active;
+  /// Whether this player follows a friend's or a watch party.
+  bool get together => led || !isTitle && widget.services.party.active;
+  bool get led => widget.services.litWindows.seat != null;
 
   /// Subtitles in a second language, over the first ones.
   late final secondSubtitles = SecondSubtitles(player, loadSecondFile);
@@ -676,6 +682,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     super.initState();
     latest = this;
     smallWindow.addListener(smallChanged);
+    widget.services.litWindows.addListener(companyChanged);
     // The video before this one left it small.
     if (isDesktop && small) {
       fullscreen = DesktopSmallWindow.instance.fromFullScreen;
@@ -703,6 +710,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     widget.services.playerCommand = commandHandler;
     statusHandler = remoteStatus;
     widget.services.playerStatus = statusHandler;
+    windowHandler = atWindow;
+    widget.services.atWindow = windowHandler;
     // Pictures of the pages below make room for the video.
     if (Host.android) PaintingBinding.instance.imageCache.clear();
     player = Player(
@@ -791,6 +800,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       }
     });
     subscriptions.addAll([
+      widget.services.litWindows.notes.listen(noteWindow),
       player.stream.position.listen((p) {
         if (!casting) tick(p);
       }),
@@ -798,6 +808,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         if (!mounted || d <= Duration.zero || casting) return;
         final changed = duration == Duration.zero;
         setState(() => duration = d);
+        if (changed) tellLed();
         if (changed && !busy) unawaited(loadSkips(generation));
       }),
       player.stream.completed.listen((done) {
@@ -2022,13 +2033,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     leftOutTimer?.cancel();
     leftOutTimer = Timer(const Duration(seconds: 8), closeOpeningNote);
     setState(() => leftOut = (span: span, known: known));
-    if (hasRemote && !overlay) focusOnTV(openingFocus);
+    if (hasRemote && !overlay) focusOnTV(noteFocus);
   }
 
   void closeOpeningNote() {
     leftOutTimer?.cancel();
     if (leftOut == null || !mounted) return;
-    final focused = openingFocus.hasFocus;
+    final focused = noteFocus.hasFocus;
     setState(() => leftOut = null);
     if (focused) (overlay ? playFocus : surface).requestFocus();
   }
@@ -2048,13 +2059,91 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     unawaited(seekTo(Duration(milliseconds: (span.start * 1000).round())));
   }
 
+  /// What a friend at the window did last, while its note is up.
+  WindowNote? windowNote;
+  Timer? windowNoteTimer;
+
+  void noteWindow(WindowNote note) {
+    if (!mounted) return;
+    windowNoteTimer?.cancel();
+    windowNoteTimer = Timer(const Duration(seconds: 8), closeWindowNote);
+    setState(() => windowNote = note);
+    if (note.news == WindowNews.knock && hasRemote && !overlay) {
+      focusOnTV(noteFocus);
+    }
+  }
+
+  void closeWindowNote() {
+    windowNoteTimer?.cancel();
+    if (windowNote == null || !mounted) return;
+    final focused = noteFocus.hasFocus;
+    setState(() => windowNote = null);
+    if (focused) (overlay ? playFocus : surface).requestFocus();
+  }
+
+  /// Says once that this player follows a friend's.
+  void tellLed() {
+    final seat = widget.services.litWindows.seat;
+    if (seat == null || seat.told) return;
+    seat.told = true;
+    noteWindow(WindowNote(WindowNews.along, seat.host));
+  }
+
+  /// Who watches along, as the button for them says it.
+  late String company = sayCompany();
+
+  String sayCompany() => switch (widget.services.litWindows.company) {
+    [] => '',
+    [final one] => 'With ${one.name}',
+    final more => 'With ${more.length} friends',
+  };
+
+  void companyChanged() {
+    final said = sayCompany();
+    if (mounted && said != company) setState(() => company = said);
+  }
+
+  /// The way out of watching along, for the one who came and the one who has
+  /// guests.
+  Future<void> companyPanel() async {
+    const alone = 'Watch alone', close = 'Close my curtain';
+    final windows = widget.services.litWindows, led = this.led;
+    panelOpen = true;
+    final chosen = await chooseValue(context, company, [
+      'Keep watching together',
+      led ? alone : close,
+    ]);
+    panelOpen = false;
+    if (chosen == alone) windows.getUp();
+    if (chosen == close) {
+      try {
+        await windows.setOpen(false);
+      } catch (e) {
+        logCaught('lit_windows', e);
+        if (mounted) communityMessage(context, errorMessage(e));
+      }
+    }
+    if (mounted) showControls();
+  }
+
   /// A line at the left of the picture with something to do about it.
   Widget? sideNote() {
+    if (windowNote case final note?) {
+      return WindowNoteCard(
+        note: note,
+        isTV: widget.isTV,
+        focusNode: noteFocus,
+        onWave: () {
+          widget.services.litWindows.wave(note.who);
+          closeWindowNote();
+        },
+      );
+    }
     if (leftOut case (span: _, :final known)) {
       return OpeningNote(
         known: known,
         isTV: widget.isTV,
-        focusNode: openingFocus,
+        focusNode: noteFocus,
         onPlay: playOpening,
       );
     }
@@ -2088,6 +2177,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           !panelOpen &&
           !jumpNote &&
           leftOut == null &&
+          windowNote == null &&
           active == null &&
           marking == null &&
           endStage == null &&
@@ -2983,6 +3073,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         } else {
           await seek(85);
         }
+      case 'speed':
+        letGo();
+        final speed = (args['speed'] as num?)?.toDouble() ?? 1;
+        if (!casting) await player.setRate(speed.clamp(.25, 4));
       case 'volume':
         final level = number(args['volume']).clamp(0, 100).toDouble();
         if (casting) {
@@ -3086,6 +3180,50 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   int remoteVolume() => casting
       ? volume.round()
       : systemVolume.current() ?? player.state.volume.round();
+
+  /// What friends see at this profile's window, and where this player is.
+  Playing atWindow() {
+    final ready = !busy && duration > Duration.zero;
+    final at = (casting ? position : player.state.position).inMilliseconds;
+    final item = request?.item;
+    final sent = request?.remote ?? const {};
+    if (isTitle && item == null) {
+      return Playing(kind: '', id: 0, title: request!.title, secret: true);
+    }
+    return Playing(
+      kind: item?.kind ?? 'anime',
+      id: item?.trakt ?? anime.id,
+      title: item?.title ?? anime.title,
+      season: number(sent['season']),
+      episode: isTitle
+          ? number(sent['episode'])
+          : anime.format == 'MOVIE'
+          ? 0
+          : episode,
+      art: item != null
+          ? [
+              item.fanart,
+              item.poster,
+            ].firstWhere((p) => p.isNotEmpty, orElse: () => '')
+          : [
+              anime.banner,
+              anime.coverLarge,
+              anime.cover,
+            ].firstWhere((p) => p.isNotEmpty, orElse: () => ''),
+      year: item?.year ?? 0,
+      imdb: item?.imdb ?? '',
+      tmdb: item?.tmdb ?? 0,
+      playing: isPlaying,
+      speed: casting ? 1 : player.state.rate,
+      position: at / 1000,
+      duration: ready ? duration.inMilliseconds / 1000 : 0,
+      secret:
+          !isTitle &&
+          (anime.isAdult ||
+              (widget.services.tracking.mergedCached(anime)?.isPrivate ??
+                  false)),
+    );
+  }
 
   Json animeStatus() => {
     'has_player': true,
@@ -3917,7 +4055,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       unawaited(skipBy(10, held: held));
       return KeyEventResult.handled;
     }
-    final hinted = !overlay && openingFocus.hasPrimaryFocus;
+    final hinted = !overlay && noteFocus.hasPrimaryFocus;
     if (hinted && _okKeys.contains(key)) return KeyEventResult.ignored;
     if (surface.hasPrimaryFocus || hinted) {
       // Nothing plays behind an error: every key goes to its buttons.
@@ -4229,10 +4367,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (identical(widget.services.playerStatus, statusHandler)) {
       widget.services.playerStatus = null;
     }
+    if (identical(widget.services.atWindow, windowHandler)) {
+      widget.services.atWindow = null;
+    }
     for (final subscription in subscriptions) {
       unawaited(subscription.cancel());
     }
     smallWindow.removeListener(smallChanged);
+    widget.services.litWindows.removeListener(companyChanged);
     PhoneSmallWindow.instance.withdraw(this);
     if (isDesktop && small) {
       // The next video stays small.
@@ -4249,11 +4391,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     markerFocus.dispose();
     errorFocus.dispose();
     loadingFocus.dispose();
-    openingFocus.dispose();
+    noteFocus.dispose();
     secondSubtitles.close();
     sharperTimer?.cancel();
     sharper?.close();
     leftOutTimer?.cancel();
+    windowNoteTimer?.cancel();
     final availability = widget.services.availability;
     final core = widget.services.core;
     unawaited(
@@ -4313,6 +4456,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
     if (identical(widget.services.playerStatus, statusHandler)) {
       widget.services.playerStatus = null;
+    }
+    if (identical(widget.services.atWindow, windowHandler)) {
+      widget.services.atWindow = null;
     }
     generation++;
     scope.cancel();
@@ -4413,6 +4559,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             onQuality: () => unawaited(qualityPanel()),
             onSkipTimes: isTitle ? null : () => unawaited(skipPanel()),
             extras: [
+              if (company.isNotEmpty)
+                (
+                  key: const Key('player-company'),
+                  icon: LucideIcons.users,
+                  tooltip: company,
+                  onPressed: () => unawaited(companyPanel()),
+                ),
               if (!casting)
                 (
                   key: const Key('player-small'),
@@ -5201,6 +5354,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           ? () => unawaited(tryAnotherCopy(resumeFrom: resumePoint))
           : null,
       onSkipTimes: isTitle ? null : () => unawaited(skipPanel()),
+      company: company,
+      onCompany: company.isEmpty ? null : () => unawaited(companyPanel()),
     ),
   );
 
@@ -5587,6 +5742,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                               icon: LucideIcons.chevronsRight,
                               label: 'Skip times',
                               onPressed: skipPanel,
+                            ),
+                          if (company.isNotEmpty)
+                            PlayerButton(
+                              key: const Key('player-company'),
+                              icon: LucideIcons.users,
+                              label: company,
+                              onPressed: companyPanel,
                             ),
                         ],
                       ),

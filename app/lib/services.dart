@@ -13,6 +13,7 @@ import 'data/tracking.dart';
 import 'data/catalog.dart';
 import 'data/store.dart';
 import 'data/list_sync.dart';
+import 'data/lit_windows.dart';
 import 'data/profiles.dart';
 import 'data/discord.dart';
 import 'data/episode_alerts.dart';
@@ -71,6 +72,10 @@ class AppServices {
     party.command = (action, args) async {
       await playerCommand?.call(action, args);
     };
+    litWindows = LitWindows(
+      playing: () => atWindow?.call(),
+      command: (action, args) async => playerCommand?.call(action, args),
+    );
     extras = CommunityExtras(discord: discord, store: store);
     tvRemote =
         remoteControl ??
@@ -174,6 +179,7 @@ class AppServices {
   late final DiscordPresence presence;
   late final Heritage heritage;
   late final WatchParties party;
+  late final LitWindows litWindows;
   late final CommunityExtras extras;
   late final TVRemote tvRemote;
 
@@ -363,6 +369,9 @@ class AppServices {
   /// A film or show just finished, to ask a score for as the player closes.
   MediaTitle? titleRatingDue;
   Json Function()? playerStatus;
+
+  /// What the open player shows at this profile's lit window.
+  Playing Function()? atWindow;
   Future<void> Function(String action, Json args)? playerCommand;
   final ProfileManager? profiles;
   final String profileId;
@@ -378,6 +387,7 @@ class AppServices {
     world.dispose();
     heritage.closed = true;
     await party.close();
+    litWindows.dispose();
     extras.dispose();
     await leaveTV();
     store.removeListener(_relayCheck);

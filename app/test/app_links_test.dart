@@ -45,8 +45,28 @@ void main() {
     }
   });
 
+  test('a friend link carries a code, and comes back from its web page', () {
+    for (final code in ['狐4827', '桜0000', '母1903']) {
+      final web = friendLink(code);
+      final said = web.queryParameters['friend']!;
+      expect(said, matches(r'^[a-z]{2,12}(-[a-z]{2,12}){0,2}-[0-9]{4}$'));
+      expect(
+        (AppLink.parse('otakase://friend/$said') as FriendLink).code,
+        code,
+      );
+    }
+    expect('${friendLink('桜0000')}', endsWith('?friend=cherry-blossom-0000'));
+  });
+
   test('anything else is no link', () {
     for (final input in [
+      'otakase://friend',
+      'otakase://friend/fox-482',
+      'otakase://friend/fox-48270',
+      'otakase://friend/unicorn-4827',
+      'otakase://friend/fox4827',
+      'otakase://friend/fox-4827/x',
+      'otakase://friend/Fox-4827?x=1',
       '',
       'otakase:',
       'otakase://play',

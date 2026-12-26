@@ -51,7 +51,7 @@ class MainActivity : FlutterActivity() {
     // Tracker logins and Otakase account sign-ins share one route.
     private fun loginUri(intent: Intent?) = appUri(intent, "login", "account")
     // Shows and watch parties opened from the Discord.
-    private fun linkUri(intent: Intent?) = appUri(intent, "play", "party")
+    private fun linkUri(intent: Intent?) = appUri(intent, "play", "party", "friend")
     // The Wi-Fi or Ethernet interface this device is on, as {name, index}.
     // Android 11 and later hide the interface list from the Go core, which
     // needs it to search for Chromecasts.
@@ -371,6 +371,15 @@ class MainActivity : FlutterActivity() {
                         } catch (_: Exception) {
                             main.post { if (!detached) result.error("unavailable", "Picture not written", null) }
                         }
+                    }
+                }
+                "shareText" -> {
+                    val text = call.argument<String>("text")
+                    if (text == null) result.error("invalid_request", "Text required", null)
+                    else {
+                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                        startActivity(Intent.createChooser(send, null))
+                        result.success(null)
                     }
                 }
                 "launchUri" -> try {

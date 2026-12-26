@@ -71,6 +71,12 @@
   titles, half from your lists and half from theirs. Say yes or no to each.
   Nobody sees your no. As soon as you both say yes to one, a gold bow is tied
   around it on the TV and you can play it right there.
+- **Lit windows.** See when friends watch something, and what. Open More, Lit
+  windows, and give a friend your code or the link. Each of them is a window on
+  a street at night, lit while something plays there. Sit down, and your player
+  follows theirs: the same spot, their pauses, the next episode. Or just knock.
+  Your own curtain is closed until you open it, and 18+ and private titles are
+  never shown. Needs an Otakase account.
 - **The story so far.** Come back to a show after three weeks or more and its
   page offers one manga page of what happened: pictures and a line from the
   episodes you have seen, and nothing from later ones. Go on where you stopped

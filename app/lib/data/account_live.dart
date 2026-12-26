@@ -71,6 +71,7 @@ class AccountLive extends ChangeNotifier {
   List<LiveDevice> online = const [];
   final _messages = StreamController<LiveMessage>.broadcast();
   final _offline = StreamController<String>.broadcast();
+  final _windows = StreamController<Json>.broadcast();
 
   void Function(int version)? onSync;
   void Function()? onVault;
@@ -82,6 +83,11 @@ class AccountLive extends ChangeNotifier {
 
   /// Devices that turned out to be offline when written to.
   Stream<String> get offline => _offline.stream;
+
+  /// What the server says about Lit windows, starting with its hello, which
+  /// is kept in [hello] while connected.
+  Stream<Json> get windows => _windows.stream;
+  Json? hello;
 
   @override
   void notifyListeners() {
@@ -107,7 +113,10 @@ class AccountLive extends ChangeNotifier {
             .then(connect);
 
   void _changed() {
-    if (!connected) online = const [];
+    if (!connected) {
+      online = const [];
+      hello = null;
+    }
     notifyListeners();
   }
 
@@ -126,7 +135,10 @@ class AccountLive extends ChangeNotifier {
           for (final d in j['online'] as List? ?? const [])
             if (d is Map) LiveDevice.fromJson(d.cast<String, dynamic>()),
         ];
+        if (j['t'] == 'hello') _windows.add(hello = j);
         notifyListeners();
+      case 'window' || 'windows' || 'guest' || 'knock' || 'wave':
+        _windows.add(j);
       case 'sync':
         onSync?.call(number(j['v']));
       case 'vault':
@@ -174,6 +186,9 @@ class AccountLive extends ChangeNotifier {
   bool sendTo(String device, Json body) =>
       _send({'t': 'to', 'to': device, 'm': body});
 
+  /// Tells the server something about Lit windows.
+  bool tell(Json message) => _send(message);
+
   /// Passes a playback heartbeat to the Discord bot.
   bool heartbeat(Json body) => _send({'t': 'hb', 'body': body});
 
@@ -187,6 +202,7 @@ class AccountLive extends ChangeNotifier {
     _socket.close();
     unawaited(_messages.close());
     unawaited(_offline.close());
+    unawaited(_windows.close());
     super.dispose();
   }
 }

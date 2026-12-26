@@ -92,8 +92,19 @@
     });
   }
 
-  // Only plain numbers are passed on: they end up in a link the app is
-  // started with, so nothing else from the address is used.
+  // name is a friend's code in Lit windows as someone says it: fox-4827.
+  function openFriend(name) {
+    var said = name.charAt(0).toUpperCase() + name.slice(1).replace(/-/g, " ");
+    show("title", "Watch with a friend");
+    document.title = "Otakase · Friend code";
+    show("ep", said);
+    el("msg").textContent = "See what they watch in Otakase, and join them.";
+    offer("otakase://friend/" + name, "Add in Otakase");
+    if (!ios) show("help", "Nothing opened? In Otakase open More, Lit windows and add a friend. Their code is " + said + ".");
+  }
+
+  // Only plain numbers and a friend's code are passed on: they end up in a
+  // link the app is started with, so nothing else from the address is used.
   var params = new URLSearchParams(location.search);
   var id = params.get("anilist") || "";
   var ep = params.get("ep") || "";
@@ -101,6 +112,11 @@
   // A Discord event's party has 17 to 20 digits, a Watch with me party 16.
   if (/^[1-9][0-9]{15,19}$/.test(party)) {
     openParty(party);
+    return;
+  }
+  var friend = params.get("friend") || "";
+  if (/^[a-z]{2,12}(-[a-z]{2,12}){0,2}-[0-9]{4}$/.test(friend)) {
+    openFriend(friend);
     return;
   }
   if (!/^[1-9][0-9]{0,8}$/.test(id)) {

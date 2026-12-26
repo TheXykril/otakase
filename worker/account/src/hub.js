@@ -6,10 +6,14 @@
 // Play on messages between devices on any network, keeps the inbox (airing
 // alerts, shared titles, support replies) until a device takes it, and
 // passes playback heartbeats on to the Discord bot.
+//
+// For Lit windows it knows what plays on its devices while it plays, tells
+// the hubs of friends, and who sits down with whom.
 
 import { DurableObject } from 'cloudflare:workers';
 import { applyPush } from './sync.js';
-import { HttpError, json, errorResponse, now, readJSON } from './util.js';
+import { HttpError, RateLimit, json, errorResponse, now, readJSON } from './util.js';
+import { cleanPlaying, dropWindows, friendOf, hubOf, neighbours, windowOf, windowsAt } from './windows.js';
 
 export const maxMessage = 64 * 1024;
 export const maxInbox = 50;
@@ -21,6 +25,10 @@ export class AccountHub extends DurableObject {
     super(ctx, env);
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     this.lastBeat = new Map();
+    // A player tells of every pause and jump, so the first is wide.
+    this.lights = new RateLimit(60, 60 * 1000);
+    this.knocks = new RateLimit(1, 15 * 1000);
+    this.turn = Promise.resolve();
   }
 
   async fetch(request) {
@@ -32,7 +40,11 @@ export class AccountHub extends DurableObject {
         case '/sync': {
           const body = await readJSON(request, 2 * 1024 * 1024);
           const result = await applyPush(this.env, account, body.docs);
-          if (result.changed) this.broadcast({ t: 'sync', v: result.version, from: body.device }, body.device);
+          if (!result.changed) return json(result);
+          this.broadcast({ t: 'sync', v: result.version, from: body.device }, body.device);
+          for (const doc of body.docs) {
+            if (doc.kind === 'profile' && doc.fields._deleted === true) await dropWindows(this.env, account, doc.profile);
+          }
           return json(result);
         }
         case '/notify': {
@@ -77,12 +89,18 @@ export class AccountHub extends DurableObject {
       remote: request.headers.get('x-remote') || '',
       host: request.headers.get('x-host') === '1',
     };
-    // One socket per device: a reconnect replaces the old one.
-    for (const old of this.ctx.getWebSockets(device)) old.close(4000, 'replaced');
+    // One socket per device: a reconnect replaces the old one and keeps what
+    // it plays and where it sits.
+    for (const old of this.ctx.getWebSockets(device)) {
+      const { lit, sits } = old.deserializeAttachment() ?? {};
+      if (lit) info.lit = lit;
+      if (sits) info.sits = sits;
+      old.close(4000, 'replaced');
+    }
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server, [device]);
     server.serializeAttachment(info);
-    server.send(JSON.stringify({ t: 'hello', device, online: this.online() }));
+    server.send(JSON.stringify({ t: 'hello', device, online: this.online(), windows: await windowsAt(this.env, account) }));
     const inbox = await this.inbox();
     if (inbox.length) server.send(JSON.stringify({ t: 'inbox', items: inbox }));
     this.broadcast({ t: 'presence', online: this.online() }, device);
@@ -141,6 +159,16 @@ export class AccountHub extends DurableObject {
       case 'hb':
         await this.heartbeat(me, msg.body);
         return;
+      case 'window':
+        await this.inTurn(() => this.light(ws, msg.profile, cleanPlaying(msg.playing)));
+        return;
+      case 'sit':
+        await this.inTurn(() => this.sit(ws, msg.profile, msg.id));
+        return;
+      case 'knock':
+      case 'wave':
+        await this.knock(me, msg.t, msg.profile, msg.id);
+        return;
       default:
     }
   }
@@ -148,7 +176,13 @@ export class AccountHub extends DurableObject {
   async webSocketClose(ws) {
     const me = ws.deserializeAttachment();
     // The device is still online when a newer connection replaced this one.
-    if (me) this.broadcast({ t: 'presence', online: this.online(ws) }, me.device);
+    if (!me) return;
+    this.broadcast({ t: 'presence', online: this.online(ws) }, me.device);
+    if (this.online(ws).some((d) => d.device === me.device)) return;
+    await this.inTurn(async () => {
+      await this.light(ws, '', null);
+      await this.sit(ws, '', '');
+    });
   }
 
   async webSocketError(ws) {
@@ -169,6 +203,81 @@ export class AccountHub extends DurableObject {
     await this.ctx.storage.put('inbox', box);
     this.broadcast({ t: 'inbox', items: [stored] });
     return { id: stored.id, delivered: this.online().length };
+  }
+
+  // ---- Lit windows ---------------------------------------------------------
+  // What a device plays (`lit`) and whom it sits with (`sits`) hang on its
+  // socket, so both are gone with it and outlast the hub's sleep.
+
+  /** Runs work after what came before, so a pause can't overtake its play. */
+  inTurn(work) {
+    this.turn = this.turn.then(work).catch((e) => console.error('lit windows', e && e.message));
+    return this.turn;
+  }
+
+  /** What plays here now, newest first: {id, playing, at} with the window's id. */
+  lit(gone) {
+    return this.ctx.getWebSockets()
+      .filter((ws) => ws !== gone && ws.readyState === WebSocket.OPEN)
+      .map((ws) => ws.deserializeAttachment()?.lit)
+      .filter(Boolean)
+      .sort((a, b) => b.at - a.at);
+  }
+
+  /** A device tells what it plays; only an open window lets it out. */
+  async light(ws, profile, playing) {
+    const { account, device, lit: before } = ws.deserializeAttachment();
+    if (!playing && !before) return;
+    if (playing && !this.lights.allow(device)) return;
+    const own = playing ? await windowOf(this.env, account, profile) : null;
+    const lit = own?.open ? { id: own.id, playing, at: now() } : undefined;
+    ws.serializeAttachment({ ...ws.deserializeAttachment(), lit });
+    if (before && before.id !== lit?.id) await this.show(account, before.id, ws);
+    if (lit) await this.show(account, lit.id);
+  }
+
+  /** Shows a window's light, or that it went out, to everyone who sees it. */
+  async show(account, id, gone) {
+    const light = this.lit(gone).find((l) => l.id === id);
+    await this.toHomes(account, await neighbours(this.env, id), { t: 'window', id, playing: light?.playing ?? null });
+  }
+
+  /** The curtain closes on whatever plays. */
+  async draw(id) {
+    for (const ws of this.ctx.getWebSockets()) {
+      const me = ws.deserializeAttachment();
+      if (me?.lit?.id !== id) continue;
+      ws.serializeAttachment({ ...me, lit: undefined });
+      await this.show(me.account, id);
+    }
+  }
+
+  async toHomes(account, homes, msg) {
+    await Promise.all(homes.map((home) => (home === account ? this : hubOf(this.env, home)).broadcast(msg)));
+  }
+
+  /** Sits down with a friend, or gets up again without an id. */
+  async sit(ws, profile, id) {
+    const { account, sits } = ws.deserializeAttachment();
+    if (sits && sits.id !== id) {
+      ws.serializeAttachment({ ...ws.deserializeAttachment(), sits: undefined });
+      await this.toHomes(account, [sits.home], { t: 'guest', id: sits.id, guest: sits.guest, here: false });
+    }
+    if (!id || sits?.id === id) return;
+    const friend = await friendOf(this.env, account, profile, id);
+    if (!friend?.open) return;
+    const { home, open, ...guest } = friend;
+    ws.serializeAttachment({ ...ws.deserializeAttachment(), sits: { id, home, guest } });
+    await this.toHomes(account, [home], { t: 'guest', id, guest, here: true });
+  }
+
+  /** A knock on a friend's window, or a wave back. */
+  async knock({ account }, t, profile, id) {
+    if (!this.knocks.allow(`${t}:${profile}:${id}`)) return;
+    const friend = await friendOf(this.env, account, profile, id);
+    if (!friend || (t === 'knock' && !friend.open)) return;
+    const { home, open, ...from } = friend;
+    await this.toHomes(account, [home], { t, id, from });
   }
 
   /** Passes a playback heartbeat to the Discord bot, at most every 20 s. */

@@ -13,6 +13,7 @@ import 'account_sync.dart';
 import 'account_vault.dart';
 import 'auth.dart';
 import 'discord.dart';
+import 'lit_windows.dart';
 import 'live_socket.dart';
 import 'models.dart';
 import 'profiles.dart';
@@ -275,6 +276,19 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
     services.discord.bridge = run == null ? null : _Bridge(run);
     services.accountRoute = run == null ? null : () => HubRoute(run.live);
     services.accountSyncText = run == null ? null : () => accountSyncLine(run);
+    final profile = profiles.profiles
+        .where((p) => p.id == services.profileId)
+        .firstOrNull;
+    services.litWindows.connect(
+      run == null || profile == null
+          ? null
+          : WindowsLink(
+              profile: profile,
+              live: run.live,
+              request: (path, body) =>
+                  run.session.request('POST', path, body: body),
+            ),
+    );
     _followSync(services, run);
     if (run != null) unawaited(_moveOldBackup(services, run));
   }

@@ -106,6 +106,30 @@ anyone.
 You can also open **More > Pick together** on the TV first. While a video plays
 there, the phone asks before it stops it.
 
+## Lit windows
+
+**More > Lit windows** shows when friends watch something with Otakase, and
+what. Each friend is a window on a street, lit while something plays there. You
+need an Otakase account.
+
+1. Open **Your window**. Your code is a kanji and four digits. Tell it to a
+   friend or send them the link. To add somebody, type theirs under **Add a
+   friend**.
+2. When they say yes, you see each other's windows.
+3. **Sit down** starts what they watch at the same spot. Their pauses, jumps and
+   next episodes happen on your screen too. When you pause, only yours stops,
+   and it catches up when you go on. Press **With** and their name in the player
+   to go on alone.
+4. **Knock** tells them that you are there.
+
+Your own curtain is closed at first: nobody sees what you watch. Open it under
+**Your window**. The titles you watch are then shown to your friends while they
+play, and kept nowhere. 18+ titles and those you marked private stay dark. With
+a new code, the old one and its link stop working. Friends stay.
+
+Both of you need a source that has the title. The two videos can be a second or
+so apart.
+
 ## Bento
 
 A bento is a box of downloads for a trip. Open it from **More > Downloads**, or

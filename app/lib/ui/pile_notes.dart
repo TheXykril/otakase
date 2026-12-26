@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import '../player.dart';
 import '../services.dart';
 import 'components.dart';
 import 'downloads_page.dart';
+import 'lit_windows_page.dart';
 import 'note_pile.dart';
 import 'notices_page.dart';
 import 'remote_now_playing.dart';
@@ -18,8 +20,9 @@ import 'show_page.dart';
 import 'year_page.dart' show TryingBar;
 
 /// What lies in the pile above a phone's tabs: the TV this phone controls,
-/// new episodes, messages from Otakase, downloads and a new version. It says
-/// so only when a card comes or goes; each card follows its own source.
+/// who wants to be a friend, new episodes, messages from Otakase, downloads
+/// and a new version. It says so only when a card comes or goes; each card
+/// follows its own source.
 class Pile extends ChangeNotifier {
   Pile(this.services, {required this.onUpdate, required this.onStopTrying}) {
     _sources = Listenable.merge([
@@ -27,6 +30,7 @@ class Pile extends ChangeNotifier {
       services.notices,
       services.episodeAlerts,
       services.downloads,
+      services.litWindows,
     ])..addListener(look);
     services.remoteLink.addListener(_follow);
     _follow();
@@ -72,6 +76,10 @@ class Pile extends ChangeNotifier {
       if (_saves.contains(d.id)) d,
   ];
 
+  /// How many people had asked to be a friend when their card was cleared.
+  /// Not kept: they still wait for an answer after a restart.
+  int _asksCleared = 0;
+
   void _follow() {
     _link?.removeListener(look);
     _link = services.remoteLink.value?..addListener(look);
@@ -83,6 +91,7 @@ class Pile extends ChangeNotifier {
       // What a bento packs by itself is nobody's to wait for.
       if (d.running && !d.packed && !_swept.contains(d.id)) _saves.add(d.id);
     }
+    _asksCleared = math.min(_asksCleared, services.litWindows.asking);
     final next = _notes();
     if (listEquals(
       [for (final n in next) n.id],
@@ -108,6 +117,18 @@ class Pile extends ChangeNotifier {
           id: 'remote ${link.tv.id}',
           headline: 'Playing on ${link.tv.name}',
           child: RemoteMiniBar(services: services, link: link),
+        ),
+      if (services.litWindows.asking case final asks when asks > _asksCleared)
+        PileNote(
+          id: 'asks $asks',
+          headline: asks == 1
+              ? 'Someone wants to be your friend'
+              : '$asks people want to be your friends',
+          onClear: () {
+            _asksCleared = asks;
+            look();
+          },
+          child: _AsksCard(services),
         ),
       for (final (_, note) in _news().take(newsAtOnce)) note,
       if (mine.any((d) => d.running))
@@ -207,6 +228,52 @@ class Pile extends ChangeNotifier {
     services.remoteLink.removeListener(_follow);
     _link?.removeListener(look);
     super.dispose();
+  }
+}
+
+/// Who wants to see this profile's window. The answers are on the page.
+class _AsksCard extends StatefulWidget {
+  const _AsksCard(this.services);
+  final AppServices services;
+  @override
+  State<_AsksCard> createState() => _AsksCardState();
+}
+
+class _AsksCardState extends State<_AsksCard> {
+  /// A cleared card still names them on its way out.
+  String who = '';
+  bool many = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final windows = widget.services.litWindows;
+    return ListenableBuilder(
+      listenable: windows,
+      builder: (context, _) {
+        if (windows.asking > 0) {
+          many = windows.asking > 1;
+          who = many
+              ? '${windows.asking} people'
+              : windows.street?.asks.firstOrNull?.name ?? 'Someone';
+        }
+        return PileCard(
+          key: const Key('pile-asks'),
+          band: const ColoredBox(
+            color: bgDeep,
+            child: Center(child: KanjiMark('灯', size: 32)),
+          ),
+          title: who,
+          caption: many ? 'Want to be friends' : 'Wants to be friends',
+          trailing: const Icon(
+            LucideIcons.chevronRight,
+            size: 22,
+            color: muted,
+          ),
+          onPressed: () =>
+              unawaited(openLitWindows(context, widget.services, false)),
+        );
+      },
+    );
   }
 }
 

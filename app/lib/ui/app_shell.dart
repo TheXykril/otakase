@@ -12,6 +12,7 @@ import '../data/app_updates.dart';
 import '../data/auth.dart';
 import '../data/catalog.dart';
 import '../data/evening.dart';
+import '../data/lit_windows.dart';
 import '../cast/car_screen.dart';
 import '../core.dart';
 import '../data/models.dart';
@@ -25,6 +26,7 @@ import 'community_extras_page.dart';
 import 'components.dart';
 import 'device_status.dart';
 import 'home_page.dart';
+import 'lit_windows_page.dart';
 import 'more_page.dart';
 import 'seal.dart';
 import 'show_page.dart';
@@ -164,6 +166,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       );
     }
     if (!widget.isTV) CarScreen.instance.play = playOnCar;
+    widget.services.litWindows.start = startWithFriend;
+    windowNews = widget.services.litWindows.notes.listen(fromWindow);
     if (widget.isTV) {
       widget.services.tvRemote.start = startFromPhone;
       widget.services.tvRemote.startTitle = startTitleFromPhone;
@@ -388,11 +392,20 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   SnackBar shellNote(
     Widget content, {
     Duration duration = const Duration(milliseconds: 4000),
+    SnackBarAction? action,
   }) => widget.isTV
-      ? SnackBar(content: content, duration: duration)
+      ? SnackBar(
+          content: content,
+          duration: duration,
+          action: action,
+          persist: false,
+        )
       : SnackBar(
           content: content,
           duration: duration,
+          action: action,
+          // An action would keep it up until someone presses it.
+          persist: false,
           margin: EdgeInsets.fromLTRB(
             KageSpace.s3,
             0,
@@ -412,6 +425,34 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (!mounted || widget.services.playerStatus != null) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       shellNote(Text(text, maxLines: 2, overflow: TextOverflow.ellipsis)),
+    );
+  }
+
+  StreamSubscription<WindowNote>? windowNews;
+
+  /// A friend knocked, answered or got up. A player says it on its picture.
+  void fromWindow(WindowNote note) {
+    if (!mounted || widget.services.playerStatus != null) return;
+    // It has a card in the pile.
+    if (note.news == WindowNews.asked && pile != null) return;
+    final windows = widget.services.litWindows;
+    // A remote does not reach the button of a note.
+    final (label, onPressed) = switch (note.news) {
+      _ when widget.isTV && !isDesktop => (null, null),
+      WindowNews.knock => ('Wave back', () => windows.wave(note.who)),
+      WindowNews.asked => (
+        'See who',
+        () => openLitWindows(context, widget.services, widget.isTV),
+      ),
+      _ => (null, null),
+    };
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      shellNote(
+        Text(note.text, maxLines: 2, overflow: TextOverflow.ellipsis),
+        action: label == null
+            ? null
+            : SnackBarAction(label: label, onPressed: onPressed!),
+      ),
     );
   }
 
@@ -521,6 +562,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     switch (link) {
       case PlayLink(:final anilistId, :final episode):
         await openShowLink(anilistId, episode);
+      case FriendLink(:final code):
+        await openLitWindows(context, widget.services, widget.isTV, code: code);
       case PartyLink(:final id):
         await Navigator.push(
           context,
@@ -658,6 +701,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     searchField.dispose();
     homeScroll.dispose();
     if (CarScreen.instance.play == playOnCar) CarScreen.instance.play = null;
+    unawaited(windowNews?.cancel());
+    if (widget.services.litWindows.start == startWithFriend) {
+      widget.services.litWindows.start = null;
+    }
     widget.services.remoteLink.removeListener(watchTVScore);
     tvLookup?.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -910,14 +957,58 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
   }
 
+  /// The player this app opened to follow a friend's.
+  Route<void>? beside;
+
+  /// Plays what a friend watches. What they had on before makes room for it,
+  /// and the page this person sat down from stays below.
+  Future<void> startWithFriend(Playing theirs, int position) =>
+      theirs.kind == 'anime'
+      ? startFromPhone(
+          theirs.id,
+          math.max(1, theirs.episode),
+          position,
+          widget.services.store.text('SubOrDub'),
+          along: true,
+        )
+      : startTitleFromPhone(
+          {
+            'kind': theirs.kind,
+            'trakt': theirs.id,
+            'title': theirs.title,
+            'year': theirs.year,
+            'imdb': theirs.imdb,
+            'tmdb': theirs.tmdb,
+          },
+          theirs.season,
+          theirs.episode,
+          position,
+          along: true,
+        );
+
+  void openPlayer(Widget player, {required bool along}) {
+    final navigator = Navigator.of(context);
+    final route = OtakaseRoute<void>(builder: (_) => player);
+    final before = beside;
+    beside = along ? route : null;
+    if (along && (before?.isActive ?? false)) {
+      navigator.popUntil((route) => route == before);
+      unawaited(navigator.pushReplacement(route));
+      return;
+    }
+    if (!along) navigator.popUntil((route) => route.isFirst);
+    unawaited(navigator.push(route));
+  }
+
   /// A paired phone picked an episode for this TV: close whatever plays
   /// and open it, at the phone's spot when it handed over.
   Future<void> startFromPhone(
     int id,
     int episode,
     int position,
-    String mode,
-  ) async {
+    String mode, {
+    bool along = false,
+  }) async {
     final services = widget.services;
     final anime = await services.catalog.detail(
       Anime(id: id, title: ''),
@@ -929,21 +1020,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (!mounted) return;
     await services.stopPlayback?.call();
     if (!mounted) return;
-    final navigator = Navigator.of(context);
-    navigator.popUntil((route) => route.isFirst);
-    unawaited(
-      navigator.push(
-        OtakaseRoute<void>(
-          builder: (_) => PlayerPage(
-            services: services,
-            anime: anime,
-            episode: episode,
-            isTV: widget.isTV,
-            mode: mode,
-            startAt: position,
-          ),
-        ),
+    openPlayer(
+      PlayerPage(
+        services: services,
+        anime: anime,
+        episode: episode,
+        isTV: widget.isTV,
+        mode: mode,
+        startAt: position,
       ),
+      along: along,
     );
   }
 
@@ -953,8 +1039,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     Json sent,
     int season,
     int number,
-    int position,
-  ) async {
+    int position, {
+    bool along = false,
+  }) async {
     final services = widget.services;
     var title = MediaTitle.fromJson(sent);
     try {
@@ -980,24 +1067,19 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (!mounted) return;
     await services.stopPlayback?.call();
     if (!mounted) return;
-    final navigator = Navigator.of(context);
-    navigator.popUntil((route) => route.isFirst);
-    unawaited(
-      navigator.push(
-        OtakaseRoute<void>(
-          builder: (_) => PlayerPage.title(
-            services: services,
-            isTV: widget.isTV,
-            startAt: position,
-            request: titlePlay(
-              services,
-              title,
-              episode: episode,
-              episodes: episodes,
-            ),
-          ),
+    openPlayer(
+      PlayerPage.title(
+        services: services,
+        isTV: widget.isTV,
+        startAt: position,
+        request: titlePlay(
+          services,
+          title,
+          episode: episode,
+          episodes: episodes,
         ),
       ),
+      along: along,
     );
   }
 

@@ -184,7 +184,7 @@ export async function botRoutes(request, env, path) {
 }
 
 /** The tables a backup holds, in restore order. */
-export const backupTables = ['accounts', 'identities', 'devices', 'sync_docs', 'vault', 'vault_keys'];
+export const backupTables = ['accounts', 'identities', 'devices', 'sync_docs', 'vault', 'vault_keys', 'windows', 'friends'];
 
 /**
  * GET /backup?table=&after=: one page of a table for the weekly backup at

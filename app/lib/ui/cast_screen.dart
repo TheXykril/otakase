@@ -20,6 +20,8 @@ class CastScreen extends StatelessWidget {
     required this.onDevices,
     this.onOtherCopy,
     this.onSkipTimes,
+    this.company = '',
+    this.onCompany,
     this.offer,
   });
 
@@ -35,6 +37,10 @@ class CastScreen extends StatelessWidget {
   /// Null when there is no other copy, and for a film, which has no opening
   /// to skip.
   final VoidCallback? onOtherCopy, onSkipTimes;
+
+  /// Who watches along, such as "With Mio". Null [onCompany] for nobody.
+  final String company;
+  final VoidCallback? onCompany;
 
   /// The next episode, or an opening that was left out.
   final Widget? offer;
@@ -68,6 +74,7 @@ class CastScreen extends StatelessWidget {
                   'Skip times',
                   onSkipTimes,
                 ),
+                ('cast-company', LucideIcons.users, company, onCompany),
               ])
                 if (onTap != null)
                   ListTile(

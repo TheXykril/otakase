@@ -356,6 +356,24 @@ abstract final class SkyColors {
       boltLight = Color(0xffffce78);
 }
 
+/// The street of lit windows: the night over it, its houses, what a window is
+/// made of, and the curtain of the own one from its folds to its light.
+abstract final class StreetColors {
+  static const sky = [Color(0xff0d0f18), Color(0xff171722)],
+      hills = Color(0xff1d1c2a),
+      roof = Color(0xff3a2b22),
+      wall = Color(0xff201813),
+      frame = Color(0xff120d0a),
+      dark = Color(0xff2f2722),
+      light = Color(0xffe9b04a),
+      glow = Color(0xffd9971f),
+      plate = Color(0xff2b231f),
+      asleep = Color(0xffa79c90),
+      rod = Color(0xff4a3a2f),
+      curtain = [Color(0xff3a1610), Color(0xff5b2217)],
+      picked = Color(0xff211a12);
+}
+
 /// The desktop header island, a step darker than [bgDeep].
 const islandFill = Color(0xff0b0a09);
 

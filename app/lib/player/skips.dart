@@ -48,6 +48,10 @@ class PlayerSkips {
   /// Whether others watch along: a room skips the same for everyone.
   bool Function() together = () => false;
 
+  /// Whether a friend's player leads this one, so that nothing here skips by
+  /// itself.
+  bool Function() led = () => false;
+
   late final openings = KnownOpenings(services.store);
 
   /// How much of the opening played so far, and where playback was last.
@@ -94,6 +98,7 @@ class PlayerSkips {
 
   /// Whether [span] is skipped without asking.
   bool _skipsItself(SkipSpan span) =>
+      !led() &&
       services.store.flag(setting(span.type)) &&
       (span.type != 'op' ||
           song == null ||

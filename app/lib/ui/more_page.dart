@@ -19,6 +19,7 @@ import 'update_page.dart';
 import 'settings.dart';
 import 'downloads_page.dart';
 import 'evening_page.dart' show openEvening;
+import 'lit_windows_page.dart' show openLitWindows;
 import 'season_page.dart' show openSeason;
 import '../data/movies.dart';
 import 'movies_pages.dart' show openTitle, titleCardsOf, traktSignIn;
@@ -114,9 +115,10 @@ class MorePage extends StatelessWidget {
       return DesktopMore(services: services, onOpen: onOpen);
     }
     final identity = accountNames(services).join(' · ');
-    // The About row says when an update is waiting.
+    // The About row says when an update is waiting, and Lit windows when
+    // someone asks to be a friend.
     return ListenableBuilder(
-      listenable: services.updates,
+      listenable: Listenable.merge([services.updates, services.litWindows]),
       builder: (context, _) => ListView(
         key: const PageStorageKey('more-scroll'),
         padding: EdgeInsets.fromLTRB(20, 12, 20, contentBottom(context)),
@@ -371,6 +373,17 @@ List<(String, List<MoreDestination>)> moreDestinations(
                 ? ThreadTVPage(services: services)
                 : RedThreadPage(services: services),
           ),
+        ),
+        MoreDestination(
+          'Lit windows',
+          LucideIcons.lampDesk,
+          '灯',
+          subtitle: switch (services.litWindows.asking) {
+            0 => 'See what friends watch, join them',
+            1 => 'Someone wants to be your friend',
+            final asks => '$asks people want to be your friends',
+          },
+          open: () => unawaited(openLitWindows(context, services, isTV)),
         ),
         if (contentModeOf(store) != ContentMode.movies)
           MoreDestination(

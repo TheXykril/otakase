@@ -14,6 +14,7 @@ import { takeReport } from './report.js';
 import { World, joinWorld, ownerLook, ownerSky, ownerWorld } from './world.js';
 import { skyHere, skyTowns } from './sky.js';
 import { castVote, ownerGate, ownerQuestion, ownerWishes } from './vote.js';
+import { dropWindows, exportWindows, hubOf, windows } from './windows.js';
 import { sign } from './jwt.js';
 import { HttpError, json, errorResponse, readJSON, clip } from './util.js';
 import { page } from './pages.js';
@@ -21,10 +22,6 @@ import { page } from './pages.js';
 export { AccountHub, World };
 
 const prefix = '/account';
-
-function hubFor(env, account) {
-  return env.HUB.get(env.HUB.idFromName(account));
-}
 
 /** Account, logins and devices for the app. */
 async function me(env, auth) {
@@ -40,6 +37,7 @@ async function me(env, auth) {
 
 async function deleteAccount(env, auth) {
   const id = auth.account;
+  await dropWindows(env, id);
   await env.DB.batch([
     'DELETE FROM sync_docs WHERE account_id = ?',
     'DELETE FROM vault WHERE account_id = ?',
@@ -50,7 +48,7 @@ async function deleteAccount(env, auth) {
     'DELETE FROM pairings WHERE account_id = ?',
     'DELETE FROM accounts WHERE id = ?',
   ].map((sql) => env.DB.prepare(sql).bind(id)));
-  await hubFor(env, id).fetch('https://hub/kick', { method: 'POST', headers: { 'x-account': id }, body: JSON.stringify({ all: true }) });
+  await hubOf(env, id).fetch('https://hub/kick', { method: 'POST', headers: { 'x-account': id }, body: JSON.stringify({ all: true }) });
 }
 
 async function exportAccount(env, auth) {
@@ -65,6 +63,7 @@ async function exportAccount(env, auth) {
     synced: docs.results.map((d) => ({ profile: d.profile_id, kind: d.kind, data: JSON.parse(d.body), updated: d.updated })),
     // Sealed on your devices; only they can open it.
     vault: vault.results.map((v) => ({ profile: v.profile_id, version: v.version, updated: v.updated, sealed: true })),
+    windows: await exportWindows(env, auth.account),
   };
 }
 
@@ -159,7 +158,7 @@ async function route(request, env, ctx, url, path, base) {
     const ticket = await sign(env.JWT_SECRET, 'attach', { sub: auth.account }, 600);
     return json({ url: `${base}/login?return=attach&provider=${body.provider}&attach=${encodeURIComponent(ticket)}` });
   }
-  if (path === '/devices' && method === 'GET') return json({ devices: (await me(env, auth)).devices, online: await hubFor(env, auth.account).fetch('https://hub/online', { headers: { 'x-account': auth.account } }).then((r) => r.json()).then((d) => d.online) });
+  if (path === '/devices' && method === 'GET') return json({ devices: (await me(env, auth)).devices, online: await hubOf(env, auth.account).fetch('https://hub/online', { headers: { 'x-account': auth.account } }).then((r) => r.json()).then((d) => d.online) });
   const dev = path.match(/^\/devices\/([A-Za-z0-9-]{1,64})$/);
   if (dev && method === 'PATCH') {
     const body = await readJSON(request);
@@ -167,7 +166,7 @@ async function route(request, env, ctx, url, path, base) {
     if (!name) throw new HttpError(400, 'name missing');
     const r = await env.DB.prepare('UPDATE devices SET name = ? WHERE id = ? AND account_id = ?').bind(name, dev[1], auth.account).run();
     if (!r.meta.changes) throw new HttpError(404, 'no such device');
-    await hubFor(env, auth.account).fetch('https://hub/notify', { method: 'POST', headers: { 'x-account': auth.account }, body: JSON.stringify({ t: 'devices' }) });
+    await hubOf(env, auth.account).fetch('https://hub/notify', { method: 'POST', headers: { 'x-account': auth.account }, body: JSON.stringify({ t: 'devices' }) });
     return json({ ok: true });
   }
   if (dev && method === 'DELETE') {
@@ -183,10 +182,11 @@ async function route(request, env, ctx, url, path, base) {
     if (body.length > 1024 * 1024) throw new HttpError(413, 'too large');
     let docs;
     try { docs = JSON.parse(body).docs; } catch { throw new HttpError(400, 'bad request'); }
-    return hubFor(env, auth.account).fetch('https://hub/sync', {
+    return hubOf(env, auth.account).fetch('https://hub/sync', {
       method: 'POST', headers: { 'x-account': auth.account }, body: JSON.stringify({ device: auth.device, docs }),
     });
   }
+  if ((path === '/windows' || path.startsWith('/windows/')) && method === 'POST') return windows(request, env, auth, path);
   if (path === '/vault' && method === 'GET') return getVault(env, auth);
   if (path === '/vault/keys' && method === 'PUT') return putKeys(request, env, auth);
   if (path === '/vault/check' && method === 'PUT') return putCheck(request, env, auth);
@@ -209,7 +209,7 @@ async function route(request, env, ctx, url, path, base) {
     const remote = url.searchParams.get('remote') || '';
     headers.set('x-remote', /^[A-Za-z0-9_-]{1,64}$/.test(remote) ? remote : '');
     headers.set('x-host', url.searchParams.get('host') === '1' ? '1' : '0');
-    return hubFor(env, auth.account).fetch(new Request('https://hub/live', { headers }));
+    return hubOf(env, auth.account).fetch(new Request('https://hub/live', { headers }));
   }
   if (path.startsWith('/admin/')) return admin(request, env, auth, path);
   throw new HttpError(404, 'not found');

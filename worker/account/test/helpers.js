@@ -1,5 +1,5 @@
 import { env, createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import worker from '../src/index.js';
 
 export const base = 'https://account.otakase.com';
@@ -85,4 +85,33 @@ export async function signedIn(provider = 'discord', code = 'alice', extra = {})
   const r = await callJSON('/token', { method: 'POST', body: { grant_type: 'code', code: signInCode, verifier, device: device(extra) } });
   if (r.status !== 200) throw new Error(`sign in failed: ${JSON.stringify(r.body)}`);
   return r.body;
+}
+
+/** Opens /live and collects messages. */
+export async function live(token, viaQuery = false) {
+  const r = await call(viaQuery ? `/live?access=${token}` : '/live', { token: viaQuery ? undefined : token, headers: { upgrade: 'websocket' } });
+  expect(r.status).toBe(101);
+  const ws = r.webSocket;
+  const messages = [];
+  const waiters = [];
+  ws.addEventListener('message', (e) => {
+    const m = JSON.parse(e.data);
+    messages.push(m);
+    for (const w of [...waiters]) if (w.test(m)) { waiters.splice(waiters.indexOf(w), 1); w.resolve(m); }
+  });
+  ws.accept();
+  return {
+    ws,
+    messages,
+    send: (m) => ws.send(JSON.stringify(m)),
+    next(test) {
+      const found = messages.find(test);
+      if (found) { messages.splice(messages.indexOf(found), 1); return Promise.resolve(found); }
+      return new Promise((resolve, reject) => {
+        const w = { test, resolve: (m) => { messages.splice(messages.indexOf(m), 1); resolve(m); } };
+        waiters.push(w);
+        setTimeout(() => reject(new Error('no message')), 2000);
+      });
+    },
+  };
 }

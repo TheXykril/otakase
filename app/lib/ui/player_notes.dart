@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/lit_windows.dart';
 import '../player/openings.dart';
 import 'components.dart';
 import 'gold.dart';
@@ -35,7 +36,36 @@ class OpeningNote extends StatelessWidget {
   );
 }
 
-/// A line at the side of the picture with one thing to do about it.
+/// What a friend at the window did: they knock, sat down or got up.
+class WindowNoteCard extends StatelessWidget {
+  const WindowNoteCard({
+    super.key,
+    required this.note,
+    required this.isTV,
+    required this.onWave,
+    this.focusNode,
+  });
+  final WindowNote note;
+  final bool isTV;
+  final VoidCallback onWave;
+  final FocusNode? focusNode;
+
+  @override
+  Widget build(BuildContext context) {
+    final knocks = note.news == WindowNews.knock;
+    return PlayerSideNote(
+      key: const Key('window-note'),
+      kanji: '灯',
+      text: note.text,
+      isTV: isTV,
+      button: knocks ? 'Wave back' : null,
+      focusNode: focusNode,
+      onPressed: onWave,
+    );
+  }
+}
+
+/// A line at the side of the picture, mostly with one thing to do about it.
 class PlayerSideNote extends StatelessWidget {
   const PlayerSideNote({
     super.key,
@@ -46,7 +76,8 @@ class PlayerSideNote extends StatelessWidget {
     required this.isTV,
     this.focusNode,
   });
-  final String kanji, text, button;
+  final String kanji, text;
+  final String? button;
   final VoidCallback onPressed;
   final bool isTV;
   final FocusNode? focusNode;
@@ -57,7 +88,12 @@ class PlayerSideNote extends StatelessWidget {
     liveRegion: true,
     child: Container(
       constraints: const BoxConstraints(maxWidth: 620),
-      padding: EdgeInsets.fromLTRB(isTV ? 20 : 14, 8, 8, 8),
+      padding: EdgeInsets.fromLTRB(
+        isTV ? 20 : 14,
+        8,
+        button == null ? (isTV ? 20 : 14) : 8,
+        8,
+      ),
       decoration: BoxDecoration(
         color: panel90,
         border: Border.all(color: line),
@@ -74,15 +110,17 @@ class PlayerSideNote extends StatelessWidget {
               style: uiStyle(context, weight: FontWeight.w600, color: fgBright),
             ),
           ),
-          SizedBox(width: isTV ? 18 : 12),
-          AppButton(
-            label: button,
-            variant: ButtonVariant.secondary,
-            size: isTV ? ButtonSize.md : ButtonSize.sm,
-            focusNode: focusNode,
-            onPressed: onPressed,
-            isTV: isTV,
-          ),
+          if (button case final label?) ...[
+            SizedBox(width: isTV ? 18 : 12),
+            AppButton(
+              label: label,
+              variant: ButtonVariant.secondary,
+              size: isTV ? ButtonSize.md : ButtonSize.sm,
+              focusNode: focusNode,
+              onPressed: onPressed,
+              isTV: isTV,
+            ),
+          ],
         ],
       ),
     ),
