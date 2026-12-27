@@ -49,7 +49,7 @@ class Gate extends StatelessWidget {
     final late = wait.inMicroseconds / whole.inMicroseconds;
     return ExcludeSemantics(
       child: Burning(
-        lasting: true,
+        burns: null,
         builder: (clock) => TweenAnimationBuilder(
           tween: Tween(begin: from ?? open, end: open),
           duration: still ? Duration.zero : whole,
@@ -557,7 +557,7 @@ class GateHall extends StatelessWidget {
         Positioned.fill(
           child: IgnorePointer(
             child: Burning(
-              lasting: true,
+              burns: null,
               builder: (clock) => TweenAnimationBuilder(
                 tween: Tween(begin: 0.0, end: dust),
                 duration: KageMotion.gate,

@@ -108,4 +108,41 @@ void main() {
     await tester.pump();
     expect(AppStore(store.preferences).entry(show)!.position, 60);
   });
+
+  testWidgets('a setting changed while something plays waits too', (
+    tester,
+  ) async {
+    final store = await tester.runAsync(freshStore);
+    var notified = 0;
+    store!.addListener(() => notified++);
+    for (var i = 1; i <= 5; i++) {
+      await store.set('DownloadSpots', {'film': i * 5}, quiet: true);
+      await tester.pump(const Duration(seconds: 5));
+    }
+    expect(store.value('DownloadSpots'), {'film': 25});
+    expect(notified, 0);
+    expect(store.preferences.getString('settings.v1'), isNull);
+    await store.flushHistory();
+    expect(notified, 1);
+    expect(AppStore(store.preferences).value('DownloadSpots'), {'film': 25});
+  });
+
+  testWidgets('a show is found by its numbers after each change', (
+    tester,
+  ) async {
+    final store = await tester.runAsync(freshStore);
+    const both = Anime(id: 7, malId: 70, title: 'Show 7');
+    const mal = Anime(id: 0, malId: 70, title: 'Show 7');
+    const other = Anime(id: 8, malId: 80, title: 'Show 8');
+    expect(store!.entry(mal), isNull);
+    await store.progress(both, 2, 60, 1440);
+    expect(store.entry(mal)?.episode, 2);
+    await store.progress(other, 4, 60, 1440, quiet: true);
+    expect(store.entry(const Anime(id: 0, malId: 80, title: ''))?.episode, 4);
+    // It moves to the key it was last saved with.
+    await store.progress(mal, 3, 60, 1440);
+    expect(store.entry(both)?.episode, 3);
+    expect(store.allHistory, hasLength(2));
+    await store.flushHistory();
+  });
 }

@@ -4,6 +4,7 @@ import 'dart:developer' as developer;
 import 'package:http/http.dart' as http;
 
 import 'app_log.dart';
+import 'big_json.dart';
 import 'memory.dart';
 import 'models.dart';
 import 'episode_metadata.dart';
@@ -101,7 +102,8 @@ class Catalog {
     }
     final Json body;
     try {
-      body = (jsonDecode(response.body) as Map).cast<String, dynamic>();
+      body = (await readJson(response.bodyBytes) as Map)
+          .cast<String, dynamic>();
     } catch (e) {
       throw CatalogFailure(
         'AniList returned an unreadable response.',

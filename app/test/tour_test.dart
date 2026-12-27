@@ -14,6 +14,7 @@ import 'package:otakase/ui/tour.dart';
 
 import 'goldens/screens_golden_test.dart' show framed;
 import 'site_fixture.dart';
+import 'slow_ticker_test.dart' show asksForPicture;
 
 /// The title of the note on screen, or null.
 String? note(WidgetTester tester) {
@@ -169,15 +170,15 @@ void main() {
 
     setUpView(tester, const Size(915, 412));
     await show();
-    expect(tester.binding.transientCallbackCount, 0);
+    expect(await asksForPicture(tester), isFalse);
     await tester.pumpWidget(const SizedBox());
 
     moving(tester);
     await show();
-    expect(tester.binding.transientCallbackCount, 1);
+    expect(await asksForPicture(tester), isTrue);
     await tester.pump(KageMotion.fireBurn);
     await tester.pump(KageMotion.fireSink);
-    expect(tester.binding.transientCallbackCount, 0);
+    expect(await asksForPicture(tester), isFalse);
   });
 
   readShows();

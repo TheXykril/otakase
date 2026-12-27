@@ -13,6 +13,7 @@ import 'package:otakase/ui/gold_fire.dart';
 import 'package:otakase/ui/next_episodes.dart';
 
 import 'site_fixture.dart';
+import 'slow_ticker_test.dart' show asksForPicture;
 
 /// Lets animations run, or not.
 Widget page(Widget child, {bool still = false}) => MaterialApp(
@@ -113,7 +114,7 @@ void main() {
     expect(find.bySemanticsLabel('Loading'), findsOneWidget);
     await tester.pump(KageMotion.fireBurn * 3);
     await tester.pump(KageMotion.fireSink);
-    expect(tester.binding.transientCallbackCount, 1);
+    expect(await asksForPicture(tester), isTrue);
     expect(find.byType(WorkingLine), findsNothing);
 
     await tester.pumpWidget(page(const LoadingMark(size: 76), still: true));

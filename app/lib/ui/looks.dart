@@ -1,11 +1,9 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../data/festival.dart' show festivalName;
@@ -17,6 +15,7 @@ import 'look_seasons.dart';
 import 'look_sky.dart';
 import 'look_stage.dart';
 import 'look_winter.dart';
+import 'slow_ticker.dart';
 import 'tokens.dart';
 
 /// How the whole app looks on some days of the year. The ruler sets the days;
@@ -369,9 +368,9 @@ class LookFall extends StatefulWidget {
 
 class _LookFallState extends State<LookFall>
     with SingleTickerProviderStateMixin {
-  late final Ticker ticker = createTicker(tick);
+  late final ticker = SlowTicker(this, tick);
   final frame = ValueNotifier(0.0);
-  Duration shown = Duration.zero, before = Duration.zero;
+  Duration before = Duration.zero;
 
   /// Seconds that things have been falling, and since the last touch.
   double seconds = 20, idle = 0;
@@ -386,7 +385,7 @@ class _LookFallState extends State<LookFall>
   double get strength => (1 - (idle - _lasts) / _sinks).clamp(0, 1);
 
   void tick(Duration elapsed) {
-    if (elapsed < before) before = shown = Duration.zero;
+    if (elapsed < before) before = Duration.zero;
     final step = (elapsed - before).inMicroseconds / 1e6;
     before = elapsed;
     idle += step;
@@ -396,18 +395,14 @@ class _LookFallState extends State<LookFall>
       stage.strike();
       _thunder = seconds + 14 + _random.nextDouble() * 26;
     }
-    if ((elapsed - shown).inMilliseconds >= (widget.slow ? 30 : 14) ||
-        !ticker.isActive) {
-      shown = elapsed;
-      frame.value = seconds;
-    }
+    frame.value = seconds;
   }
 
   void touched() {
     idle = 0;
     if (!ticker.isActive && mounted && !_still) {
-      before = shown = Duration.zero;
-      unawaited(ticker.start());
+      before = Duration.zero;
+      ticker.start();
     }
   }
 
@@ -436,6 +431,7 @@ class _LookFallState extends State<LookFall>
     super.didChangeDependencies();
     stage = LookStage.of(context)!;
     scene = Scenery.of(context).falling;
+    ticker.rate = widget.slow ? SlowTicker.calm : 60;
     _still = MediaQuery.disableAnimationsOf(context) || scene == null;
     _still ? ticker.stop() : touched();
   }

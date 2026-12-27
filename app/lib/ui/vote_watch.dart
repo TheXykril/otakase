@@ -26,7 +26,7 @@ class _VoteWatchState extends State<VoteWatch>
     with SingleTickerProviderStateMixin {
   Reign get reign => widget.reign;
   late Question question = reign.question!;
-  late final clock = FireClock(this, lasting: true);
+  late final clock = FireClock(this, burns: null);
   bool lit = false;
 
   final sky = GlobalKey(), island = GlobalKey();

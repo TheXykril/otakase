@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import '../core.dart';
 import 'app_links.dart';
 import 'app_log.dart';
+import 'big_json.dart';
 import '../desktop/desktop_core.dart';
 import '../desktop/open_link.dart';
 import 'login_page.dart';
@@ -573,7 +574,8 @@ class AuthService extends ChangeNotifier {
         statusCode: response.statusCode,
       );
     }
-    final j = (jsonDecode(response.body) as Map).cast<String, dynamic>();
+    final j = (await readJson(response.bodyBytes) as Map)
+        .cast<String, dynamic>();
     if ((j['errors'] as List? ?? []).isNotEmpty) {
       throw LoginFailure(
         'Account request failed. Check your login and retry.',

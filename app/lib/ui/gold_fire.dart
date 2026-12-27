@@ -5,8 +5,8 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 
+import 'slow_ticker.dart';
 import 'tokens.dart';
 
 double _span(double v, double from, double to) =>
@@ -18,15 +18,16 @@ double _scatter(int i) {
   return v - v.floorToDouble();
 }
 
-/// The seconds a fire has burned. It moves 24 times a second, burns for
-/// [KageMotion.fireBurn] and sinks to a glow, so that a page left open does
-/// not draw for ever. One that is [lasting] burns until it is put out.
+/// The seconds a fire has burned. After a while it sinks to a glow, so that a
+/// page left open does not draw for ever.
 class FireClock extends ChangeNotifier {
-  FireClock(TickerProvider vsync, {this.lasting = false}) {
-    _ticker = vsync.createTicker(_tick);
+  FireClock(TickerProvider vsync, {this.burns = KageMotion.fireBurn}) {
+    _ticker = SlowTicker(vsync, _tick);
   }
-  late final Ticker _ticker;
-  final bool lasting;
+  late final SlowTicker _ticker;
+
+  /// How long it burns, or null when it burns until it is put out.
+  final Duration? burns;
 
   /// Everything has caught.
   static const calm = 3.0;
@@ -35,29 +36,23 @@ class FireClock extends ChangeNotifier {
   double _seconds = 0;
 
   /// 1 while it burns, 0 once it only glows.
-  double get heat => lasting
-      ? 1
-      : 1 -
-            _span(
-              (_seconds - _in(KageMotion.fireBurn)) / _in(KageMotion.fireSink),
-              0,
-              1,
-            );
+  double get heat => switch (burns) {
+    null => 1,
+    final burns =>
+      1 - _span((_seconds - _in(burns)) / _in(KageMotion.fireSink), 0, 1),
+  };
 
   static double _in(Duration time) => time.inMilliseconds / 1000;
 
   /// Lights it from the start, or shows it burning without moving.
   void light({bool still = false}) {
-    _ticker.stop();
     _seconds = still ? calm : 0;
-    if (!still) _ticker.start();
+    still ? _ticker.stop() : _ticker.start();
     notifyListeners();
   }
 
   void _tick(Duration elapsed) {
-    final now = (elapsed.inMicroseconds * 24 ~/ 1000000) / 24;
-    if (now == _seconds) return;
-    _seconds = now;
+    _seconds = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
     if (heat == 0) _ticker.stop();
     notifyListeners();
   }

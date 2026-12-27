@@ -38,6 +38,7 @@ import 'movie_page.dart';
 import 'movies_pages.dart';
 import 'note_pile.dart';
 import 'notices_page.dart';
+import 'page_builder.dart';
 import 'rate_prompt.dart';
 import 'red_thread_page.dart';
 import 'red_thread_tv.dart';
@@ -116,6 +117,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     ),
   );
   List<String> shownTabs = const [];
+
+  /// Each tab's page as it was last built. Only the chosen tab, and the one
+  /// just left, get a new one: the others would build for nobody.
+  final kept = <int, Widget>{};
+  int? keptFor;
   final searchField = FocusNode(debugLabel: 'Search field');
   final searchPage = GlobalKey<SearchPageState>();
   @override
@@ -1761,7 +1767,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   );
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) => PageBuilder(
+    // A phone's Home also feeds the widgets on its home screen, from its
+    // build, so there it goes on under the player.
+    waits: widget.isTV,
     listenable: Listenable.merge([
       widget.services.store,
       widget.services.auth,
@@ -1770,7 +1779,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       widget.services.trakt,
       widget.services.remoteLink,
     ]),
-    builder: (context, _) {
+    builder: (context) {
       final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
       shellContent = contentModeOf(widget.services.store);
       final tabs = rootTabs;
@@ -1781,6 +1790,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         selected = math.max(0, tabs.indexOf(was));
         widget.services.root = selected;
         shownTabs = tabs;
+        kept.clear();
       }
       final pages = <Widget>[
         NotificationListener(
@@ -1809,6 +1819,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         ),
         MorePage(services: widget.services, isTV: widget.isTV, onOpen: open),
       ];
+      for (final (i, page) in pages.indexed) {
+        if (i == selected || i == keptFor || i == 0 && !widget.isTV) {
+          kept[i] = page;
+        } else {
+          kept.putIfAbsent(i, () => page);
+        }
+      }
+      keptFor = selected;
       return ExcludeFocus(
         excluding: widget.isTV && !rootIsCurrent,
         child: PopScope(
@@ -1864,34 +1882,38 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                 children: [
                                   for (var i = 0; i < pages.length; i++)
                                     // Two pages can hold the same cover, and only the one
-                                    // on screen may animate it into a show.
+                                    // on screen may animate it into a show. Nothing moves
+                                    // on the others.
                                     HeroMode(
                                       enabled: i == selected,
-                                      child: ExcludeFocus(
-                                        excluding: i != selected,
-                                        child: FocusScope(
-                                          node: scopes[i],
-                                          child: FocusTraversalGroup(
-                                            policy: widget.isTV
-                                                ? TVViewport.traversal
-                                                : null,
-                                            child: !widget.isTV
-                                                ? pages[i]
-                                                : i == 0
-                                                ? ScrollClearance(
-                                                    top: tvHeaderExtent(
-                                                      context,
-                                                    ),
-                                                    child: pages[i],
-                                                  )
-                                                : Padding(
-                                                    padding: EdgeInsets.only(
+                                      child: TickerMode(
+                                        enabled: i == selected,
+                                        child: ExcludeFocus(
+                                          excluding: i != selected,
+                                          child: FocusScope(
+                                            node: scopes[i],
+                                            child: FocusTraversalGroup(
+                                              policy: widget.isTV
+                                                  ? TVViewport.traversal
+                                                  : null,
+                                              child: !widget.isTV
+                                                  ? kept[i]!
+                                                  : i == 0
+                                                  ? ScrollClearance(
                                                       top: tvHeaderExtent(
                                                         context,
                                                       ),
+                                                      child: kept[i]!,
+                                                    )
+                                                  : Padding(
+                                                      padding: EdgeInsets.only(
+                                                        top: tvHeaderExtent(
+                                                          context,
+                                                        ),
+                                                      ),
+                                                      child: kept[i]!,
                                                     ),
-                                                    child: pages[i],
-                                                  ),
+                                            ),
                                           ),
                                         ),
                                       ),

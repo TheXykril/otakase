@@ -15,9 +15,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../data/availability.dart';
 import '../data/models.dart';
+import '../data/picture_cache.dart';
 import 'gold.dart';
 import 'note_spot.dart';
 import 'looks.dart';
+import 'pick_builder.dart';
+import 'slow_ticker.dart';
 import 'tokens.dart';
 
 export 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -2198,23 +2201,28 @@ class SkeletonShimmer extends StatefulWidget {
 
 class _SkeletonShimmerState extends State<SkeletonShimmer>
     with SingleTickerProviderStateMixin {
-  late final controller = AnimationController(
-    vsync: this,
-    duration: KageMotion.shimmer,
-  );
+  late final ticker = SlowTicker(this, (elapsed) {
+    final once = KageMotion.shimmer.inMicroseconds;
+    along.value = elapsed.inMicroseconds % once / once;
+  });
+
+  /// How far the light has come over the blocks, from 0 to 1.
+  final along = ValueNotifier(0.0);
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (MediaQuery.disableAnimationsOf(context)) {
-      controller.stop();
-    } else if (!controller.isAnimating) {
-      controller.repeat();
+      ticker.stop();
+    } else if (!ticker.isActive) {
+      ticker.start();
     }
   }
 
   @override
   void dispose() {
-    controller.dispose();
+    ticker.dispose();
+    along.dispose();
     super.dispose();
   }
 
@@ -2223,17 +2231,19 @@ class _SkeletonShimmerState extends State<SkeletonShimmer>
     // Said once, however many blocks stand in for the content.
     label: 'Loading',
     excludeSemantics: true,
-    child: AnimatedBuilder(
-      animation: controller,
-      child: widget.child,
-      builder: (context, child) => ShaderMask(
-        blendMode: BlendMode.srcATop,
-        shaderCallback: (rect) => LinearGradient(
-          begin: Alignment(-2 + controller.value * 4, -.3),
-          end: Alignment(-1 + controller.value * 4, .3),
-          colors: [line, line.withValues(alpha: .3), line],
-        ).createShader(rect),
-        child: child,
+    child: RepaintBoundary(
+      child: ValueListenableBuilder(
+        valueListenable: along,
+        child: RepaintBoundary(child: widget.child),
+        builder: (context, along, child) => ShaderMask(
+          blendMode: BlendMode.srcATop,
+          shaderCallback: (rect) => LinearGradient(
+            begin: Alignment(-2 + along * 4, -.3),
+            end: Alignment(-1 + along * 4, .3),
+            colors: [line, line.withValues(alpha: .3), line],
+          ).createShader(rect),
+          child: child,
+        ),
       ),
     ),
   );
@@ -2379,12 +2389,15 @@ class CoverImage extends StatelessWidget {
     return RepaintBoundary(
       child: CachedNetworkImage(
         imageUrl: url,
+        cacheManager: pictures,
         width: width,
         height: height,
         fit: fit,
         alignment: alignment,
+        // Made smaller as it is decoded, not in the cache on disk: that
+        // decodes each picture twice, packs it again as a PNG and keeps
+        // both files.
         memCacheWidth: pixels,
-        maxWidthDiskCache: pixels,
         // Smooth the tiny wash on its way up; sharp art keeps the default.
         filterQuality: wash ? FilterQuality.medium : FilterQuality.low,
         fadeInDuration: KageMotion.base,
@@ -3021,17 +3034,17 @@ class _PosterCardState extends State<PosterCard> {
   @override
   Widget build(BuildContext context) {
     final known = Availability.active;
-    if (known == null) return card(context, Playable.unknown);
-    return ListenableBuilder(
+    if (known == null) return card(context, unplayable: false);
+    return PickBuilder(
       listenable: known,
-      builder: (context, _) => card(context, known.of(widget.anime)),
+      pick: () => known.of(widget.anime) == Playable.no,
+      builder: (context, no) => card(context, unplayable: no),
     );
   }
 
-  Widget card(BuildContext context, Playable playable) {
+  Widget card(BuildContext context, {required bool unplayable}) {
     final a = widget.anime;
     final name = widget.name ?? a.title;
-    final unplayable = playable == Playable.no;
     final caption = unplayable
         ? (a.status == 'NOT_YET_RELEASED'
               ? 'Not out yet'

@@ -109,9 +109,16 @@ Continuation buildContinuation(
     );
   }
 
+  // Where each show is in the history, see [sameShow].
+  final byKey = <String, int>{}, byMal = <int, int>{};
+  for (final (i, h) in history.indexed) {
+    byKey.putIfAbsent(h.anime.key, () => i);
+    if (h.anime.malId > 0) byMal.putIfAbsent(h.anime.malId, () => i);
+  }
   for (final raw in list) {
     final e = normalizeTrackerEntry(raw), a = e.anime;
-    final local = history.where((h) => sameShow(h.anime, a)).firstOrNull;
+    final at = [?byKey[a.key], ?byMal[a.malId]];
+    final local = at.isEmpty ? null : history[at.reduce(min)];
     if (local != null) remaining.remove(local.anime.key);
     if (e.status != 'CURRENT' && e.status != 'REPEATING') continue;
     final localProgress = local?.watched.fold<int>(0, max) ?? 0;

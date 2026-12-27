@@ -8,18 +8,22 @@ import 'gold_fire.dart';
 /// Gives [builder] the time of a fire that burns while this is on the page.
 /// Without animations it stands still.
 class Burning extends StatefulWidget {
-  const Burning({super.key, required this.builder, this.lasting = false});
+  const Burning({
+    super.key,
+    required this.builder,
+    this.burns = KageMotion.fireBurn,
+  });
   final Widget Function(FireClock clock) builder;
 
-  /// Burns on instead of sinking to a glow after a while.
-  final bool lasting;
+  /// How long until it sinks to a glow. Null burns on.
+  final Duration? burns;
 
   @override
   State<Burning> createState() => _BurningState();
 }
 
 class _BurningState extends State<Burning> with SingleTickerProviderStateMixin {
-  late final clock = FireClock(this, lasting: widget.lasting);
+  late final clock = FireClock(this, burns: widget.burns);
   bool? still;
 
   @override
@@ -157,6 +161,9 @@ class _Edge extends CustomPainter {
   bool shouldRepaint(_Edge old) => old.corners != corners || old.clock != clock;
 }
 
+Duration _burns(bool lasting) =>
+    lasting ? KageMotion.fireLast : KageMotion.fireBurn;
+
 /// How far something got, in gold.
 class GoldBar extends StatelessWidget {
   const GoldBar(
@@ -177,16 +184,15 @@ class GoldBar extends StatelessWidget {
   /// The gold is molten: this is the one that is going on now.
   final bool burning;
 
-  /// It flows on instead of sinking to a glow after a while.
+  /// It flows for long before it sinks to a glow.
   final bool lasting;
 
   /// How round its ends are.
   final double round;
 
   @override
-  Widget build(BuildContext context) => burning
-      ? Burning(lasting: lasting, builder: (clock) => bar(clock))
-      : bar(null);
+  Widget build(BuildContext context) =>
+      burning ? Burning(burns: _burns(lasting), builder: bar) : bar(null);
 
   Widget bar(FireClock? clock) => SizedBox(
     width: double.infinity,
@@ -296,7 +302,7 @@ class MoltenMark extends StatelessWidget {
         ),
         Positioned.fill(
           child: Burning(
-            lasting: lasting,
+            burns: _burns(lasting),
             builder: (clock) =>
                 CustomPaint(painter: _Molten(mark, style, clock)),
           ),
@@ -387,7 +393,7 @@ class GoldStamp extends StatelessWidget {
         borderRadius: BorderRadius.circular(size * _Stamp.round),
       ),
       child: Burning(
-        lasting: true,
+        burns: KageMotion.fireLast,
         builder: (clock) => CustomPaint(painter: _Stamp(mark, clock)),
       ),
     ),
@@ -399,25 +405,36 @@ class _Stamp extends CustomPainter {
   final String mark;
   final FireClock clock;
   static const round = .13, _frame = .035;
+  TextPainter? _text;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final box = Offset.zero & size;
-    final tall = size.height, frame = tall * _frame;
-    final text = TextPainter(
+  /// The mark at this size, set once and not for every picture.
+  TextPainter _set(double tall) {
+    final size = tall * .72;
+    if (_text case final text? when text.text!.style!.fontSize == size) {
+      return text;
+    }
+    _text?.dispose();
+    return _text = TextPainter(
       text: TextSpan(
         text: mark,
         style: TextStyle(
           fontFamily: 'NotoSerifJPStamp',
           fontFamilyFallback: const ['NotoSansJP'],
           fontWeight: FontWeight.w700,
-          fontSize: tall * .72,
+          fontSize: size,
           height: 1,
           color: sealGold,
         ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = Offset.zero & size;
+    final tall = size.height, frame = tall * _frame;
+    final text = _set(tall);
     canvas
       ..saveLayer(box, Paint())
       ..drawRRect(
@@ -444,7 +461,6 @@ class _Stamp extends CustomPainter {
           ),
       )
       ..restore();
-    text.dispose();
   }
 
   @override
@@ -472,7 +488,7 @@ class MendedCover extends StatelessWidget {
         CoverImage(cover, width: height * 2 / 3, height: height),
         Positioned.fill(
           child: Burning(
-            lasting: true,
+            burns: KageMotion.fireLast,
             builder: (clock) => CustomPaint(painter: _Seams(mend, clock)),
           ),
         ),

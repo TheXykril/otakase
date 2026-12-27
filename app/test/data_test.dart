@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:html/parser.dart' as html;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:otakase/core.dart';
@@ -66,6 +67,25 @@ class FixtureCore extends CoreClient {
 }
 
 void main() {
+  test('a description loses its markup as a page parser would do it', () {
+    for (final text in [
+      null,
+      '',
+      '  Plain words, 100% of them.\n\nTwo lines. ',
+      'One<br><br>\nTwo<BR />three',
+      '<p>First</p><p>Second</p>',
+      '<i>Leaning</i> and <b>bold</b>, <em>both</em> <strong>here</strong>',
+      'Tom &amp; Jerry &quot;quoted&quot; &#039;too&#039;',
+      'Fish & chips, 3 < 4 and 5 > 4',
+      '<a href="https://x.invalid">A link</a> <!-- a note --> after',
+      '<script>gone()</script>stays',
+      'A line\r\nand another',
+      '全てを<br>任せる',
+    ]) {
+      expect(plainText(text), html.parse(text ?? '').body!.text.trim());
+    }
+  });
+
   test(
     'volume leveller is on by default and clears when switched off',
     () async {

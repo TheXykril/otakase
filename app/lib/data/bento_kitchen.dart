@@ -3,13 +3,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
 import '../core.dart' show CoreFailure, RequestScope, errorMessage;
 import '../services.dart';
 import 'app_log.dart';
 import 'bento.dart';
 import 'downloads.dart';
+import 'picture_cache.dart';
 import 'save.dart';
 
 /// Packing by night is on for this profile on this device.
@@ -366,7 +366,7 @@ class BentoKitchen extends ChangeNotifier {
   static Future<void> Function(String url) keepPicture = _keepPicture;
   static Future<void> _keepPicture(String url) async {
     try {
-      await DefaultCacheManager().getSingleFile(url);
+      await pictures.getSingleFile(url);
     } catch (caught) {
       logCaught('bento', caught);
     }

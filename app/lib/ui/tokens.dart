@@ -570,8 +570,10 @@ abstract final class KageMotion {
   static const sealOpen = Duration(milliseconds: 2300);
   static const sealCatch = Curves.easeInSine;
 
-  /// How long a fire on a page keeps its flames, and how it sinks to a glow.
+  /// How long a fire on a page keeps its flames, one that lasts keeps them,
+  /// and how they sink to a glow.
   static const fireBurn = Duration(seconds: 20),
+      fireLast = Duration(minutes: 10),
       fireSink = Duration(milliseconds: 1500);
 
   /// How long a code whose length is not known yet waits for another arrow.

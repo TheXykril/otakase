@@ -338,6 +338,7 @@ PlayRequest titlePlay(
         season: season,
         episode: number,
         completed: completed,
+        quiet: !completed,
       );
     },
     onScrobble: (action, percent) => unawaited(
@@ -1453,7 +1454,7 @@ PlayRequest filePlay(
             store.value('DownloadSpots') as Map? ?? {},
           );
           completed ? spots.remove(id) : spots[id] = position;
-          return store.set('DownloadSpots', spots);
+          return store.set('DownloadSpots', spots, quiet: !completed);
         },
   open: (failed, scope, status) async {
     if (failed.isNotEmpty) {

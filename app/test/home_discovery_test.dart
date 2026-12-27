@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:otakase/data/auth.dart';
 import 'package:otakase/data/catalog.dart';
 import 'package:otakase/data/models.dart';
+import 'package:otakase/data/synced_resume.dart';
 import 'package:otakase/desktop/desktop_home.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
@@ -70,7 +71,12 @@ Future<AppServices> launchHome(
   return services;
 }
 
+/// Home thinks [away] has gone by.
+void later(Duration away) => HomePage.clock = () => DateTime.now().add(away);
+
 void main() {
+  tearDown(() => HomePage.clock = DateTime.now);
+
   for (final content in ['anime', 'both']) {
     testWidgets('small phone shows the featured button above the tab bar '
         '($content)', (tester) async {
@@ -126,6 +132,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ShowPage), findsOneWidget);
       expect(find.text('Seasonal story'), findsWidgets);
+      later(const Duration(minutes: 11));
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(catalog.calls, 2);
@@ -216,6 +223,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(catalog.calls, 1);
       await key(tester, LogicalKeyboardKey.arrowRight);
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(catalog.calls, 1, reason: 'nothing had time to change');
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      later(const Duration(minutes: 11));
       catalog.pending = Completer<HomeData>();
       await key(tester, LogicalKeyboardKey.arrowLeft);
       expect(catalog.calls, 2);
@@ -228,6 +239,103 @@ void main() {
       expect(catalog.calls, 2);
     },
   );
+
+  testWidgets('a remote that rests on a show changes only the big picture', (
+    tester,
+  ) async {
+    final auth = AuthService(
+      storage: MemoryTokens(),
+      client: MockClient((request) async {
+        if (!request.body.contains('MediaListCollection')) {
+          return json({'data': <String, dynamic>{}});
+        }
+        return json({
+          'data': {
+            'MediaListCollection': {
+              'lists': [
+                {
+                  'entries': [
+                    for (final (i, a) in [seasonal, finished].indexed)
+                      {
+                        'status': 'PLANNING',
+                        'progress': i,
+                        'media': {...a.toJson(), 'airedEpisodes': 12},
+                      },
+                  ],
+                },
+              ],
+            },
+          },
+        });
+      }),
+    );
+    auth.accounts['AniList'] = account('AniList');
+    await launchHome(tester, tv: true, catalog: HomeCatalog(), auth: auth);
+    String shown() => tester
+        .widget<DesktopHero>(find.byType(DesktopHero))
+        .picks
+        .first
+        .anime
+        .title;
+    for (var i = 0; i < 6 && !focusedWithin(spine('Planning')); i++) {
+      await key(tester, LogicalKeyboardKey.arrowDown);
+    }
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    final before = shown();
+    var homes = 0, heroes = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is HomePage) homes++;
+      if (element.widget is DesktopHero) heroes++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    debugOnRebuildDirtyWidget = null;
+    expect(shown(), isNot(before));
+    expect(heroes, greaterThan(0));
+    expect(homes, 0);
+  });
+
+  testWidgets('a list waits while a video plays over Home', (tester) async {
+    var requests = 0;
+    final auth = AuthService(
+      storage: MemoryTokens(),
+      client: MockClient((request) async {
+        if (request.body.contains('MediaListCollection')) requests++;
+        return json({
+          'data': {
+            'MediaListCollection': {'lists': <Object>[]},
+          },
+        });
+      }),
+    );
+    auth.accounts['AniList'] = account('AniList');
+    final services = await launchHome(
+      tester,
+      catalog: HomeCatalog(),
+      auth: auth,
+    );
+    expect(requests, 1);
+    final navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    unawaited(
+      navigator.push(MaterialPageRoute<void>(builder: (_) => const Scaffold())),
+    );
+    await tester.pumpAndSettle();
+    // What a player does every minute.
+    for (var minute = 1; minute <= 3; minute++) {
+      await services.tracking.pushResume(
+        fixture.anime,
+        SyncedResume(4, minute * 60),
+      );
+      await tester.pumpAndSettle();
+    }
+    expect(requests, 1);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(requests, 2);
+  });
 
   testWidgets(
     'discovery failure keeps Search and Accounts and supports Retry',
@@ -406,6 +514,11 @@ void main() {
       navigation(tester, 'Search').requestFocus();
       await tester.pumpAndSettle();
       await key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(requests, 1, reason: 'nothing had time to change');
+      navigation(tester, 'Search').requestFocus();
+      await tester.pumpAndSettle();
+      later(const Duration(minutes: 3));
+      await key(tester, LogicalKeyboardKey.arrowLeft);
       expect(requests, 2);
       expect(navigation(tester, 'Home').hasPrimaryFocus, isTrue);
       for (var i = 0; i < 6 && !focusedWithin(spine('Planning')); i++) {
@@ -415,7 +528,7 @@ void main() {
       await key(tester, LogicalKeyboardKey.select);
       await key(tester, LogicalKeyboardKey.arrowDown);
       await key(tester, LogicalKeyboardKey.select);
-      expect(requests, 3);
+      expect(requests, 2);
       expect(focusedWithin(spine('Completed')), isTrue);
       final chosen = service == 'MAL' ? 'completed' : 'COMPLETED';
       expect(services.store.text('ListCategory.$service'), chosen);
@@ -426,9 +539,10 @@ void main() {
       expect(focusedWithin(poster), isTrue);
       await key(tester, LogicalKeyboardKey.select);
       expect(find.byType(ShowPage), findsOneWidget);
+      later(const Duration(minutes: 6));
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(requests, 4);
+      expect(requests, 3);
       expect(focusedWithin(poster), isTrue);
       expect(services.store.text('ListCategory.$service'), chosen);
       expect(tester.takeException(), isNull);

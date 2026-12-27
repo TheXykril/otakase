@@ -1,8 +1,24 @@
 import 'package:html/parser.dart' as html;
 
 typedef Json = Map<String, dynamic>;
-String plainText(String? value) =>
-    html.parse(value ?? '').body?.text.trim() ?? '';
+
+/// The tags that AniList puts into descriptions.
+final _plainTag = RegExp(
+  r'</?(?:br|i|b|em|strong|p|u)\s*/?>',
+  caseSensitive: false,
+);
+final _markup = RegExp('[<&\r\x00]');
+
+/// The words of a description. A list has one for each of its hundreds of
+/// shows, and a page parser for every one of them takes longer than all the
+/// rest of reading it, so that is only for what needs one.
+String plainText(String? value) {
+  final text = (value ?? '').replaceAll(_plainTag, '');
+  return text.contains(_markup)
+      ? html.parse(value).body?.text.trim() ?? ''
+      : text.trim();
+}
+
 int number(dynamic value) => value is num ? value.toInt() : 0;
 
 class Anime {

@@ -264,6 +264,40 @@ void main() {
     );
   });
 
+  testWidgets('a film that plays leaves the rest of the app alone', (
+    tester,
+  ) async {
+    final store = (await tester.runAsync(freshStore))!;
+    MovieService service() =>
+        MovieService(trakt: offlineTrakt(), core: MovieCore(), store: store);
+    final movies = service();
+    await movies.progress(film, 60, 9000);
+    var notified = 0;
+    movies.addListener(() => notified++);
+    for (var i = 1; i <= 5; i++) {
+      await movies.progress(film, 60 + i * 5, 9000, quiet: true);
+      await tester.pump(const Duration(seconds: 5));
+    }
+    expect(movies.entry(film)!.position, 85);
+    expect(notified, 0);
+    expect(service().entry(film)!.position, 60, reason: 'not written yet');
+    await tester.pump(AppStore.historyWriteDelay);
+    expect(service().entry(film)!.position, 85);
+
+    // Pausing or leaving announces it once and writes it at once.
+    await movies.progress(film, 90, 9000, quiet: true);
+    await movies.flush();
+    await movies.flush();
+    expect(notified, 1);
+    expect(service().entry(film)!.position, 90);
+
+    // So does a profile that closes.
+    await movies.progress(film, 95, 9000, quiet: true);
+    movies.dispose();
+    await tester.pump();
+    expect(service().entry(film)!.position, 95);
+  });
+
   test('progress, watched episodes and the continue row persist', () async {
     final store = await freshStore();
     final movies = MovieService(

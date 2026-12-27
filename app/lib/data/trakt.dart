@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'app_log.dart';
+import 'big_json.dart';
 import 'auth.dart';
 import 'login_page.dart';
 import 'models.dart';
@@ -414,9 +415,7 @@ class Trakt extends ChangeNotifier {
 
   Future<dynamic> _get(String path, {bool auth = false}) async {
     final response = await _send('GET', path, auth: auth);
-    return response.bodyBytes.isEmpty
-        ? null
-        : jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true));
+    return response.bodyBytes.isEmpty ? null : readJson(response.bodyBytes);
   }
 
   /// Every page of a paged list. Trakt's watched lists hand out one page
@@ -441,7 +440,7 @@ class Trakt extends ChangeNotifier {
       );
       final data = response.bodyBytes.isEmpty
           ? null
-          : jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true));
+          : await readJson(response.bodyBytes);
       if (data is! List || data.isEmpty) break;
       var fresh = 0;
       for (final row in data) {
@@ -805,10 +804,7 @@ class Trakt extends ChangeNotifier {
     );
     final pages =
         int.tryParse(response.headers['x-pagination-page-count'] ?? '') ?? 1;
-    return (
-      _mixed(jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true))),
-      page < pages,
-    );
+    return (_mixed(await readJson(response.bodyBytes)), page < pages);
   }
 
   /// Films and series by name, best match first. Trakt gives one page of at

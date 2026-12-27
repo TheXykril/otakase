@@ -376,21 +376,39 @@ class MovieService extends ChangeNotifier {
     }
   }
 
-  Future<void> _persist() => store.preferences.setString(
-    _key,
-    jsonEncode({
-      'entries': [for (final e in _entries.values) e.toJson()],
-      'watchlist': [for (final t in watchlist) t.toJson()],
-      if (_unsent.isNotEmpty) 'unsent': [for (final u in _unsent) u.toJson()],
-      if (_watchlistEdits.isNotEmpty)
-        'watchlist_edits': [for (final w in _watchlistEdits.values) w.toJson()],
-      if (_activity.isNotEmpty) 'activity2': _activity,
-      if (_listedSeen.isNotEmpty) 'listed_seen': _listedSeen,
-    }),
-  );
+  Future<void> _persist() {
+    _write?.cancel();
+    _write = null;
+    return store.preferences.setString(
+      _key,
+      jsonEncode({
+        'entries': [for (final e in _entries.values) e.toJson()],
+        'watchlist': [for (final t in watchlist) t.toJson()],
+        if (_unsent.isNotEmpty) 'unsent': [for (final u in _unsent) u.toJson()],
+        if (_watchlistEdits.isNotEmpty)
+          'watchlist_edits': [
+            for (final w in _watchlistEdits.values) w.toJson(),
+          ],
+        if (_activity.isNotEmpty) 'activity2': _activity,
+        if (_listedSeen.isNotEmpty) 'listed_seen': _listedSeen,
+      }),
+    );
+  }
+
+  /// Runs while a spot saved quietly waits to be written.
+  Timer? _write;
+  bool _unannounced = false;
 
   void _notify() {
+    _unannounced = false;
     if (!_disposed) notifyListeners();
+  }
+
+  /// Writes and announces spots saved quietly during playback.
+  Future<void> flush() async {
+    if (_disposed) return;
+    if (_unannounced) _notify();
+    if (_write != null) await _persist();
   }
 
   void _traktChanged() {
@@ -402,6 +420,7 @@ class MovieService extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    if (_write != null) unawaited(_persist());
     trakt.removeListener(_traktChanged);
     super.dispose();
   }
@@ -1081,7 +1100,9 @@ class MovieService extends ChangeNotifier {
   }
 
   /// Saves where playback is. A finished episode or film is marked watched;
-  /// Trakt hears of it through the scrobble the player sends.
+  /// Trakt hears of it through the scrobble the player sends. A quiet save,
+  /// made while it plays, waits in memory like an episode's
+  /// ([AppStore.progress]) until [flush].
   Future<void> progress(
     MediaTitle title,
     int position,
@@ -1089,6 +1110,7 @@ class MovieService extends ChangeNotifier {
     int season = 0,
     int episode = 0,
     bool completed = false,
+    bool quiet = false,
   }) async {
     final e = _entries[title.key] ?? MovieEntry(title: title);
     final watched = {...e.watched};
@@ -1114,6 +1136,11 @@ class MovieService extends ChangeNotifier {
           at: _stamp(),
         );
       }
+    }
+    if (quiet) {
+      _unannounced = true;
+      _write ??= Timer(AppStore.historyWriteDelay, _persist);
+      return;
     }
     _notify();
     await _persist();

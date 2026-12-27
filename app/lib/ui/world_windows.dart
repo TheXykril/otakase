@@ -8,6 +8,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../data/festival.dart';
+import '../data/picture_cache.dart';
 import '../data/question.dart';
 import '../data/sky.dart';
 import '../data/world.dart';
@@ -93,7 +94,8 @@ class _WorldWindowsState extends State<WorldWindows> {
     stream = ResizeImage.resizeIfNeeded(
       900,
       null,
-      ImageSources.of(context, art) ?? CachedNetworkImageProvider(art),
+      ImageSources.of(context, art) ??
+          CachedNetworkImageProvider(art, cacheManager: pictures),
     ).resolve(createLocalImageConfiguration(context))..addListener(listener);
   }
 

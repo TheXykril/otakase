@@ -14,6 +14,52 @@ import 'auth_test.dart' show MemoryTokens, account, json;
 
 const anime = Anime(id: 42, malId: 24, title: 'Story', episodes: 12);
 void main() {
+  test('a long list is read and kept like a short one', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = AppStore(await SharedPreferences.getInstance());
+    final auth = AuthService(
+      storage: MemoryTokens(),
+      client: MockClient(
+        (_) async => json({
+          'data': {
+            'MediaListCollection': {
+              'lists': [
+                {
+                  'entries': [
+                    for (var i = 1; i <= 300; i++)
+                      {
+                        'status': 'CURRENT',
+                        'progress': i,
+                        'media': {
+                          'id': i,
+                          'title': {'romaji': 'Show $i'},
+                          'description': 'Words about it. ' * 20,
+                        },
+                      },
+                  ],
+                },
+              ],
+            },
+          },
+        }),
+      ),
+    );
+    auth.accounts['AniList'] = account('AniList');
+    final tracking = TrackingService(auth, store: store);
+    final page = await tracking.list('AniList', adult: false);
+    expect(page.entries, hasLength(300));
+    expect(page.entries.last.anime.title, 'Show 300');
+    final kept = tracking.cachedList('AniList', adult: false)!;
+    expect(kept.entries, hasLength(300));
+    expect(kept.entries.last.progress, 300);
+    expect(
+      kept.entries.last.anime.description,
+      page.entries.last.anime.description,
+    );
+    tracking.dispose();
+    auth.dispose();
+  });
+
   test(
     'a progress-only update is sent once to each signed-in tracker',
     () async {

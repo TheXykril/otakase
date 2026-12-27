@@ -185,6 +185,11 @@ class AppStore extends ChangeNotifier {
   final String namespace;
   final Json _values = {};
   final Map<String, WatchEntry> _history = {};
+
+  /// The first entry with each AniList number, and with each MyAnimeList
+  /// number below zero, and where it stands. Made again when asked for after
+  /// a change: a Home asks for every show on a list of hundreds.
+  Map<int, (int, WatchEntry)>? _numbers;
   final Map<String, String> providerHealth = {};
 
   /// Ticks when a source's health changes, for the pages that show it; the
@@ -213,9 +218,13 @@ class AppStore extends ChangeNotifier {
     if (value == null) {
       await preferences.remove('${namespace}cache.$key');
     } else {
-      await preferences.setString('${namespace}cache.$key', jsonEncode(value));
+      await setCacheText(key, jsonEncode(value));
     }
   }
+
+  /// Stores a cached list that is JSON already.
+  Future<void> setCacheText(String key, String text) =>
+      preferences.setString('${namespace}cache.$key', text);
 
   /// How long a playing episode's spot waits in memory before it is written.
   /// Pause, leaving the player and the episode ending write it at once.
@@ -226,7 +235,7 @@ class AppStore extends ChangeNotifier {
   /// stops, so pages under the player don't rebuild while it plays.
   final ValueNotifier<int> historyProgress = ValueNotifier(0);
   Timer? _historyWrite;
-  bool _unannounced = false;
+  bool _unannounced = false, _settingsWait = false;
   bool _disposed = false;
   dynamic value(String key) => _values[key] ?? settingDefaults[key];
 
@@ -330,19 +339,27 @@ class AppStore extends ChangeNotifier {
     return shows;
   }
 
-  WatchEntry? entry(Anime anime) =>
-      _history[anime.key] ??
-      _history.values
-          .where(
-            (h) =>
-                anime.id > 0 && h.anime.id == anime.id ||
-                anime.malId > 0 && h.anime.malId == anime.malId,
-          )
-          .firstOrNull;
+  WatchEntry? entry(Anime anime) {
+    if (_history[anime.key] case final known?) return known;
+    final numbers = _numbers ??= () {
+      final found = <int, (int, WatchEntry)>{};
+      for (final (i, h) in _history.values.indexed) {
+        if (h.anime.id > 0) found.putIfAbsent(h.anime.id, () => (i, h));
+        if (h.anime.malId > 0) found.putIfAbsent(-h.anime.malId, () => (i, h));
+      }
+      return found;
+    }();
+    final here = anime.id > 0 ? numbers[anime.id] : null;
+    final there = anime.malId > 0 ? numbers[-anime.malId] : null;
+    if (here == null || there == null) return (here ?? there)?.$2;
+    return (here.$1 <= there.$1 ? here : there).$2;
+  }
+
   Future<void> setWatchedProgress(Anime anime, int progress) async {
     final old = entry(anime);
     final now = DateTime.now().millisecondsSinceEpoch;
     _history.remove(old?.anime.key);
+    _numbers = null;
     _history[anime.key] = WatchEntry(
       anime: anime,
       episode: progress + 1,
@@ -369,6 +386,7 @@ class AppStore extends ChangeNotifier {
     final old = entry(anime);
     final now = DateTime.now().millisecondsSinceEpoch;
     _history.remove(old?.anime.key);
+    _numbers = null;
     _history[old?.anime.key ?? anime.key] = WatchEntry(
       anime: old?.anime ?? anime,
       episode: episode,
@@ -421,6 +439,7 @@ class AppStore extends ChangeNotifier {
       final merged = incomingResume(old, e);
       if (merged == null) continue;
       _history.remove(old?.anime.key);
+      _numbers = null;
       _history[merged.anime.key] = merged;
       changed = true;
     }
@@ -429,12 +448,27 @@ class AppStore extends ChangeNotifier {
     await _persist();
   }
 
-  Future<void> set(String key, dynamic val) async {
+  /// Changes a setting. A [quiet] change, made over and over while
+  /// something plays, waits in memory like a quiet [progress].
+  Future<void> set(String key, dynamic val, {bool quiet = false}) async {
     _values[key] = val;
+    if (quiet) {
+      _settingsWait = true;
+      _writeLater();
+      return;
+    }
     notifyListeners();
     // Android reads this one before Flutter starts, outside any profile.
     if (key == 'Renderer') await preferences.setString('Renderer', '$val');
-    await preferences.setString('${namespace}settings.v1', jsonEncode(_values));
+    await _writeSettings();
+  }
+
+  Future<void> _writeSettings() {
+    _settingsWait = false;
+    return preferences.setString(
+      '${namespace}settings.v1',
+      jsonEncode(_values),
+    );
   }
 
   void health(String name, String status) {
@@ -456,6 +490,7 @@ class AppStore extends ChangeNotifier {
   }) async {
     final old = entry(anime);
     _history.remove(old?.anime.key);
+    _numbers = null;
     final watched = {...old?.watched ?? <int>[]};
     // Finishing an episode counts the ones before it too, as the trackers
     // do: they keep one number per show.
@@ -482,16 +517,17 @@ class AppStore extends ChangeNotifier {
       unwatched: old?.unwatched,
     );
     if (quiet) {
-      _unannounced = true;
       historyProgress.value++;
-      _historyWrite ??= Timer(historyWriteDelay, () {
-        _historyWrite = null;
-        unawaited(_persist());
-      });
+      _writeLater();
       return;
     }
     notifyListeners();
     await _persist();
+  }
+
+  void _writeLater() {
+    _unannounced = true;
+    _historyWrite ??= Timer(historyWriteDelay, _persist);
   }
 
   /// Writes and announces spots saved quietly during playback.
@@ -525,6 +561,7 @@ class AppStore extends ChangeNotifier {
       list.remove(episode);
     }
     _history.remove(old?.anime.key);
+    _numbers = null;
     _history[anime.key] = WatchEntry(
       anime: anime,
       episode: old?.episode ?? episode,
@@ -542,12 +579,13 @@ class AppStore extends ChangeNotifier {
   Future<void> _persist() {
     _historyWrite?.cancel();
     _historyWrite = null;
-    return preferences
-        .setString(
-          '${namespace}history.v1',
-          jsonEncode(_history.values.map((e) => e.toJson()).toList()),
-        )
-        .then((_) {});
+    return Future.wait([
+      if (_settingsWait) _writeSettings(),
+      preferences.setString(
+        '${namespace}history.v1',
+        jsonEncode(_history.values.map((e) => e.toJson()).toList()),
+      ),
+    ]);
   }
 }
 

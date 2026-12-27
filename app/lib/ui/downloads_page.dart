@@ -502,6 +502,7 @@ PlayRequest downloadPlay(AppServices services, DownloadItem d) {
           position,
           duration,
           completed: completed,
+          quiet: !completed,
         );
         if (completed) {
           await pusher.episodeDone(anime.key, episode, anime.episodes);
@@ -549,6 +550,7 @@ PlayRequest downloadPlay(AppServices services, DownloadItem d) {
           season: season,
           episode: episode,
           completed: completed,
+          quiet: !completed,
         );
       },
       onScrobble: (action, percent) => unawaited(

@@ -7,6 +7,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../data/festival.dart';
+import '../data/picture_cache.dart';
 import 'components.dart';
 import 'look_scenes.dart' show drawKanji;
 
@@ -58,7 +59,8 @@ class Covers extends ChangeNotifier {
       final stream = ResizeImage.resizeIfNeeded(
         320,
         null,
-        ImageSources.of(context, url) ?? CachedNetworkImageProvider(url),
+        ImageSources.of(context, url) ??
+            CachedNetworkImageProvider(url, cacheManager: pictures),
       ).resolve(createLocalImageConfiguration(context));
       _streams[url] = (stream, listener);
       stream.addListener(listener);

@@ -338,6 +338,12 @@
 - **A copy that does not work is left sooner.** The player tries it once
   more, then goes to the next one, instead of waiting out up to a minute.
   Slow subtitles no longer count against a copy that plays.
+- **Lighter on TVs, old phones and laptops.** Moving through Home with the
+  remote is smoother, and a page left open soon needs next to no power. Going
+  Back to Home shows it at once, also with hundreds of shows on your lists.
+  Those lists no longer load again every minute while you watch. Covers open
+  faster and stay on the device longer. Gold, rain and snow look the same for
+  about half the work, and rest after a while.
 - **The Android app uses less memory.** Android closes apps that hold too
   much. The app now keeps fewer pictures and pages in memory, less of the
   video already watched, and hands memory back when the phone runs low. A

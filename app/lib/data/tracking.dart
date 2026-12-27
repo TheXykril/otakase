@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -291,11 +293,24 @@ class TrackingService extends ChangeNotifier {
       _entries[_entryKey(service, e.anime)] = e;
     }
     unawaited(_catchUp(service, rows.values));
-    await store?.setCache('ListCache.$service', {
+    final page = AccountPage(rows.values.toList());
+    if (store case final store?) {
+      await store.setCacheText(
+        'ListCache.$service',
+        await _listText(owner, page.entries),
+      );
+    }
+    return page;
+  }
+
+  /// A list as it is kept on the device; a long one is written out off the
+  /// thread that draws the app.
+  static Future<String> _listText(String owner, List<ListEntry> rows) async {
+    String text() => jsonEncode({
       'identity': owner,
-      'entries': rows.values.map((e) => e.toJson()).toList(),
+      'entries': [for (final e in rows) e.toJson()],
     });
-    return AccountPage(rows.values.toList());
+    return rows.length < 50 ? text() : await Isolate.run(text);
   }
 
   Future<ListEntry?> entry(String service, Anime anime) async {

@@ -32,6 +32,7 @@ import 'evening_page.dart' show EveningStrip, openEvening;
 import 'season_page.dart' show SeasonStrip, openSeason, stackOf;
 import 'nap_page.dart' show NapCard;
 import 'next_episodes.dart';
+import 'page_builder.dart';
 import 'stalls.dart' show coverOf;
 import 'summoned.dart';
 import 'taste.dart';
@@ -242,6 +243,12 @@ class HomePage extends StatefulWidget {
   /// How often Continue watching was worked out, for tests.
   @visibleForTesting
   static int continuationBuilds = 0;
+
+  /// How long what everybody gets, like trending, stays as it is. AniList's
+  /// answers are kept that long anyway.
+  static const lasts = Duration(minutes: 10);
+  @visibleForTesting
+  static DateTime Function() clock = DateTime.now;
   final bool isTV, active;
   final double topInset;
   final void Function(Anime) onOpen;
@@ -253,7 +260,9 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage>
     with SingleTickerProviderStateMixin {
-  WatchEntry? focused;
+  /// What a TV's remote rests on. Only the hero follows it: the rows below
+  /// stay as they are.
+  final focused = ValueNotifier<WatchEntry?>(null);
   Timer? artTimer;
   Timer? clock;
   String identity = '';
@@ -294,8 +303,13 @@ class _HomePageState extends State<HomePage>
   void moveBanner(int step) => setState(() => banner += step);
 
   void titlesChanged() {
-    if (mounted && showsTitles) setState(() {});
+    if (mounted && showsTitles && heard) setState(() {});
   }
+
+  /// Whether news is worth a build now. Out of sight it waits for the build
+  /// that comes with Home's return, but a phone's home screen widgets are
+  /// fed from here too.
+  bool get heard => !widget.isTV || onScreen(context);
 
   /// The ruler's title or question rises when it comes while Home is there.
   /// Meanwhile it can't be pressed: the finger was on its way to something
@@ -342,7 +356,7 @@ class _HomePageState extends State<HomePage>
       banner = 0;
       if (rises) {
         artTimer?.cancel();
-        focused = null;
+        focused.value = null;
       }
     });
     if (rises) unawaited(arrival.forward(from: 0));
@@ -472,9 +486,11 @@ class _HomePageState extends State<HomePage>
     if (isDesktop) unawaited(loadFeatured());
     lookOnline();
     clock = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (mounted) setState(() => minute++);
+      if (!mounted) return;
+      minute++;
+      if (onScreen(context)) setState(() {});
       // Picks up films and episodes watched on other devices meanwhile.
-      if (mounted && widget.active && showsTitles) {
+      if (widget.active && showsTitles) {
         unawaited(
           widget.services.movies.syncIfStale(gap: const Duration(minutes: 5)),
         );
@@ -495,9 +511,30 @@ class _HomePageState extends State<HomePage>
     refreshScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       refreshScheduled = false;
-      if (mounted && widget.active) unawaited(refresh());
+      if (mounted && widget.active) unawaited(catchUp());
     });
   }
+
+  /// Back on Home: asks again only for what changed here meanwhile or has
+  /// had time to change elsewhere. Every page opened from Home ends here, and
+  /// a list of hundreds takes a TV a while to read.
+  Future<void> catchUp() async {
+    final loaded = loadedAt;
+    if (loaded == null ||
+        HomePage.clock().difference(loaded) > HomePage.lasts) {
+      return refresh();
+    }
+    await Future.wait([
+      if (showsTitles) widget.services.movies.syncIfStale(),
+      if (discovery.currentState case final page? when page.incomplete)
+        page.load(refresh: true),
+      for (final block in blocks.values) ?block.currentState?.loadIfDue(),
+    ]);
+  }
+
+  /// When everything on Home was last asked for; null when some of it did
+  /// not come.
+  DateTime? loadedAt = HomePage.clock();
 
   /// Trending films and series, alternating.
   List<MediaTitle> featuredTitles = [];
@@ -527,7 +564,7 @@ class _HomePageState extends State<HomePage>
                 setState(() => featuredTitles = dealt([films, shows]));
               }
             })
-            .catchError((Object _) {}),
+            .catchError((Object _) => loadedAt = null),
       );
     }
     if (!showsAnime) return;
@@ -537,6 +574,7 @@ class _HomePageState extends State<HomePage>
       if (mounted) setState(() => featured = data);
     } catch (caught) {
       logCaught('home_page', caught);
+      loadedAt = null;
       // The hero falls back to what you are watching.
     }
   }
@@ -698,6 +736,7 @@ class _HomePageState extends State<HomePage>
   }
 
   Future<void> refresh({bool forceSync = false}) async {
+    loadedAt = HomePage.clock();
     if (isDesktop || featureRequested) unawaited(loadFeatured());
     await Future.wait([
       if (showsTitles) syncTitles(force: forceSync),
@@ -718,14 +757,12 @@ class _HomePageState extends State<HomePage>
         if (!mounted) return;
         if (entry.anime.airedEpisodes > 0 &&
             entry.progress >= entry.anime.airedEpisodes) {
-          setState(() => focused = null);
+          focused.value = null;
           return;
         }
-        setState(
-          () => focused = WatchEntry(
-            anime: entry.anime,
-            episode: entry.progress + 1,
-          ),
+        focused.value = WatchEntry(
+          anime: entry.anime,
+          episode: entry.progress + 1,
         );
       },
     );
@@ -737,7 +774,7 @@ class _HomePageState extends State<HomePage>
     artTimer = Timer(
       MediaQuery.disableAnimationsOf(context) ? Duration.zero : KageMotion.base,
       () {
-        if (mounted) setState(() => focused = entry);
+        if (mounted) focused.value = entry;
       },
     );
   }
@@ -760,6 +797,7 @@ class _HomePageState extends State<HomePage>
     widget.services.movies.removeListener(titlesChanged);
     widget.services.world.removeListener(worldChanged);
     arrival.dispose();
+    focused.dispose();
     heroPlay.dispose();
     widget.services.store.removeListener(storeChanged);
     lifecycle.dispose();
@@ -777,7 +815,7 @@ class _HomePageState extends State<HomePage>
       identity = stamp;
       snapshots.clear();
       snapshotsVersion++;
-      focused = null;
+      focused.value = null;
     }
     if (content != contentModeOf(store)) {
       if (content != null) featureRequested = titlesSynced = false;
@@ -914,9 +952,7 @@ class _HomePageState extends State<HomePage>
       if (anime && configured.isEmpty)
         for (final a in store.localList('PLANNING')) ShelfTitle(a),
     ];
-    final tvFocus = widget.isTV && focused != null && !focused!.anime.isAdult;
-    final stage = tvFocus ? focused : pick?.entry;
-    final led = stage != null || question != null || street != null;
+    final led = pick?.entry != null || question != null || street != null;
     // Trending shows what is new to you: nothing from the rows above it.
     final known = <String>{
       for (final e in continuing) e.anime.key,
@@ -1111,25 +1147,33 @@ class _HomePageState extends State<HomePage>
           // The TV hero shows what the remote rests on, or what you are
           // watching; a guest with nothing yet gets the discovery intro
           // below instead.
-          else if (widget.isTV && (tvFocus || led || configured.isNotEmpty))
+          else if (widget.isTV && (led || configured.isNotEmpty))
             Rising(
               arrival: arrival,
-              child: DesktopHero(
-                key: const Key('tv-home-hero'),
-                picks: tvFocus ? [focusPick(focused!, picks)] : picks,
-                fronts: tvFocus ? const [] : fronts,
-                topInset: widget.topInset,
-                remote: true,
-                playFocus: heroPlay,
-                onSummoned:
-                    tvFocus &&
-                        (fronts.isNotEmpty ||
-                            summoned != null && other(focused!.anime))
-                    ? () {
-                        setState(() => focused = null);
-                        heroPlay.requestFocus();
-                      }
-                    : null,
+              child: ValueListenableBuilder(
+                valueListenable: focused,
+                builder: (context, rests, _) {
+                  final on = rests == null || rests.anime.isAdult
+                      ? null
+                      : rests;
+                  return DesktopHero(
+                    key: const Key('tv-home-hero'),
+                    picks: on == null ? picks : [focusPick(on, picks)],
+                    fronts: on == null ? fronts : const [],
+                    topInset: widget.topInset,
+                    remote: true,
+                    playFocus: heroPlay,
+                    onSummoned:
+                        on != null &&
+                            (fronts.isNotEmpty ||
+                                summoned != null && other(on.anime))
+                        ? () {
+                            focused.value = null;
+                            heroPlay.requestFocus();
+                          }
+                        : null,
+                  );
+                },
               ),
             ),
           if (nap != null)
@@ -1273,6 +1317,7 @@ class _HomePageState extends State<HomePage>
               ),
               service: service,
               combineTrackers: combined,
+              active: widget.active,
               services: s,
               isTV: widget.isTV,
               known: snapshots[combined ? 'Combined' : service] ?? const [],
@@ -1412,10 +1457,17 @@ class AccountBlock extends StatefulWidget {
     this.onLoaded,
     this.autofocus = false,
     this.combineTrackers = false,
+    this.active = true,
   });
+
+  /// How long a list stays as it is without a change from here.
+  static const lasts = Duration(minutes: 2);
   final String service;
   final AppServices services;
   final bool isTV, autofocus, combineTrackers;
+
+  /// Whether Home is the page on screen.
+  final bool active;
 
   /// The list as it last loaded, to show until it has loaded again.
   final List<ListEntry> known;
@@ -1454,12 +1506,29 @@ class _AccountBlockState extends State<AccountBlock> {
   @override
   void didUpdateWidget(AccountBlock old) {
     super.didUpdateWidget(old);
-    if (stamp != signature) unawaited(load());
+    // Under the player every sent resume point is a change; the list is
+    // asked for once when Home is back.
+    if (widget.active && stamp != signature) unawaited(load());
+  }
+
+  DateTime? loadedAt;
+
+  /// Loads the list again when it changed here, or was loaded a while ago.
+  Future<void> loadIfDue() async {
+    final loaded = loadedAt;
+    if (loaded == null ||
+        stamp != signature ||
+        notLoaded.isNotEmpty ||
+        error != null ||
+        HomePage.clock().difference(loaded) > AccountBlock.lasts) {
+      await load();
+    }
   }
 
   Future<void> load({bool forceSync = false}) async {
     final g = ++generation;
     stamp = signature;
+    loadedAt = HomePage.clock();
     setState(() {
       busy = true;
       error = null;

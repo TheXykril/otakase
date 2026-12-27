@@ -22,7 +22,7 @@ class NightSky extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Burning(
-    lasting: true,
+    burns: null,
     builder: (clock) => CustomPaint(size: Size.infinite, painter: _Sky(clock)),
   );
 }
@@ -173,7 +173,7 @@ class _FloatingWorldState extends State<FloatingWorld> {
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Burning(
-      lasting: true,
+      burns: null,
       builder: (clock) => CustomPaint(
         size: Size.infinite,
         painter: _World(

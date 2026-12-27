@@ -62,6 +62,9 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
     unawaited(load());
   }
 
+  /// Whether something here did not load.
+  bool get incomplete => error != null || widget.titles && titleRows.isEmpty;
+
   Future<void> loadTitles({bool refresh = false}) async {
     if (!widget.titles) return;
     try {

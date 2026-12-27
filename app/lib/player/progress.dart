@@ -82,8 +82,9 @@ class PlayerProgress {
     completed.clear();
   }
 
-  /// Saves a film or series episode through its request. Leaving before
-  /// playback moved must not wipe the saved spot.
+  /// Saves a film or series episode through its request, which keeps the
+  /// spot in memory until [flushHistory]. Leaving before playback moved must
+  /// not wipe the saved spot.
   Future<void> saveTitle(
     PlayRequest request,
     Duration at,
@@ -147,7 +148,10 @@ class PlayerProgress {
   }
 
   /// Writes the history to disk and tells the app.
-  Future<void> flushHistory() => services.store.flushHistory();
+  Future<void> flushHistory() async {
+    await services.store.flushHistory();
+    await services.movies.flush();
+  }
 
   /// Sends pending resume points to the trackers.
   Future<void> flush() => pusher.flush();

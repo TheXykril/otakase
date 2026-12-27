@@ -360,7 +360,7 @@ class _Board extends StatefulWidget {
 }
 
 class _BoardState extends State<_Board> with SingleTickerProviderStateMixin {
-  late final clock = FireClock(this, lasting: true);
+  late final clock = FireClock(this, burns: null);
   _Draft get draft => widget.draft;
   bool lit = false;
 

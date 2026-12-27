@@ -168,7 +168,7 @@ class GoldBow extends StatelessWidget {
     width: width,
     height: width * 110 / 160,
     child: Burning(
-      lasting: true,
+      burns: null,
       builder: (clock) => CustomPaint(painter: _Bow(tie, clock)),
     ),
   );

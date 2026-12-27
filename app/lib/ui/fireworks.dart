@@ -6,7 +6,6 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../data/festival.dart';
@@ -14,6 +13,7 @@ import '../data/world.dart';
 import 'components.dart';
 import 'gold_ink.dart' show RulerSeal;
 import 'ruler_message.dart' show overEverything;
+import 'slow_ticker.dart';
 
 double _part(double v, double from, double to) =>
     ((v - from) / (to - from)).clamp(0.0, 1.0);
@@ -246,16 +246,11 @@ class FireworkSky extends StatefulWidget {
 
 class _FireworkSkyState extends State<FireworkSky>
     with SingleTickerProviderStateMixin {
-  late final Ticker ticker = createTicker(tick);
+  late final ticker = SlowTicker(this, tick);
   late List<Shell> shells = fireworkShow(widget.from ~/ 1000);
   final seconds = ValueNotifier(-1.0);
-  Duration shown = Duration.zero;
-  bool slow = false;
 
-  void tick(Duration elapsed) {
-    // A TV draws half as many pictures.
-    if (slow && (elapsed - shown).inMilliseconds < 30) return;
-    shown = elapsed;
+  void tick(Duration _) {
     final now = FireworkSky.secondsSince(widget.from);
     seconds.value = now;
     if (now > fireworksLast.inSeconds) ticker.stop();
@@ -264,13 +259,16 @@ class _FireworkSkyState extends State<FireworkSky>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    slow = AppLayout.screenOf(context) == TypeScreen.tv;
+    // A TV draws half as many pictures.
+    ticker.rate = AppLayout.screenOf(context) == TypeScreen.tv
+        ? SlowTicker.calm
+        : 60;
     if (MediaQuery.disableAnimationsOf(context)) {
       ticker.stop();
       // The moment when most of the sky is lit.
       seconds.value = 34.4;
     } else if (!ticker.isActive) {
-      unawaited(ticker.start());
+      ticker.start();
     }
   }
 
@@ -280,8 +278,7 @@ class _FireworkSkyState extends State<FireworkSky>
     if (old.from == widget.from) return;
     shells = fireworkShow(widget.from ~/ 1000);
     if (!ticker.isActive && !MediaQuery.disableAnimationsOf(context)) {
-      shown = Duration.zero;
-      unawaited(ticker.start());
+      ticker.start();
     }
   }
 

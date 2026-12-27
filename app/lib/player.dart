@@ -2514,7 +2514,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       toNext: toNext,
       quiet: quiet,
     );
-    if (!quiet && !isTitle) await watchProgress.flushHistory();
+    if (!quiet) await watchProgress.flushHistory();
   }
 
   Future<void> saveSpot({

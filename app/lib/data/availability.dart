@@ -160,10 +160,9 @@ class Availability extends ChangeNotifier {
       'al:${-(t.trakt * 2 + (t.isShow ? 1 : 0)) - 10}';
 
   /// Letters and digits only, lower case, as the core compares names.
-  static String normalize(String name) => name.toLowerCase().replaceAll(
-    RegExp(r'[^\p{L}\p{N}]', unicode: true),
-    '',
-  );
+  static String normalize(String name) =>
+      name.toLowerCase().replaceAll(_others, '');
+  static final _others = RegExp(r'[^\p{L}\p{N}]', unicode: true);
 
   /// What is known about a card, with no request. Upcoming titles count as
   /// unplayable unless [upcomingOk], for a list the viewer asked to show
