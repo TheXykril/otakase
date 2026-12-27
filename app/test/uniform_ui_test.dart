@@ -107,7 +107,7 @@ void main() {
     await fixture.launch(tester, tv: true);
     await tester.tap(find.byKey(const Key('nav-More')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('more-Display')), findsOneWidget);
+    expect(find.byKey(const ValueKey('more-Look & sound')), findsOneWidget);
     expect(find.byKey(const ValueKey('more-Notifications')), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
@@ -124,7 +124,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await open('Display');
+    await open('Look & sound');
     expect(find.text('This profile shows'), findsOneWidget);
     expect(find.text('Anime only'), findsOneWidget);
 

@@ -195,7 +195,7 @@ class SettingsPage extends StatefulWidget {
   static const sections = {
     'Playback': '再',
     'Subtitles & languages': '字',
-    'Display': '色',
+    'Look & sound': '色',
     'Notifications': '鈴',
     'About & updates': '版',
   };
@@ -495,7 +495,7 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsPage.sections[widget.section] ?? '設',
         ),
       ),
-      group('Display', [
+      group('Look & sound', [
         row(
           'Content',
           tr('Each profile keeps its own choice.'),

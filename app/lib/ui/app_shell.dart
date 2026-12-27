@@ -381,7 +381,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   /// A profile that never picked shows anime only, so movies and shows
-  /// stayed hidden in More, Display. Ask once instead.
+  /// stayed hidden in More, Look & sound. Ask once instead.
   Future<void> askContent() async {
     final store = widget.services.store;
     if (!askContentOnFirstRun ||
@@ -396,7 +396,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       context,
       tr('What do you want to watch?'),
       labels,
-      note: tr('You can change this later in More, Display.'),
+      note: tr('You can change this later in More, Look & sound.'),
     );
     if (chosen == null) return;
     await store.set(

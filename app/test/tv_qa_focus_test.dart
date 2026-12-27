@@ -217,7 +217,7 @@ void main() {
     navigation(tester, 'More').requestFocus();
     await tester.pump();
     await key(tester, LogicalKeyboardKey.select);
-    for (var i = 0; i < 30 && !focusedOn('Display'); i++) {
+    for (var i = 0; i < 30 && !focusedOn('Look & sound'); i++) {
       await key(tester, LogicalKeyboardKey.arrowDown);
     }
     await key(tester, LogicalKeyboardKey.select);

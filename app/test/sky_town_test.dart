@@ -90,7 +90,7 @@ void main() {
     ) async {
       final app = await open(
         tester,
-        (s) => SettingsPage(services: s, isTV: tv, section: 'Display'),
+        (s) => SettingsPage(services: s, isTV: tv, section: 'Look & sound'),
         tv: tv,
       );
       expect(tester.widget<AppRow>(row('Your town')).value, 'Vilnius');
@@ -113,7 +113,7 @@ void main() {
     testWidgets('a town is typed in and taken back, tv: $tv', (tester) async {
       final app = await open(
         tester,
-        (s) => SettingsPage(services: s, isTV: tv, section: 'Display'),
+        (s) => SettingsPage(services: s, isTV: tv, section: 'Look & sound'),
         tv: tv,
       );
       await tester.tap(row('Your town'));

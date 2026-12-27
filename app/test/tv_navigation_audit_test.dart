@@ -329,7 +329,7 @@ void main() {
     'Watch parties',
     'Report a problem',
     'Phone remote',
-    'Display',
+    'Look & sound',
     'About & updates',
     'Diagnostics',
   ]) {

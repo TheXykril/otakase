@@ -491,7 +491,6 @@ const lithuanianWords = <String, String>{
   'Discord bot: {message} (HTTP {status})':
       'Discord botas: {message} (HTTP {status})',
   'Discord unlinked.': 'Discord atsietas.',
-  'Display': 'Išvaizda',
   'Do it': 'Vykdyti',
   'Documentary': 'Dokumentika',
   'Dog': 'Šuo',
@@ -1038,6 +1037,7 @@ const lithuanianWords = <String, String>{
   'Longer': 'Ilgiau',
   'Longest night': 'Ilgiausia naktis',
   'Longest night: {day}': 'Ilgiausia naktis: {day}',
+  'Look & sound': 'Išvaizda ir garsai',
   'Look again': 'Ieškoti dar kartą',
   'Look for a new version when the app starts.':
       'Paleidus programą ieškoti naujos versijos.',
@@ -2824,8 +2824,8 @@ const lithuanianWords = <String, String>{
   'You both want {name}': 'Abu norite: {name}',
   'You can change it later in Settings.':
       'Vėliau galėsi pakeisti nustatymuose.',
-  'You can change this later in More, Display.':
-      'Vėliau galėsi pakeisti: Daugiau, Išvaizda.',
+  'You can change this later in More, Look & sound.':
+      'Vėliau galėsi pakeisti: Daugiau, Išvaizda ir garsai.',
   'You can change yours until {until}.':
       'Savo atsakymą gali keisti iki {until}.',
   'You can close this tab and go back to Otakase.':

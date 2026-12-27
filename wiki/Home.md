@@ -50,7 +50,7 @@ Each profile has its own language. Change it in **More > Subtitles & languages
   It opens at the list you picked last. What stands higher up on Home is left
   out of Watching.
 - **Picked for you**: what is popular now in the genres you like. Choose them in
-  **More > Display > Genres you like**.
+  **More > Look & sound > Genres you like**.
 - **Trending**: what is popular now, without the shows you already have.
 
 ## The sky outside
@@ -60,8 +60,8 @@ snow, fog, thunder, the sun and the moon. It is always dark, so covers and words
 stay easy to read. The weather is asked for about once an hour and comes from
 [Open-Meteo](https://open-meteo.com/).
 
-- **More > Display > Sky outside** turns it off.
-- **More > Display > Your town** is for when the town is wrong, for example with
+- **More > Look & sound > Sky outside** turns it off.
+- **More > Look & sound > Your town** is for when the town is wrong, for example with
   a VPN. Type in yours, or go back to the town of your connection.
 
 Otakase does not ask for your location. The server guesses the town from your
@@ -75,7 +75,7 @@ with the sky turned off too.
 
 Buttons, a profile's seal, scores, finished shows and more have a soft sound.
 They stay out of the way while a video plays, and a phone on silent stays
-silent. **More > Display > Sounds** turns them off for everybody on this device.
+silent. **More > Look & sound > Sounds** turns them off for everybody on this device.
 
 ## Tonight's menu
 

@@ -162,7 +162,7 @@ class _GenreTile extends StatelessWidget {
   );
 }
 
-/// Changes the genres later, from More, Display.
+/// Changes the genres later, from More, Look & sound.
 class GenresPage extends StatefulWidget {
   const GenresPage({super.key, required this.services, required this.isTV});
   final AppServices services;

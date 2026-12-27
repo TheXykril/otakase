@@ -7,8 +7,8 @@
 - **Sounds.** The app is no longer silent: koto notes, a singing bowl and a wood
   block when you press a button, tear a profile's seal, give a score, swipe
   through the notes or finish a show. A phone buzzes with the big ones. Never
-  over a video, and a phone on silent stays silent. More, Display, Sounds turns
-  them off.
+  over a video, and a phone on silent stays silent. More, Look & sound,
+  Sounds turns them off.
 - **Otakase in Lithuanian.** Every page, message, notification and widget is
   there in English and in Lithuanian. The first start asks which one before
   anything else, in both languages. Each profile has its own, so one person's
@@ -28,7 +28,7 @@
   the same device all get their profiles there. The first profile of the second
   account used to be missing.
 - **Picked for you.** Home has a row of what is popular now in the genres you
-  like. Change them in More, Display, Genres you like.
+  like. Change them in More, Look & sound, Genres you like.
 - **A short tour.** After the first start, a big kanji cracks and burns its way
   to your shows, your lists, Search and the phone remote, with a few words on
   each. Stop it any time, or see it again with More, Show me around. A few more
@@ -143,7 +143,7 @@
   snow piles up on them, fog drifts by, and lightning gives them golden edges.
   The hour is yours too, with a red line at sunset and lit windows at night. It
   stays dark at every hour. Otakase only knows your town roughly, from your
-  connection. Type in another one or turn the sky off in More, Display.
+  connection. Type in another one or turn the sky off in More, Look & sound.
 - **The Shihaisha rules the weather.** Now and then the same rain, snow or
   sunset comes over everybody's Home, and lightning strikes in every app at
   once. After that you have your own sky again.

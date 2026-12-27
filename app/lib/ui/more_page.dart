@@ -430,11 +430,11 @@ List<(String, List<MoreDestination>)> moreDestinations(
           open: () => unawaited(openYourYear(context, services, isTV)),
         ),
         MoreDestination(
-          'Display',
+          'Look & sound',
           LucideIcons.palette,
           '色',
           subtitle: contentLabels[store.text('Content')] ?? '',
-          section: 'Display',
+          section: 'Look & sound',
         ),
         if (notificationSettingsShown(isTV))
           MoreDestination(
