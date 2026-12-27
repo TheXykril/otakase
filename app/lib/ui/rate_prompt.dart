@@ -14,6 +14,7 @@ import 'components.dart';
 import 'gold.dart';
 import 'tv_controls.dart';
 import '../words/words.dart';
+import 'tab_note.dart';
 
 /// Whether finishing [episode] finishes the show, so a score is asked for
 /// when the player closes. A show still airing is not finished however many
@@ -100,21 +101,11 @@ Future<int?>? scoreOnPhone(
   if (!remote.phoneConnected) return null;
   final messenger = ScaffoldMessenger.maybeOf(context);
   const wait = Duration(seconds: 10);
-  final note = placeNote(
-    context,
-    SnackBar(
-      key: const Key('rate-on-phone'),
-      duration: wait,
-      content: Row(
-        children: [
-          Icon(LucideIcons.smartphone, color: context.accent),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(tr('Rate {name} on your phone', {'name': name})),
-          ),
-        ],
-      ),
-    ),
+  final note = TabNote(
+    key: const Key('rate-on-phone'),
+    mark: '評',
+    duration: wait,
+    content: Text(tr('Rate {name} on your phone', {'name': name})),
   );
   final shown = messenger?.showSnackBar(note);
   return remote.askScore(name, initial, wait: wait).whenComplete(() {
@@ -147,14 +138,12 @@ Future<void> askRating(
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        placeNote(
-          context,
-          SnackBar(
-            content: Text(
-              tr('The score was not saved: {reason}', {
-                'reason': errorMessage(e),
-              }),
-            ),
+        TabNote(
+          mark: TabNote.failed,
+          content: Text(
+            tr('The score was not saved: {reason}', {
+              'reason': errorMessage(e),
+            }),
           ),
         ),
       );
@@ -191,14 +180,12 @@ Future<void> askTitleRating(
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        placeNote(
-          context,
-          SnackBar(
-            content: Text(
-              tr('The score was not sent to Trakt: {reason}', {
-                'reason': errorMessage(e),
-              }),
-            ),
+        TabNote(
+          mark: TabNote.failed,
+          content: Text(
+            tr('The score was not sent to Trakt: {reason}', {
+              'reason': errorMessage(e),
+            }),
           ),
         ),
       );
@@ -524,23 +511,18 @@ Future<void> answerTVScore(
     await link.send('rate', args: {'id': id, 'score': score ?? 0});
     if (score != null && context.mounted) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        placeNote(
-          context,
-          SnackBar(content: Text(tr('Scored {score} / 10', {'score': score}))),
-        ),
+        TabNote(content: Text(tr('Scored {score} / 10', {'score': score}))),
       );
     }
   } catch (e) {
     if (score != null && context.mounted) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        placeNote(
-          context,
-          SnackBar(
-            content: Text(
-              tr('The score was not saved: {reason}', {
-                'reason': errorMessage(e),
-              }),
-            ),
+        TabNote(
+          mark: TabNote.failed,
+          content: Text(
+            tr('The score was not saved: {reason}', {
+              'reason': errorMessage(e),
+            }),
           ),
         ),
       );

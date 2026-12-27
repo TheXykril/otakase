@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -15,7 +16,7 @@ void main() {
 
   setUp(() {
     heard.clear();
-    sounds.output = (file) async => heard.add(file);
+    sounds.output = (file, _) async => heard.add(file);
   });
   tearDown(() {
     sounds
@@ -38,14 +39,14 @@ void main() {
   test('off stays off after a restart', () async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
-    final before = Sounds(output: (file) async => heard.add(file))
+    final before = Sounds(output: (file, _) async => heard.add(file))
       ..remember(preferences);
     before.play(Sound.tap);
-    expect(heard, ['tap']);
+    expect(heard, ['tap_1']);
     before
       ..on = false
       ..play(Sound.tap);
-    expect(heard, ['tap']);
+    expect(heard, ['tap_1']);
     expect((Sounds()..remember(preferences)).on, isFalse);
   });
 
@@ -61,11 +62,11 @@ void main() {
     sounds
       ..unhush(heard)
       ..play(Sound.tap);
-    expect(heard, ['finish', 'tap']);
+    expect(heard, ['finish', 'tap_1']);
   });
 
   test('a device that cannot play goes on without', () async {
-    sounds.output = (_) async => throw MissingPluginException();
+    sounds.output = (_, _) async => throw MissingPluginException();
     sounds.play(Sound.tap);
     await Future<void>.delayed(Duration.zero);
   });
@@ -90,7 +91,7 @@ void main() {
     );
     await tester.pumpWidget(button(() {}));
     await tester.tap(find.text('Go'));
-    expect(heard, ['tap']);
+    expect(heard.single, startsWith('tap_'));
     heard.clear();
     await tester.pumpWidget(button(() => sounds.play(Sound.stamp)));
     await tester.tap(find.text('Go'));
@@ -120,5 +121,85 @@ void main() {
       await tester.pump();
     }
     expect(heard, ['note_9', 'note_10']);
+  });
+
+  testWidgets('what a press leads to is what it sounds like', (tester) async {
+    late BuildContext page;
+    var on = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorObservers: [PageSounds()],
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            page = context;
+            return Column(
+              children: [
+                FocusBox(
+                  onPressed: () => Navigator.push(
+                    context,
+                    OtakaseRoute<void>(builder: (_) => const Text('page')),
+                  ),
+                  child: const Text('Open'),
+                ),
+                FocusBox(
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (context) => Center(
+                      child: FocusBox(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Choose'),
+                      ),
+                    ),
+                  ),
+                  child: const Text('Ask'),
+                ),
+                FocusBox(
+                  toggled: on,
+                  onPressed: () => setState(() => on = !on),
+                  child: const Text('Switch'),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+    Future<void> press(String name) async {
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+    }
+
+    await press('Open');
+    Navigator.pop(page);
+    await tester.pumpAndSettle();
+    await press('Ask');
+    await press('Choose');
+    await press('Switch');
+    await press('Switch');
+    expect(heard, ['into', 'back', 'sheet', startsWith('tap_'), 'on', 'off']);
+    heard.clear();
+    // Nobody pressed anything, so nothing knocks.
+    unawaited(
+      Navigator.push(
+        page,
+        OtakaseRoute<void>(builder: (_) => const Text('page')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(heard, isEmpty);
+  });
+
+  testWidgets('presses in a row are not the same sound', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: FocusBox(onPressed: () {}, child: const Text('Go')),
+        ),
+      ),
+    );
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.text('Go'));
+    }
+    expect(heard.toSet(), {'tap_1', 'tap_2', 'tap_3'});
   });
 }

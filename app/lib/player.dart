@@ -84,6 +84,7 @@ import 'player/system_volume.dart';
 import 'player/track_labels.dart';
 import 'player/watching.dart';
 import 'words/words.dart';
+import 'ui/tab_note.dart';
 
 /// The one player for everything: anime episodes, films, series episodes
 /// and downloads. What a title has no data for stays hidden: films have no
@@ -1690,7 +1691,7 @@ class _PlayerPageState extends State<PlayerPage>
             ? e.message
             : tr('The player could not open this subtitle file.');
         ScaffoldMessenger.of(context)
-            .showSnackBar(placeNote(context, SnackBar(content: Text(message))));
+            .showSnackBar(TabNote(content: Text(message)));
       }
       return false;
     } finally {
@@ -2017,7 +2018,7 @@ class _PlayerPageState extends State<PlayerPage>
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(placeNote(context, SnackBar(content: Text(text))));
+      ..showSnackBar(TabNote(content: Text(text)));
   }
 
   void playbackEnded() {

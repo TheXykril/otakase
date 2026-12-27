@@ -11,6 +11,7 @@ import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.view.WindowManager
 import android.text.format.DateFormat
 import android.view.WindowInsets
@@ -201,6 +202,10 @@ class MainActivity : FlutterActivity() {
         }
         NightPacking.makeWay()
         super.onCreate(savedInstanceState)
+        // With a remote or keyboard Android frames the whole app in green.
+        if (Build.VERSION.SDK_INT >= 26) {
+            findViewById<View>(FLUTTER_VIEW_ID)?.defaultFocusHighlightEnabled = false
+        }
         UpdateDone.clear(this)
     }
     private var pendingPage: String? = null
@@ -292,6 +297,7 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "initialLogin" -> { result.success(pendingLogin); pendingLogin = null }
                 "initialRemote" -> { result.success(pendingRemote); pendingRemote = null }
+                "leave" -> { result.success(true); finishAndRemoveTask() }
                 "takeLink" -> { result.success(pendingLink); pendingLink = null }
                 "initialPage" -> { result.success(pendingPage); pendingPage = null }
                 "localDiscovery" -> try {
@@ -360,7 +366,9 @@ class MainActivity : FlutterActivity() {
                 }
                 "sound" -> {
                     call.argument<String>("asset")?.let { asset ->
-                        (sounds ?: Sounds(applicationContext).also { sounds = it }).play(asset)
+                        val volume = call.argument<Double>("volume") ?: 1.0
+                        (sounds ?: Sounds(applicationContext).also { sounds = it })
+                            .play(asset, volume.toFloat())
                     }
                     result.success(null)
                 }

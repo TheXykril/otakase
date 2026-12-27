@@ -181,14 +181,6 @@ class MorePage extends StatelessWidget {
               ),
             ),
           ),
-          // Nothing mentions 18+ unless the viewer's AniList allows it.
-          if (services.store.adultAllowed) ...[
-            const SizedBox(height: 12),
-            Text(
-              tr('18+ follows your AniList setting'),
-              style: uiStyle(context, size: 15, color: muted),
-            ),
-          ],
           for (final (heading, items) in moreDestinations(
             context,
             services,

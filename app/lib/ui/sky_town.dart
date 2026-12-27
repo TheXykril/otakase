@@ -12,6 +12,7 @@ import '../services.dart';
 import 'components.dart';
 import 'device_status.dart';
 import '../words/words.dart';
+import 'tab_note.dart';
 
 /// Where the weather comes from. The data is free as long as this shows.
 String get weatherSource => tr('Weather by Open-Meteo.com');
@@ -70,8 +71,9 @@ class _SkyTownPageState extends State<SkyTownPage> {
       await openWebPage(Uri.parse('https://open-meteo.com/'));
     } on LoginFailure catch (caught) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(caught.message)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        TabNote(mark: TabNote.failed, content: Text(caught.message)),
+      );
     }
   }
 

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../cast/screens.dart';
 import '../core.dart' show errorMessage;
+import '../data/sounds.dart';
 import '../data/to_play.dart';
 import '../data/tv_remote.dart';
 import '../player.dart';
@@ -14,6 +15,7 @@ import '../services.dart';
 import 'components.dart';
 import 'other_screen.dart';
 import 'tv_page.dart';
+import 'tab_note.dart';
 
 /// The player on this screen for [what]. [onPage] when it opens over the page
 /// of the show or film itself.
@@ -56,6 +58,7 @@ Future<void> startPlaying(
   bool replace = false,
   PlayTarget? on,
 }) async {
+  Sounds.instance.play(Sound.start);
   switch (on ?? services.screens.chosen) {
     case PlayOnTV(:final tv) when what.forTV != null:
       await playOnTV(
@@ -95,11 +98,14 @@ Future<void> playHere(
   AppServices services,
   ToPlay what, {
   required bool isTV,
-}) => _open(
-  Navigator.of(context),
-  playerFor(services, what, isTV: isTV, onPage: true),
-  replace: false,
-);
+}) {
+  Sounds.instance.play(Sound.start);
+  return _open(
+    Navigator.of(context),
+    playerFor(services, what, isTV: isTV, onPage: true),
+    replace: false,
+  );
+}
 
 /// Starts [what] on [tv]. The page of a show or film turns into the controls
 /// by itself: from anywhere else, with [onPage] off, the TV's page opens.
@@ -119,8 +125,8 @@ Future<bool> playOnTV(
     await link.send('start', args: what.forTV!);
     link.expect(what.name, what);
   } catch (e) {
-    final note = SnackBar(content: Text(errorMessage(e)));
-    messenger.showSnackBar(context.mounted ? placeNote(context, note) : note);
+    final note = TabNote(mark: TabNote.failed, content: Text(errorMessage(e)));
+    messenger.showSnackBar(note);
     return false;
   }
   if (!onPage && context.mounted) {

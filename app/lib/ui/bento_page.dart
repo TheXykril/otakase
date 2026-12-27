@@ -28,6 +28,7 @@ import 'movies_pages.dart' show openTitle;
 import 'profile_books.dart' show BooksHeader;
 import 'show_page.dart';
 import '../words/words.dart';
+import 'tab_note.dart';
 
 Future<void> openBento(
   BuildContext context,
@@ -293,8 +294,7 @@ class _BentoPageState extends State<BentoPage> {
 
   void note(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(placeNote(context, SnackBar(content: Text(text))));
+    ScaffoldMessenger.of(context).showSnackBar(TabNote(content: Text(text)));
   }
 
   Future<bool> sure(String title, String text, String no, String yes) async =>

@@ -23,6 +23,7 @@ import '../data/availability.dart';
 import '../data/connection.dart';
 import '../data/models.dart';
 import '../data/picture_cache.dart';
+import 'back_swipe.dart';
 import 'focus_glide.dart';
 import 'glide.dart';
 import 'gold.dart';
@@ -650,7 +651,11 @@ class _FocusBoxState extends State<FocusBox>
     final action? => () {
       // Android's own click, for those who have it on, never beside the app's.
       if (!Sounds.instance.on) unawaited(Feedback.forTap(context));
-      Sounds.instance.press(action);
+      Sounds.instance.press(action, switch (widget.toggled) {
+        true => Sound.off,
+        false => Sound.on,
+        null => Sound.tap,
+      });
     },
     null => null,
   };
@@ -3136,26 +3141,6 @@ Future<T?> openSubPage<T>(
   );
 }
 
-/// Sets a note's place: on a phone it floats just above the bottom nav bar
-/// (or the screen edge on pages without one); TVs and computers get the
-/// compact note from the theme.
-SnackBar placeNote(BuildContext context, SnackBar note) {
-  if (AppLayout.tvOf(context) || note.margin != null) return note;
-  return SnackBar(
-    key: note.key,
-    content: note.content,
-    action: note.action,
-    duration: note.duration,
-    showCloseIcon: note.showCloseIcon,
-    margin: EdgeInsets.fromLTRB(
-      KageSpace.s3,
-      0,
-      KageSpace.s3,
-      PageInsets.bottomOf(context) + KageSpace.s2,
-    ),
-  );
-}
-
 /// Marks a page shown in a sub-page panel, where the top bar end stays empty
 /// on a computer: the window buttons belong to the window, not the panel.
 class SubPanelScope extends InheritedWidget {
@@ -3291,13 +3276,26 @@ class OtakaseRoute<T> extends PageRouteBuilder<T> {
         pageBuilder: (context, a, b) => builder(context),
         transitionDuration: KageMotion.page,
         reverseTransitionDuration: KageMotion.pageBack,
-        transitionsBuilder: _transition,
       );
 
-  static Widget _transition(
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => AppLayout.tvOf(context)
+      ? _slide(context, animation, child)
+      : BackSwipe(
+          route: this,
+          animation: animation,
+          page: (child) => _slide(context, animation, child),
+          child: child,
+        );
+
+  static Widget _slide(
     BuildContext context,
     Animation<double> a,
-    Animation<double> b,
     Widget child,
   ) {
     final eased = a.drive(CurveTween(curve: KageMotion.enter));

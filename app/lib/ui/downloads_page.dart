@@ -18,6 +18,7 @@ import '../data/play_request.dart';
 import '../player.dart';
 import 'movies_pages.dart';
 import '../words/words.dart';
+import 'tab_note.dart';
 
 Future<void> openDownloads(
   BuildContext context,
@@ -32,8 +33,7 @@ Future<void> openDownloads(
 
 void _notice(BuildContext context, String text) {
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context)
-      .showSnackBar(placeNote(context, SnackBar(content: Text(text))));
+  ScaffoldMessenger.of(context).showSnackBar(TabNote(content: Text(text)));
 }
 
 String _startedText(DownloadItem item, String what) => item.done

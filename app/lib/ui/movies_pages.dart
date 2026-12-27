@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../data/sounds.dart';
 import '../data/app_log.dart';
 import '../core.dart';
 import '../data/movies.dart';
@@ -33,6 +34,7 @@ import 'screen_menu.dart';
 import 'story_page.dart';
 import 'tour.dart';
 import '../words/words.dart';
+import 'tab_note.dart';
 
 /// Poster rows and cards are drawn for anime; a film or series is shown in
 /// them under an id no AniList entry can have, and mapped back on open.
@@ -686,10 +688,7 @@ class _TitlePageState extends State<TitlePage> {
                           ? LucideIcons.bookmarkCheck
                           : LucideIcons.bookmarkPlus,
                       isTV: widget.isTV,
-                      onPressed: () => movies.setWatchlist(
-                        title,
-                        !movies.onWatchlist(title),
-                      ),
+                      onPressed: () => _toWatchlist(movies, title),
                     ),
                   ),
                   AppButton(
@@ -844,7 +843,7 @@ class _TitlePageState extends State<TitlePage> {
                   : LucideIcons.bookmarkPlus,
               size: ButtonSize.sm,
               frameGap: ActionRow.frameGap,
-              onPressed: () => movies.setWatchlist(title, !listed),
+              onPressed: () => _toWatchlist(movies, title),
             ),
           ),
           more: AppButton(
@@ -1230,20 +1229,24 @@ Future<bool?> _whileSigningIn(
   return result;
 }
 
+/// Puts [title] on the watchlist or takes it off.
+void _toWatchlist(MovieService movies, MediaTitle title) {
+  final add = !movies.onWatchlist(title);
+  Sounds.instance.play(add ? Sound.keep : Sound.away);
+  unawaited(movies.setWatchlist(title, add));
+}
+
 /// Says how a Trakt sign-in ended and pulls the lists after a good one.
 void _traktSignInEnded(BuildContext context, AppServices services, bool ok) {
   final name = services.trakt.username;
   ScaffoldMessenger.of(context).showSnackBar(
-    placeNote(
-      context,
-      SnackBar(
-        content: Text(
-          ok
-              ? name.isEmpty
-                    ? tr('Signed in to Trakt.')
-                    : tr('Signed in to Trakt as {name}.', {'name': name})
-              : tr('Trakt did not sign you in. Try again.'),
-        ),
+    TabNote(
+      content: Text(
+        ok
+            ? name.isEmpty
+                  ? tr('Signed in to Trakt.')
+                  : tr('Signed in to Trakt as {name}.', {'name': name})
+            : tr('Trakt did not sign you in. Try again.'),
       ),
     ),
   );
@@ -1267,9 +1270,9 @@ Future<void> traktSignIn(
     logCaught('movies_pages', caught);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        placeNote(
-          context,
-          SnackBar(content: Text(tr('Trakt could not be reached. Try again.'))),
+        TabNote(
+          mark: TabNote.failed,
+          content: Text(tr('Trakt could not be reached. Try again.')),
         ),
       );
     }
@@ -1309,12 +1312,9 @@ Future<void> traktSignIn(
                 onTap: () async {
                   await Clipboard.setData(ClipboardData(text: code.userCode));
                   if (dialog.mounted) {
-                    ScaffoldMessenger.of(dialog).showSnackBar(
-                      placeNote(
-                        dialog,
-                        SnackBar(content: Text(tr('Code copied.'))),
-                      ),
-                    );
+                    ScaffoldMessenger.of(
+                      dialog,
+                    ).showSnackBar(TabNote(content: Text(tr('Code copied.'))));
                   }
                 },
                 child: Padding(
@@ -1361,11 +1361,9 @@ Future<void> traktSignIn(
                   .catchError((_) {
                     if (dialog.mounted) {
                       ScaffoldMessenger.of(dialog).showSnackBar(
-                        placeNote(
-                          dialog,
-                          SnackBar(
-                            content: Text(tr('No browser could open Trakt.')),
-                          ),
+                        TabNote(
+                          mark: TabNote.failed,
+                          content: Text(tr('No browser could open Trakt.')),
                         ),
                       );
                     }
@@ -1398,12 +1396,9 @@ Future<void> _traktBrowserSignIn(
     await trakt.cancelBrowserSignIn();
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        placeNote(
-          context,
-          SnackBar(
-            content: Text(
-              e is TraktFailure ? e.message : tr('Trakt could not be opened.'),
-            ),
+        TabNote(
+          content: Text(
+            e is TraktFailure ? e.message : tr('Trakt could not be opened.'),
           ),
         ),
       );

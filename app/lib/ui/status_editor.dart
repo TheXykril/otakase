@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../core.dart';
+import '../data/sounds.dart';
 import '../data/models.dart';
 import '../data/tracking.dart';
 import '../services.dart';
@@ -95,8 +96,10 @@ class _StatusEditorState extends State<_StatusEditor> {
           widget.isTV,
         );
       }
+      Sounds.instance.play(Sound.keep);
       if (mounted) Navigator.pop(context);
     } catch (e) {
+      Sounds.instance.play(Sound.fail);
       if (mounted) setState(() => error = errorMessage(e));
     } finally {
       if (mounted) setState(() => saving = false);
@@ -110,7 +113,10 @@ class _StatusEditorState extends State<_StatusEditor> {
     isTV: widget.isTV,
     onPressed: saving || score + by < 0 || score + by > 10
         ? null
-        : () => setState(() => score += by),
+        : () {
+            setState(() => score += by);
+            if (score > 0) Sounds.instance.note(score);
+          },
   );
 
   Widget label(String text) => Padding(

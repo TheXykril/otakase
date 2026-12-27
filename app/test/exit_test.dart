@@ -123,20 +123,14 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('phone exits on a second Back, with its greeting', (
-    tester,
-  ) async {
+  testWidgets('phone exits on a second Back, without a word', (tester) async {
     await launch(tester, tv: false);
     await back(tester);
     expect(find.text('Press Back again to exit'), findsOneWidget);
     expect(exits, 0);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.text('Close'), findsOneWidget);
-    expect(exits, 0);
-    await tester.tap(find.text('Close'));
-    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
     expect(exits, 1);
     await tester.pumpWidget(const SizedBox());
   });

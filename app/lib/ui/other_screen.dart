@@ -14,7 +14,6 @@ import '../data/tv_remote.dart';
 import '../player/cast_session.dart';
 import '../services.dart';
 import 'cast_controls.dart';
-import 'components.dart' show placeNote;
 import 'movies_pages.dart' show TitlePage, titlePlay;
 import 'open_book.dart' show BookPlaying;
 import 'play.dart';
@@ -22,6 +21,7 @@ import 'playing_page.dart';
 import 'show_page.dart';
 import 'tv_controls.dart';
 import '../words/words.dart';
+import 'tab_note.dart';
 
 /// What another screen plays, always as that screen last told it.
 sealed class OtherScreen {
@@ -220,7 +220,7 @@ class OnTV extends OtherScreen {
       logCaught('other_screen', caught);
       if (!context.mounted) return;
       messenger?.showSnackBar(
-        placeNote(context, SnackBar(content: Text(errorMessage(caught)))),
+        TabNote(mark: TabNote.failed, content: Text(errorMessage(caught))),
       );
       return;
     }

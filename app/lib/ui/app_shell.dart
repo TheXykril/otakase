@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/sounds.dart';
 import '../data/home_widgets.dart';
 import '../data/app_links.dart';
 import '../data/app_log.dart';
@@ -77,6 +78,7 @@ import '../desktop/popups.dart';
 import '../desktop/system_install.dart';
 import '../host.dart';
 import '../words/words.dart';
+import 'tab_note.dart';
 
 /// What the active profile shows; the shell sets it as it builds.
 ContentMode shellContent = ContentMode.anime;
@@ -412,43 +414,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
   }
 
-  /// A note from the shell itself: on a phone it floats above the nav bar.
-  SnackBar shellNote(
-    Widget content, {
-    Duration duration = const Duration(milliseconds: 4000),
-    SnackBarAction? action,
-  }) => widget.isTV
-      ? SnackBar(
-          content: content,
-          duration: duration,
-          action: action,
-          persist: false,
-        )
-      : SnackBar(
-          content: content,
-          duration: duration,
-          action: action,
-          // An action would keep it up until someone presses it.
-          persist: false,
-          margin: EdgeInsets.fromLTRB(
-            KageSpace.s3,
-            0,
-            KageSpace.s3,
-            MediaQuery.paddingOf(context).bottom +
-                _navHeight +
-                _navBottom +
-                pileRoom(context) +
-                KageSpace.s2,
-          ),
-        );
-
   /// A new episode of a followed show, a shared show or a reply arrived
   /// from Discord: say so; it waits under Community, From Discord. New
   /// episode alerts on computers use it too.
   void fromDiscord(String text) {
     if (!mounted || widget.services.playerStatus != null) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      shellNote(Text(text, maxLines: 2, overflow: TextOverflow.ellipsis)),
+      TabNote(
+        content: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),
+      ),
     );
   }
 
@@ -471,8 +445,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _ => (null, null),
     };
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      shellNote(
-        Text(note.text, maxLines: 2, overflow: TextOverflow.ellipsis),
+      TabNote(
+        mark: '窓',
+        content: Text(note.text, maxLines: 2, overflow: TextOverflow.ellipsis),
         action: label == null
             ? null
             : SnackBarAction(label: label, onPressed: onPressed!),
@@ -564,6 +539,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     null || 0 => 0,
     final cards => NotePile.heightOf(context, cards) + 10,
   };
+
+  /// How much of a phone's page the tabs and what lies on them cover.
+  double tabsRoom(BuildContext context) =>
+      _navHeight +
+      _navBottom +
+      pileRoom(context) +
+      math.max(
+        MediaQuery.viewPaddingOf(context).bottom,
+        MediaQuery.paddingOf(context).bottom,
+      );
 
   /// The pages [openPage] opened that are still there.
   final opened = <String>{};
@@ -769,8 +754,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
       ..showSnackBar(
-        shellNote(
-          Text(
+        TabNote(
+          mark: Connection.instance.offline ? TabNote.lost : TabNote.found,
+          content: Text(
             Connection.instance.offline
                 ? tr('No internet. Saved episodes still play.')
                 : tr('Back online'),
@@ -786,6 +772,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     lockScreen.dispose();
     catalogRead?.cancel();
     exitArmed?.cancel();
+    tabSwipe.dispose();
     if (widget.services.party.open == partyOpen) {
       widget.services.party.open = null;
     }
@@ -1250,6 +1237,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   void choose(int i, {bool focusNavigation = false}) {
+    if (i != selected) Sounds.instance.play(Sound.tab, i);
     setState(() => selected = i);
     widget.services.root = i;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1406,6 +1394,37 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// Reads a source's catalog once the app has settled.
   Timer? catalogRead;
 
+  /// How far a back swipe on Search or More has come, from 0 to 1. The page
+  /// moves off and the tile of the tabs starts back to Home with it.
+  final tabSwipe = ValueNotifier(0.0);
+
+  @override
+  bool handleStartBackGesture(PredictiveBackEvent backEvent) {
+    if (widget.isTV ||
+        backEvent.isButtonEvent ||
+        !rootIsCurrent ||
+        selected == 0 ||
+        MediaQuery.viewInsetsOf(context).bottom > 0 ||
+        selected == 1 && (searchPage.currentState?.browsing ?? false)) {
+      return false;
+    }
+    tabSwipe.value = backEvent.progress;
+    return true;
+  }
+
+  @override
+  void handleUpdateBackGestureProgress(PredictiveBackEvent backEvent) =>
+      tabSwipe.value = backEvent.progress;
+
+  @override
+  void handleCommitBackGesture() {
+    tabSwipe.value = 0;
+    unawaited(back());
+  }
+
+  @override
+  void handleCancelBackGesture() => tabSwipe.value = 0;
+
   Future<void> back() async {
     if (MediaQuery.viewInsetsOf(context).bottom > 0) {
       FocusManager.instance.primaryFocus?.unfocus();
@@ -1434,8 +1453,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       ScaffoldMessenger.maybeOf(context)
         ?..hideCurrentSnackBar()
         ..showSnackBar(
-          shellNote(
-            Text(tr('Press Back again to exit')),
+          TabNote(
+            mark: TabNote.out,
+            content: Text(tr('Press Back again to exit')),
             duration: const Duration(seconds: 2),
           ),
         );
@@ -1471,29 +1491,20 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       );
       if (!mounted) return;
     }
-    if (!widget.isTV) {
-      final greeting = await widget.services.discord.exitGreeting();
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (c) => AlertDialog(
-          content: Text(greeting),
-          actions: [
-            TextButton(
-              autofocus: true,
-              onPressed: () => Navigator.pop(c),
-              child: Text(tr('Close')),
-            ),
-          ],
-        ),
-      );
-    }
     // Discord hears of it if it can; the app does not stay open for it.
     await widget.services.discord
         .stopWatching()
         .timeout(const Duration(milliseconds: 500))
         .catchError((Object caught) => logCaught('discord', caught));
-    await SystemNavigator.pop();
+    // Closed for good: nothing of it stays among the recent apps.
+    bool? left;
+    try {
+      left = await const MethodChannel('otakase/device')
+          .invokeMethod<bool>('leave');
+    } on MissingPluginException {
+      left = false;
+    }
+    if (left != true) await SystemNavigator.pop();
   }
 
   /// The desktop close button.
@@ -1845,7 +1856,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           child: Stack(
             children: [
               Positioned.fill(
-                child: _PhoneTabTile(index: selected, count: rootTabs.length),
+                child: _PhoneTabTile(
+                  index: selected,
+                  count: rootTabs.length,
+                  swipe: tabSwipe,
+                ),
               ),
               Row(
                 children: [
@@ -1928,150 +1943,151 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           onPopInvokedWithResult: (popped, result) {
             if (!popped) unawaited(back());
           },
-          child: Scaffold(
-            body: LookStage(
-              outside: widget.services.outside,
-              wide: widget.isTV,
-              header: widget.isTV ? tvHeaderExtent(context) : phoneHeader,
-              ground: homeGround,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: LookSky(
-                      scrolled: selected == 0 ? homeScroll : _farDown,
+          child: ListenableBuilder(
+            listenable: pile ?? const AlwaysStoppedAnimation(0),
+            builder: (context, child) => TabsEdge(
+              bottom: widget.isTV || keyboard ? 0 : tabsRoom(context),
+              child: child!,
+            ),
+            child: Scaffold(
+              body: LookStage(
+                outside: widget.services.outside,
+                wide: widget.isTV,
+                header: widget.isTV ? tvHeaderExtent(context) : phoneHeader,
+                ground: homeGround,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: LookSky(
+                        scrolled: selected == 0 ? homeScroll : _farDown,
+                      ),
                     ),
-                  ),
-                  const Positioned.fill(child: LookBolt()),
-                  Column(
-                    children: [
-                      if (!widget.isTV) header(),
-                      Expanded(
-                        child: ListenableBuilder(
-                          listenable: Listenable.merge([
-                            pile,
-                            if (isDesktop) widget.services.casting,
-                          ]),
-                          builder: (context, child) => PageInsets(
-                            bottom: widget.isTV
-                                ? math.max(
-                                        27,
-                                        MediaQuery.paddingOf(context).bottom,
-                                      ) +
-                                      castRoom(context)
-                                : keyboard
-                                ? 16
-                                : _navHeight +
-                                      _navBottom +
-                                      pileRoom(context) +
-                                      math.max(
-                                        MediaQuery.viewPaddingOf(context)
-                                            .bottom,
-                                        MediaQuery.paddingOf(context).bottom,
-                                      ),
-                            child: child!,
-                          ),
-                          child: PosterNavigation(
-                            onOpen: (a, tag) => open(a, heroTag: tag),
-                            child: Focus(
-                              canRequestFocus: false,
-                              onKeyEvent: contentKey,
-                              child: _TabEntrance(
-                                index: selected,
-                                moves: !widget.isTV,
-                                child: IndexedStack(
+                    const Positioned.fill(child: LookBolt()),
+                    Column(
+                      children: [
+                        if (!widget.isTV) header(),
+                        Expanded(
+                          child: ListenableBuilder(
+                            listenable: Listenable.merge([
+                              pile,
+                              if (isDesktop) widget.services.casting,
+                            ]),
+                            builder: (context, child) => PageInsets(
+                              bottom: widget.isTV
+                                  ? math.max(
+                                          27,
+                                          MediaQuery.paddingOf(context).bottom,
+                                        ) +
+                                        castRoom(context)
+                                  : keyboard
+                                  ? 16
+                                  : tabsRoom(context),
+                              child: child!,
+                            ),
+                            child: PosterNavigation(
+                              onOpen: (a, tag) => open(a, heroTag: tag),
+                              child: Focus(
+                                canRequestFocus: false,
+                                onKeyEvent: contentKey,
+                                child: _TabEntrance(
                                   index: selected,
-                                  children: [
-                                    for (var i = 0; i < pages.length; i++)
-                                      // Two pages can hold the same cover, and only the one
-                                      // on screen may animate it into a show. Nothing moves
-                                      // on the others.
-                                      HeroMode(
-                                        enabled: i == selected,
-                                        child: TickerMode(
+                                  moves: !widget.isTV,
+                                  swipe: tabSwipe,
+                                  child: IndexedStack(
+                                    index: selected,
+                                    children: [
+                                      for (var i = 0; i < pages.length; i++)
+                                        // Two pages can hold the same cover, and only the one
+                                        // on screen may animate it into a show. Nothing moves
+                                        // on the others.
+                                        HeroMode(
                                           enabled: i == selected,
-                                          child: ExcludeFocus(
-                                            excluding: i != selected,
-                                            child: FocusScope(
-                                              node: scopes[i],
-                                              child: FocusTraversalGroup(
-                                                policy: widget.isTV
-                                                    ? TVViewport.traversal
-                                                    : null,
-                                                child: !widget.isTV
-                                                    ? kept[i]!
-                                                    : i == 0
-                                                    ? ScrollClearance(
-                                                        top: tvHeaderExtent(
-                                                          context,
-                                                        ),
-                                                        child: kept[i]!,
-                                                      )
-                                                    : Padding(
-                                                        padding: EdgeInsets.only(
+                                          child: TickerMode(
+                                            enabled: i == selected,
+                                            child: ExcludeFocus(
+                                              excluding: i != selected,
+                                              child: FocusScope(
+                                                node: scopes[i],
+                                                child: FocusTraversalGroup(
+                                                  policy: widget.isTV
+                                                      ? TVViewport.traversal
+                                                      : null,
+                                                  child: !widget.isTV
+                                                      ? kept[i]!
+                                                      : i == 0
+                                                      ? ScrollClearance(
                                                           top: tvHeaderExtent(
                                                             context,
                                                           ),
+                                                          child: kept[i]!,
+                                                        )
+                                                      : Padding(
+                                                          padding: EdgeInsets.only(
+                                                            top: tvHeaderExtent(
+                                                              context,
+                                                            ),
+                                                          ),
+                                                          child: kept[i]!,
                                                         ),
-                                                        child: kept[i]!,
-                                                      ),
+                                                ),
                                               ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  if (selected == 0)
-                    Positioned.fill(child: LookHang(scrolled: homeScroll)),
-                  if (widget.isTV)
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      child: SizedBox(
-                        height: tvHeaderExtent(context),
-                        child: DecoratedBox(
-                          key: const Key('tv-header-scrim'),
-                          // The islands keep the bar readable over art and
-                          // scrolled pages, on desktop and TV alike.
-                          decoration: const BoxDecoration(),
-                          child: WindowDragArea(child: header()),
+                      ],
+                    ),
+                    if (selected == 0)
+                      Positioned.fill(child: LookHang(scrolled: homeScroll)),
+                    if (widget.isTV)
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: SizedBox(
+                          height: tvHeaderExtent(context),
+                          child: DecoratedBox(
+                            key: const Key('tv-header-scrim'),
+                            // The islands keep the bar readable over art and
+                            // scrolled pages, on desktop and TV alike.
+                            decoration: const BoxDecoration(),
+                            child: WindowDragArea(child: header()),
+                          ),
                         ),
                       ),
-                    ),
-                  if (trying case final days? when widget.isTV)
-                    Positioned(
-                      left: 12,
-                      right: 12,
-                      bottom:
-                          math.max(
-                            MediaQuery.viewPaddingOf(context).bottom,
-                            MediaQuery.paddingOf(context).bottom,
-                          ) +
-                          24,
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 520),
-                          child: TryingBar(days, onBack: stopTrying),
+                    if (trying case final days? when widget.isTV)
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        bottom:
+                            math.max(
+                              MediaQuery.viewPaddingOf(context).bottom,
+                              MediaQuery.paddingOf(context).bottom,
+                            ) +
+                            24,
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 520),
+                            child: TryingBar(days, onBack: stopTrying),
+                          ),
                         ),
                       ),
-                    ),
-                  if (isDesktop) castCard(),
-                  if (pile case final pile?) notePile(pile, hidden: keyboard),
-                  if (!widget.isTV && !keyboard) phoneNav(),
-                  if (selected == 0)
-                    Positioned.fill(
-                      child: LookFall(slow: widget.isTV && !isDesktop),
-                    ),
-                  const Positioned.fill(child: LookStruck()),
-                ],
+                    if (isDesktop) castCard(),
+                    if (pile case final pile?) notePile(pile, hidden: keyboard),
+                    if (!widget.isTV && !keyboard) phoneNav(),
+                    if (selected == 0)
+                      Positioned.fill(
+                        child: LookFall(slow: widget.isTV && !isDesktop),
+                      ),
+                    const Positioned.fill(child: LookStruck()),
+                  ],
+                ),
               ),
             ),
           ),
@@ -2191,17 +2207,29 @@ class _PhoneTab extends StatelessWidget {
 /// The tile and Shu mark under the open tab of a phone. They slide over when
 /// another one opens.
 class _PhoneTabTile extends StatelessWidget {
-  const _PhoneTabTile({required this.index, required this.count});
+  const _PhoneTabTile({
+    required this.index,
+    required this.count,
+    required this.swipe,
+  });
   final int index, count;
+  final ValueListenable<double> swipe;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => AnimatedAlign(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : KageMotion.base,
-      curve: KageMotion.enter,
-      alignment: Alignment(count < 2 ? 0 : index * 2 / (count - 1) - 1, 0),
+    builder: (context, box) => ValueListenableBuilder(
+      valueListenable: swipe,
+      builder: (context, swiped, child) => AnimatedAlign(
+        duration: swiped > 0 || MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : KageMotion.base,
+        curve: KageMotion.enter,
+        alignment: Alignment(
+          count < 2 ? 0 : index * (1 - swiped / 2) * 2 / (count - 1) - 1,
+          0,
+        ),
+        child: child,
+      ),
       child: SizedBox(
         width: (box.maxWidth - _navGap * (count - 1)) / count,
         child: Container(
@@ -2229,10 +2257,12 @@ class _TabEntrance extends StatefulWidget {
   const _TabEntrance({
     required this.index,
     required this.moves,
+    required this.swipe,
     required this.child,
   });
   final int index;
   final bool moves;
+  final ValueListenable<double> swipe;
   final Widget child;
   @override
   State<_TabEntrance> createState() => _TabEntranceState();
@@ -2270,7 +2300,17 @@ class _TabEntranceState extends State<_TabEntrance>
       position: eased.drive(
         Tween(begin: KageMotion.pageSide * side, end: Offset.zero),
       ),
-      child: widget.child,
+      child: ValueListenableBuilder(
+        valueListenable: widget.swipe,
+        builder: (context, swiped, child) => Opacity(
+          opacity: 1 - swiped * .6,
+          child: FractionalTranslation(
+            translation: KageMotion.pageSide * swiped,
+            child: child,
+          ),
+        ),
+        child: widget.child,
+      ),
     ),
   );
 }

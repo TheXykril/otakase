@@ -443,6 +443,9 @@ abstract final class KageRadius {
   /// count badges, pager dots.
   static const full = 999.0;
 
+  /// A whole page while a back swipe holds it, like the corners of a phone.
+  static const swiped = 28.0;
+
   // Controls.
   static const button = sm;
   static const tab = sm;

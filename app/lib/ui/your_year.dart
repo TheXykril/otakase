@@ -22,6 +22,7 @@ import 'profile_books.dart' show BooksHeader;
 import 'turning_book.dart';
 import 'year_leaves.dart';
 import '../words/words.dart';
+import 'tab_note.dart';
 
 /// The newest book this person has opened.
 const yearSeen = 'YearSeen';
@@ -138,7 +139,7 @@ class _YourYearPageState extends State<YourYearPage> {
 
   void say(String text) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+    ..showSnackBar(TabNote(content: Text(text)));
 
   Future<void> save() async {
     try {

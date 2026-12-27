@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/sounds.dart';
 import '../data/app_log.dart';
 import '../data/availability.dart' show upcomingTitle;
 import '../data/connection.dart';
@@ -1006,6 +1007,7 @@ class _HomePageState extends State<HomePage>
         tr('Cancel'),
       ], selected: tr('Cancel'));
       if (choice != remove || !mounted) return;
+      Sounds.instance.play(Sound.away);
       if (titleProgress[card.key] case final t?) {
         await s.movies.hideContinue(t);
       } else if (continuing.where((e) => e.anime.key == card.key).firstOrNull

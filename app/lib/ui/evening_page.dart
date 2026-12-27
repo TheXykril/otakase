@@ -24,6 +24,7 @@ import 'tv_page.dart';
 import 'show_page.dart';
 import '../words/dates.dart';
 import '../words/words.dart';
+import 'tab_note.dart';
 
 /// The time somebody goes to bed, in minutes past midnight.
 const bedtimeKey = 'Bedtime';
@@ -223,8 +224,8 @@ class _EveningPageState extends State<EveningPage> {
     }
     if (mounted) setState(() => serving = false);
     if (problem != null) {
-      final note = SnackBar(content: Text(problem));
-      messenger.showSnackBar(mounted ? placeNote(context, note) : note);
+      final note = TabNote(mark: TabNote.failed, content: Text(problem));
+      messenger.showSnackBar(note);
       return;
     }
     if (!mounted) return;

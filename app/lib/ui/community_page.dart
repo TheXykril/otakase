@@ -15,11 +15,11 @@ import 'device_status.dart';
 import 'movies_pages.dart' show openTitle;
 import 'show_page.dart';
 import '../words/words.dart';
+import 'tab_note.dart';
 
 void communityMessage(BuildContext context, String text) {
   if (context.mounted) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(placeNote(context, SnackBar(content: Text(text))));
+    ScaffoldMessenger.of(context).showSnackBar(TabNote(content: Text(text)));
   }
 }
 

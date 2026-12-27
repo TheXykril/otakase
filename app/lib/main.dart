@@ -508,6 +508,8 @@ class _OtakaseAppState extends State<OtakaseApp> {
     super.dispose();
   }
 
+  final pageSounds = PageSounds();
+
   Future<void> openFullApp() async {
     if (_openingFullApp) return;
     _openingFullApp = true;
@@ -525,7 +527,7 @@ class _OtakaseAppState extends State<OtakaseApp> {
         locale: appLanguage.value.locale,
         supportedLocales: spokenLocales,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        navigatorObservers: [ratingPrompt],
+        navigatorObservers: [ratingPrompt, pageSounds],
         debugShowCheckedModeBanner: false,
         builder: (context, child) => desktopLauncher.value
             ? child!

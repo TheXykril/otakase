@@ -660,19 +660,6 @@ class DiscordService extends ChangeNotifier {
     }
   }
 
-  Future<String> exitGreeting({int Function(int)? roll}) async {
-    final choose = roll ?? Random.secure().nextInt;
-    final rare = choose(100) == 0;
-    final greetings = rare
-        ? [
-            tr('Achievement unlocked: touch grass.'),
-            tr('Side quest unlocked: touch grass.'),
-            tr('Plot twist: you go touch grass now.'),
-          ]
-        : ['Mata ne!', tr('Otsukare! Rest those eyes.')];
-    return greetings[choose(greetings.length)];
-  }
-
   void _error(Object e) {
     if (!closed) {
       logCaught('discord', e);

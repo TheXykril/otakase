@@ -7,8 +7,31 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// The app's sounds: a koto, a singing bowl, a wood block and a big drum. Each
 /// is a file in assets/sounds, and [note] and [tear] are several.
 enum Sound {
-  /// A button, a card, a row.
-  tap,
+  /// A press that only does something small. A little different each time.
+  tap(3),
+
+  /// Another of the main tabs, higher the further to the right it lies.
+  tab(3),
+
+  /// A page opens over this one, and leaves again.
+  into,
+  back,
+
+  /// A menu or a question comes up.
+  sheet,
+
+  /// A switch.
+  on,
+  off,
+
+  /// A video is asked for.
+  start,
+
+  /// Something goes on a list.
+  keep,
+
+  /// Something did not work.
+  fail,
 
   /// The next card in the pile above the tabs.
   card,
@@ -61,6 +84,25 @@ enum Sound {
   final int takes;
 
   String file(int take) => takes == 1 ? name : '${name}_${take + 1}';
+
+  /// How much of its file's loudness is played, so that all of them stay in
+  /// the background.
+  double get volume => switch (this) {
+    tick || tear || page => .5,
+    melt ||
+    open ||
+    wrong ||
+    stamp ||
+    finish ||
+    seal ||
+    gate ||
+    knot ||
+    season ||
+    hit ||
+    boom ||
+    thunder => .2,
+    _ => .3,
+  };
 }
 
 /// Plays the app's sounds, never while a video has the room.
@@ -70,13 +112,14 @@ class Sounds extends ChangeNotifier {
   static final instance = Sounds();
   static const _key = 'Sounds';
 
-  /// Plays a file of assets/sounds. Without one, as in tests and on the
-  /// website, everything is silent.
-  Future<void> Function(String file)? output;
+  /// Plays a file of assets/sounds at a volume from 0 to 1. Without one, as in
+  /// tests and on the website, everything is silent.
+  Future<void> Function(String file, double volume)? output;
 
   SharedPreferences? _preferences;
   bool _on = true;
-  int _asked = 0;
+  int _taps = 0;
+  bool _pressing = false, _answered = false;
   final Map<Object, bool Function()> _hushed = {};
 
   /// Off or on for everybody on this device, as a locked profile already has
@@ -109,18 +152,28 @@ class Sounds extends ChangeNotifier {
       _hushed.values.any((quiet) => quiet());
 
   void play(Sound sound, [int take = 0]) {
-    _asked++;
+    _answered = true;
     final output = this.output;
     if (output == null || _quiet) return;
     // A device without a working speaker is no reason to stop anything.
-    unawaited(output(sound.file(take % sound.takes)).catchError((Object _) {}));
+    unawaited(
+      output(
+        sound.file(take % sound.takes),
+        sound.volume,
+      ).catchError((Object _) {}),
+    );
   }
 
-  /// Runs what a button does, with a tap unless that has its own sound.
-  void press(VoidCallback action) {
-    final before = _asked;
-    action();
-    if (_asked == before) play(Sound.tap);
+  /// Runs what a button does, then [sound] unless that has its own.
+  void press(VoidCallback action, [Sound sound = Sound.tap]) {
+    _pressing = true;
+    _answered = false;
+    try {
+      action();
+    } finally {
+      _pressing = false;
+    }
+    if (!_answered) play(sound, sound == Sound.tap ? _taps++ : 0);
   }
 
   /// A score from 1 to 10.
@@ -131,6 +184,26 @@ class Sounds extends ChangeNotifier {
   void tear(int count) {
     play(Sound.tear, count - 1);
     play(Sound.note, count - 1);
+  }
+}
+
+/// Lets pages and menus sound as they come and go. What opens without a press
+/// stays silent or has a sound of its own.
+class PageSounds extends NavigatorObserver {
+  final _sounds = Sounds.instance;
+
+  bool get _awaited => _sounds._pressing && !_sounds._answered;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (previousRoute == null || !_awaited) return;
+    _sounds.play(route is PageRoute ? Sound.into : Sound.sheet);
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is! PageRoute || _sounds._pressing && !_awaited) return;
+    _sounds.play(Sound.back);
   }
 }
 
@@ -156,7 +229,9 @@ class _WithSoundState extends State<WithSound> {
 
 /// Android's own player for short sounds. They follow the volume of the
 /// ringer, so a phone on silent stays silent.
-Future<void> playOnAndroid(String file) async {
-  await const MethodChannel('otakase/device')
-      .invokeMethod<void>('sound', {'asset': 'assets/sounds/$file.ogg'});
+Future<void> playOnAndroid(String file, double volume) async {
+  await const MethodChannel('otakase/device').invokeMethod<void>('sound', {
+    'asset': 'assets/sounds/$file.ogg',
+    'volume': volume,
+  });
 }

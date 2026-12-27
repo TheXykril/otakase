@@ -59,7 +59,7 @@ void main() {
     tester,
   ) async {
     final heard = <String>[];
-    Sounds.instance.output = (file) async => heard.add(file);
+    Sounds.instance.output = (file, _) async => heard.add(file);
     addTearDown(() => Sounds.instance.output = null);
     final context = await open(tester, tv: true);
     final out = EpisodeOut.series(

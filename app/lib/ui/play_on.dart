@@ -13,6 +13,7 @@ import '../services.dart';
 import 'components.dart';
 import 'add_tv_page.dart';
 import '../words/words.dart';
+import 'tab_note.dart';
 
 /// Whether the TV this phone controls plays something and keeps a queue
 /// (older TVs have none).
@@ -45,8 +46,8 @@ Future<void> queueOnTV(
   } catch (e) {
     text = errorMessage(e);
   }
-  final note = SnackBar(content: Text(text));
-  messenger.showSnackBar(context.mounted ? placeNote(context, note) : note);
+  final note = TabNote(content: Text(text));
+  messenger.showSnackBar(note);
 }
 
 /// One picker for every screen: paired Otakase TVs and computers first,

@@ -18,6 +18,7 @@ import 'downloads_page.dart';
 import 'movies_pages.dart';
 import 'play.dart';
 import 'show_page.dart';
+import 'tab_note.dart';
 
 /// Opens the show or series [out] is an episode of.
 Future<void> openEpisodeOut(
@@ -133,7 +134,9 @@ Future<void> answerEpisodeOut(
         await openEpisodeOut(context, services, out, isTV: false);
     }
   } catch (caught) {
-    messenger.showSnackBar(SnackBar(content: Text(errorMessage(caught))));
+    messenger.showSnackBar(
+      TabNote(mark: TabNote.failed, content: Text(errorMessage(caught))),
+    );
   }
 }
 

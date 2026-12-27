@@ -22,6 +22,7 @@ import 'show_page.dart';
 import 'whole_story_page.dart' show seenOf;
 import '../words/words.dart';
 import '../words/dates.dart';
+import 'tab_note.dart';
 
 Future<void> openSeason(
   BuildContext context,
@@ -204,7 +205,7 @@ class _SeasonPageState extends State<SeasonPage> {
     } catch (caught) {
       logCaught('season', caught);
       messenger?.showSnackBar(
-        SnackBar(
+        TabNote(
           content: Text(
             tr('{title} is kept here. Your list gets it next time.', {
               'title': anime.title,

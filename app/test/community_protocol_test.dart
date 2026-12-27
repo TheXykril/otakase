@@ -286,26 +286,6 @@ void main() {
     await f.store.set('DiscordShareRatings', 'never');
     expect(f.discord.ratingWanted(show, 8), false);
   });
-  test(
-    'exit greetings: one in a hundred is a touch-grass line, nothing is sent',
-    () async {
-      var calls = 0;
-      final f = await discordFixture((r) async {
-        calls++;
-        return json({});
-      });
-      final odds = <int>[];
-      final line = await f.discord.exitGreeting(
-        roll: (n) {
-          odds.add(n);
-          return 0;
-        },
-      );
-      expect(odds, [100, 3]);
-      expect(line, contains('touch grass'));
-      expect(calls, 0);
-    },
-  );
   test('Continue hides caught-up airing and finished shows, preserves real resume and filters', () {
     final airing = Anime(
       id: 1,

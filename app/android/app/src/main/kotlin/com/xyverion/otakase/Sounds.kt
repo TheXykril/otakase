@@ -14,8 +14,8 @@ import java.io.IOException
 class Sounds(private val context: Context) {
     private val loaded = HashMap<String, Int>()
     private val ready = HashSet<Int>()
-    /** Sounds still being read, and since when somebody waits for them. */
-    private val awaited = HashMap<Int, Long>()
+    /** Sounds still being read, since when somebody waits for them, and how loud. */
+    private val awaited = HashMap<Int, Pair<Long, Float>>()
     private val pool = SoundPool.Builder()
         .setMaxStreams(5)
         .setAudioAttributes(
@@ -27,18 +27,20 @@ class Sounds(private val context: Context) {
         .build()
         .apply {
             setOnLoadCompleteListener { _, id, status ->
-                val since = awaited.remove(id)
+                val waiting = awaited.remove(id)
                 if (status != 0) return@setOnLoadCompleteListener
                 ready.add(id)
                 // Too late, it would only confuse.
-                if (since != null && SystemClock.uptimeMillis() - since < 250) start(id)
+                if (waiting != null && SystemClock.uptimeMillis() - waiting.first < 250) {
+                    start(id, waiting.second)
+                }
             }
         }
 
-    fun play(asset: String) {
+    fun play(asset: String, volume: Float) {
         val known = loaded[asset]
         if (known != null) {
-            if (known in ready) start(known)
+            if (known in ready) start(known, volume)
             return
         }
         val key = FlutterInjector.instance().flutterLoader().getLookupKeyForAsset(asset)
@@ -46,7 +48,7 @@ class Sounds(private val context: Context) {
             context.assets.openFd(key).use { file ->
                 val id = pool.load(file, 1)
                 loaded[asset] = id
-                awaited[id] = SystemClock.uptimeMillis()
+                awaited[id] = SystemClock.uptimeMillis() to volume
             }
         } catch (_: IOException) {
             // Without its file a sound is left out.
@@ -55,7 +57,7 @@ class Sounds(private val context: Context) {
 
     fun close() = pool.release()
 
-    private fun start(id: Int) {
-        pool.play(id, 1f, 1f, 1, 0, 1f)
+    private fun start(id: Int, volume: Float) {
+        pool.play(id, volume, volume, 1, 0, 1f)
     }
 }

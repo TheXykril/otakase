@@ -6,9 +6,16 @@
 
 - **Sounds.** The app is no longer silent: koto notes, a singing bowl and a wood
   block when you press a button, tear a profile's seal, give a score, swipe
-  through the notes or finish a show. A phone buzzes with the big ones. Never
-  over a video, and a phone on silent stays silent. More, Look & sound,
-  Sounds turns them off.
+  through the notes or finish a show. They stay quiet, and each fits what you
+  did: a page opening goes up, going back comes down. A phone buzzes with the
+  big ones. Never over a video, and a phone on silent stays silent. More,
+  Look & sound, Sounds turns them off.
+- **See where Back goes.** On Android 14 and newer, swipe back slowly: the page
+  shrinks under your finger and shows the one below. Let go to go there, or
+  move back to stay.
+- **Messages slide out of the tabs.** "Back online" and the other short
+  messages come up from behind the tabs and sink back, on every page and
+  screen.
 - **Otakase in Lithuanian.** Every page, message, notification and widget is
   there in English and in Lithuanian. The first start asks which one before
   anything else, in both languages. Each profile has its own, so one person's
@@ -307,6 +314,9 @@
 
 ### Fixed
 
+- **Closing the app closes it.** On a phone the second Back no longer asks you
+  to close a goodbye message, and Otakase leaves the list of recent apps.
+- **No green frame around the app** when you use a remote or a keyboard.
 - **Leaving Otakase on a TV asks nothing any more.** Back closes what is open,
   then goes to the page before, then to Home. On Home, press it twice within
   two seconds to leave.

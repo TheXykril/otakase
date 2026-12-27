@@ -23,6 +23,7 @@ import 'movies_pages.dart' show titlePlay;
 import 'profile_books.dart' show BooksHeader;
 import '../words/words.dart';
 import '../words/dates.dart';
+import 'tab_note.dart';
 
 Future<void> openNap(
   BuildContext context,
@@ -53,7 +54,9 @@ Future<void> playFromNap(
   unawaited(
     gone.lists.then((problem) {
       if (problem == null || !messenger.mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(problem)));
+      messenger.showSnackBar(
+        TabNote(mark: TabNote.failed, content: Text(problem)),
+      );
     }),
   );
   var episodes = const <TitleEpisode>[];
