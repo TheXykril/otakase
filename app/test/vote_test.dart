@@ -205,7 +205,13 @@ void main() {
         'question', () async {
       final votes = <Json>[];
       for (final id in ['q1', 'q2']) {
-        for (final account in ['me', 'me', 'you', null, null]) {
+        for (final account in [
+          'mikan-4815',
+          'mikan-4815',
+          'yuzu',
+          null,
+          null,
+        ]) {
           final here = world(account: account, votes: votes)
             ..hear(said(null, question: question(id: id)));
           await here.vote(0);
@@ -221,7 +227,8 @@ void main() {
       for (final name in names) {
         // What the server takes.
         expect(name, matches(RegExp(r'^[\w-]{20,64}$')));
-        expect(name, isNot(contains('me')));
+        // A short account name can turn up in a random one by chance.
+        expect(name, isNot(contains('mikan-4815')));
       }
     });
 
