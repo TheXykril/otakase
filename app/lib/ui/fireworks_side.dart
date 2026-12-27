@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../data/festival.dart';
+import '../data/sounds.dart';
 import '../data/world.dart';
 import '../desktop/desktop_core.dart' show isDesktop;
 import 'components.dart';
@@ -63,6 +64,7 @@ class _LightPageState extends State<LightPage>
     final place = touched ?? _anywhere(page);
     touched = null;
     unawaited(HapticFeedback.lightImpact());
+    Sounds.instance.play(Sound.boom);
     final still = MediaQuery.disableAnimationsOf(context);
     if (still) {
       shells.clear();

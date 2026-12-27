@@ -1,0 +1,61 @@
+package com.xyverion.otakase
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.SoundPool
+import android.os.SystemClock
+import io.flutter.FlutterInjector
+import java.io.IOException
+
+/**
+ * Plays the app's short sounds. Each is read the first time it is needed, and
+ * then kept.
+ */
+class Sounds(private val context: Context) {
+    private val loaded = HashMap<String, Int>()
+    private val ready = HashSet<Int>()
+    /** Sounds still being read, and since when somebody waits for them. */
+    private val awaited = HashMap<Int, Long>()
+    private val pool = SoundPool.Builder()
+        .setMaxStreams(5)
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build(),
+        )
+        .build()
+        .apply {
+            setOnLoadCompleteListener { _, id, status ->
+                val since = awaited.remove(id)
+                if (status != 0) return@setOnLoadCompleteListener
+                ready.add(id)
+                // Too late, it would only confuse.
+                if (since != null && SystemClock.uptimeMillis() - since < 250) start(id)
+            }
+        }
+
+    fun play(asset: String) {
+        val known = loaded[asset]
+        if (known != null) {
+            if (known in ready) start(known)
+            return
+        }
+        val key = FlutterInjector.instance().flutterLoader().getLookupKeyForAsset(asset)
+        try {
+            context.assets.openFd(key).use { file ->
+                val id = pool.load(file, 1)
+                loaded[asset] = id
+                awaited[id] = SystemClock.uptimeMillis()
+            }
+        } catch (_: IOException) {
+            // Without its file a sound is left out.
+        }
+    }
+
+    fun close() = pool.release()
+
+    private fun start(id: Int) {
+        pool.play(id, 1f, 1f, 1, 0, 1f)
+    }
+}

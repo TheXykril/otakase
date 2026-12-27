@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../data/festival.dart';
 import '../data/models.dart';
+import '../data/sounds.dart';
 import 'components.dart';
 import 'festival_art.dart';
 import 'stalls.dart';
@@ -109,6 +110,7 @@ class _ShootingPageState extends AimState<ShootingPage> {
           ? HapticFeedback.selectionClick()
           : HapticFeedback.heavyImpact(),
     );
+    Sounds.instance.play(struck == null ? Sound.tick : Sound.hit);
     settle(() {
       cork = null;
       puff = 1;

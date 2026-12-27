@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
+import '../data/sounds.dart';
 import 'components.dart';
 import 'gold.dart';
 import '../words/words.dart';
@@ -213,6 +214,7 @@ class _NotePileState extends State<NotePile> with TickerProviderStateMixin {
       peek.value = 0;
     } else {
       run(peek, 1);
+      Sounds.instance.play(Sound.news);
       peeking = Timer(KageMotion.lookOut, () => run(peek, 0));
     }
   }
@@ -220,6 +222,7 @@ class _NotePileState extends State<NotePile> with TickerProviderStateMixin {
   void go(int by) {
     if (cards.length < 2) return;
     HapticFeedback.selectionClick();
+    Sounds.instance.play(Sound.card);
     turnTo(front + by);
   }
 
@@ -240,6 +243,7 @@ class _NotePileState extends State<NotePile> with TickerProviderStateMixin {
     final note = cards[front];
     if (note.onClear == null) return;
     HapticFeedback.lightImpact();
+    Sounds.instance.play(Sound.away);
     final cleared = (note: note, from: slide.value, to: way * (width + _side));
     note.onClear!();
     if (!mounted) return;
@@ -263,6 +267,7 @@ class _NotePileState extends State<NotePile> with TickerProviderStateMixin {
       turnTo(held);
     } else {
       HapticFeedback.selectionClick();
+      Sounds.instance.play(Sound.card);
       turnTo(held + way.toInt());
     }
   }

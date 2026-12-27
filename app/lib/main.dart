@@ -15,6 +15,7 @@ import 'data/app_links.dart';
 import 'data/app_log.dart';
 import 'data/auth.dart';
 import 'data/discord.dart' show appVersion;
+import 'data/sounds.dart';
 import 'data/tv_remote.dart' show localDeviceName;
 import 'data/memory.dart';
 import 'data/notices.dart' show noticesEnabled;
@@ -28,6 +29,7 @@ import 'desktop/link_inbox.dart';
 import 'desktop/tiling.dart';
 import 'desktop/window_frame.dart';
 import 'host.dart';
+import 'player/sound_player.dart';
 import 'services.dart';
 import 'ui/rate_prompt.dart';
 import 'ui/app_keys.dart';
@@ -107,6 +109,13 @@ Future<void> main([List<String> args = const []]) async {
         FocusHighlightStrategy.alwaysTraditional;
   }
   final preferences = await SharedPreferences.getInstance();
+  Sounds.instance
+    ..remember(preferences)
+    ..output = isDesktop
+        ? SoundPlayer().play
+        : Host.android
+        ? playOnAndroid
+        : null;
   final tokens = platformTokenStore();
   final profiles = ProfileManager(
     preferences: preferences,

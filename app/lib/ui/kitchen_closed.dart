@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/evening.dart';
+import '../data/sounds.dart';
 import '../services.dart';
 import 'components.dart';
 import 'evening_dishes.dart' show eveningPlay;
@@ -179,7 +180,12 @@ class _KitchenClosedState extends State<KitchenClosed> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    ExcludeSemantics(child: Noren(height: isTV ? 270 : 290)),
+                    WithSound(
+                      Sound.curtain,
+                      child: ExcludeSemantics(
+                        child: Noren(height: isTV ? 270 : 290),
+                      ),
+                    ),
                     const SizedBox(height: KageSpace.s5),
                     Semantics(
                       container: true,

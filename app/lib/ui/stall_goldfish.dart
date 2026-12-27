@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../data/festival.dart';
 import '../data/models.dart';
+import '../data/sounds.dart';
 import 'components.dart';
 import 'festival_art.dart';
 import 'stalls.dart';
@@ -151,6 +152,7 @@ class _GoldfishPageState extends AimState<GoldfishPage> {
     if (near.$2 > radius * .8) return;
     caught = near.$1..at = aim;
     unawaited(HapticFeedback.heavyImpact());
+    Sounds.instance.play(Sound.water);
   }
 
   @override

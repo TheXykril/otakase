@@ -35,6 +35,7 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterActivity() {
     private var appUpdates: AppUpdates? = null
     private var smallWindow: SmallWindow? = null
+    private var sounds: Sounds? = null
     private var deviceChannel: MethodChannel? = null
     private var statusEvents: EventChannel.EventSink? = null
     private var statusReceiver: BroadcastReceiver? = null
@@ -348,6 +349,12 @@ class MainActivity : FlutterActivity() {
                     setSystemVolume(call.argument<Int>("level") ?: 100)
                     result.success(systemVolume())
                 }
+                "sound" -> {
+                    call.argument<String>("asset")?.let { asset ->
+                        (sounds ?: Sounds(applicationContext).also { sounds = it }).play(asset)
+                    }
+                    result.success(null)
+                }
                 // The camera reads the code on a TV and opens its link.
                 "openCamera" -> result.success(
                     try {
@@ -470,6 +477,8 @@ class MainActivity : FlutterActivity() {
         appUpdates?.close()
         smallWindow?.close()
         smallWindow = null
+        sounds?.close()
+        sounds = null
         CarPlayer.detach(flutterEngine.dartExecutor.binaryMessenger)
         appUpdates = null
         multicastLock?.let { if (it.isHeld) it.release() }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../data/app_log.dart';
 import '../core.dart';
+import '../data/sounds.dart';
 import '../diagnostics.dart';
 import '../services.dart';
 import '../data/crash_reports.dart';
@@ -529,6 +530,27 @@ class _SettingsPageState extends State<SettingsPage> {
             onTap: () => outside.on = !outside.on,
           ),
         ),
+        if (Sounds.instance.output != null)
+          Padding(
+            padding: rowPadding,
+            child: ListenableBuilder(
+              listenable: Sounds.instance,
+              builder: (context, _) => AppRow(
+                key: const Key('sounds'),
+                isTV: widget.isTV,
+                title: tr('Sounds'),
+                subtitle: isDesktop || Host.tv
+                    ? tr(
+                        'Soft sounds when you press, unlock or finish something. Never over a video.',
+                      )
+                    : tr(
+                        'Soft sounds when you press, unlock or finish something. Never over a video. Silent when the phone is.',
+                      ),
+                toggle: Sounds.instance.on,
+                onTap: () => Sounds.instance.on = !Sounds.instance.on,
+              ),
+            ),
+          ),
         if (outside.on)
           row(
             'Your town',

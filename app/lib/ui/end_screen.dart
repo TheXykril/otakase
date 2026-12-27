@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/models.dart';
+import '../data/sounds.dart';
 import '../data/trakt.dart' show MediaTitle;
 import 'components.dart';
 import 'gold.dart';
@@ -409,7 +410,16 @@ class EndStamp extends StatefulWidget {
 class _EndStampState extends State<EndStamp>
     with SingleTickerProviderStateMixin {
   late final land = AnimationController(vsync: this, duration: KageMotion.stamp)
+    ..addStatusListener((status) {
+      if (status.isCompleted) unawaited(HapticFeedback.heavyImpact());
+    })
     ..forward();
+
+  @override
+  void initState() {
+    super.initState();
+    Sounds.instance.play(Sound.finish);
+  }
 
   @override
   void dispose() {

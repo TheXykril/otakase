@@ -10,6 +10,7 @@ import '../core.dart' show errorMessage;
 import '../data/models.dart' show Anime, Json, number;
 import '../data/profiles.dart' show Profile;
 import '../data/red_thread.dart';
+import '../data/sounds.dart';
 import '../data/trakt.dart' show MediaTitle;
 import '../data/tv_remote.dart';
 import '../services.dart';
@@ -178,6 +179,7 @@ class _RedThreadPageState extends State<RedThreadPage>
     }
     if (now?.tied != null && before?.tied == null) {
       unawaited(HapticFeedback.mediumImpact());
+      Sounds.instance.play(Sound.knot);
       if (MediaQuery.disableAnimationsOf(context)) {
         tie.value = 1;
       } else {

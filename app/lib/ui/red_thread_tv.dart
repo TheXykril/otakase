@@ -8,6 +8,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../core.dart' show errorMessage;
 import '../data/red_thread.dart';
+import '../data/sounds.dart';
 import '../data/tv_remote.dart';
 import '../services.dart';
 import 'components.dart';
@@ -89,6 +90,7 @@ class _ThreadTVPageState extends State<ThreadTVPage>
     }
     final tied = thread.state == ThreadState.tied;
     if (tied && tie.isDismissed) {
+      Sounds.instance.play(Sound.knot);
       if (MediaQuery.disableAnimationsOf(context)) {
         tie.value = 1;
       } else {

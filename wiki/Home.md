@@ -71,6 +71,12 @@ motion, nothing falls and lightning only fades.
 Sometimes the Shihaisha puts one weather over every app for a while. That comes
 with the sky turned off too.
 
+## Sounds
+
+Buttons, a profile's seal, scores, finished shows and more have a soft sound.
+They stay out of the way while a video plays, and a phone on silent stays
+silent. **More > Display > Sounds** turns them off for everybody on this device.
+
 ## Tonight's menu
 
 **More > Tonight's menu** plans an evening that is over by bedtime. It takes

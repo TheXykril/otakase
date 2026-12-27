@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../core.dart';
 import '../data/models.dart';
+import '../data/sounds.dart';
 import '../data/tv_remote.dart';
 import '../data/trakt.dart';
 import '../services.dart';
@@ -355,6 +356,15 @@ List<String> get scoreWords => [
 /// the good ones.
 int scoreAfter(int score, int by) => score == 0 ? 7 : (score + by).clamp(1, 10);
 
+void _step(int score, int by, ValueChanged<int> onStep) {
+  final next = scoreAfter(score, by);
+  if (next != score) {
+    unawaited(HapticFeedback.selectionClick());
+    Sounds.instance.note(next);
+  }
+  onStep(by);
+}
+
 /// The golden score. Left and Right of a remote or a keyboard change it.
 class ScoreDial extends StatelessWidget {
   const ScoreDial({
@@ -392,7 +402,7 @@ class ScoreDial extends StatelessWidget {
       _ => 0,
     };
     if (by == 0) return KeyEventResult.ignored;
-    onStep(by);
+    _step(score, by, onStep);
     return KeyEventResult.handled;
   }
 
@@ -447,7 +457,9 @@ class ScoreStep extends StatelessWidget {
     icon: by < 0 ? LucideIcons.minus : LucideIcons.plus,
     iconOnly: true,
     isTV: isTV,
-    onPressed: scoreAfter(score, by) == score ? null : () => onStep(by),
+    onPressed: scoreAfter(score, by) == score
+        ? null
+        : () => _step(score, by, onStep),
   );
 }
 

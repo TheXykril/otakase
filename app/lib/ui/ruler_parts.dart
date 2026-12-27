@@ -11,6 +11,7 @@ import '../data/festival.dart';
 import '../data/question.dart';
 import '../data/search.dart' show SearchHit;
 import '../data/sky.dart' show RuledSky;
+import '../data/sounds.dart';
 import '../data/watch_party.dart' show partyStartLabel;
 import '../data/world.dart';
 import '../desktop/window_frame.dart';
@@ -413,6 +414,7 @@ class _HoldToFillState extends State<HoldToFill>
     if (status != AnimationStatus.completed) return;
     down = false;
     unawaited(HapticFeedback.heavyImpact());
+    Sounds.instance.play(Sound.hit);
     unawaited(filled.reverse());
     widget.onHeld();
   }

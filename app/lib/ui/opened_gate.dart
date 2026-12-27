@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/question.dart';
+import '../data/sounds.dart';
 import '../data/world.dart';
 import 'components.dart';
 import 'gate.dart';
@@ -22,7 +23,10 @@ Future<void> showOpenedGate(
     world: world,
     stands: (world) =>
         world.gates.any((g) => g.id == gate.id && g.ready == gate.ready),
-    builder: (context, close) => _OpenedGate(gate: gate, close: close),
+    builder: (context, close) => WithSound(
+      Sound.gate,
+      child: _OpenedGate(gate: gate, close: close),
+    ),
   ),
 );
 

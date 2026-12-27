@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../data/account.dart' show AccountSession;
 import '../data/question.dart';
 import '../data/sky.dart';
+import '../data/sounds.dart';
 import '../data/world.dart';
 import '../desktop/desktop_core.dart' show isDesktop;
 import 'ask_side.dart';
@@ -234,6 +235,7 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
     if (landed || strike.value < FloatingWorld.hit) return;
     landed = true;
     unawaited(HapticFeedback.heavyImpact());
+    Sounds.instance.play(Sound.seal);
     if (strike.isAnimating) unawaited(windows.forward(from: 0));
   }
 

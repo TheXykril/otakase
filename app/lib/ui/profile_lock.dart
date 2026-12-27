@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../core.dart';
 import '../data/profiles.dart';
+import '../data/sounds.dart';
 import 'components.dart';
 import 'forgot_code.dart';
 import 'gold.dart';
@@ -150,6 +151,8 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
       code += arrow;
       message = '';
     });
+    unawaited(HapticFeedback.selectionClick());
+    Sounds.instance.tear(code.length);
     if (widget.fresh) return;
     // A device that has seen the code knows its length. Any other waits for
     // a pause.
@@ -182,6 +185,7 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
       Navigator.pop(context, code);
       return;
     }
+    Sounds.instance.play(first.isEmpty ? Sound.gold : Sound.wrong);
     setState(() {
       message = first.isEmpty ? '' : tr('Those were different. Start again.');
       first = first.isEmpty ? code : '';
@@ -214,6 +218,16 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
         sealed++;
       }
     });
+    if (result == null) {
+      unawaited(HapticFeedback.heavyImpact());
+      Sounds.instance.play(Sound.wrong);
+    } else {
+      Sounds.instance.play(
+        widget.opening && !MediaQuery.disableAnimationsOf(context)
+            ? Sound.open
+            : Sound.melt,
+      );
+    }
     if (wait > 0) tick();
   }
 

@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/sounds.dart';
 import '../data/world.dart' show rulerName;
 import 'components.dart';
 import 'gold_fire.dart';
@@ -66,6 +67,7 @@ class _LookArrivalState extends State<LookArrival>
   void initState() {
     super.initState();
     unawaited(way.forward().whenComplete(leave));
+    Sounds.instance.play(Sound.season);
   }
 
   void pass() {

@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/sky.dart';
+import '../data/sounds.dart';
 import '../desktop/desktop_core.dart' show isDesktop;
 import 'components.dart';
 import 'floating_world.dart';
@@ -192,6 +193,7 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
     if (landed || strike.value < FloatingWorld.hit) return;
     landed = true;
     unawaited(HapticFeedback.heavyImpact());
+    Sounds.instance.play(Sound.seal);
     if (strike.isAnimating) unawaited(windows.forward(from: 0));
   }
 
@@ -206,6 +208,7 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
     final now = ring.value.round();
     if (now == front) return;
     unawaited(HapticFeedback.selectionClick());
+    Sounds.instance.play(Sound.tick);
     setState(() => front = now);
   }
 
@@ -241,6 +244,7 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
   void thunder() {
     if (kind != SkyKind.thunder || lightning.isAnimating) return;
     unawaited(HapticFeedback.mediumImpact());
+    Sounds.instance.play(Sound.thunder);
     setState(() => bolt++);
     unawaited(lightning.forward(from: 0));
     if (standing?.kind == SkyKind.thunder) {

@@ -43,6 +43,7 @@ flutter:
     - assets/world/
     - assets/probe/
     - assets/shaders/
+    - assets/sounds/
     - assets/spike.ass
     - assets/fonts/
   fonts:

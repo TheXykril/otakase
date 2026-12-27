@@ -11,6 +11,7 @@ import 'package:flutter/rendering.dart'
         RenderShiftedBox,
         SliverMultiBoxAdaptorParentData;
 
+import '../data/sounds.dart';
 import '../desktop/desktop_core.dart';
 import '../host.dart';
 import '../desktop/top_bar.dart' show DesktopTopBar;
@@ -637,12 +638,29 @@ class _FocusBoxState extends State<FocusBox>
           ? box(context)
           : GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: widget.onPressed,
+              onTap: press,
               excludeFromSemantics: true,
               child: Padding(padding: widget.touchRoom, child: box(context)),
             ),
     );
   }
+
+  VoidCallback? get press => switch (widget.onPressed) {
+    final action? => () {
+      // Android's own click, for those who have it on, never beside the app's.
+      if (!Sounds.instance.on) unawaited(Feedback.forTap(context));
+      Sounds.instance.press(action);
+    },
+    null => null,
+  };
+
+  VoidCallback? get longPress => switch (widget.onLongPress) {
+    final action? => () {
+      unawaited(Feedback.forLongPress(context));
+      action();
+    },
+    null => null,
+  };
 
   Widget box(BuildContext context) {
     final visible = focused && FocusRings.show;
@@ -654,8 +672,9 @@ class _FocusBoxState extends State<FocusBox>
       child: InkWell(
         autofocus: widget.autofocus,
         focusNode: widget.focusNode,
-        onTap: widget.onPressed,
-        onLongPress: widget.onLongPress,
+        onTap: press,
+        onLongPress: longPress,
+        enableFeedback: false,
         focusColor: Colors.transparent,
         hoverColor: widget.hoverColor ?? panelRaised,
         onHover: (value) {

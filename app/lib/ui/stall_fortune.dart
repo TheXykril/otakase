@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../data/festival.dart';
 import '../data/models.dart';
+import '../data/sounds.dart';
 import 'components.dart';
 import 'festival_art.dart';
 import 'look_scenes.dart' show drawKanji;
@@ -81,6 +82,7 @@ class _FortunePageState extends State<FortunePage>
     final show = visit.shows[chance.nextInt(visit.shows.length)];
     final drawn = (luck: luck, show: visit.hitOf(show));
     setState(() => slip = drawn);
+    Sounds.instance.play(Sound.slip);
     if (luck != Luck.bad) unawaited(visit.purse.keep(drawn));
     if (MediaQuery.disableAnimationsOf(context)) {
       out.value = 1;

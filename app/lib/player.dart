@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'data/sounds.dart';
 import 'data/tv_remote.dart';
 import 'ui/tv_page.dart';
 import 'ui/community_page.dart' show communityMessage;
@@ -638,6 +639,11 @@ class _PlayerPageState extends State<PlayerPage>
       ),
     );
     playbackLog = PlaybackLog(player);
+    // Beside the video only 完 and what comes after it sound.
+    Sounds.instance.hush(
+      this,
+      () => endStage == null || endStage == EndStage.credits,
+    );
     video = VideoController(
       player,
       configuration: VideoControllerConfiguration(
@@ -3522,6 +3528,7 @@ class _PlayerPageState extends State<PlayerPage>
     if (stillPicture.covered || night?.phase == NightPhase.stopped) {
       widget.services.awake.night = false;
     }
+    Sounds.instance.unhush(this);
     stillPicture.dispose();
     night?.dispose();
     flash.dispose();

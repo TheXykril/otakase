@@ -1995,6 +1995,8 @@ const lithuanianWords = <String, String>{
   'Smart TV (DLNA)': 'Išmanusis televizorius (DLNA)',
   'Snow': 'Sniegas',
   'weather|Snow': 'Sniegas',
+  'Soft sounds when you press, unlock or finish something. Never over a video.': 'Švelnūs garsai, kai ką nors paspaudi, atrakini ar baigi. Per vaizdo įrašą jų nebūna.',
+  'Soft sounds when you press, unlock or finish something. Never over a video. Silent when the phone is.': 'Švelnūs garsai, kai ką nors paspaudi, atrakini ar baigi. Per vaizdo įrašą jų nebūna. Jei telefonas be garso, tyli ir jie.',
   'Software': 'Programinis',
   'Some movie and show lists could not be loaded. Available titles are still shown.':
       'Kai kurių filmų ir serialų sąrašų įkelti nepavyko. Kiti rodomi.',
@@ -2016,6 +2018,7 @@ const lithuanianWords = <String, String>{
   'Sort': 'Rikiuoti',
   'Sound and picture': 'Garsas ir vaizdas',
   'Sound on': 'Garsas įjungtas',
+  'Sounds': 'Garsai',
   'Source rate limit reached. Try again later.':
       'Šaltinis dabar užimtas. Bandyk vėliau.',
   'Source request failed ({why}).': 'Šaltinis neatsakė ({why}).',

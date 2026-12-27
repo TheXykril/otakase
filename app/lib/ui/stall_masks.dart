@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../data/festival.dart';
 import '../data/profiles.dart';
+import '../data/sounds.dart';
 import 'components.dart';
 import 'festival_art.dart';
 import 'gold.dart' show GoldFrame;
@@ -29,6 +30,7 @@ class _MasksPageState extends State<MasksPage> {
 
   void wear(Mask? mask) {
     unawaited(HapticFeedback.mediumImpact());
+    Sounds.instance.play(Sound.away);
     unawaited(profiles.wear(profiles.active.id, mask));
     setState(() => worn = mask);
   }

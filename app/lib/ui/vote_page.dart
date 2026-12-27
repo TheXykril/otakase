@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../core.dart' show errorMessage;
 import '../data/question.dart';
+import '../data/sounds.dart';
 import '../data/world.dart';
 import '../desktop/desktop_core.dart' show isDesktop;
 import 'components.dart';
@@ -247,6 +248,7 @@ class _VotePageState extends State<VotePage>
         ? Future<void>.value()
         : Future<void>.delayed(KageMotion.slow, () {
             unawaited(HapticFeedback.heavyImpact());
+            if (mounted) Sounds.instance.play(Sound.stamp);
             if (mounted) unawaited(thud.forward(from: 0));
             return Future.delayed(KageMotion.slow);
           });

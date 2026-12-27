@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/sounds.dart';
 import 'components.dart';
 
 class TurningBook extends StatefulWidget {
@@ -76,6 +77,7 @@ class _TurningBookState extends State<TurningBook>
   }
 
   Future<void> _finish(bool forward) async {
+    Sounds.instance.play(Sound.page);
     await turn
         .animateTo(forward ? 1 : 0, curve: KageMotion.pageSwing)
         .orCancel

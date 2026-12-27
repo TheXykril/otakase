@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../data/sounds.dart';
 import '../desktop/desktop_core.dart';
 import 'components.dart';
 import 'gold_fire.dart';
@@ -58,13 +59,17 @@ class _BurningNoteState extends State<BurningNote>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final now = MediaQuery.disableAnimationsOf(context);
-    if (now != still) clock.light(still: still = now);
+    if (now == still) return;
+    if (still == null) Sounds.instance.play(Sound.gold);
+    clock.light(still: still = now);
   }
 
   @override
   void didUpdateWidget(BurningNote old) {
     super.didUpdateWidget(old);
-    if (old.kanji != widget.kanji) clock.light(still: still!);
+    if (old.kanji == widget.kanji) return;
+    clock.light(still: still!);
+    Sounds.instance.play(Sound.gold);
   }
 
   @override

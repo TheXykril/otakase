@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/festival.dart';
+import '../data/sounds.dart';
 import '../data/world.dart';
 import 'components.dart';
 import 'gold_ink.dart' show RulerSeal;
@@ -389,6 +390,7 @@ class _FireworksPageState extends State<FireworksPage> {
               ? HapticFeedback.selectionClick()
               : HapticFeedback.heavyImpact(),
         );
+        Sounds.instance.play(now < 0 ? Sound.tick : Sound.boom);
       }
       setState(() {});
     });

@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Sounds.** The app is no longer silent: koto notes, a singing bowl and a wood
+  block when you press a button, tear a profile's seal, give a score, swipe
+  through the notes or finish a show. A phone buzzes with the big ones. Never
+  over a video, and a phone on silent stays silent. More, Display, Sounds turns
+  them off.
 - **Otakase in Lithuanian.** Every page, message, notification and widget is
   there in English and in Lithuanian. The first start asks which one before
   anything else, in both languages. Each profile has its own, so one person's
