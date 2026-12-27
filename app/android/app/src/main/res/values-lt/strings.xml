@@ -14,6 +14,10 @@
     <string name="episode">Serija</string>
     <string name="episode_number">%1$d serija</string>
     <string name="episode_out">Išėjo %1$d serija</string>
+    <string name="episode_out_of">%1$s: išėjo %2$d serija</string>
+    <string name="episode_play_here">Žiūrėti čia</string>
+    <string name="episode_play_tv">Žiūrėti televizoriuje</string>
+    <string name="episode_save">Išsaugoti</string>
     <string name="episode_new">Nauja serija</string>
     <string name="episodes_channel">Naujos serijos</string>
     <string name="episodes_channel_about">Išėjo nauja tavo žiūrimo serialo serija</string>
@@ -23,18 +27,23 @@
 
     <string name="downloads_channel">Siuntiniai</string>
     <string name="downloads_channel_about">Rodoma, kol Otakase siunčia fone</string>
-    <string name="downloading">Siunčiama</string>
+    <string name="cancel">Atšaukti</string>
+    <string name="resume">Tęsti</string>
 
     <string name="updates_channel">Programos naujiniai</string>
     <string name="updates_channel_about">Otakase atsinaujino</string>
-    <string name="updated">Otakase atnaujinta iki %1$s</string>
-    <string name="updated_open">Paliesk ir atverk iš naujo.</string>
+    <string name="updated">Otakase atnaujinta</string>
+    <string name="updated_open">Pamatyk, kas naujo</string>
 
     <string name="player_back">10 sekundžių atgal</string>
     <string name="player_forward">10 sekundžių pirmyn</string>
     <string name="player_next">Žiūrėti toliau</string>
     <string name="player_pause">Pristabdyti</string>
     <string name="player_play">Leisti</string>
+    <string name="player_previous">Ankstesnė serija</string>
+    <string name="player_close">Uždaryti</string>
+    <string name="playing_channel">Rodoma televizoriuje</string>
+    <string name="playing_channel_about">Mygtukai tam, kas rodoma televizoriuje ar kitame ekrane</string>
 
     <string name="car_closed">Pirma atverk Otakase automobilio ekrane.</string>
     <string name="car_driving">Pristabdyta, kol važiuoji</string>

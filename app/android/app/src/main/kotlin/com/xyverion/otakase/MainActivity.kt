@@ -35,6 +35,7 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterActivity() {
     private var appUpdates: AppUpdates? = null
     private var smallWindow: SmallWindow? = null
+    private var playingOn: PlayingOn? = null
     private var sounds: Sounds? = null
     private var deviceChannel: MethodChannel? = null
     private var statusEvents: EventChannel.EventSink? = null
@@ -43,7 +44,7 @@ class MainActivity : FlutterActivity() {
     private var pendingRemote: String? = null
     private var pendingLink: String? = null
     private var multicastLock: WifiManager.MulticastLock? = null
-    private var workText: String? = null
+    private var workNote: WorkNote? = null
     /** The otakase:// link an intent carries, when it is for one of [hosts]. */
     private fun appUri(intent: Intent?, vararg hosts: String): String? {
         // Reopened from the recent apps list: that link was opened long ago.
@@ -212,6 +213,7 @@ class MainActivity : FlutterActivity() {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
         val page = intent.getStringExtra("page")
         intent.removeExtra("page")
+        if (page?.startsWith("episode:") == true) page.split(":").getOrNull(2)?.toIntOrNull()?.let { EpisodeAlerts.clear(this, it) }
         return page
     }
 
@@ -277,6 +279,8 @@ class MainActivity : FlutterActivity() {
         NightPacking.attach(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         appUpdates = AppUpdates(this, flutterEngine.dartExecutor.binaryMessenger)
         smallWindow = SmallWindow(this, flutterEngine.dartExecutor.binaryMessenger)
+        WorkService.pressed = { deviceChannel?.invokeMethod("open", "downloads:$it") }
+        playingOn = PlayingOn(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         CarPlayer.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         pendingLogin = pendingLogin ?: loginUri(intent)
         pendingRemote = pendingRemote ?: remoteUri(intent)
@@ -308,7 +312,12 @@ class MainActivity : FlutterActivity() {
                         checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                         requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 47614)
                     }
-                    EpisodeAlerts.update(applicationContext, on, shows)
+                    EpisodeAlerts.update(
+                        applicationContext, on,
+                        tv = call.argument<Boolean>("tv") == true,
+                        stills = call.argument<Boolean>("stills") == true,
+                        shows = shows,
+                    )
                     result.success(null)
                 }
                 "widgets" -> {
@@ -367,7 +376,14 @@ class MainActivity : FlutterActivity() {
                     },
                 )
                 "keepAwake" -> {
-                    keepAwake(call.argument<Boolean>("screen") == true, call.argument<String>("work"))
+                    keepAwake(
+                        call.argument<Boolean>("screen") == true,
+                        call.argument<Map<*, *>>("work")?.let { WorkNote(it) },
+                    )
+                    result.success(null)
+                }
+                "pausedDownloads" -> {
+                    WorkService.paused(this, (call.arguments as? Map<*, *>)?.let { WorkNote(it) })
                     result.success(null)
                 }
                 "sharePicture", "savePicture" -> {
@@ -450,14 +466,14 @@ class MainActivity : FlutterActivity() {
 
     /// [screen] keeps the display on while the app is in front. Its own view
     /// flag, so the player's keep-awake while a video plays stays separate.
-    /// [work] names background work (downloads) that must go on after the
+    /// [work] is about background work (downloads) that must go on after the
     /// screen turns off; null when there is none.
-    private fun keepAwake(screen: Boolean, work: String?) {
+    private fun keepAwake(screen: Boolean, work: WorkNote?) {
         window.decorView.keepScreenOn = screen
-        if (work == workText) return
+        if (work == workNote) return
         try {
             if (work == null) WorkService.stop(this) else WorkService.start(this, work)
-            workText = work
+            workNote = work
         } catch (_: Exception) {
             // Android blocks starting it from the background; the next
             // change while the app is open tries again.
@@ -477,6 +493,8 @@ class MainActivity : FlutterActivity() {
         appUpdates?.close()
         smallWindow?.close()
         smallWindow = null
+        playingOn?.close()
+        playingOn = null
         sounds?.close()
         sounds = null
         CarPlayer.detach(flutterEngine.dartExecutor.binaryMessenger)
@@ -484,8 +502,9 @@ class MainActivity : FlutterActivity() {
         multicastLock?.let { if (it.isHeld) it.release() }
         multicastLock = null
         // Downloads run in the core, which closes with the app.
-        if (workText != null) WorkService.stop(this)
-        workText = null
+        if (workNote != null) WorkService.stop(this)
+        workNote = null
+        WorkService.pressed = null
         voiceResult?.success(null)
         voiceResult = null
         detached = true

@@ -132,18 +132,70 @@ class AppServices {
   final StayAwake awake;
   void _updateAwake() => awake.busy(
     'update',
-    updates.phase == UpdatePhase.downloading
-        ? tr('Downloading the Otakase update')
-        : null,
+    updates.phase == UpdatePhase.downloading,
+    said: workNote(
+      tr('Downloading the Otakase update'),
+      progress: updates.progress,
+    ),
   );
+
   void _downloadsAwake() {
-    final running = downloads.items.where((i) => i.running).length;
+    final running = [
+      for (final d in downloads.items)
+        if (d.running) d,
+    ];
     awake.busy(
       'downloads',
-      running == 0
-          ? null
-          : trn(running, 'Saving {n} download', 'Saving {n} downloads'),
+      running.isNotEmpty,
+      said: running.isEmpty ? null : _savingNote(running),
     );
+    // Going on or deleting them on the Downloads page answers it too.
+    if (!downloads.items.any((d) => d.paused)) awake.paused(null);
+  }
+
+  static WorkNote _savingNote(List<DownloadItem> running) {
+    // The one that began first, and not whichever is ahead this second.
+    final first = running.reduce((a, b) => a.created <= b.created ? a : b);
+    final known = first.progress > 0, n = running.length;
+    return workNote(
+      running.every((d) => d.kind != 'movie')
+          ? trn(n, 'Saving {n} episode', 'Saving {n} episodes')
+          : trn(n, 'Saving {n} download', 'Saving {n} downloads'),
+      text: known
+          ? tr('{name}, {percent}%', {
+              'name': first.name,
+              'percent': (first.progress * 100).round(),
+            })
+          : first.name,
+      picture: first.poster,
+      progress: known ? first.progress : null,
+      downloads: true,
+    );
+  }
+
+  /// Stops every download for now, from its notification.
+  Future<void> pauseDownloads() async {
+    final running = [
+      for (final d in downloads.items)
+        if (d.running) d,
+    ];
+    if (running.isEmpty) return;
+    await Future.wait([for (final d in running) downloads.pause(d)]);
+    awake.paused(
+      workNote(
+        trn(running.length, 'Download paused', '{n} downloads paused'),
+        text: running.length == 1
+            ? running.single.name
+            : tr('What is saved so far stays.'),
+        downloads: true,
+      ),
+    );
+  }
+
+  Future<void> cancelDownloads() async {
+    for (final d in [...downloads.items]) {
+      if (d.running) await downloads.remove(d);
+    }
   }
 
   void _screenSetting() => awake.always = store.flag('KeepScreenOn');
@@ -272,6 +324,44 @@ class AppServices {
     store.preferences,
     namespace: store.namespace,
   );
+
+  DateTime? _seriesAsked;
+
+  /// Tells the alerts which episodes of the viewer's series come next, by
+  /// their Trakt calendar.
+  Future<void> lookForSeries() async {
+    if (!store.flag('EpisodeAlerts') ||
+        !trakt.signedIn ||
+        contentModeOf(store) == ContentMode.anime) {
+      return;
+    }
+    final now = DateTime.now(), last = _seriesAsked;
+    if (last != null && now.difference(last) < const Duration(hours: 3)) return;
+    _seriesAsked = now;
+    try {
+      final found = await trakt.calendar(now, 8);
+      if (closed) return;
+      episodeAlerts.watchSeries(
+        [
+          for (final e in found)
+            EpisodeOut.series(
+              e.show,
+              e.episode.season,
+              e.episode.number,
+              e.at.millisecondsSinceEpoch ~/ 1000,
+            ),
+        ],
+        watched: (out) => movies.watched(
+          out.series!,
+          season: out.season,
+          episode: out.episode,
+        ),
+      );
+    } catch (caught) {
+      logCaught('services', caught);
+      _seriesAsked = null;
+    }
+  }
 
   /// Whether this TV or computer answers phone remotes away from home.
   final hostsRemote = ValueNotifier<bool>(false);
@@ -439,8 +529,8 @@ class AppServices {
     store.removeListener(_screenSetting);
     store.removeListener(_dnsSetting);
     awake
-      ..busy('update', null)
-      ..busy('downloads', null)
+      ..busy('update', false)
+      ..busy('downloads', false)
       ..always = false;
     updates.dispose();
     _bento?.dispose();

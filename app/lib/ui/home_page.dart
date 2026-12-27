@@ -421,11 +421,23 @@ class _HomePageState extends State<HomePage>
       s.episodeAlerts.watch(
         [...built.upNext, ...starting],
         on: store.flag('EpisodeAlerts'),
-        watched: (anime, episode) =>
-            (store.entry(anime)?.watched.contains(episode) ?? false) ||
-            snapshots.values
-                .expand((e) => e)
-                .any((e) => sameShow(e.anime, anime) && e.progress >= episode),
+        tv: s.screens.elsewhere != null,
+        stills: !store.flag('HideEpisodeSpoilers'),
+        watched: (out) => switch (out.anime) {
+          final anime? =>
+            (store.entry(anime)?.watched.contains(out.episode) ?? false) ||
+                snapshots.values
+                    .expand((e) => e)
+                    .any(
+                      (e) =>
+                          sameShow(e.anime, anime) && e.progress >= out.episode,
+                    ),
+          null => s.movies.watched(
+            out.series!,
+            season: out.season,
+            episode: out.episode,
+          ),
+        },
       );
     });
     return result;

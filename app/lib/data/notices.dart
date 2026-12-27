@@ -98,6 +98,7 @@ class Notices extends ChangeNotifier {
     } catch (caught) {
       logCaught('notices', caught);
     }
+    _lookForUpdated();
   }
   final http.Client client;
   final SharedPreferences preferences;
@@ -111,7 +112,8 @@ class Notices extends ChangeNotifier {
   static const _listKey = 'Notices.list',
       _readKey = 'Notices.read',
       _versionKey = 'Notices.version',
-      _askedKey = 'Notices.asked';
+      _askedKey = 'Notices.asked',
+      _updatedKey = 'Notices.updated';
   static const _device = MethodChannel('otakase/device');
   static const every = Duration(hours: 1);
 
@@ -134,7 +136,45 @@ class Notices extends ChangeNotifier {
   }
 
   bool isRead(Notice n) => _read.contains(n.id);
-  int get unread => items.where((n) => !isRead(n)).length;
+  int get unread =>
+      items.where((n) => !isRead(n)).length + (updatedUnread ? 1 : 0);
+
+  /// How long "Otakase is up to date" stays behind the bell.
+  static const updatedKept = Duration(days: 14);
+
+  Json _updated = const {};
+
+  /// When this device got the version it runs, while that is news.
+  DateTime? get updated {
+    final at = DateTime.fromMillisecondsSinceEpoch(number(_updated['at']));
+    return _updated['version'] == version && now().difference(at) < updatedKept
+        ? at
+        : null;
+  }
+
+  bool get updatedUnread => updated != null && _updated['read'] != true;
+
+  /// Notes a version that took the place of the one before it.
+  void _lookForUpdated() {
+    try {
+      _updated = jsonDecode(preferences.getString(_updatedKey) ?? '{}') as Json;
+    } catch (caught) {
+      logCaught('notices', caught);
+    }
+    final before = preferences.getString(_versionKey);
+    if (before == null ||
+        before == version ||
+        _updated['version'] == version ||
+        version.startsWith('0.0.')) {
+      return;
+    }
+    _saveUpdated({'version': version, 'at': now().millisecondsSinceEpoch});
+  }
+
+  void _saveUpdated(Json updated) {
+    _updated = updated;
+    unawaited(preferences.setString(_updatedKey, jsonEncode(updated)));
+  }
 
   @visibleForTesting
   void load(List list) => _items = [
@@ -308,7 +348,13 @@ class Notices extends ChangeNotifier {
     }
   }
 
-  Future<void> markAllRead() => _markRead(_items.map((n) => n.id));
+  Future<void> markAllRead() {
+    if (updatedUnread) {
+      _saveUpdated({..._updated, 'read': true});
+      if (!_closed) notifyListeners();
+    }
+    return _markRead(_items.map((n) => n.id));
+  }
 
   Future<void> markRead(String id) => _markRead([id]);
 

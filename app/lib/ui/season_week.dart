@@ -204,7 +204,7 @@ class SeasonWeekPage extends StatelessWidget {
     listenable: services.store,
     builder: (context, _) => services.store.flag('EpisodeAlerts')
         ? Text(
-            isDesktop
+            isTV || isDesktop
                 ? tr(
                     'Otakase tells you when each one starts, while it is open.',
                   )
@@ -266,7 +266,7 @@ class SeasonWeekPage extends StatelessWidget {
                                 i == today,
                               ),
                             ),
-                      if (notificationSettingsShown(isTV)) ...[
+                      if (notificationSettingsShown) ...[
                         const SizedBox(height: KageSpace.s3),
                         alerts(context),
                       ],

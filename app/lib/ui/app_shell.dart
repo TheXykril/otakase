@@ -21,6 +21,7 @@ import '../data/search.dart' show Search;
 import '../data/notices.dart';
 import '../player.dart';
 import '../player/cast_session.dart';
+import '../player/lock_screen.dart';
 import '../services.dart';
 import 'community_extras_page.dart';
 import 'components.dart';
@@ -34,6 +35,9 @@ import 'tour.dart';
 import 'community_page.dart';
 import 'evening_dishes.dart';
 import 'play.dart';
+import 'episode_out.dart';
+import 'downloads_page.dart';
+import '../data/episode_alerts.dart';
 import 'fireworks.dart';
 import 'movie_page.dart';
 import 'movies_pages.dart';
@@ -194,7 +198,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
     if (!desktopLauncher.value) night = NightShift(widget.services);
     // Trakt sits with the other trackers in Accounts and on More.
-    unawaited(widget.services.trakt.load());
+    unawaited(widget.services.trakt.load().then((_) => lookForSeries()));
     if ((Host.android || isDesktop) &&
         widget.services.store.flag('CheckUpdates')) {
       unawaited(widget.services.updates.check());
@@ -204,10 +208,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       pile?.version = updateShown;
     }
     updates.addListener(updateFound);
-    updateTimer = Timer.periodic(
-      const Duration(hours: 1),
-      (_) => lookForUpdate(),
-    );
+    updateTimer = Timer.periodic(const Duration(hours: 1), (_) {
+      lookForUpdate();
+      lookForSeries();
+    });
+    lockScreen = LockScreen(widget.services);
     widget.services.party.open = partyOpen;
     widget.services.discord.notify = fromDiscord;
     widget.services.episodeAlerts.show = episodeOut;
@@ -473,14 +478,37 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
   }
 
-  /// A followed show's episode came out: computers pop it up.
-  void episodeOut(String text) {
+  /// What a TV tells one after the other, the one on the screen first.
+  final toTell = <EpisodeOut>[];
+
+  void tellNext() {
+    // Over an episode it would be in the way. The bell has them all.
+    if (!mounted || widget.services.playerStatus != null) toTell.clear();
+    if (toTell.isEmpty) return;
+    tellEpisodeOut(
+      Overlay.of(context),
+      toTell.first,
+      onGone: () {
+        toTell.removeAt(0);
+        tellNext();
+      },
+    );
+  }
+
+  /// A followed show's episode came out: a TV shows a card, computers pop it
+  /// up.
+  void episodeOut(EpisodeOut out) {
+    if (Host.tv) {
+      toTell.add(out);
+      if (toTell.length == 1) tellNext();
+      return;
+    }
     unawaited(
-      SystemPopups.instance.show(title: tr('New episode'), text: text).then((
-        ok,
-      ) {
-        if (!ok) fromDiscord(text);
-      }),
+      SystemPopups.instance
+          .show(title: tr('New episode'), text: out.headline)
+          .then((ok) {
+            if (!ok) fromDiscord(out.headline);
+          }),
     );
   }
 
@@ -499,6 +527,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         widget.services.store.flag('CheckUpdates')) {
       unawaited(updates.checkAgain());
     }
+  }
+
+  void lookForSeries() {
+    if (mounted && noticesEnabled) unawaited(widget.services.lookForSeries());
   }
 
   /// The update the shell shows. Its download redraws only the sign.
@@ -522,13 +554,17 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       ? null
       : Pile(widget.services, onUpdate: showUpdate, onStopTrying: stopTrying);
 
+  /// The same of what plays elsewhere, outside of the app.
+  late final LockScreen lockScreen;
+
   /// How much of a page the pile and the gap under it cover.
   double pileRoom(BuildContext context) => switch (pile?.notes.length) {
     null || 0 => 0,
     final cards => NotePile.heightOf(context, cards) + 10,
   };
 
-  bool noticesOpen = false;
+  /// The pages [openPage] opened that are still there.
+  final opened = <String>{};
 
   /// Opens the page a pressed notification names. Playback goes on: over
   /// the player it only brings the app to the front.
@@ -537,19 +573,45 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       unawaited(playFromWidget(page));
       return;
     }
-    if (page != 'notices' && page != 'update' ||
-        !mounted ||
-        noticesOpen ||
-        widget.services.playerStatus != null) {
-      return;
+    if (!mounted) return;
+    final services = widget.services;
+    switch (page.split(':')) {
+      case ['downloads', 'pause']:
+        unawaited(services.pauseDownloads());
+        return;
+      case ['downloads', 'cancel']:
+        unawaited(services.cancelDownloads());
+        return;
+      case ['downloads', 'resume']:
+        unawaited(resumeDownloads(context, services));
+        page = 'downloads';
+      case ['episode', final what, final id, final number]:
+        unawaited(
+          answerEpisodeOut(
+            context,
+            services,
+            what: what,
+            id: int.parse(id),
+            number: int.parse(number),
+          ),
+        );
+        return;
     }
-    noticesOpen = true;
+    if (widget.services.playerStatus != null) return;
+    final open = switch (page) {
+      'notices' => openNotices,
+      'update' => openUpdate,
+      'downloads' => openDownloads,
+      'playing' => openElsewhere,
+      _ => null,
+    };
+    if (open == null || !opened.add(page)) return;
     unawaited(
-      (page == 'update' ? openUpdate : openNotices)(
+      open(
         context,
         widget.services,
         widget.isTV,
-      ).whenComplete(() => noticesOpen = false),
+      ).whenComplete(() => opened.remove(page)),
     );
   }
 
@@ -702,6 +764,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     night?.close();
+    lockScreen.dispose();
     catalogRead?.cancel();
     exitArmed?.cancel();
     if (widget.services.party.open == partyOpen) {
@@ -794,6 +857,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       tvLookup?.cancel();
       unawaited(widget.services.findPlayingTV());
       widget.services.notices.resumed();
+      lookForSeries();
       lookForUpdate();
     } else if (state == AppLifecycleState.paused) {
       // A phone in a pocket is no remote: the TV asks for scores itself.

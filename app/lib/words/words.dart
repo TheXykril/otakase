@@ -108,6 +108,7 @@ const _heard = [
   'Could not read the device status: {why}',
   'Could not start playback: {why}',
   'Nothing is playing on {name}',
+  'Otakase {version} is out',
   'Source request failed ({why}).',
   'Subtitle download failed (HTTP {status}).',
   'The source did not send the video (error {status}). Try again later.',

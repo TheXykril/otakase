@@ -89,9 +89,18 @@ void main() {
     expect(part.style!.color, sealGold);
     expect(find.text('Waiting'), findsOneWidget);
     expect(find.byTooltip('Cancel Episode 1'), findsOneWidget);
+    expect(find.byTooltip('Pause Episode 1'), findsOneWidget);
     expect(find.byTooltip('Retry Episode 3'), findsOneWidget);
     expect(find.byTooltip('Delete Episode 3'), findsOneWidget);
     expect(find.byType(WatchedStamp), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a paused one shows how far it is, and goes on', (tester) async {
+    await open(tester, [episode(1, state: 'paused')]);
+    expect(find.textContaining('Paused'), findsOneWidget);
+    expect(find.byTooltip('Resume Episode 1'), findsOneWidget);
+    expect(find.byTooltip('Pause Episode 1'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 }

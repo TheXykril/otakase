@@ -97,10 +97,11 @@ Future<void> downloadAnimeEpisode(
   );
   final episode = choices[picked];
   if (episode == null || !context.mounted) return;
-  await _downloadAnime(context, services, anime, episode, mode);
+  await downloadEpisode(context, services, anime, episode, mode);
 }
 
-Future<void> _downloadAnime(
+/// Finds a copy of an episode and saves it.
+Future<void> downloadEpisode(
   BuildContext context,
   AppServices services,
   Anime anime,
@@ -145,7 +146,7 @@ Future<void> retryDownload(
   if (meta['anime'] case final Map a when episode > 0) {
     final anime = Anime.fromJson(a.cast<String, dynamic>());
     final mode = meta['mode'] as String? ?? d.id.split(':').last;
-    return _downloadAnime(
+    return downloadEpisode(
       context,
       services,
       anime,
@@ -177,6 +178,13 @@ Future<void> retryDownload(
   );
 }
 
+/// Goes on with every download that was paused.
+Future<void> resumeDownloads(BuildContext context, AppServices services) async {
+  for (final d in [...services.downloads.items]) {
+    if (d.paused && context.mounted) await retryDownload(context, services, d);
+  }
+}
+
 /// Whether [d] knows enough about what it saved to look for it again.
 bool canRetryDownload(DownloadItem d) =>
     d.meta['title'] is Map ||
@@ -204,6 +212,10 @@ class DownloadsPage extends StatelessWidget {
     'failed' => downloadErrorText(d.error),
     'cancelled' => tr('Cancelled'),
     'queued' => tr('Waiting'),
+    'paused' => [
+      tr('Paused'),
+      if (d.progress > 0) '${(d.progress * 100).round()}%',
+    ].join(' · '),
     _ => [
       if (d.progress > 0)
         '${(d.progress * 100).round()}%'
@@ -346,12 +358,12 @@ class DownloadsPage extends StatelessWidget {
                                 : muted,
                           ),
                         ),
-                        if (d.state == 'running') ...[
+                        if (d.state == 'running' || d.paused) ...[
                           const SizedBox(height: 8),
                           GoldBar(
                             d.progress,
                             round: KageRadius.mark,
-                            burning: true,
+                            burning: !d.paused,
                           ),
                         ],
                       ],
@@ -366,6 +378,18 @@ class DownloadsPage extends StatelessWidget {
             ),
           ),
         ),
+        if (d.running && canRetryDownload(d))
+          IconButton(
+            tooltip: tr('Pause {name}', {'name': name}),
+            onPressed: () => services.downloads.pause(d),
+            icon: const Icon(LucideIcons.pause, color: muted),
+          ),
+        if (d.paused && canRetryDownload(d))
+          IconButton(
+            tooltip: tr('Resume {name}', {'name': name}),
+            onPressed: () => retryDownload(context, services, d),
+            icon: Icon(LucideIcons.play, color: context.accentText),
+          ),
         if ((d.state == 'failed' || d.state == 'cancelled') &&
             canRetryDownload(d))
           IconButton(

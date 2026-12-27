@@ -172,8 +172,9 @@ String settingValue(AppStore store, String key) {
   return settingValueNames[key]?[raw] ?? raw;
 }
 
-/// TVs show no notifications. Computers draw settings with isTV on.
-bool notificationSettingsShown(bool isTV) => isDesktop || !isTV && Host.android;
+/// Whether this device tells about new episodes: phones and computers with a
+/// notification, a TV with a card over its pages.
+bool get notificationSettingsShown => isDesktop || Host.android;
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
@@ -913,11 +914,16 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ],
       ]),
-      if (notificationSettingsShown(widget.isTV))
+      if (notificationSettingsShown)
         group('Notifications', [
           toggle(
             'EpisodeAlerts',
-            Host.android
+            widget.isTV && !isDesktop
+                ? tr(
+                    'See a card in the corner when a new episode of a show you '
+                    'watch comes out, while Otakase is open.',
+                  )
+                : Host.android
                 ? tr(
                     'Get a notification when a new episode of a show you watch '
                     'comes out. Checked a few times a day.',
@@ -927,34 +933,36 @@ class _SettingsPageState extends State<SettingsPage> {
                     'out, while Otakase is open.',
                   ),
           ),
-          Padding(
-            padding: rowPadding,
-            child: AppRow(
-              key: const Key('notice-popups'),
-              isTV: widget.isTV,
-              title: settingLabel('NoticePopups'),
-              subtitle: Host.android
-                  ? tr(
-                      'Get a notification for news about Otakase and new '
-                      'versions. They are always in the inbox behind the '
-                      'bell.',
-                    )
-                  : tr(
-                      'Get a pop-up for news about Otakase and new versions, '
-                      'while Otakase is open. They are always in the inbox '
-                      'behind the bell.',
-                    ),
-              toggle: store.flag('NoticePopups'),
-              onTap: () async {
-                final on = !store.flag('NoticePopups');
-                await store.set('NoticePopups', on);
-                if (on) {
-                  await widget.services.notices.askPermission(again: true);
-                }
-                widget.services.notices.settingChanged();
-              },
+          // A TV tells its news only behind the bell.
+          if (isDesktop || !widget.isTV)
+            Padding(
+              padding: rowPadding,
+              child: AppRow(
+                key: const Key('notice-popups'),
+                isTV: widget.isTV,
+                title: settingLabel('NoticePopups'),
+                subtitle: Host.android
+                    ? tr(
+                        'Get a notification for news about Otakase and new '
+                        'versions. They are always in the inbox behind the '
+                        'bell.',
+                      )
+                    : tr(
+                        'Get a pop-up for news about Otakase and new versions, '
+                        'while Otakase is open. They are always in the inbox '
+                        'behind the bell.',
+                      ),
+                toggle: store.flag('NoticePopups'),
+                onTap: () async {
+                  final on = !store.flag('NoticePopups');
+                  await store.set('NoticePopups', on);
+                  if (on) {
+                    await widget.services.notices.askPermission(again: true);
+                  }
+                  widget.services.notices.settingChanged();
+                },
+              ),
             ),
-          ),
         ]),
       group('About & updates', [
         toggle(

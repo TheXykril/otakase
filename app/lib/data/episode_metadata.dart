@@ -17,6 +17,17 @@ int episodeNumber(Json episode) {
   return int.tryParse(match?.group(1) ?? '') ?? 0;
 }
 
+/// An episode's own name without the "Episode 3 - " that some sources put
+/// in front, so it doesn't read "3. Episode 3 - Killing Magic".
+String episodeName(String title, int ep) {
+  final name = title.trim();
+  final lead = RegExp(
+    '^(?:episode|ep\\.?)\\s*0*$ep\\s*(?:[-–—:.]\\s*)?',
+    caseSensitive: false,
+  );
+  return name.replaceFirst(lead, '').trim();
+}
+
 bool _present(dynamic value) => value is String && value.trim().isNotEmpty;
 
 List<Json> mergeEpisodeMetadata(List<Json> primary, List<Json> fallback) {

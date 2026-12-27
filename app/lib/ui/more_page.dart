@@ -436,7 +436,7 @@ List<(String, List<MoreDestination>)> moreDestinations(
           subtitle: contentLabels[store.text('Content')] ?? '',
           section: 'Look & sound',
         ),
-        if (notificationSettingsShown(isTV))
+        if (notificationSettingsShown)
           MoreDestination(
             'Notifications',
             LucideIcons.bell,

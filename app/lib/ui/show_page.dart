@@ -31,17 +31,6 @@ import 'play_on.dart';
 import '../desktop/desktop_core.dart';
 import '../words/words.dart';
 
-/// An episode's own name without the "Episode 3 - " that some sources put
-/// in front, so it doesn't read "3. Episode 3 - Killing Magic".
-String episodeName(String title, int ep) {
-  final name = title.trim();
-  final lead = RegExp(
-    '^(?:episode|ep\\.?)\\s*0*$ep\\s*(?:[-–—:.]\\s*)?',
-    caseSensitive: false,
-  );
-  return name.replaceFirst(lead, '').trim();
-}
-
 class ShowPage extends StatefulWidget {
   const ShowPage({
     super.key,

@@ -12,6 +12,7 @@ import '../services.dart';
 import 'community_page.dart' show communityMessage;
 import 'components.dart';
 import 'device_status.dart';
+import 'episode_out.dart';
 import 'show_page.dart';
 import 'update_page.dart';
 import '../words/words.dart';
@@ -121,8 +122,9 @@ Future<void> _openShow(
   ),
 );
 
-/// Every notification still listed and every new episode nobody watched yet,
-/// newest first. Opening it reads them all.
+/// Every notification still listed and every episode that came out lately:
+/// what is new first, then the rest of the week, then what is older. Opening
+/// it reads them all.
 class NoticesPage extends StatefulWidget {
   const NoticesPage({super.key, required this.services, required this.isTV});
   final AppServices services;
@@ -153,13 +155,16 @@ class _NoticesPageState extends State<NoticesPage> {
     super.dispose();
   }
 
+  /// The row that says this device has a new version.
+  static const _updated = 'updated';
+
   void read() {
     if (!mounted) return;
     final unread = [
       for (final n in notices.items)
         if (!notices.isRead(n)) n.id,
-      for (final e in episodes.out)
-        if (!e.read) e.id,
+      for (final e in episodes.fresh) e.id,
+      if (notices.updatedUnread) _updated,
     ];
     if (unread.isEmpty) return;
     setState(() => fresh.addAll(unread));
@@ -173,17 +178,31 @@ class _NoticesPageState extends State<NoticesPage> {
     body: ListenableBuilder(
       listenable: inbox,
       builder: (context, _) {
-        final items = [
-          for (final n in notices.items)
-            (n.sent, (bool first) => message(n, first: first)),
-          for (final e in episodes.out)
-            (e.aired, (bool first) => episode(e, first: first)),
-        ]..sort((a, b) => b.$1.compareTo(a.$1));
+        final items =
+            [
+              for (final n in notices.items)
+                (id: n.id, at: n.sent, row: () => message(n)),
+              for (final e in episodes.out)
+                (id: e.id, at: e.aired, row: () => episode(e)),
+              if (notices.updated case final at?)
+                (id: _updated, at: at, row: updated),
+            ]..sort((a, b) {
+              final one = fresh.contains(a.id), other = fresh.contains(b.id);
+              return one == other ? b.at.compareTo(a.at) : (one ? -1 : 1);
+            });
+        final week = DateTime.now().subtract(const Duration(days: 7));
+        final groups = [
+          for (final i in items)
+            fresh.contains(i.id)
+                ? tr('New')
+                : i.at.isAfter(week)
+                ? tr('Earlier this week')
+                : tr('Earlier'),
+        ];
         return ListView(
           padding: pagePadding(context),
           children: [
             PageHeading(tr('Notifications'), '鈴'),
-            const SizedBox(height: 8),
             if (items.isEmpty)
               EmptyState(
                 message: tr(
@@ -191,89 +210,146 @@ class _NoticesPageState extends State<NoticesPage> {
                   'appear here.',
                 ),
               ),
-            for (final (i, (_, tile)) in items.indexed) tile(i == 0),
+            for (final (i, item) in items.indexed) ...[
+              if (i == 0 || groups[i - 1] != groups[i])
+                Padding(
+                  padding: const EdgeInsets.only(
+                    top: KageSpace.s5,
+                    bottom: KageSpace.s3,
+                  ),
+                  child: SectionLabel(groups[i]),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 5),
+                child: FrameOutdent(
+                  child: row(item.id, item.row(), first: i == 0),
+                ),
+              ),
+            ],
           ],
         );
       },
     ),
   );
 
-  Widget message(Notice n, {required bool first}) => card(
+  /// Focusable without a button too, so a remote can scroll past it.
+  Widget row(String id, _Row row, {required bool first}) => FocusBox(
+    key: ValueKey('notice-$id'),
+    isTV: widget.isTV,
+    autofocus: first && widget.isTV,
+    radius: KageRadius.spine,
+    onPressed: row.onPressed,
+    child: row.book,
+  );
+
+  static const _more = Icon(LucideIcons.chevronRight, size: 22, color: muted);
+
+  /// A lying book with a kanji on its band, which is red while it is new.
+  _Row book(
+    String id, {
+    required String kanji,
+    required String title,
+    required String text,
+    required VoidCallback onPressed,
+    bool leads = true,
+  }) {
+    final isNew = fresh.contains(id);
+    return (
+      onPressed: onPressed,
+      book: BookTile(
+        isTV: widget.isTV,
+        lines: 12,
+        color: isNew ? selectedPanel : panel,
+        bandColor: isNew ? context.accent : panelRaised,
+        edge: isNew ? sealGold : lineStrong,
+        band: KanjiMark(
+          kanji,
+          size: widget.isTV ? 34 : 30,
+          color: isNew ? bgDeep : muted,
+        ),
+        title: title,
+        caption: text,
+        trailing: leads ? _more : null,
+      ),
+    );
+  }
+
+  _Row message(Notice n) => book(
     n.id,
-    band: (color) =>
-        KanjiMark(noticeKanji(n), size: widget.isTV ? 34 : 30, color: color),
-    title: n.title,
-    text: n.text,
-    at: n.sent,
-    label: n.action['label'] as String? ?? '',
-    first: first,
+    kanji: noticeKanji(n),
+    title: trHeard(n.title),
+    text: n.action['kind'] == 'update' ? tr('See what is new') : n.text,
+    leads: n.action.isNotEmpty,
     onPressed: () =>
         unawaited(actOnNotice(context, widget.services, n, isTV: widget.isTV)),
   );
 
-  Widget episode(EpisodeOut e, {required bool first}) => card(
-    e.id,
-    band: (_) => CoverImage(e.anime.cover, width: 64, height: 91),
-    title: e.anime.title,
-    text: tr('Episode {episode} is out', {'episode': e.episode}),
-    at: e.aired,
-    first: first,
-    onPressed: () => unawaited(
-      _openShow(context, widget.services, e.anime, isTV: widget.isTV),
-    ),
+  _Row updated() => book(
+    _updated,
+    kanji: '版',
+    title: tr('Otakase is up to date'),
+    text: tr('See what is new'),
+    onPressed: () =>
+        unawaited(openUpdate(context, widget.services, widget.isTV)),
   );
 
-  /// One notification as a lying book, its band red while it is new.
-  Widget card(
-    String id, {
-    required Widget Function(Color color) band,
-    required String title,
-    required String text,
-    required DateTime at,
-    required bool first,
-    required VoidCallback onPressed,
-    String label = '',
-  }) {
-    final isNew = fresh.contains(id);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 5),
-      child: FrameOutdent(
-        child: FocusBox(
-          key: ValueKey('notice-$id'),
-          isTV: widget.isTV,
-          autofocus: first && widget.isTV,
-          radius: KageRadius.spine,
-          // Focusable without a button too, so a remote can scroll past it.
-          onPressed: onPressed,
-          child: BookTile(
-            isTV: widget.isTV,
-            lines: 12,
-            bandColor: isNew ? context.accent : panelRaised,
-            edge: isNew ? context.accent : lineStrong,
-            band: band(isNew ? bgDeep : muted),
-            title: title,
-            caption: text,
-            children: [
-              const SizedBox(height: 6),
-              Text(
-                [
-                  if (isNew) tr('New'),
-                  MaterialLocalizations.of(context).formatMediumDate(at),
-                  if (label.isNotEmpty) label,
-                ].join(' · '),
-                style: uiStyle(
-                  context,
-                  size: 15,
-                  color: label.isEmpty ? muted : context.accentText,
-                ),
-              ),
-            ],
+  _Row episode(EpisodeOut e) {
+    final isNew = fresh.contains(e.id), wide = e.wide.isNotEmpty;
+    final height = isNew ? 92.0 : 72.0;
+    final width = !wide
+        ? height * .7
+        : tightActions(context)
+        ? 92.0
+        : height * 1.54;
+    return (
+      onPressed: () => unawaited(
+        openEpisodeOut(context, widget.services, e, isTV: widget.isTV),
+      ),
+      book: BookTile(
+        isTV: widget.isTV,
+        color: isNew ? selectedPanel : panel,
+        edge: isNew ? sealGold : lineStrong,
+        height: height,
+        bandWidth: width,
+        bandColor: bgDeep,
+        // More words make the book taller, and the picture with it.
+        band: SizedBox.expand(
+          child: FittedBox(
+            fit: BoxFit.cover,
+            clipBehavior: Clip.hardEdge,
+            child: CoverImage(
+              wide ? e.wide : e.cover,
+              width: width,
+              height: height,
+              banner: wide,
+            ),
           ),
         ),
+        title: e.title,
+        caption: e.words,
+        trailing: e.watched
+            ? const WatchedStamp(size: 30)
+            : widget.isTV && !isDesktop
+            ? _more
+            : IconButton(
+                key: ValueKey('notice-play-${e.id}'),
+                tooltip: tr('Play {title}', {'title': e.title}),
+                icon: Icon(LucideIcons.play, color: context.accentText),
+                onPressed: () => unawaited(
+                  playEpisodeOut(
+                    context,
+                    widget.services,
+                    e,
+                    isTV: widget.isTV,
+                  ),
+                ),
+              ),
       ),
     );
   }
 }
+
+typedef _Row = ({Widget book, VoidCallback onPressed});
 
 /// A link as a code for the phone's camera.
 Future<void> showLinkCode(BuildContext context, Uri uri) => showDialog<void>(

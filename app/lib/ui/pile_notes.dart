@@ -8,16 +8,14 @@ import '../data/downloads.dart';
 import '../data/episode_alerts.dart';
 import '../data/notices.dart';
 import '../data/tv_remote.dart';
-import '../data/to_play.dart';
-import 'play.dart';
 import '../services.dart';
 import 'components.dart';
 import 'downloads_page.dart';
+import 'episode_out.dart';
 import 'lit_windows_page.dart';
 import 'note_pile.dart';
 import 'notices_page.dart';
 import 'playing_card.dart';
-import 'show_page.dart';
 import 'year_page.dart' show TryingBar;
 import '../words/words.dart';
 
@@ -173,18 +171,13 @@ class Pile extends ChangeNotifier {
   List<(DateTime, PileNote)> _news() {
     final store = services.store, now = DateTime.now();
     return [
-      for (final e in services.episodeAlerts.out)
-        if (!e.read &&
-            !_cleared.contains('episode ${e.id}') &&
-            !(store.entry(e.anime)?.watched.contains(e.episode) ?? false))
+      for (final e in services.episodeAlerts.fresh)
+        if (!_cleared.contains('episode ${e.id}') && !_watched(e))
           (
             e.aired,
             PileNote(
               id: 'episode ${e.id}',
-              headline: tr('Episode {episode} of {title} is out', {
-                'episode': e.episode,
-                'title': e.anime.title,
-              }),
+              headline: e.headline,
               onClear: () => clear('episode ${e.id}'),
               child: _EpisodeCard(this, e),
             ),
@@ -207,6 +200,17 @@ class Pile extends ChangeNotifier {
             ),
     ]..sort((a, b) => b.$1.compareTo(a.$1));
   }
+
+  /// Watched here since the alerts last asked.
+  bool _watched(EpisodeOut e) => switch (e.anime) {
+    final anime? =>
+      services.store.entry(anime)?.watched.contains(e.episode) ?? false,
+    null => services.movies.watched(
+      e.series!,
+      season: e.season,
+      episode: e.episode,
+    ),
+  };
 
   /// Takes a card off the pile for good. The bell keeps what it was about,
   /// still marked as new.
@@ -299,53 +303,28 @@ class _EpisodeCard extends StatelessWidget {
   final EpisodeOut out;
   AppServices get services => pile.services;
 
-  void open(BuildContext context) {
-    unawaited(
-      Navigator.push(
-        context,
-        OtakaseRoute<void>(
-          builder: (_) =>
-              ShowPage(services: services, anime: out.anime, isTV: false),
-        ),
-      ),
-    );
-    services.episodeAlerts.markRead(out.id);
-  }
-
-  void play(BuildContext context) {
-    unawaited(
-      startPlaying(
-        context,
-        services,
-        ToPlay(out.anime, out.episode, mode: services.store.text('SubOrDub')),
-        isTV: false,
-      ),
-    );
-    services.episodeAlerts.markRead(out.id);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final large = largeText(context), number = out.episode;
-    final wide = out.anime.banner.isNotEmpty && !large;
+    final large = largeText(context);
+    final wide = out.wide.isNotEmpty && !large;
     final width = tightActions(context) ? 92.0 : 132.0;
     return PileCard(
       key: ValueKey('pile-episode-${out.id}'),
       bandWidth: wide ? width : null,
-      band: wide
-          ? PilePicture(out.anime.banner, width: width)
-          : PileCover(out.anime.cover),
-      title: out.anime.title,
-      caption: large
-          ? tr('Ep {n} is out', {'n': number})
-          : tr('Episode {n} is out', {'n': number}),
+      band: wide ? PilePicture(out.wide, width: width) : PileCover(out.cover),
+      title: out.title,
+      caption: large && out.series == null
+          ? tr('Ep {n} is out', {'n': out.episode})
+          : out.words,
       captionColor: sealGold,
-      onPressed: () => open(context),
+      onPressed: () =>
+          unawaited(openEpisodeOut(context, services, out, isTV: false)),
       trailing: IconButton(
         key: ValueKey('pile-play-${out.id}'),
-        tooltip: tr('Play episode {number}', {'number': number}),
+        tooltip: tr('Play {title}', {'title': out.title}),
         icon: Icon(LucideIcons.play, color: context.accentText),
-        onPressed: () => play(context),
+        onPressed: () =>
+            unawaited(playEpisodeOut(context, services, out, isTV: false)),
       ),
     );
   }

@@ -1,13 +1,9 @@
 package com.xyverion.otakase
 
-import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import java.io.File
 
 /// Runs once in the new version after an update. Android closes the app to
@@ -22,37 +18,23 @@ class UpdateDone : BroadcastReceiver() {
         if (version != expected) return
         File(context.cacheDir, "updates").listFiles()?.forEach { it.delete() }
         try {
-            notify(context, version)
+            notify(context)
         } catch (_: Exception) {
             // Only a convenience; the update itself is in place.
         }
     }
 
-    private fun notify(context: Context, version: String) {
+    private fun notify(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        val builder = if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(
-                NotificationChannel(channelId, context.say(R.string.updates_channel), NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = context.say(R.string.updates_channel_about)
-                    setShowBadge(false)
-                }
-            )
-            Notification.Builder(context, channelId)
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(context)
-        }
-        val open = PendingIntent.getActivity(
-            context, 0,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
         manager.notify(
             notificationId,
-            builder.setSmallIcon(R.drawable.ic_launcher_monochrome)
-                .setContentTitle(context.say(R.string.updated, version))
+            NoteParts.builder(
+                context, channelId, R.string.updates_channel, R.string.updates_channel_about,
+                NotificationManager.IMPORTANCE_HIGH, badge = false,
+            )
+                .setContentTitle(context.say(R.string.updated))
                 .setContentText(context.say(R.string.updated_open))
-                .setContentIntent(open)
+                .setContentIntent(NoteParts.open(context, "update"))
                 .setAutoCancel(true)
                 .build(),
         )

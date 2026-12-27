@@ -430,7 +430,7 @@ class HabitsStep extends StatelessWidget {
           answers.skips,
           (value) => answers.skips = value,
         ),
-        if (anime && notificationSettingsShown(isTV))
+        if (anime && notificationSettingsShown)
           toggle(
             'Tell me about new episodes',
             answers.alerts,

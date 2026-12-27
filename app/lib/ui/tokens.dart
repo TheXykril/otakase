@@ -556,6 +556,9 @@ abstract final class KageMotion {
   /// thin out.
   static const drift = Duration(seconds: 45), driftSink = Duration(seconds: 4);
 
+  /// How long a card stays that tells something on a TV.
+  static const told = Duration(seconds: 8);
+
   /// Moving something already on screen, such as scrolling it into view.
   static const move = Curves.ease;
 

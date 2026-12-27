@@ -194,7 +194,8 @@ void main() {
     await settle(tester);
     expect(find.byType(NoticesPage), findsOneWidget);
     expect(find.text('Episode 6 is out'), findsOneWidget);
-    expect(find.textContaining('New · '), findsNWidgets(3));
+    expect(find.text('New'), findsOneWidget);
+    expect(find.textContaining('Earlier'), findsNothing);
     await tester.binding.handlePopRoute();
     await settle(tester);
     // What was read there is no news any more.

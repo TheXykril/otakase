@@ -1,18 +1,14 @@
 package com.xyverion.otakase
 
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -127,38 +123,23 @@ class Notices : JobService() {
 
         private fun notify(context: Context, n: JSONObject) {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
-            val builder = if (Build.VERSION.SDK_INT >= 26) {
-                // High, so it drops down over what is on the screen.
-                manager.createNotificationChannel(
-                    NotificationChannel(channelId, context.say(R.string.news_channel), NotificationManager.IMPORTANCE_HIGH).apply {
-                        description = context.say(R.string.news_channel_about)
-                    }
-                )
-                Notification.Builder(context, channelId)
-            } else {
-                @Suppress("DEPRECATION")
-                Notification.Builder(context).setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL)
-            }
             val id = n.optString("id")
-            val open = PendingIntent.getActivity(
-                context, id.hashCode(),
-                Intent(context, MainActivity::class.java)
-                    .setAction("com.xyverion.otakase.NOTICE")
-                    // A new version goes straight to its own page.
-                    .putExtra("page", if (n.optJSONObject("action")?.optString("kind") == "update") "update" else "notices")
-                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            // High, so it drops down over what is on the screen.
+            val builder = NoteParts.builder(
+                context, channelId, R.string.news_channel, R.string.news_channel_about,
+                NotificationManager.IMPORTANCE_HIGH,
             )
+            // A new version goes straight to its own page.
+            val page = if (n.optJSONObject("action")?.optString("kind") == "update") "update" else "notices"
             val text = n.optString("text")
             try {
                 manager.notify(
                     "notice", id.hashCode(),
                     builder
-                        .setSmallIcon(R.drawable.ic_launcher_monochrome)
                         .setContentTitle(n.optString("title"))
                         .setContentText(text)
                         .setStyle(Notification.BigTextStyle().bigText(text))
-                        .setContentIntent(open)
+                        .setContentIntent(NoteParts.open(context, page))
                         .setAutoCancel(true)
                         .build()
                 )

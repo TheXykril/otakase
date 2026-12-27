@@ -9,7 +9,7 @@ import 'package:otakase/data/models.dart';
 import 'package:otakase/data/movies.dart';
 import 'package:otakase/data/store.dart';
 import 'package:otakase/data/trakt.dart';
-import 'package:otakase/ui/show_page.dart';
+import 'package:otakase/data/episode_metadata.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

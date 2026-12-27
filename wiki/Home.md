@@ -230,11 +230,29 @@ shows nothing there.
 ## Notifications
 
 The bell at the top opens news about Otakase and new versions. With **New
-episode alerts** on, it also has the episodes that came out and that you have
-not watched yet. A dot marks something you have not read. Phones and computers
-also show each one once as a pop-up. A phone checks about once an hour, even
-with Otakase closed, and a computer only while Otakase is open. A TV has no
-pop-ups.
+episode alerts** on, it also has the episodes that came out: anime from your
+lists, and series if you use Trakt. What is new stands first, then the rest of
+the week. Press the play button to watch one right away. One you have watched
+has a gold 済 stamp. A dot on the bell marks something you have not read.
+
+- **Android phones** show each one once as a notification, even with Otakase
+  closed. News is checked about once an hour, new episodes of anime every three
+  hours. Series are only checked while Otakase is open.
+- **Computers** show a pop-up while Otakase is open.
+- **TVs** show a small card at the top right for a new episode, while Otakase
+  is open and no video plays. News waits behind the bell.
+
+The notification about a new episode has **Play on TV** if you have a TV or
+cast device chosen, **Play here** and **Save**.
+
+While something downloads, an Android phone shows which episode it is and how
+far it is, with **Pause** and **Cancel**. A paused download goes on from the
+same notification or from **More > Downloads**.
+
+While a TV plays what you steer or cast from an Android phone, the phone's lock
+screen has its picture, the time and the buttons. The volume keys set the TV's
+volume there. **Close**, or a swipe while it is paused, takes the controls away.
+An Otakase TV plays on then, a cast stops.
 
 On a phone, everything new also lies in one pile above the tabs: what your TV
 plays, new episodes, messages from Otakase, downloads and a new version.
@@ -246,8 +264,8 @@ plays, new episodes, messages from Otakase, downloads and a new version.
 - A new card comes up from behind the one in front for a few seconds. Press it
   to bring it forward. A gold edge marks a card you have not looked at yet.
 
-**More > Notifications** switches the pop-ups off, and **New episode alerts**
-on. On Android 13 and later, allow notifications for Otakase when it asks.
+**More > Notifications** switches the pop-ups about news off, and **New episode
+alerts** on. On Android 13 and later, allow notifications for Otakase when it asks.
 
 ## Using Otakase
 

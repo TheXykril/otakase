@@ -138,7 +138,8 @@ void main() {
     expect(d.popups.shown, ['Title n2']);
     await n.refresh();
     expect(d.popups.shown, ['Title n2']);
-    expect(n.unread, 2);
+    // Both, and the new version itself.
+    expect(n.unread, 3);
   });
 
   test('a computer that was off for two days still tells', () async {
@@ -202,6 +203,26 @@ void main() {
     expect(offline.items.single.id, 'n2');
   });
 
+  test('a new version is news once it runs', () async {
+    final d = await Device.make();
+    // Nothing was there before the first version.
+    final first = d.start();
+    expect(first.updated, isNull);
+    await first.refresh();
+    expect(d.start().updated, isNull);
+
+    final second = d.start(version: '27.1.0');
+    expect(second.updated, clock.toLocal());
+    expect(second.unread, 1);
+    await second.markAllRead();
+    await second.refresh();
+    final again = d.start(version: '27.1.0');
+    expect((again.updated, again.unread), (clock.toLocal(), 0));
+    // The next version is news again, a build made by hand never.
+    expect(d.start(version: '27.1.1').unread, 1);
+    expect(d.start(version: '0.0.0').updated, isNull);
+  });
+
   test('asks for new versions as the update settings say', () async {
     final d = await Device.make();
     final n = d.start();
@@ -253,10 +274,8 @@ void main() {
         }
         expect(find.byType(NoticesPage), findsOneWidget);
         expect(find.text('Title n1'), findsOneWidget);
-        expect(
-          find.textContaining(RegExp(r'^New · .* · Update$')),
-          findsOneWidget,
-        );
+        expect(find.text('New'), findsOneWidget);
+        expect(find.text('See what is new'), findsOneWidget);
         expect(find.text('Title n0'), findsNothing);
         expect(s.notices.unread, 0);
         expect(find.byKey(const Key('notice-dot')), findsNothing);

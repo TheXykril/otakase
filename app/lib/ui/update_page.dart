@@ -104,7 +104,11 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
     listenable: updates,
     builder: (context, _) {
       final update = updates.available ? updates.update : null;
-      final notes = notesOf(update);
+      final newest = updates.update;
+      // Without an update these are the notes of the version that runs.
+      final notes = notesOf(
+        update ?? (newest?.name == updates.installed?.name ? newest : null),
+      );
       return ListView(
         padding: EdgeInsets.fromLTRB(
           KageSpace.s5,

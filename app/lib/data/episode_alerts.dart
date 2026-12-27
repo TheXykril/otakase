@@ -9,6 +9,7 @@ import '../host.dart';
 import 'app_log.dart';
 import 'continuation.dart';
 import 'models.dart';
+import 'trakt.dart' show MediaTitle;
 import '../words/words.dart';
 
 // New episode alerts for shows being watched. Android checks AniList's
@@ -17,33 +18,84 @@ import '../words/words.dart';
 // the ones that came out also wait behind the bell, and on a phone in the
 // pile above the tabs, until they were seen or watched.
 
-/// An episode of a followed show that came out.
+/// An episode of a followed anime or series that came out.
 class EpisodeOut {
-  EpisodeOut(this.anime, this.episode, this.at, {this.read = false});
+  EpisodeOut(Anime this.anime, this.episode, this.at)
+    : series = null,
+      season = 0;
+  EpisodeOut.series(MediaTitle this.series, this.season, this.episode, this.at)
+    : anime = null;
   EpisodeOut.fromJson(Json j)
-    : anime = Anime.fromJson((j['anime'] as Map).cast<String, dynamic>()),
+    : anime = switch (j['anime']) {
+        final Map anime => Anime.fromJson(anime.cast<String, dynamic>()),
+        _ => null,
+      },
+      series = switch (j['series']) {
+        final Map series => MediaTitle.fromJson(series.cast<String, dynamic>()),
+        _ => null,
+      },
+      season = number(j['season']),
       episode = number(j['episode']),
       at = number(j['at']),
-      read = j['read'] == true;
-  final Anime anime;
-  final int episode;
+      read = j['read'] == true,
+      watched = j['watched'] == true;
+
+  /// One of the two is there.
+  final Anime? anime;
+  final MediaTitle? series;
+  final int season, episode;
 
   /// When it aired, in seconds since 1970.
   final int at;
 
   /// Seen behind the bell.
-  bool read;
+  bool read = false;
+  bool watched = false;
 
-  String get id => '${anime.id}:$episode';
+  String get id => series == null
+      ? '${anime!.id}:$episode'
+      : '${series!.key}:S${season}E$episode';
+  String get title => series?.title ?? anime!.title;
+  String get cover => series?.poster ?? anime!.cover;
+
+  /// The show's wide picture, empty when it has none.
+  String get wide => series?.fanart ?? anime!.banner;
+
+  /// "Episode 6 is out", or of a series "S2 E1 is out".
+  String get words => series == null
+      ? tr('Episode {episode} is out', {'episode': episode})
+      : tr('S{season} E{episode} is out', {
+          'season': season,
+          'episode': episode,
+        });
+
+  /// The same with the name of the show.
+  String get headline => series == null
+      ? tr('Episode {episode} of {title} is out', {
+          'episode': episode,
+          'title': title,
+        })
+      : tr('S{season} E{episode} of {title} is out', {
+          'season': season,
+          'episode': episode,
+          'title': title,
+        });
+
   DateTime get aired => DateTime.fromMillisecondsSinceEpoch(at * 1000);
   Json toJson() => {
     // Lists only need its names and pictures.
-    'anime': anime.toJson()
-      ..remove('description')
-      ..remove('streamingEpisodes'),
+    if (anime case final anime?)
+      'anime': anime.toJson()
+        ..remove('description')
+        ..remove('streamingEpisodes'),
+    if (series case final series?) ...{
+      'series': series.toJson(),
+      'season': season,
+    },
     'episode': episode,
     'at': at,
     'read': read,
+    if (watched) 'watched': true,
   };
 }
 
@@ -65,14 +117,14 @@ class EpisodeAlerts extends ChangeNotifier {
   static const _sentKey = 'EpisodeAlerts.sent';
   static const _channel = MethodChannel('otakase/device');
 
-  /// How long an episode that nobody watched waits behind the bell.
+  /// How long an episode stays behind the bell.
   static const kept = Duration(days: 14);
 
   String get _comingKey => '${namespace}EpisodeAlerts.coming';
   String get _outKey => '${namespace}EpisodeAlerts.out';
 
-  /// Shows a short line in the app, set by the app shell.
-  void Function(String text)? show;
+  /// Says that an episode came out, set by the app shell.
+  void Function(EpisodeOut out)? show;
 
   Timer? _timer;
   String? _handed;
@@ -88,7 +140,13 @@ class EpisodeAlerts extends ChangeNotifier {
     ];
   }
 
-  int get unread => out.where((e) => !e.read).length;
+  int get unread => fresh.length;
+
+  /// The ones nobody saw or watched yet.
+  List<EpisodeOut> get fresh => [
+    for (final e in out)
+      if (!e.read && !e.watched) e,
+  ];
 
   List<EpisodeOut> _saved(String key) {
     try {
@@ -106,17 +164,24 @@ class EpisodeAlerts extends ChangeNotifier {
       unawaited(preferences.setString(key, jsonEncode(list)));
 
   /// Follows the shows being watched that have an episode coming. [watched]
-  /// tells which episodes the trackers or this device have as watched.
+  /// tells which episodes the trackers or this device have as watched. With
+  /// [tv] there is another screen to play on; with [stills] pictures of
+  /// episodes nobody watched yet may be shown.
   void watch(
     List<UpcomingEpisode> upNext, {
     required bool on,
-    bool Function(Anime anime, int episode)? watched,
+    bool Function(EpisodeOut out)? watched,
+    bool tv = false,
+    bool stills = true,
   }) {
     final shows = [
       for (final u in upNext)
         if (u.anime.id > 0) u,
     ];
-    if (Host.android) _handOver(shows, on: on);
+    // A TV shows no notifications, so nothing has to look while it is closed.
+    if (Host.android) {
+      _handOver(shows, on: on && !Host.tv, tv: tv, stills: stills);
+    }
     _timer?.cancel();
     _timer = null;
     if (!on) {
@@ -130,22 +195,41 @@ class EpisodeAlerts extends ChangeNotifier {
     // so what was coming before is looked at first.
     check();
     if (watched != null) {
-      final left = [
+      final now = [
         for (final e in _out)
-          if (!watched(e.anime, e.episode)) e,
+          if (!e.watched && watched(e)) e,
       ];
-      if (left.length != _out.length) {
-        _save(_outKey, _out = left);
+      if (now.isNotEmpty) {
+        for (final e in now) {
+          e.watched = true;
+        }
+        _save(_outKey, _out);
         notifyListeners();
       }
     }
-    final known = {for (final e in _out) e.id};
-    final coming = [
+    _follow([
       for (final u in shows)
         // Without a time nobody knows yet when it airs.
-        if (u.airingAt > 0 && !(watched?.call(u.anime, u.episode) ?? false))
-          EpisodeOut(u.anime, u.episode, u.airingAt),
-    ]..removeWhere((e) => known.contains(e.id));
+        if (u.airingAt > 0) EpisodeOut(u.anime, u.episode, u.airingAt),
+      ..._coming.where((e) => e.series != null),
+    ], watched);
+  }
+
+  /// Follows the episodes [coming] of series, as Trakt has them.
+  void watchSeries(
+    List<EpisodeOut> coming, {
+    required bool Function(EpisodeOut out) watched,
+  }) {
+    check();
+    _follow([..._coming.where((e) => e.series == null), ...coming], watched);
+  }
+
+  void _follow(List<EpisodeOut> all, [bool Function(EpisodeOut)? watched]) {
+    final known = {for (final e in _out) e.id};
+    final coming = [
+      for (final e in all)
+        if (!known.contains(e.id) && !(watched?.call(e) ?? false)) e,
+    ];
     if (!listEquals(
       [for (final e in coming) (e.id, e.at)],
       [for (final e in _coming) (e.id, e.at)],
@@ -153,17 +237,31 @@ class EpisodeAlerts extends ChangeNotifier {
       _save(_comingKey, _coming = coming);
       check();
     }
-    if (_coming.isEmpty) return;
-    _timer = Timer.periodic(const Duration(minutes: 5), (_) => check());
+    _timer?.cancel();
+    _timer = _coming.isEmpty
+        ? null
+        : Timer.periodic(const Duration(minutes: 5), (_) => check());
   }
 
   /// Android looks for new episodes by itself, also while the app is closed.
-  void _handOver(List<UpcomingEpisode> shows, {required bool on}) {
+  void _handOver(
+    List<UpcomingEpisode> shows, {
+    required bool on,
+    required bool tv,
+    required bool stills,
+  }) {
     final text = jsonEncode({
       'on': on,
+      'tv': tv,
+      'stills': stills,
       'shows': [
         for (final u in shows)
-          {'id': u.anime.id, 'title': u.anime.title, 'episode': u.episode},
+          {
+            'id': u.anime.id,
+            'title': u.anime.title,
+            'episode': u.episode,
+            'adult': u.anime.isAdult,
+          },
       ],
     });
     if (text == _handed) return;
@@ -176,7 +274,7 @@ class EpisodeAlerts extends ChangeNotifier {
   }
 
   /// Looks which followed episodes came out since the last look, and says so
-  /// on a computer.
+  /// on a TV or a computer.
   void check() {
     final at = now().millisecondsSinceEpoch ~/ 1000;
     final aired = [
@@ -197,7 +295,8 @@ class EpisodeAlerts extends ChangeNotifier {
       _save(_outKey, _out);
       notifyListeners();
     }
-    if (!Host.android) _say(aired);
+    // A phone has the pile above its tabs, and Android's own notification.
+    if (!Host.android || Host.tv) _say(aired);
   }
 
   /// Each episode is said once on this device, whoever watches.
@@ -209,12 +308,7 @@ class EpisodeAlerts extends ChangeNotifier {
     ];
     if (fresh.isEmpty) return;
     for (final e in fresh) {
-      show?.call(
-        tr('Episode {episode} of {title} is out', {
-          'episode': e.episode,
-          'title': e.anime.title,
-        }),
-      );
+      show?.call(e);
     }
     // Only recent ones matter.
     final keep = [...sent, for (final e in fresh) e.id];

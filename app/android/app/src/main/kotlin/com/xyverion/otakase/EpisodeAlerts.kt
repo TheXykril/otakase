@@ -1,18 +1,16 @@
 package com.xyverion.otakase
 
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.content.SharedPreferences
-import android.os.Build
+import android.graphics.Bitmap
+import android.graphics.drawable.Icon
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -44,11 +42,15 @@ class EpisodeAlerts : JobService() {
         /// AniList's largest page.
         private const val pageSize = 50
         private const val query =
-            "query(\$ids:[Int]){Page(perPage:$pageSize){media(id_in:\$ids){id status episodes nextAiringEpisode{episode}}}}"
+            "query(\$ids:[Int]){Page(perPage:$pageSize){media(id_in:\$ids){id status episodes nextAiringEpisode{episode} " +
+                "streamingEpisodes{title thumbnail} bannerImage coverImage{extraLarge}}}}"
+        private val numbered = Regex("^(?:Episode|Ep\\.?) (\\d+)\\b", RegexOption.IGNORE_CASE)
 
-        /// Saves the shows to follow and starts or stops the checks.
+        /// Saves the shows to follow and starts or stops the checks. With [tv]
+        /// there is another screen to play on; with [stills] a picture of an
+        /// episode nobody watched yet may be shown.
         @Synchronized
-        fun update(context: Context, on: Boolean, shows: List<Map<String, Any?>>) {
+        fun update(context: Context, on: Boolean, tv: Boolean, stills: Boolean, shows: List<Map<String, Any?>>) {
             val list = JSONArray()
             for (s in shows) {
                 val id = (s["id"] as? Number)?.toInt() ?: continue
@@ -57,6 +59,7 @@ class EpisodeAlerts : JobService() {
                         .put("id", id)
                         .put("title", s["title"] as? String ?: "")
                         .put("episode", (s["episode"] as? Number)?.toInt() ?: 0)
+                        .put("adult", s["adult"] == true)
                 )
             }
             val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
@@ -68,7 +71,12 @@ class EpisodeAlerts : JobService() {
                 val before = known[s.getInt("id")] ?: continue
                 if (before > s.getInt("episode")) s.put("episode", before)
             }
-            prefs.edit().putString("shows", list.toString()).putBoolean("on", on).apply()
+            prefs.edit()
+                .putString("shows", list.toString())
+                .putBoolean("on", on)
+                .putBoolean("tv", tv)
+                .putBoolean("stills", stills)
+                .apply()
             val jobs = context.getSystemService(JobScheduler::class.java) ?: return
             if (!on || list.length() == 0) {
                 jobs.cancel(jobId)
@@ -101,16 +109,19 @@ class EpisodeAlerts : JobService() {
             val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
             if (!prefs.getBoolean("on", false)) return
             val ids = known(prefs.getString("shows", null)).keys
-            val aired = mutableMapOf<Int, Int>()
-            for (some in ids.chunked(pageSize)) aired += latest(some) ?: return
-            for ((show, episode) in unannounced(prefs, aired)) {
-                notify(context, show.getInt("id"), show.optString("title"), episode)
+            val media = mutableMapOf<Int, JSONObject>()
+            for (some in ids.chunked(pageSize)) media += ask(some) ?: return
+            for ((show, episode) in unannounced(prefs, media.mapValues { latest(it.value) })) {
+                // What is for adults shows no picture where anyone can see it.
+                val picture = if (show.optBoolean("adult")) null
+                else pictures(media.getValue(show.getInt("id")), episode, prefs.getBoolean("stills", true))
+                    .firstNotNullOfOrNull { NoteParts.picture(it, 960) }
+                notify(context, show.getInt("id"), show.optString("title"), episode, picture, prefs.getBoolean("tv", false))
             }
         }
 
-        /// The newest episode out of each show, or null when AniList did not
-        /// answer.
-        private fun latest(ids: List<Int>): Map<Int, Int>? {
+        /// What AniList has about each show, or null when it did not answer.
+        private fun ask(ids: List<Int>): Map<Int, JSONObject>? {
             val variables = JSONObject().put("ids", JSONArray(ids))
             val request = JSONObject().put("query", query).put("variables", variables).toString()
             val connection = URL("https://graphql.anilist.co").openConnection() as HttpURLConnection
@@ -128,17 +139,36 @@ class EpisodeAlerts : JobService() {
                 connection.disconnect()
             }
             val media = JSONObject(body).getJSONObject("data").getJSONObject("Page").getJSONArray("media")
-            val aired = mutableMapOf<Int, Int>()
-            for (i in 0 until media.length()) {
-                val m = media.getJSONObject(i)
-                val next = m.optJSONObject("nextAiringEpisode")
-                aired[m.getInt("id")] = when {
-                    next != null -> next.getInt("episode") - 1
-                    m.optString("status") == "FINISHED" -> m.optInt("episodes", 0)
-                    else -> 0
+            return (0 until media.length()).map { media.getJSONObject(it) }.associateBy { it.getInt("id") }
+        }
+
+        /// The newest episode out of a show.
+        private fun latest(media: JSONObject): Int {
+            val next = media.optJSONObject("nextAiringEpisode")
+            return when {
+                next != null -> next.getInt("episode") - 1
+                media.optString("status") == "FINISHED" -> media.optInt("episodes", 0)
+                else -> 0
+            }
+        }
+
+        /// The still of [episode] where there is one, then the show's own
+        /// wide picture, then its cover.
+        private fun pictures(media: JSONObject, episode: Int, stills: Boolean): List<String> {
+            val found = mutableListOf<String>()
+            val episodes = media.optJSONArray("streamingEpisodes")
+            if (stills && episodes != null) {
+                for (i in 0 until episodes.length()) {
+                    val one = episodes.getJSONObject(i)
+                    if (numbered.find(one.optString("title"))?.groupValues?.get(1)?.toIntOrNull() == episode) {
+                        found += one.optString("thumbnail")
+                        break
+                    }
                 }
             }
-            return aired
+            found += media.optString("bannerImage")
+            found += media.optJSONObject("coverImage")?.optString("extraLarge") ?: ""
+            return found.filter { it.startsWith("https://") }
         }
 
         /// The followed shows with an episode out that was not announced,
@@ -161,38 +191,42 @@ class EpisodeAlerts : JobService() {
             return new
         }
 
-        private fun notify(context: Context, id: Int, title: String, episode: Int) {
+        private fun notify(context: Context, id: Int, title: String, episode: Int, picture: Bitmap?, tv: Boolean) {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
-            val builder = if (Build.VERSION.SDK_INT >= 26) {
-                manager.createNotificationChannel(
-                    NotificationChannel(channelId, context.say(R.string.episodes_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
-                        description = context.say(R.string.episodes_channel_about)
-                    }
-                )
-                Notification.Builder(context, channelId)
-            } else {
-                @Suppress("DEPRECATION")
-                Notification.Builder(context)
-            }
-            val open = PendingIntent.getActivity(
-                context, id,
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            fun page(what: String) = NoteParts.open(context, "episode:$what:$id:$episode")
+            fun button(icon: Int, label: Int, what: String) = Notification.Action.Builder(
+                Icon.createWithResource(context, icon), context.say(label), page(what),
+            ).build()
+            val builder = NoteParts.builder(
+                context, channelId, R.string.episodes_channel, R.string.episodes_channel_about,
+                NotificationManager.IMPORTANCE_DEFAULT,
             )
-            try {
-                manager.notify(
-                    "episode", id,
-                    builder
-                        .setSmallIcon(R.drawable.ic_launcher_monochrome)
-                        .setContentTitle(title.ifEmpty { context.say(R.string.episode_new) })
-                        .setContentText(context.say(R.string.episode_out, episode))
-                        .setContentIntent(open)
-                        .setAutoCancel(true)
-                        .build()
+                .setContentTitle(
+                    if (title.isEmpty()) context.say(R.string.episode_out, episode)
+                    else context.say(R.string.episode_out_of, title, episode)
                 )
+                .setContentIntent(page("show"))
+                .setAutoCancel(true)
+            if (picture != null) {
+                builder.setLargeIcon(picture)
+                    .setStyle(Notification.BigPictureStyle().bigPicture(picture).bigLargeIcon(null as Bitmap?))
+            }
+            if (tv) builder.addAction(button(R.drawable.player_play, R.string.episode_play_tv, "tv"))
+            builder.addAction(
+                button(R.drawable.player_play, if (tv) R.string.episode_play_here else R.string.player_play, "here")
+            )
+            builder.addAction(button(R.drawable.player_save, R.string.episode_save, "save"))
+            try {
+                manager.notify("episode", id, builder.build())
             } catch (_: SecurityException) {
                 // Notifications are not allowed.
             }
+        }
+
+        /// A button of the notification about show [id] was pressed, which
+        /// does not take the notification away by itself.
+        fun clear(context: Context, id: Int) {
+            context.getSystemService(NotificationManager::class.java)?.cancel("episode", id)
         }
     }
 }

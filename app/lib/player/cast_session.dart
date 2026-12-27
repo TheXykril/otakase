@@ -12,12 +12,14 @@ import '../data/lit_windows.dart' show Playing;
 import '../data/models.dart';
 import '../data/movies.dart';
 import '../data/play_request.dart';
+import '../data/stay_awake.dart' show workNote;
 import '../data/to_play.dart';
 import '../data/watch_stats.dart';
 import '../services.dart';
 import '../ui/evening_dishes.dart' show eveningPlay;
 import '../ui/player_keys.dart' show SkipTally;
 import 'cast.dart';
+import 'lock_screen.dart';
 import 'openings.dart';
 import 'other_audio.dart';
 import 'skips.dart';
@@ -42,7 +44,13 @@ class CastSession extends ChangeNotifier with Watching {
   late final cast = PlayerCast(
     services.core,
     awake: (text, {screen = true}) =>
-        services.awake.busy('cast', text, screen: screen),
+        // On a phone the controls on the lock screen are its notification.
+        services.awake.busy(
+          'cast',
+          text != null,
+          said: text == null || LockScreen.phone ? null : workNote(text),
+          screen: screen,
+        ),
   );
   CastStatus? get castStatus => cast.status;
 

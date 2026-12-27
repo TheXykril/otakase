@@ -178,7 +178,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final said = <String>[];
     final alerts = EpisodeAlerts(await SharedPreferences.getInstance())
-      ..show = said.add;
+      ..show = (out) => said.add(out.headline);
     addTearDown(alerts.dispose);
     alerts.watch([
       UpcomingEpisode(card(1).anime, 1, 0),

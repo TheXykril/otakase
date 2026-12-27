@@ -81,7 +81,7 @@ Future<Map<String, String>> genreCovers(
   ).wait;
   final covers = <String, String>{};
   for (final (i, genre) in genres.indexed) {
-    final anime = (shows[genre] ?? const []).map(_cover);
+    final anime = (shows[genre] ?? const <Anime>[]).map(_cover);
     final posters = films
         .where((t) => categoriesOf([genre]).any((c) => c.holds(t)))
         .map((t) => t.poster);

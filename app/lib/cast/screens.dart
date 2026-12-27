@@ -56,6 +56,16 @@ class Screens extends ChangeNotifier {
   PlayTarget? _chosen;
   PlayTarget get chosen => _chosen ??= _read();
 
+  /// The chosen screen, or the first TV this phone knows while titles play
+  /// here. Null when there is no other one.
+  PlayTarget? get elsewhere => switch (chosen) {
+    PlayHere() => switch (tvs.firstOrNull) {
+      final tv? => PlayOnTV(tv),
+      null => null,
+    },
+    final other => other,
+  };
+
   /// The screen's name, or null when it is this one.
   String? get chosenName => switch (chosen) {
     PlayHere() => null,

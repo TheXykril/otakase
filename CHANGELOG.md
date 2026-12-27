@@ -276,6 +276,23 @@
   nothing offers what you are watching and your next episodes: press one and it
   starts there. Its volume can be set too. Adding a TV shows one big number on
   both screens, so you know it is yours.
+- **Your TV on the phone's lock screen.** While a TV plays something you steer
+  or cast from an Android phone, its episode, picture and time are on the lock
+  screen and among the notifications, with pause, ten seconds back and on, and
+  the next episode. The volume keys set the TV there too. Close takes it away.
+- **Notifications that do something.** A new episode comes with its picture and
+  Play on TV, Play here and Save. Downloads show which episode is being saved,
+  its cover and how far it is, and can be paused or cancelled right there.
+- **Pause a download.** The Downloads page has it too, and what was saved so
+  far stays.
+- **A bell page that is easier to read.** What is new stands first with its
+  picture and a play button, then the rest of the week. What you have watched
+  gets the 済 stamp. A new version waits there too, with what it brought.
+- **New episodes of series.** With Trakt connected, New episode alerts tell
+  about series as well while Otakase is open.
+- **TVs tell about new episodes.** A small card slides in at the top right for a
+  few seconds, never over a video. Turn New episode alerts on in Settings,
+  Notifications, which TVs now have.
 
 ### Fixed
 

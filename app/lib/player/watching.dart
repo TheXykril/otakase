@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../core.dart';
 import '../data/app_log.dart';
 import '../data/episode_completion.dart';
+import '../data/episode_metadata.dart';
 import '../data/evening.dart';
 import '../data/lit_windows.dart' show Playing;
 import '../data/models.dart';
@@ -581,6 +582,26 @@ mixin Watching {
     return true;
   }
 
+  /// The name of the episode and a still of it, for as long as the viewer
+  /// does not hide them.
+  Json get _ofEpisode {
+    if (isTitle ||
+        anime.airedEpisodes == 1 ||
+        services.store.flag('HideEpisodeSpoilers')) {
+      return const {};
+    }
+    final art = anime.episodeArt
+        .where((e) => episodeNumber(e) == episode)
+        .firstOrNull;
+    return {
+      if (episodeName(art?['title'] as String? ?? '', episode) case final name
+          when name.isNotEmpty)
+        'episode_name': name,
+      if (art?['thumbnail'] case final String still when still.isNotEmpty)
+        'still': still,
+    };
+  }
+
   /// What a phone remote or a watch party is told about it.
   Json basicStatus({required bool playing, required int volume}) => {
     'has_player': true,
@@ -605,6 +626,7 @@ mixin Watching {
         ? anime.coverLarge
         : anime.cover,
     'banner': isTitle ? request!.item?.fanart ?? '' : anime.banner,
+    ..._ofEpisode,
     // What another device needs to open the page of it.
     if (isTitle) 'start': ?request!.remote else 'mode': audioMode,
     'spans': [

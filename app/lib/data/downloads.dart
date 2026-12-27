@@ -55,12 +55,25 @@ class DownloadItem {
   /// Saved by a bento, which deletes it once it was watched.
   bool get packed => meta['packed'] == true;
   bool get running => state == 'running' || state == 'queued';
+
+  /// Stopped by the viewer to go on later.
+  bool get paused => state == 'paused';
   bool get done => state == 'done';
   double get progress => partsTotal > 0
       ? parts / partsTotal
       : total > 0
       ? (bytes / total).clamp(0, 1).toDouble()
       : 0;
+
+  /// "Severance S1 E4", "Frieren, episode 7" or the name of a film.
+  String get name {
+    final episode = number(meta['episode']);
+    return meta['anime'] is Map && episode > 0
+        ? tr('{title}, episode {episode}', {'title': title, 'episode': episode})
+        : kind == 'movie' || label.isEmpty
+        ? title
+        : '$title $label';
+  }
 
   factory DownloadItem.fromJson(Json j) => DownloadItem(
     id: j['id'] as String? ?? '',
@@ -349,6 +362,8 @@ class DownloadManager extends ChangeNotifier {
     };
     var changed = false;
     for (final item in running) {
+      // Paused while the core was asked.
+      if (!item.running) continue;
       final s = byId[item.coreId];
       if (s == null) {
         item.state = 'failed';
@@ -392,17 +407,30 @@ class DownloadManager extends ChangeNotifier {
     }
   }
 
+  /// Stops [item] and keeps what is saved of it. Starting it again goes on
+  /// from there.
+  Future<void> pause(DownloadItem item) async {
+    if (!item.running) return;
+    item.state = 'paused';
+    _notify();
+    await _stop(item);
+    await _persist();
+  }
+
+  Future<void> _stop(DownloadItem item) async {
+    if (item.coreId <= 0) return;
+    try {
+      await core.request({'operation': 'download_cancel', 'id': item.coreId});
+    } catch (caught) {
+      logCaught('downloads', caught);
+      /* The list goes on without it. */
+    }
+  }
+
   /// Stops the download if it is running, then deletes the item and its
   /// files.
   Future<void> remove(DownloadItem item) async {
-    if (item.running && item.coreId > 0) {
-      try {
-        await core.request({'operation': 'download_cancel', 'id': item.coreId});
-      } catch (caught) {
-        logCaught('downloads', caught);
-        /* It still goes from the list. */
-      }
-    }
+    if (item.running) await _stop(item);
     items.remove(item);
     _notify();
     await _persist();

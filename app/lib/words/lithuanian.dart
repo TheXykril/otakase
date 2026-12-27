@@ -533,6 +533,7 @@ const lithuanianWords = <String, String>{
   'Each profile keeps its own choice.':
       'Kiekvienas profilis turi savo pasirinkimą.',
   'Earlier': 'Anksčiau',
+  'Earlier this week': 'Anksčiau šią savaitę',
   'Ecchi': 'Ecchi',
   'Edit': 'Keisti',
   'Edit profile': 'Keisti profilį',
@@ -579,7 +580,6 @@ const lithuanianWords = <String, String>{
   'Episode {number}': '{number} serija',
   'Episode {n}': '{n} serija',
   'episode {n}': '{n} serija',
-  'Episode {n} is out': 'Išėjo {n} serija',
   'Episodes': 'Serijos',
   'Episodes could not be loaded.': 'Nepavyko įkelti serijų.',
   'Episodes unavailable': 'Serijų nėra',
@@ -1445,6 +1445,7 @@ const lithuanianWords = <String, String>{
   'Otakase closed on an error': 'Otakase užsidarė dėl klaidos',
   'Otakase could not open a window.': 'Otakase nepavyko atidaryti lango.',
   'Otakase is not ready.': 'Otakase dar nepasiruošusi.',
+  'Otakase is up to date': 'Otakase atnaujinta',
   'Otakase Launcher': 'Otakase greitasis langas',
   'Otakase on the same Wi-Fi': 'Otakase tame pačiame Wi-Fi tinkle',
   'Otakase tells you when each one starts, while it is open.':
@@ -1497,6 +1498,7 @@ const lithuanianWords = <String, String>{
   'Party link or event id': 'Bendro žiūrėjimo nuoroda arba kodas',
   'Paste the Join in Otakase link': 'Įklijuok „Join in Otakase“ nuorodą',
   'Pause': 'Pristabdyti',
+  'Pause {name}': 'Pristabdyti: {name}',
   'Paused': 'Pristabdyta',
   'Paused at {at}': 'Pristabdyta ties {at}',
   'Paused on {device}': 'Pristabdyta: {device}',
@@ -1553,7 +1555,6 @@ const lithuanianWords = <String, String>{
   'Play episode {episode}': 'Žiūrėti {episode} seriją',
   'Play episode {last}': 'Žiūrėti {last} seriją',
   'Play episode {next}': 'Žiūrėti {next} seriją',
-  'Play episode {number}': 'Žiūrėti {number} seriją',
   'Play from other viewers when no site has the episode. They can see your IP address.': 'Kai serijos neturi jokia svetainė, imti ją iš kitų žiūrovų. Jie gali matyti tavo IP adresą.',
   'Play in a browser': 'Žiūrėti naršyklėje',
   'Play it': 'Parodyk',
@@ -1574,6 +1575,7 @@ const lithuanianWords = <String, String>{
   'play the next episode': 'leisti kitą seriją',
   'Play the opening': 'Rodyti įžangą',
   'Play without subtitles': 'Žiūrėti be subtitrų',
+  'Play {title}': 'Žiūrėti: {title}',
   'Playback': 'Grotuvas',
   'Playback checks': 'Vaizdo patikros',
   'Playback chooses a source automatically and remembers what worked for each show.': 'Šaltinis parenkamas automatiškai ir įsimenama, kas kuriam serialui veikė.',
@@ -1720,6 +1722,7 @@ const lithuanianWords = <String, String>{
   'Resume in a browser': 'Tęsti naršyklėje',
   'Resume on {name}': 'Tęsti: {name}',
   'Resume where you left off': 'Tęsti nuo ten, kur sustojai',
+  'Resume {name}': 'Tęsti: {name}',
   'Resume, skips & quality': 'Tęsimas, praleidimai ir kokybė',
   'Retry': 'Bandyti dar kartą',
   'Retry {name}': 'Bandyti dar kartą: {name}',
@@ -1818,12 +1821,14 @@ const lithuanianWords = <String, String>{
   'season {season}': '{season} sezonas',
   'Second phone': 'Antras telefonas',
   'Second subtitles': 'Antri subtitrai',
+  'See a card in the corner when a new episode of a show you watch comes out, while Otakase is open.': 'Matyti kortelę kampe, kai išeina nauja tavo žiūrimo serialo serija, kol Otakase atidaryta.',
   'See all': 'Rodyti viską',
   'See the difference': 'Pamatyk skirtumą',
   'See the gates or change your answer':
       'Pažiūrėk vartus arba pakeisk atsakymą',
   'See the skipped ones again': 'Dar kartą peržiūrėti praleistus',
   'See what friends watch, join them': 'Matyk, ką žiūri draugai, ir prisijunk',
+  'See what is new': 'Pamatyk, kas naujo',
   "See what's new and update": 'Kas naujo ir atnaujinti',
   'See who': 'Pažiūrėti, kas',
   'See, rename and remove your devices':
@@ -2131,6 +2136,9 @@ const lithuanianWords = <String, String>{
   'Syncing… · progress stays on this device':
       'Sinchronizuojama… · eiga lieka šiame įrenginyje',
   'System Settings, Shortcuts, Add New, Command or Script: paste the command below and press the keys you want.': 'Sistemos nustatymai, Klavišai, Pridėti naują, Komanda ar scenarijus: įklijuok žemiau esančią komandą ir paspausk norimus klavišus.',
+  'S{season} E{episode} is out': 'Išėjo S{season} E{episode}',
+  'S{season} E{episode} of {title} is out':
+      'Išėjo S{season} E{episode}: {title}',
   'on this|tablet': 'šioje planšetėje',
   'Take back': 'Atšaukti',
   'Take back the last answer': 'Atšaukti paskutinį atsakymą',
@@ -2758,6 +2766,7 @@ const lithuanianWords = <String, String>{
   'What do you want to watch?': 'Ką nori žiūrėti?',
   'What do you want?': 'Ko nori?',
   'What each month was about': 'Apie ką buvo kiekvienas mėnuo',
+  'What is saved so far stays.': 'Tai, kas jau atsiųsta, lieka.',
   'What played while you slept': 'Kas buvo rodoma, kol miegojai',
   'What should I build next?': 'Ką man kurti toliau?',
   'What syncs': 'Kas sinchronizuojama',
@@ -3032,6 +3041,7 @@ const lithuanianWords = <String, String>{
   '{name} waves back': '{name} pamojo atgal',
   "{name}'s code": 'Kodas: {name}',
   '{name}, dark': '{name}, tamsu',
+  '{name}, {percent}%': '{name}, {percent} %',
   '{name}, {score} out of 10': '{name}, {score} iš 10',
   '{name}: this device was signed out of the account.':
       '{name}: šis įrenginys atjungtas nuo paskyros.',
@@ -3208,6 +3218,11 @@ const lithuanianCounts = <String, List<String>>{
     'Siunčiami {n} įrašai',
     'Siunčiama {n} įrašų',
   ],
+  'Saving {n} episodes': [
+    'Siunčiama {n} serija',
+    'Siunčiamos {n} serijos',
+    'Siunčiama {n} serijų',
+  ],
   'See those {n} again': [
     'Peržiūrėti tą {n} dar kartą',
     'Peržiūrėti tuos {n} dar kartą',
@@ -3275,6 +3290,11 @@ const lithuanianCounts = <String, List<String>>{
     '{n} įrenginys laukia tavo prisijungimų. Patvirtink skiltyje „Įrenginiai“.',
     '{n} įrenginiai laukia tavo prisijungimų. Patvirtink skiltyje „Įrenginiai“.',
     '{n} įrenginių laukia tavo prisijungimų. Patvirtink skiltyje „Įrenginiai“.',
+  ],
+  '{n} downloads paused': [
+    'Pristabdytas {n} įrašas',
+    'Pristabdyti {n} įrašai',
+    'Pristabdyta {n} įrašų',
   ],
   '{n} episodes': ['{n} serija', '{n} serijos', '{n} serijų'],
   '{n} episodes of {name}': [

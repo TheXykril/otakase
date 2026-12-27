@@ -45,7 +45,8 @@ PlayerPage playerFor(
 /// Plays [what] on the screen the viewer chose. The page of a show or film
 /// turns into the controls of another screen by itself: from anywhere else,
 /// with [onPage] off, that page is opened. With [replace] what opens takes
-/// the place of the page it was asked from.
+/// the place of the page it was asked from. [on] picks another screen for
+/// this once.
 Future<void> startPlaying(
   BuildContext context,
   AppServices services,
@@ -53,8 +54,9 @@ Future<void> startPlaying(
   required bool isTV,
   bool onPage = false,
   bool replace = false,
+  PlayTarget? on,
 }) async {
-  switch (services.screens.chosen) {
+  switch (on ?? services.screens.chosen) {
     case PlayOnTV(:final tv) when what.forTV != null:
       await playOnTV(
         context,
@@ -147,4 +149,21 @@ Future<void> openPlaying(
     pageOf(OnCast(services, cast), isTV: isTV),
     replace: replace,
   );
+}
+
+/// Opens the controls of what plays on another screen, a cast first.
+Future<void> openElsewhere(
+  BuildContext context,
+  AppServices services,
+  bool isTV,
+) async {
+  if (services.casting.value != null) {
+    await openPlaying(context, services, isTV: isTV);
+  } else if (services.remoteLink.value != null) {
+    await _open(
+      Navigator.of(context),
+      TVPage(services: services),
+      replace: false,
+    );
+  }
 }

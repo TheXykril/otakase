@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- The controls of what a TV plays, on the lock screen. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Android Auto: the car screen draws video on a navigation surface
@@ -66,6 +68,21 @@
             android:name=".WorkService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <service
+            android:name=".PlayingService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <!-- Only Android itself can use what it offers. Android 11 would keep it
+             running all the time, so it starts with Android 12. -->
+        <service
+            android:name=".ScreenRoutes"
+            android:enabled="@bool/screen_routes"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.MediaRoute2ProviderService" />
+                <category android:name="android.media.MediaRoute2ProviderService.SELF_SCAN_ONLY" />
+            </intent-filter>
+        </service>
         <service
             android:name=".EpisodeAlerts"
             android:exported="false"

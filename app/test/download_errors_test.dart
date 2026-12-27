@@ -124,6 +124,30 @@ void main() {
       expect(core.asked, 1);
       expect(item.done, isTrue);
     });
+
+    test('a paused download keeps its place until it goes on', () async {
+      final item = await save(1);
+      // The core is being asked while it is paused.
+      core.hold = Completer();
+      final asking = downloads.refresh();
+      await downloads.pause(item);
+      core.hold!.complete();
+      await asking;
+      expect((item.state, item.running), ('paused', false));
+      expect(core.state, isEmpty);
+      final kept = DownloadManager(
+        core: core,
+        preferences: await SharedPreferences.getInstance(),
+        client: MockClient((_) async => http.Response('', 404)),
+      );
+      addTearDown(kept.dispose);
+      expect(kept.items.single.paused, isTrue);
+
+      final again = await save(1);
+      expect(again.running, isTrue);
+      expect(core.paths.toSet(), hasLength(1));
+      expect(downloads.items, [again]);
+    });
   });
 
   test('failed downloads read in plain words', () {

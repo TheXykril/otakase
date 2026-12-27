@@ -4121,12 +4121,16 @@ class BookTile extends StatelessWidget {
     this.height = 64,
     this.isTV = false,
     this.gold = false,
+    this.color = panel,
     this.trailing,
     this.children = const [],
   });
 
   /// Bound in molten gold with black words, in place of its colours.
   final bool gold;
+
+  /// The front of the book.
+  final Color color;
 
   /// Shown in the middle of the band, or all of it for a picture as wide.
   final Widget band;
@@ -4216,7 +4220,7 @@ class BookTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       constraints: BoxConstraints(minHeight: height),
       decoration: BoxDecoration(
-        color: panel,
+        color: color,
         borderRadius: BorderRadius.circular(KageRadius.spine),
       ),
       foregroundDecoration: BoxDecoration(
