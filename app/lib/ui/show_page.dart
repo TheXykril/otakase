@@ -173,14 +173,14 @@ class _ShowPageState extends State<ShowPage> {
     if (target == null) {
       jumpButtonFocus.requestFocus();
     } else {
-      await goTo(target);
+      (await bring(target))?.requestFocus();
     }
   }
 
-  /// Brings [ep] onto the shelf and the remote to it.
-  Future<void> goTo(int ep) async {
+  /// Brings [ep] onto the shelf, for the remote to go to.
+  Future<FocusNode?> bring(int ep) async {
     await shelf.currentState?.show(ep - 1);
-    if (mounted) focusForEpisode(ep).requestFocus();
+    return mounted ? focusForEpisode(ep) : null;
   }
 
   @override
@@ -435,9 +435,7 @@ class _ShowPageState extends State<ShowPage> {
           ? phoneActions(last, playLabel, label, unavailable)
           : RemoteButtonRow(
               isTV: widget.isTV,
-              onDown: anime.airedEpisodes > 0
-                  ? () => unawaited(goTo(last))
-                  : null,
+              onDown: anime.airedEpisodes > 0 ? () => bring(last) : null,
               child: Wrap(
                 spacing: 12,
                 runSpacing: 8,

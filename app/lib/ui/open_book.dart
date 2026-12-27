@@ -12,6 +12,7 @@ import 'book_spine.dart';
 import 'components.dart';
 import 'device_status.dart';
 import 'episode_controls.dart';
+import 'glide.dart';
 import 'gold.dart';
 
 /// A length in minutes, as "2 h 49 min".
@@ -757,9 +758,19 @@ class EpisodeShelfState extends State<EpisodeShelf> {
 
   double get gap => wide ? 22 : 12;
 
-  /// Brings [index] onto the screen, so its focus node exists.
+  /// Brings [index] onto the screen, unless it is there already.
   Future<void> show(int index) async {
-    if (scroll?.hasClients ?? false) scroll!.jumpTo(offsetOf(index));
+    if (scroll case final scroll? when scroll.hasClients) {
+      final position = scroll.position;
+      final at = padding + index * extent, from = Glide.restOf(position);
+      if (at < from || at + extent - gap > from + room) {
+        final to = offsetOf(index), way = to - position.pixels;
+        final still = MediaQuery.disableAnimationsOf(context);
+        // Of a long way only the last screen goes by.
+        if (!still && way.abs() > room) position.jumpTo(to - way.sign * room);
+        Glide.to(position, to, still: still);
+      }
+    }
     await WidgetsBinding.instance.endOfFrame;
   }
 
@@ -828,7 +839,8 @@ class EpisodeShelfState extends State<EpisodeShelf> {
         itemCount: widget.count + first,
         place: (i) {
           final index = i - first;
-          if (index < 0) return (scroll.offset + 8, scroll.offset + 8);
+          // The spine stays where it is.
+          if (index < 0) return null;
           final at = padding + index * extent;
           return (at - padding, at + width);
         },

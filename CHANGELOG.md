@@ -347,6 +347,14 @@
 - **A copy that does not work is left sooner.** The player tries it once
   more, then goes to the next one, instead of waiting out up to a minute.
   Slow subtitles no longer count against a copy that plays.
+- **The remote goes where you expect.** Left and Right stay in their row, and
+  the opposite arrow always takes you back to where you came from. Before, it
+  could jump to a button in another row. The frame around the chosen button
+  slides over to the next one, pages scroll along in one movement, and holding
+  an arrow runs through a long row without racing past. Arrow keys on a
+  computer do the same.
+- **Pages on a phone come in from their side.** The mark under the open tab
+  slides along with them.
 - **Lighter on TVs, old phones and laptops.** Moving through Home with the
   remote is smoother, and a page left open soon needs next to no power. Going
   Back to Home shows it at once, also with hundreds of shows on your lists.

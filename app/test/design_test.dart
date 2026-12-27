@@ -7,6 +7,7 @@ import 'package:otakase/data/store.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/focus_glide.dart';
 import 'package:otakase/ui/gold.dart';
 import 'package:otakase/ui/home_page.dart';
 
@@ -27,10 +28,11 @@ class DiagnosticCore extends CoreClient {
 
 Finder rings() => find.byWidgetPredicate(
   (w) =>
-      w is AnimatedContainer &&
-      w.decoration is BoxDecoration &&
-      ((w.decoration as BoxDecoration).border as Border?)?.top.color ==
-          fgBright,
+      w is CustomPaint &&
+      switch (w.foregroundPainter) {
+        final FocusFramePainter ring => ring.frame.colour == fgBright,
+        _ => false,
+      },
 );
 void main() {
   testWidgets(

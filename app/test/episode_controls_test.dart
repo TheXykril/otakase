@@ -9,6 +9,7 @@ import 'package:otakase/data/models.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/focus_glide.dart';
 import 'package:otakase/ui/episode_controls.dart';
 import 'package:otakase/ui/home_page.dart';
 import 'package:otakase/ui/open_book.dart';
@@ -381,23 +382,22 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      Color border() =>
+      Color? border() =>
           (tester
-                      .widget<AnimatedContainer>(
+                      .widget<CustomPaint>(
                         find
                             .descendant(
                               of: find.byKey(const Key('focus-test')),
-                              matching: find.byType(AnimatedContainer),
+                              matching: find.byType(CustomPaint),
                             )
                             .first,
                       )
-                      .decoration!
-                  as BoxDecoration)
-              .border!
-              .top
-              .color;
+                      .foregroundPainter
+                  as FocusFramePainter?)
+              ?.frame
+              .colour;
       expect(focused.hasFocus, isTrue);
-      expect(border(), Colors.transparent);
+      expect(border(), isNull);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
       expect(border(), fgBright);
@@ -405,7 +405,7 @@ void main() {
       await mouse.addPointer(location: const Offset(300, 300));
       await mouse.moveTo(const Offset(310, 310));
       await tester.pumpAndSettle();
-      expect(border(), Colors.transparent);
+      expect(border(), isNull);
       expect(focused.hasFocus, isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
@@ -417,7 +417,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(border(), Colors.transparent);
+      expect(border(), isNull);
       await mouse.removePointer();
       await tester.pumpWidget(const SizedBox());
     },

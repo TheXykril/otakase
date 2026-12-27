@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:otakase/data/auth.dart';
 import 'package:otakase/host.dart';
 import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/focus_glide.dart';
 import 'package:otakase/ui/settings.dart' show SettingsPage;
 import 'package:otakase/data/catalog.dart';
 import 'package:otakase/data/trakt.dart' show MediaTitle;
@@ -101,16 +102,18 @@ void main() {
     node.requestFocus();
     await tester.pumpAndSettle();
     expect(FocusRings.show, isTrue);
-    final frame = tester.widget<AnimatedContainer>(
+    final box = tester.widget<CustomPaint>(
       find
           .ancestor(
             of: find.byType(InkWell),
-            matching: find.byType(AnimatedContainer),
+            matching: find.byType(CustomPaint),
           )
           .first,
     );
-    final border = (frame.decoration! as BoxDecoration).border! as Border;
-    expect(border.top.color.a, greaterThan(0));
+    expect(
+      (box.foregroundPainter! as FocusFramePainter).frame.colour.a,
+      greaterThan(0),
+    );
   });
 
   testWidgets('TV movies Home starts below the top bar', (tester) async {

@@ -648,9 +648,7 @@ class _TitlePageState extends State<TitlePage> {
           ? phoneActions(playLabel, next, unavailable, watched)
           : RemoteButtonRow(
               isTV: widget.isTV,
-              onDown: shown.isEmpty
-                  ? null
-                  : () => unawaited(goTo(shown[startIndex])),
+              onDown: shown.isEmpty ? null : () => bring(shown[startIndex]),
               child: Wrap(
                 spacing: 12,
                 runSpacing: 8,
@@ -967,13 +965,13 @@ class _TitlePageState extends State<TitlePage> {
     );
     if (!mounted) return;
     final e = shown.where((e) => e.number == target).firstOrNull;
-    e == null ? jumpFocus.requestFocus() : await goTo(e);
+    (e == null ? jumpFocus : await bring(e))?.requestFocus();
   }
 
-  /// Brings [e] onto the shelf and the remote to it.
-  Future<void> goTo(TitleEpisode e) async {
+  /// Brings [e] onto the shelf, for the remote to go to.
+  Future<FocusNode?> bring(TitleEpisode e) async {
     await shelf.currentState?.show(shown.indexOf(e));
-    if (mounted) focusFor(e).requestFocus();
+    return mounted ? focusFor(e) : null;
   }
 
   /// Marks every episode of the season watched, after asking.

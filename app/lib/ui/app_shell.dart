@@ -89,7 +89,7 @@ bool askContentOnFirstRun = false;
 
 /// Most tabs any content setting gives.
 const _maxTabs = 3;
-const _navPad = 4.0, _navHeight = 64.0, _navBottom = 16.0;
+const _navPad = 4.0, _navGap = 4.0, _navHeight = 64.0, _navBottom = 16.0;
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.services, required this.isTV});
@@ -1809,12 +1809,19 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               BoxShadow(color: scrim, offset: Offset(0, 8), blurRadius: 24),
             ],
           ),
-          child: Row(
+          child: Stack(
             children: [
-              for (var i = 0; i < rootTabs.length; i++) ...[
-                if (i > 0) const SizedBox(width: 4),
-                Expanded(child: nav(i)),
-              ],
+              Positioned.fill(
+                child: _PhoneTabTile(index: selected, count: rootTabs.length),
+              ),
+              Row(
+                children: [
+                  for (var i = 0; i < rootTabs.length; i++) ...[
+                    if (i > 0) const SizedBox(width: _navGap),
+                    Expanded(child: nav(i)),
+                  ],
+                ],
+              ),
             ],
           ),
         ),
@@ -1937,48 +1944,52 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                             child: Focus(
                               canRequestFocus: false,
                               onKeyEvent: contentKey,
-                              child: IndexedStack(
+                              child: _TabEntrance(
                                 index: selected,
-                                children: [
-                                  for (var i = 0; i < pages.length; i++)
-                                    // Two pages can hold the same cover, and only the one
-                                    // on screen may animate it into a show. Nothing moves
-                                    // on the others.
-                                    HeroMode(
-                                      enabled: i == selected,
-                                      child: TickerMode(
+                                moves: !widget.isTV,
+                                child: IndexedStack(
+                                  index: selected,
+                                  children: [
+                                    for (var i = 0; i < pages.length; i++)
+                                      // Two pages can hold the same cover, and only the one
+                                      // on screen may animate it into a show. Nothing moves
+                                      // on the others.
+                                      HeroMode(
                                         enabled: i == selected,
-                                        child: ExcludeFocus(
-                                          excluding: i != selected,
-                                          child: FocusScope(
-                                            node: scopes[i],
-                                            child: FocusTraversalGroup(
-                                              policy: widget.isTV
-                                                  ? TVViewport.traversal
-                                                  : null,
-                                              child: !widget.isTV
-                                                  ? kept[i]!
-                                                  : i == 0
-                                                  ? ScrollClearance(
-                                                      top: tvHeaderExtent(
-                                                        context,
-                                                      ),
-                                                      child: kept[i]!,
-                                                    )
-                                                  : Padding(
-                                                      padding: EdgeInsets.only(
+                                        child: TickerMode(
+                                          enabled: i == selected,
+                                          child: ExcludeFocus(
+                                            excluding: i != selected,
+                                            child: FocusScope(
+                                              node: scopes[i],
+                                              child: FocusTraversalGroup(
+                                                policy: widget.isTV
+                                                    ? TVViewport.traversal
+                                                    : null,
+                                                child: !widget.isTV
+                                                    ? kept[i]!
+                                                    : i == 0
+                                                    ? ScrollClearance(
                                                         top: tvHeaderExtent(
                                                           context,
                                                         ),
+                                                        child: kept[i]!,
+                                                      )
+                                                    : Padding(
+                                                        padding: EdgeInsets.only(
+                                                          top: tvHeaderExtent(
+                                                            context,
+                                                          ),
+                                                        ),
+                                                        child: kept[i]!,
                                                       ),
-                                                      child: kept[i]!,
-                                                    ),
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -2107,61 +2118,128 @@ class _PhoneTab extends StatelessWidget {
       minWidth: 64,
       minHeight: _navHeight - 2 * _navPad - 2,
     ),
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        color: active ? selectedPanel : Colors.transparent,
-        borderRadius: BorderRadius.circular(KageRadius.navTile),
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Padding(
-            // Same lift on every tab so icons line up; room for the mark below.
-            padding: const EdgeInsets.only(top: 4, bottom: 6),
-            // The bar keeps its height; large system text shrinks to fit.
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Badge(
-                    key: marked ? const Key('update-dot') : null,
-                    isLabelVisible: marked,
-                    backgroundColor: context.accent,
-                    smallSize: 8,
-                    child: Icon(
-                      icon,
-                      size: 22,
-                      color: active ? context.accentText : muted,
-                      semanticLabel: marked ? 'Update available' : null,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    label.toUpperCase(),
-                    maxLines: 1,
-                    style: mono.copyWith(
-                      fontSize: 12,
-                      height: 1.1,
-                      letterSpacing: 1.1,
-                      color: active || focused ? fgBright : muted,
-                    ),
-                  ),
-                ],
+    child: Padding(
+      // Same lift on every tab so icons line up; room for the mark below.
+      padding: const EdgeInsets.only(top: 4, bottom: 6),
+      // The bar keeps its height; large system text shrinks to fit.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Badge(
+              key: marked ? const Key('update-dot') : null,
+              isLabelVisible: marked,
+              backgroundColor: context.accent,
+              smallSize: 8,
+              child: Icon(
+                icon,
+                size: 22,
+                color: active ? context.accentText : muted,
+                semanticLabel: marked ? 'Update available' : null,
               ),
             ),
+            const SizedBox(height: 2),
+            Text(
+              label.toUpperCase(),
+              maxLines: 1,
+              style: mono.copyWith(
+                fontSize: 12,
+                height: 1.1,
+                letterSpacing: 1.1,
+                color: active || focused ? fgBright : muted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// The tile and Shu mark under the open tab of a phone. They slide over when
+/// another one opens.
+class _PhoneTabTile extends StatelessWidget {
+  const _PhoneTabTile({required this.index, required this.count});
+  final int index, count;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => AnimatedAlign(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : KageMotion.base,
+      curve: KageMotion.enter,
+      alignment: Alignment(count < 2 ? 0 : index * 2 / (count - 1) - 1, 0),
+      child: SizedBox(
+        width: (box.maxWidth - _navGap * (count - 1)) / count,
+        child: Container(
+          // The tab's own frame stands around the tile.
+          margin: const EdgeInsets.all(2),
+          padding: const EdgeInsets.only(bottom: 3),
+          alignment: Alignment.bottomCenter,
+          decoration: BoxDecoration(
+            color: selectedPanel,
+            borderRadius: BorderRadius.circular(KageRadius.navTile),
           ),
-          if (active)
-            Positioned(
-              bottom: 3,
-              child: SizedBox(
-                width: 22,
-                height: 3,
-                child: ColoredBox(color: context.accent),
-              ),
-            ),
-        ],
+          child: SizedBox(
+            width: 22,
+            height: 3,
+            child: ColoredBox(color: context.accent),
+          ),
+        ),
       ),
+    ),
+  );
+}
+
+/// A phone's tabs come in from the side they lie on in the bar.
+class _TabEntrance extends StatefulWidget {
+  const _TabEntrance({
+    required this.index,
+    required this.moves,
+    required this.child,
+  });
+  final int index;
+  final bool moves;
+  final Widget child;
+  @override
+  State<_TabEntrance> createState() => _TabEntranceState();
+}
+
+class _TabEntranceState extends State<_TabEntrance>
+    with SingleTickerProviderStateMixin {
+  late final motion = AnimationController(
+    vsync: this,
+    duration: KageMotion.base,
+    value: 1,
+  );
+  late final eased = CurvedAnimation(parent: motion, curve: KageMotion.enter);
+  double side = 1;
+
+  @override
+  void didUpdateWidget(_TabEntrance old) {
+    super.didUpdateWidget(old);
+    if (old.index == widget.index || !widget.moves) return;
+    side = widget.index > old.index ? 1 : -1;
+    motion.forward(from: MediaQuery.disableAnimationsOf(context) ? 1 : 0);
+  }
+
+  @override
+  void dispose() {
+    eased.dispose();
+    motion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: eased,
+    child: SlideTransition(
+      position: eased.drive(
+        Tween(begin: KageMotion.pageSide * side, end: Offset.zero),
+      ),
+      child: widget.child,
     ),
   );
 }

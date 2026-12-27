@@ -4,7 +4,12 @@ import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show BoxParentData, RenderShiftedBox;
+import 'package:flutter/rendering.dart'
+    show
+        BoxParentData,
+        RenderAbstractViewport,
+        RenderShiftedBox,
+        SliverMultiBoxAdaptorParentData;
 
 import '../desktop/desktop_core.dart';
 import '../host.dart';
@@ -16,6 +21,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../data/availability.dart';
 import '../data/models.dart';
 import '../data/picture_cache.dart';
+import 'focus_glide.dart';
+import 'glide.dart';
 import 'gold.dart';
 import 'note_spot.dart';
 import 'looks.dart';
@@ -225,6 +232,7 @@ class _TVViewportState extends State<TVViewport> {
   void initState() {
     super.initState();
     FocusManager.instance.addListener(focusChanged);
+    _HeldArrow.listen();
     if (isDesktop) DesktopInput.listen();
   }
 
@@ -353,7 +361,7 @@ class _TVViewportState extends State<TVViewport> {
                 viewInsets: media.viewInsets / scale,
                 systemGestureInsets: media.systemGestureInsets / scale,
               ),
-              child: widget.child,
+              child: FocusGlide(child: widget.child),
             ),
           ),
         );
@@ -516,8 +524,13 @@ class FocusBox extends StatefulWidget {
 }
 
 class _FocusBoxState extends State<FocusBox>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin
+    implements FocusStop {
   bool focused = false;
+
+  /// The frame is still on its way here.
+  bool awaited = false;
+  FocusGlideState? glide;
 
   // A long list drops what scrolls far off screen. The focused control
   // stays, so a remote can scroll past text to the next control without
@@ -529,7 +542,7 @@ class _FocusBoxState extends State<FocusBox>
 
   // Only the focused box redraws when rings turn on or off.
   void ringsChanged() {
-    if (mounted) setState(() {});
+    if (mounted) setState(takeFrame);
   }
 
   @override
@@ -538,10 +551,45 @@ class _FocusBoxState extends State<FocusBox>
     if (isDesktop) DesktopInput.listen();
   }
 
+  // A control on its way out of the page has no place any more.
+  @override
+  void deactivate() {
+    glide?.forget(this);
+    awaited = false;
+    super.deactivate();
+  }
+
   @override
   void dispose() {
     if (focused) FocusRings.instance.removeListener(ringsChanged);
     super.dispose();
+  }
+
+  @override
+  RenderBox? get frameBox =>
+      mounted ? context.findRenderObject() as RenderBox? : null;
+
+  @override
+  FocusFrame get frame => widget.outsideFrame
+      ? FocusFrame.art(widget.radius, context.accent, shadow: widget.isTV)
+      : FocusFrame.control(widget.radius + widget.frameGap);
+
+  @override
+  void frameLanded() {
+    if (mounted) setState(() => awaited = false);
+  }
+
+  /// Lets the frame come over from the control the remote was on before.
+  void takeFrame() {
+    if (focused && widget.isTV && widget.showFocusBorder && FocusRings.show) {
+      glide = context.findAncestorStateOfType<FocusGlideState>();
+      awaited =
+          glide?.fly(this, FocusManager.instance.primaryFocus?.nearestScope) ??
+          false;
+    } else {
+      glide?.leave(this);
+      awaited = false;
+    }
   }
 
   @override
@@ -555,21 +603,19 @@ class _FocusBoxState extends State<FocusBox>
     revealScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       revealScheduled = false;
-      unawaited(reveal());
+      reveal();
     });
   }
 
-  Future<void> reveal() async {
+  void reveal() {
     if (!mounted || !focused || !_canReveal(context)) return;
     // With a mouse or a finger the page stays where the viewer scrolled it;
     // only a remote, arrow keys and Tab scroll the focused control into view.
     if ((isDesktop || !widget.isTV) && !FocusRings.show) return;
     final row = context.findAncestorStateOfType<RemoteFocusRowState>();
     final item = context.getInheritedWidgetOfExactType<RemoteFocusItem>();
-    if (row != null && item != null) {
-      if (!await row.reveal(item.index) || !mounted || !focused) return;
-    }
-    await revealFocus(context, stillFocused: () => mounted && focused);
+    if (row != null && item != null && !row.reveal(item.index)) return;
+    revealFocus(context);
   }
 
   @override
@@ -598,6 +644,9 @@ class _FocusBoxState extends State<FocusBox>
 
   Widget box(BuildContext context) {
     final visible = focused && FocusRings.show;
+    final painter = visible && widget.showFocusBorder && !awaited
+        ? FocusFramePainter(frame)
+        : null;
     final interaction = Material(
       color: Colors.transparent,
       child: InkWell(
@@ -623,7 +672,10 @@ class _FocusBoxState extends State<FocusBox>
               FocusRings.instance.removeListener(ringsChanged);
             }
           }
-          setState(() => focused = value);
+          setState(() {
+            focused = value;
+            takeFrame();
+          });
           updateKeepAlive();
           widget.onFocusChanged?.call(value);
           if (value) {
@@ -641,9 +693,7 @@ class _FocusBoxState extends State<FocusBox>
     );
     if (widget.outsideFrame) {
       final framed = CustomPaint(
-        foregroundPainter: visible
-            ? _SplitFrame(widget.radius, widget.isTV, context.accent)
-            : null,
+        foregroundPainter: painter,
         child: interaction,
       );
       if (!widget.lift || !isDesktop) return framed;
@@ -675,26 +725,26 @@ class _FocusBoxState extends State<FocusBox>
         ),
       );
     }
-    return AnimatedContainer(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : KageMotion.base,
-      curve: KageMotion.enter,
-      padding: EdgeInsets.all(widget.frameGap),
-      // Controls show one focus ring: 2 px of bright text colour just
-      // outside the control, following its corner. Artwork uses the split
-      // frame above instead.
-      decoration: BoxDecoration(
-        color: visible ? widget.focusFill : Colors.transparent,
-        borderRadius: BorderRadius.circular(widget.radius + widget.frameGap),
-        border: Border.all(
-          color: visible && widget.showFocusBorder
-              ? fgBright
-              : Colors.transparent,
-          width: 2,
-        ),
-      ),
-      child: interaction,
+    // Room for the frame, which runs just outside the control.
+    final room = EdgeInsets.all(widget.frameGap + 2);
+    return CustomPaint(
+      foregroundPainter: painter,
+      child: widget.focusFill == Colors.transparent
+          ? Padding(padding: room, child: interaction)
+          : AnimatedContainer(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : KageMotion.base,
+              curve: KageMotion.enter,
+              padding: room,
+              decoration: BoxDecoration(
+                color: visible ? widget.focusFill : Colors.transparent,
+                borderRadius: BorderRadius.circular(
+                  widget.radius + widget.frameGap,
+                ),
+              ),
+              child: interaction,
+            ),
     );
   }
 }
@@ -755,81 +805,147 @@ bool _canReveal(BuildContext context) {
   return position.hasContentDimensions && position.hasPixels;
 }
 
-/// Scrolls a focused control into view. A control that fits on the page's
-/// first screen brings the page back to its top, so headings above it show
-/// again, and nothing ends up under [ScrollClearance].
-Future<void> revealFocus(
-  BuildContext focused, {
-  bool Function()? stillFocused,
-}) async {
+/// Scrolls a focused control into view, in every scroll view around it at
+/// once. A control that fits on the page's first screen brings the page back
+/// to its top, so headings above it show again. Anywhere else a little of
+/// what comes next stays in sight, and nothing ends up under
+/// [ScrollClearance].
+void revealFocus(BuildContext focused) {
   if (!_canReveal(focused)) return;
-  final context = _revealArea(focused);
-  bool live() => stillFocused?.call() ?? true;
+  final area = _revealArea(focused);
+  var box = area.findRenderObject();
+  if (box == null || !box.attached) return;
   // This runs outside build, after focus moved: read the inherited values
   // without subscribing, so no stale dependency is left on a page that a
   // profile switch is tearing down.
-  final duration =
-      context
-              .getInheritedWidgetOfExactType<MediaQuery>()
-              ?.data
-              .disableAnimations ??
-          false
-      ? Duration.zero
-      : KageMotion.base;
-  final page = _verticalScrollable(context);
-  final box = context.findRenderObject();
-  final viewport = page?.context.findRenderObject();
-  if ((context.getInheritedWidgetOfExactType<AppLayout>()?.isTV ?? false) &&
-      page != null &&
-      box is RenderBox &&
-      box.attached &&
-      viewport is RenderBox &&
-      page.position.hasContentDimensions) {
-    final position = page.position;
-    final top = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
-    final bottom = top + box.size.height;
-    final clearance =
-        context.getInheritedWidgetOfExactType<ScrollClearance>()?.top ?? 0;
-    final double target =
-        bottom + position.pixels - position.minScrollExtent <=
-            position.viewportDimension
-        ? position.minScrollExtent
-        : top < clearance
-        ? math.max(position.minScrollExtent, position.pixels + top - clearance)
-        : position.pixels;
-    if ((target - position.pixels).abs() > .5) {
-      if (duration == Duration.zero) {
-        position.jumpTo(target);
-      } else {
-        await position.animateTo(
-          target,
-          duration: duration,
-          curve: KageMotion.move,
-        );
-        // Another reveal took over the scroll.
-        if ((position.pixels - target).abs() > .5) return;
-      }
+  final still =
+      area
+          .getInheritedWidgetOfExactType<MediaQuery>()
+          ?.data
+          .disableAnimations ??
+      false;
+  final clearance =
+      area.getInheritedWidgetOfExactType<ScrollClearance>()?.top ?? 0;
+  // A shelf places its own cards, also those that are not built yet.
+  final shelf = focused
+      .findAncestorStateOfType<RemoteFocusRowState>()
+      ?.widget
+      .controller;
+  // How much further the scroll views inside still carry the control.
+  final ahead = {Axis.horizontal: 0.0, Axis.vertical: 0.0};
+  var viewport = RenderAbstractViewport.maybeOf(box);
+  var view = area.findAncestorStateOfType<ScrollableState>();
+  while (view != null && view.mounted && viewport != null) {
+    final position = view.position;
+    if (!position.hasContentDimensions || !position.hasPixels) return;
+    if (!_placed(box!, viewport)) {
+      box = viewport;
+    } else if (shelf == null || !shelf.positions.contains(position)) {
+      final moved = ahead[position.axis]!;
+      Glide.to(
+        position,
+        _placeInView(
+          position,
+          start: viewport.getOffsetToReveal(box, 0).offset - moved,
+          end: viewport.getOffsetToReveal(box, 1).offset - moved,
+          clearance: position.axis == Axis.vertical ? clearance : 0,
+        ),
+        still: still,
+      );
     }
+    ahead[position.axis] =
+        ahead[position.axis]! + Glide.restOf(position) - position.pixels;
+    viewport = RenderAbstractViewport.maybeOf(viewport.parent);
+    view = view.context.findAncestorStateOfType<ScrollableState>();
   }
-  if (!context.mounted || !_canReveal(context) || !live()) return;
-  // Keep visible controls still. Only scroll the edge outside the viewport.
-  await Scrollable.ensureVisible(
-    context,
-    duration: duration,
-    alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-  );
-  if (!context.mounted || !_canReveal(context) || !live()) return;
-  await Scrollable.ensureVisible(
-    context,
-    duration: duration,
-    alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-  );
 }
 
-/// Remote traversal for TV. Up and down weigh distance the way Android's own
-/// focus search does: a control in line with the current one wins only when
-/// it is not further away than the whole of a closer one, so a narrow button
-/// right above is never skipped for a wider one further up.
+/// Whether [box] has a place in [viewport]. A list keeps the focused control
+/// when it is scrolled far away, but no longer places it.
+bool _placed(RenderObject box, RenderObject viewport) {
+  RenderObject? at = box;
+  while (at != null && at != viewport) {
+    final data = at.parentData;
+    if (data is SliverMultiBoxAdaptorParentData && data.layoutOffset == null) {
+      return false;
+    }
+    at = at.parent;
+  }
+  return true;
+}
+
+/// Where [position] has to stand for a part of its page to be in view, when
+/// that part touches the near edge at [start] and the far edge at [end].
+double _placeInView(
+  ScrollPosition position, {
+  required double start,
+  required double end,
+  double clearance = 0,
+}) {
+  final room = position.viewportDimension;
+  final free = start - end - clearance;
+  final peek = math.max(0.0, math.min(room * KageSpace.peek, free / 2));
+  if (end + peek <= position.minScrollExtent) return position.minScrollExtent;
+  final near = start - clearance - peek;
+  return Glide.restOf(position).clamp(math.min(end + peek, near), near);
+}
+
+/// The arrow the viewer is holding down. A remote can repeat it faster than
+/// anyone can follow, or than a slow TV draws, so moves in between are left
+/// out.
+abstract final class _HeldArrow {
+  static KeyEvent? _event;
+  static Duration _moved = Duration.zero;
+
+  static bool _key(KeyEvent event) {
+    if (event is! KeyUpEvent) _event = event;
+    return false;
+  }
+
+  static void listen() {
+    HardwareKeyboard.instance.removeHandler(_key);
+    HardwareKeyboard.instance.addHandler(_key);
+  }
+
+  static bool tooSoon(TraversalDirection direction) {
+    final event = _event;
+    if (event == null || event.timeStamp == Duration.zero) return false;
+    final pace = switch (direction) {
+      TraversalDirection.up || TraversalDirection.down => KageMotion.heldDown,
+      _ => KageMotion.heldAcross,
+    };
+    if (event is KeyRepeatEvent && event.timeStamp - _moved < pace) return true;
+    _moved = event.timeStamp;
+    return false;
+  }
+}
+
+typedef _Move = ({
+  WeakReference<FocusNode> from,
+  WeakReference<FocusNode> to,
+  TraversalDirection direction,
+});
+
+/// How the remote came to where it is.
+class _Trail {
+  /// The moves that led here, the last one at the end.
+  final moves = <_Move>[];
+
+  /// The control left behind while the page scrolls on, to read what stands
+  /// after it.
+  WeakReference<FocusNode>? reading;
+
+  /// Counts the presses, so a search in a long page ends with the next one.
+  int presses = 0;
+}
+
+/// Where an arrow goes, on a remote and on a keyboard.
+///
+/// The opposite arrow always goes back the way focus came. Left and Right
+/// stay in their row and stop at its ends. Up and Down take the control in
+/// line with the current one, unless one a little to the side is clearly
+/// nearer, so a narrow button right above is never skipped for a wider one
+/// further up.
 class RemoteTraversalPolicy extends ReadingOrderTraversalPolicy {
   RemoteTraversalPolicy()
     : super(
@@ -842,42 +958,256 @@ class RemoteTraversalPolicy extends ReadingOrderTraversalPolicy {
                 if (context != null &&
                     node.hasPrimaryFocus &&
                     context.findAncestorStateOfType<_FocusBoxState>() == null) {
-                  unawaited(
-                    revealFocus(context, stillFocused: () => node.hasFocus),
-                  );
+                  revealFocus(context);
                 }
               });
             },
       );
 
+  final _trail = _Trail();
+  List<_Move> get _moves => _trail.moves;
+
+  @override
+  void invalidateScopeData(FocusScopeNode node) {
+    super.invalidateScopeData(node);
+    _moves.clear();
+  }
+
+  /// Remembers a move that a page made itself, so the opposite arrow goes
+  /// back.
+  void moved(FocusNode from, FocusNode to, TraversalDirection direction) {
+    if (_moves.lastOrNull?.to.target != from) _moves.clear();
+    if (_moves.length == 32) _moves.removeAt(0);
+    _moves.add((
+      from: WeakReference(from),
+      to: WeakReference(to),
+      direction: direction,
+    ));
+  }
+
+  /// Goes back if [direction] is the way focus came to [current].
+  bool goBack(FocusNode current, TraversalDirection direction) {
+    final last = _moves.lastOrNull;
+    final from = last?.from.target;
+    if (last == null ||
+        last.to.target != current ||
+        last.direction != _opposite(direction)) {
+      return false;
+    }
+    _moves.removeLast();
+    if (from == null || !_ahead(current, direction).contains(from)) {
+      _moves.clear();
+      return false;
+    }
+    requestFocusCallback(from);
+    return true;
+  }
+
+  static TraversalDirection _opposite(TraversalDirection direction) =>
+      switch (direction) {
+        TraversalDirection.up => TraversalDirection.down,
+        TraversalDirection.down => TraversalDirection.up,
+        TraversalDirection.left => TraversalDirection.right,
+        TraversalDirection.right => TraversalDirection.left,
+      };
+
   @override
   bool inDirection(FocusNode currentNode, TraversalDirection direction) {
-    final up = direction == TraversalDirection.up;
-    final scope = currentNode.nearestScope;
-    if ((!up && direction != TraversalDirection.down) || scope == null) {
+    if (currentNode.nearestScope == null || currentNode.context == null) {
       return super.inDirection(currentNode, direction);
     }
-    // A focused control kept by a list while scrolled far away has no
-    // place on screen; moves start from the edge of its page instead.
-    final page = currentNode.context == null
-        ? null
-        : _verticalScrollable(currentNode.context!);
-    final from = _placeOf(currentNode, page, up);
-    if (from == null) return super.inDirection(currentNode, direction);
-    double gap(Rect rect) =>
-        up ? from.top - rect.bottom : rect.top - from.bottom;
-    final candidates = scope.traversalDescendants
-        .where(
-          (node) =>
-              node != currentNode &&
-              !node.rect.isEmpty &&
-              node.rect.isFinite &&
-              gap(node.rect) > -1 &&
-              !currentNode.ancestors.contains(node) &&
-              !node.ancestors.contains(currentNode),
-        )
-        .toList();
-    if (RemoteColumn._of(currentNode.context) case final column?) {
+    if (_HeldArrow.tooSoon(direction)) return true;
+    _trail.presses++;
+    if (_returnToReader(currentNode, direction) ||
+        goBack(currentNode, direction)) {
+      return true;
+    }
+    return switch (direction) {
+      TraversalDirection.up ||
+      TraversalDirection.down => _upOrDown(currentNode, direction),
+      _ => _sideways(currentNode, direction),
+    };
+  }
+
+  bool _go(FocusNode from, FocusNode to, TraversalDirection direction) {
+    moved(from, to, direction);
+    requestFocusCallback(to);
+    return true;
+  }
+
+  /// The controls past the edge of [current] that faces [direction].
+  List<FocusNode> _ahead(FocusNode current, TraversalDirection direction) {
+    final from = _placeOf(current, direction);
+    if (from == null) return [];
+    final around = _viewsAround(current.context!).toSet();
+    return [
+      for (final node in current.nearestScope!.traversalDescendants)
+        if (node != current &&
+            !node.rect.isEmpty &&
+            node.rect.isFinite &&
+            _gap(from, _atRest(node), direction) > -1 &&
+            !current.ancestors.contains(node) &&
+            !node.ancestors.contains(current) &&
+            _showsIn(node, around))
+          node,
+    ];
+  }
+
+  static Iterable<ScrollableState> _viewsAround(BuildContext context) sync* {
+    var view = context.findAncestorStateOfType<ScrollableState>();
+    while (view != null) {
+      yield view;
+      view = view.context.findAncestorStateOfType<ScrollableState>();
+    }
+  }
+
+  /// Whether [node] is in sight of whoever stands in the scroll views
+  /// [around]. What another one has scrolled away is not next to anything.
+  static bool _showsIn(FocusNode node, Set<ScrollableState> around) {
+    final context = node.context;
+    if (context == null) return false;
+    for (final view in _viewsAround(context)) {
+      if (around.contains(view)) return true;
+      if (_areaOf(view)?.overlaps(_atRest(node)) == false) return false;
+    }
+    return true;
+  }
+
+  static double _gap(Rect from, Rect to, TraversalDirection direction) =>
+      switch (direction) {
+        TraversalDirection.up => from.top - to.bottom,
+        TraversalDirection.down => to.top - from.bottom,
+        TraversalDirection.left => from.left - to.right,
+        TraversalDirection.right => to.left - from.right,
+      };
+
+  /// Where [node] stands once the scroll views around it have stopped.
+  static Rect _atRest(FocusNode node) {
+    final rect = node.rect;
+    final context = node.context;
+    if (!Glide.any || context == null || !rect.isFinite || rect.isEmpty) {
+      return rect;
+    }
+    final scale = rect.width / node.size.width;
+    var ahead = Offset.zero;
+    for (final view in _viewsAround(context)) {
+      final position = view.position;
+      if (!Glide.moves(position)) continue;
+      final left = position.pixels - Glide.restOf(position);
+      ahead += position.axis == Axis.vertical
+          ? Offset(0, left)
+          : Offset(left, 0);
+    }
+    return rect.shift(ahead * scale);
+  }
+
+  static Rect? _areaOf(ScrollableState? page) {
+    final view = page?.context.findRenderObject();
+    if (view is! RenderBox || !view.attached || !view.hasSize) return null;
+    return MatrixUtils.transformRect(
+      view.getTransformTo(null),
+      Offset.zero & view.size,
+    );
+  }
+
+  /// Where a move from [node] starts. A focused control that was scrolled
+  /// past, with the wheel or because a list keeps it without a place, starts
+  /// from the edge of its page instead.
+  static Rect? _placeOf(FocusNode node, TraversalDirection direction) {
+    final rect = _atRest(node);
+    final view = _areaOf(_verticalScrollable(node.context!));
+    if (view == null) return rect.isFinite ? rect : null;
+    return switch (direction) {
+      TraversalDirection.up when !rect.isFinite || rect.top >= view.bottom =>
+        Rect.fromLTRB(view.left, view.bottom, view.right, view.bottom),
+      TraversalDirection.down when !rect.isFinite || rect.bottom <= view.top =>
+        Rect.fromLTRB(view.left, view.top, view.right, view.top),
+      _ => rect.isFinite ? rect : null,
+    };
+  }
+
+  /// After reading on past the last control, the way back first returns to
+  /// that control.
+  bool _returnToReader(FocusNode node, TraversalDirection direction) {
+    if (_trail.reading?.target != node) {
+      _trail.reading = null;
+      return false;
+    }
+    if (direction != TraversalDirection.up &&
+        direction != TraversalDirection.down) {
+      return false;
+    }
+    final view = _areaOf(_verticalScrollable(node.context!));
+    final rect = _atRest(node);
+    if (view == null || !rect.isFinite) return false;
+    final behind = direction == TraversalDirection.up
+        ? rect.top < view.top
+        : rect.bottom > view.bottom;
+    if (!behind) return false;
+    revealFocus(node.context!);
+    return true;
+  }
+
+  bool _sideways(FocusNode current, TraversalDirection direction) {
+    final from = _placeOf(current, direction);
+    if (from == null) return false;
+    final ahead = _ahead(current, direction);
+    double apart(Rect to) =>
+        math.max(0, math.max(to.top - from.bottom, from.top - to.bottom));
+    double score(Rect to) {
+      final major = math.max(0.0, _gap(from, to, direction));
+      // From a tall control the first of the rows beside it is meant.
+      final minor = from.height > to.height * 1.5
+          ? to.top - from.top
+          : to.center.dy - from.center.dy;
+      return 13 * major * major + minor * minor;
+    }
+
+    FocusNode best(Iterable<FocusNode> nodes, double Function(Rect) by) =>
+        nodes.reduce((a, b) => by(_atRest(b)) < by(_atRest(a)) ? b : a);
+
+    final row = ahead.where((node) {
+      final to = _atRest(node);
+      final shared =
+          math.min(from.bottom, to.bottom) - math.max(from.top, to.top);
+      return shared >= math.min(from.height, to.height) * .3;
+    });
+    final column = RemoteColumn._of(current.context);
+    if (row.isNotEmpty) {
+      final target = best(row, score);
+      final other = RemoteColumn._of(target.context);
+      if (column == null || other == null || other == column) {
+        return _go(current, target, direction);
+      }
+    }
+    if (column == null) return false;
+    // The other column can have nothing at this height.
+    final beside = ahead.where((node) {
+      final other = RemoteColumn._of(node.context);
+      return other != null && other != column;
+    });
+    if (beside.isEmpty) return false;
+    final nearest = best(beside, (to) => 1e6 * apart(to) + score(to));
+    final landing = (RemoteColumn._of(nearest.context)!.widget as RemoteColumn)
+        .landing
+        ?.call();
+    return _go(
+      current,
+      landing != null && beside.contains(landing) ? landing : nearest,
+      direction,
+    );
+  }
+
+  bool _upOrDown(
+    FocusNode current,
+    TraversalDirection direction, {
+    bool searching = false,
+  }) {
+    final up = direction == TraversalDirection.up;
+    final from = _placeOf(current, direction);
+    if (from == null) return false;
+    final candidates = _ahead(current, direction);
+    if (RemoteColumn._of(current.context) case final column?) {
       candidates.removeWhere((n) {
         final other = RemoteColumn._of(n.context);
         return other != null && other != column;
@@ -886,65 +1216,54 @@ class RemoteTraversalPolicy extends ReadingOrderTraversalPolicy {
     // A list builds only what is near the screen, so the next control of a
     // long page may not exist yet. Scroll towards it instead of leaving the
     // page for a bar or a pinned button.
+    final page = _verticalScrollable(current.context!);
     if (page != null && page.position.hasContentDimensions) {
       final position = page.position;
+      final rest = Glide.restOf(position);
       final more = up
-          ? position.pixels > position.minScrollExtent + .5
-          : position.pixels < position.maxScrollExtent - .5;
-      if (_retrying || more) {
+          ? rest > position.minScrollExtent + .5
+          : rest < position.maxScrollExtent - .5;
+      if (searching || more) {
         candidates.removeWhere(
           (n) => n.context == null || !_within(n.context!, page),
         );
       }
-      if (candidates.isEmpty) {
-        if (_retrying) return false;
-        // Past the last control the page still scrolls, so text below it
-        // can be read; focus stays where it is.
-        if (more) {
-          _scrollTowards(currentNode, direction, page);
-          return true;
-        }
+      // Past the last control the page still scrolls, so text below it can
+      // be read; focus stays where it is.
+      if (candidates.isEmpty && more && !searching) {
+        return _scrollTowards(current, direction, page);
       }
     }
-    if (candidates.isEmpty) return super.inDirection(currentNode, direction);
-    double far(Rect rect) =>
-        up ? from.top - rect.top : rect.bottom - from.bottom;
-    bool inLine(Rect rect) => rect.right > from.left && rect.left < from.right;
-    double score(Rect rect) {
-      final major = math.max(0.0, gap(rect));
+    if (candidates.isEmpty) return false;
+    double far(Rect to) => up ? from.top - to.top : to.bottom - from.bottom;
+    double aside(Rect to) =>
+        math.max(0, math.max(to.left - from.right, from.left - to.right));
+    double score(Rect to) {
+      final major = math.max(0.0, _gap(from, to, direction));
       // Centres line up a grid. From a much wider control, such as a text
       // field, the first of the narrower ones below it lines up by its left.
-      final minor = from.width > rect.width * 1.5
-          ? (rect.left - from.left).abs()
-          : (rect.center.dx - from.center.dx).abs();
+      final minor = from.width > to.width * 1.5
+          ? to.left - from.left
+          : to.center.dx - from.center.dx;
       return 13 * major * major + minor * minor;
     }
 
+    // Whether [a], in line, is meant rather than [b] to the side.
+    bool nearer(Rect a, Rect b) => _gap(from, a, direction) < far(b) + aside(b);
+
     bool beats(Rect a, Rect b) {
-      if (inLine(a) && !inLine(b) && gap(a) < far(b)) return true;
-      if (inLine(b) && !inLine(a) && gap(b) < far(a)) return false;
+      final straight = aside(a) == 0;
+      if (straight != (aside(b) == 0)) {
+        if (straight ? nearer(a, b) : nearer(b, a)) return straight;
+      }
       return score(a) < score(b);
     }
 
-    final target = candidates.reduce((a, b) => beats(b.rect, a.rect) ? b : a);
-    requestFocusCallback(target);
-    return true;
-  }
-
-  static bool _retrying = false;
-
-  static Rect? _placeOf(FocusNode node, ScrollableState? page, bool up) {
-    final rect = node.rect;
-    if (rect.isFinite) return rect;
-    final view = page?.context.findRenderObject();
-    if (view is! RenderBox || !view.attached || !view.hasSize) return null;
-    final area = MatrixUtils.transformRect(
-      view.getTransformTo(null),
-      Offset.zero & view.size,
+    return _go(
+      current,
+      candidates.reduce((a, b) => beats(_atRest(b), _atRest(a)) ? b : a),
+      direction,
     );
-    return up
-        ? Rect.fromLTRB(area.left, area.bottom, area.right, area.bottom)
-        : Rect.fromLTRB(area.left, area.top, area.right, area.top);
   }
 
   static bool _within(BuildContext context, ScrollableState page) {
@@ -956,9 +1275,9 @@ class RemoteTraversalPolicy extends ReadingOrderTraversalPolicy {
     return inside;
   }
 
-  /// Scrolls [page] part of a screen towards [direction], then moves focus
-  /// there if a control has come in. A control that a list could drop is
-  /// never scrolled out of the part the list keeps, so focus is not lost.
+  /// Scrolls [page] part of a screen towards [direction], and moves focus
+  /// there as soon as a control comes in. A control that a list could drop
+  /// is never scrolled out of the part the list keeps, so focus is not lost.
   bool _scrollTowards(
     FocusNode node,
     TraversalDirection direction,
@@ -971,8 +1290,11 @@ class RemoteTraversalPolicy extends ReadingOrderTraversalPolicy {
     }
     final up = direction == TraversalDirection.up;
     final position = page.position;
+    final rest = Glide.restOf(position);
     final top = box.hasSize
-        ? box.localToGlobal(Offset.zero, ancestor: view).dy
+        ? box.localToGlobal(Offset.zero, ancestor: view).dy +
+              position.pixels -
+              rest
         : double.nan;
     final bottom = top + (box.hasSize ? box.size.height : 0);
     // A FocusBox keeps itself while focused. Other controls stay only while
@@ -987,23 +1309,38 @@ class RemoteTraversalPolicy extends ReadingOrderTraversalPolicy {
         : bottom + kept;
     final step = math.min(position.viewportDimension * .6, room);
     if (!step.isFinite || step < 24) return false;
-    final target = (position.pixels + (up ? -step : step)).clamp(
-      position.minScrollExtent,
-      position.maxScrollExtent,
+    Glide.to(
+      position,
+      rest + (up ? -step : step),
+      still:
+          node.context!
+              .getInheritedWidgetOfExactType<MediaQuery>()
+              ?.data
+              .disableAnimations ??
+          false,
     );
-    if ((target - position.pixels).abs() < .5) return false;
-    position.jumpTo(target);
+    if (Glide.restOf(position) == rest) return false;
+    _trail.reading = WeakReference(node);
+    _look(node, direction, position, _trail.presses);
+    return true;
+  }
+
+  void _look(
+    FocusNode node,
+    TraversalDirection direction,
+    ScrollPosition position,
+    int press,
+  ) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!node.hasPrimaryFocus) return;
-      _retrying = true;
-      try {
-        inDirection(node, direction);
-      } finally {
-        _retrying = false;
+      if (press != _trail.presses ||
+          !node.hasPrimaryFocus ||
+          node.context == null) {
+        return;
       }
+      if (_upOrDown(node, direction, searching: true)) return;
+      if (Glide.moves(position)) _look(node, direction, position, press);
     });
     WidgetsBinding.instance.ensureVisualUpdate();
-    return true;
   }
 }
 
@@ -1029,8 +1366,8 @@ class RemoteFocusRow extends StatefulWidget {
   final double itemWidth, spacing, padding;
 
   /// The part of the row that has to be on screen for an item, where items
-  /// are not all [itemWidth] wide.
-  final (double, double) Function(int index)? place;
+  /// are not all [itemWidth] wide. Null for one that is always there.
+  final (double, double)? Function(int index)? place;
 
   /// Something stands right of the row: Right on the last card goes there.
   final bool openEnd;
@@ -1048,30 +1385,33 @@ class RemoteFocusRowState extends State<RemoteFocusRow> {
     super.dispose();
   }
 
-  bool scrollTo(int index) {
-    if (!widget.controller.hasClients) return false;
+  void scrollTo(int index) {
+    if (!widget.controller.hasClients) return;
     final position = widget.controller.position;
+    if (!position.hasContentDimensions) return;
     final first = widget.padding + index * (widget.itemWidth + widget.spacing);
-    final (start, end) =
-        widget.place?.call(index) ?? (first - 7, first + widget.itemWidth);
-    final target = start < position.pixels
-        ? start
-        : end > position.pixels + position.viewportDimension - 7
-        ? end - position.viewportDimension + 7
-        : position.pixels;
-    final offset = target.clamp(
-      position.minScrollExtent,
-      position.maxScrollExtent,
+    final place = widget.place;
+    final part = place == null
+        ? (first - 7, first + widget.itemWidth + 7)
+        : place(index);
+    if (part == null) return;
+    Glide.to(
+      position,
+      _placeInView(
+        position,
+        start: part.$1,
+        end: part.$2 - position.viewportDimension,
+      ),
+      still: MediaQuery.disableAnimationsOf(context),
     );
-    if ((offset - position.pixels).abs() < .5) return false;
-    widget.controller.jumpTo(offset);
-    return true;
   }
 
-  Future<bool> reveal(int index) async {
+  /// Brings [index] onto the screen. False while the remote is already on
+  /// its way to another one.
+  bool reveal(int index) {
     if (pendingIndex != null && pendingIndex != index) return false;
-    if (scrollTo(index)) await WidgetsBinding.instance.endOfFrame;
-    return mounted;
+    scrollTo(index);
+    return true;
   }
 
   FocusNode? itemFocus(int index) => region.traversalDescendants
@@ -1107,23 +1447,39 @@ class RemoteFocusRowState extends State<RemoteFocusRow> {
         (pendingIndex ?? item.index) == widget.itemCount - 1) {
       return KeyEventResult.ignored;
     }
+    if (_HeldArrow.tooSoon(
+      step < 0 ? TraversalDirection.left : TraversalDirection.right,
+    )) {
+      return KeyEventResult.handled;
+    }
     final index = ((pendingIndex ?? item.index) + step).clamp(
       0,
       widget.itemCount - 1,
     );
     pendingIndex = index;
-    final request = ++movement;
-    FocusTraversalGroup.maybeOf(current.context!)
-        ?.invalidateScopeData(current.nearestScope!);
     scrollTo(index);
     itemFocus(index)?.requestFocus();
-    // A held arrow can reach a title beyond the list's current lazy children.
+    land(index, ++movement);
+    return KeyEventResult.handled;
+  }
+
+  /// A held arrow can reach a title beyond the list's current lazy children;
+  /// focus lands on it once the shelf has come near enough to build it.
+  void land(int index, int request) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || request != movement) return;
-      if (region.hasFocus) itemFocus(index)?.requestFocus();
+      if (region.hasFocus) {
+        final target = itemFocus(index);
+        if (target == null &&
+            widget.controller.hasClients &&
+            Glide.moves(widget.controller.position)) {
+          land(index, request);
+          return;
+        }
+        target?.requestFocus();
+      }
       pendingIndex = null;
     });
-    return KeyEventResult.handled;
   }
 
   @override
@@ -1135,21 +1491,20 @@ class RemoteFocusRowState extends State<RemoteFocusRow> {
   );
 }
 
-/// A row of buttons on TV: Left and Right stop at its ends instead of
-/// jumping to a far control of another row (a poster at the screen's edge
-/// further down, say), which the viewer may not even see.
+/// The buttons above something with a place of its own to start at, such as
+/// a shelf of episodes that opens at the one to watch next.
 class RemoteButtonRow extends StatefulWidget {
   const RemoteButtonRow({
     super.key,
     required this.isTV,
     required this.child,
-    this.onDown,
+    required this.onDown,
   });
   final bool isTV;
 
-  /// Where Down goes from the last line of buttons, when that is not the
-  /// nearest control below.
-  final VoidCallback? onDown;
+  /// Makes the control that Down goes to from the last line of buttons, and
+  /// brings it onto the screen. Null when the nearest one below is right.
+  final Future<FocusNode?> Function()? onDown;
   final Widget child;
   @override
   State<RemoteButtonRow> createState() => _RemoteButtonRowState();
@@ -1165,36 +1520,35 @@ class _RemoteButtonRowState extends State<RemoteButtonRow> {
   }
 
   KeyEventResult key(FocusNode _, KeyEvent event) {
-    if (!widget.isTV || (event is! KeyDownEvent && event is! KeyRepeatEvent)) {
-      return KeyEventResult.ignored;
-    }
-    final right = event.logicalKey == LogicalKeyboardKey.arrowRight;
-    final down =
-        event.logicalKey == LogicalKeyboardKey.arrowDown &&
-        widget.onDown != null;
-    if (!right && !down && event.logicalKey != LogicalKeyboardKey.arrowLeft) {
+    final onDown = widget.onDown;
+    if (!widget.isTV ||
+        onDown == null ||
+        event is KeyUpEvent ||
+        event.logicalKey != LogicalKeyboardKey.arrowDown) {
       return KeyEventResult.ignored;
     }
     final current = FocusManager.instance.primaryFocus;
-    if (current == null || !current.rect.isFinite) {
+    if (current == null ||
+        !current.rect.isFinite ||
+        region.traversalDescendants.any(
+          (n) => n.rect.top >= current.rect.bottom,
+        )) {
       return KeyEventResult.ignored;
     }
-    final from = current.rect;
-    if (down) {
-      if (region.traversalDescendants.any((n) => n.rect.top >= from.bottom)) {
-        return KeyEventResult.ignored;
-      }
-      widget.onDown!();
-      return KeyEventResult.handled;
+    if (!TVViewport.traversal.goBack(current, TraversalDirection.down)) {
+      unawaited(down(current, onDown));
     }
-    final more = region.traversalDescendants.any((node) {
-      final rect = node.rect;
-      if (node == current || rect.isEmpty || !rect.isFinite) return false;
-      final inLine = rect.bottom > from.top && rect.top < from.bottom;
-      return inLine &&
-          (right ? rect.left >= from.right - 1 : rect.right <= from.left + 1);
-    });
-    return more ? KeyEventResult.ignored : KeyEventResult.handled;
+    return KeyEventResult.handled;
+  }
+
+  Future<void> down(
+    FocusNode from,
+    Future<FocusNode?> Function() onDown,
+  ) async {
+    final to = await onDown();
+    if (to == null || !mounted || !from.hasPrimaryFocus) return;
+    TVViewport.traversal.moved(from, to, TraversalDirection.down);
+    to.requestFocus();
   }
 
   @override
@@ -1210,8 +1564,12 @@ class _RemoteButtonRowState extends State<RemoteButtonRow> {
 /// One of two columns side by side. Up and Down on a remote pass the other
 /// column by, however close its rows are. Tab finishes one before the next.
 class RemoteColumn extends StatelessWidget {
-  const RemoteColumn({super.key, required this.child});
+  const RemoteColumn({super.key, required this.child, this.landing});
   final Widget child;
+
+  /// The control that Left or Right from the other column goes to, when that
+  /// is not the one at the same height.
+  final FocusNode? Function()? landing;
   static Element? _of(BuildContext? context) {
     Element? column;
     context?.visitAncestorElements((element) {
@@ -2925,17 +3283,41 @@ class WatchedStamp extends StatelessWidget {
   );
 }
 
+/// A page over the one before. On a phone it comes in from the right and
+/// leaves that way; on a wide screen, where a whole TV would have to move,
+/// it only fades.
 class OtakaseRoute<T> extends PageRouteBuilder<T> {
   OtakaseRoute({required WidgetBuilder builder})
     : super(
         pageBuilder: (context, a, b) => builder(context),
-        transitionDuration: KageMotion.slow,
-        reverseTransitionDuration: KageMotion.base,
-        transitionsBuilder: (context, a, b, child) => FadeTransition(
-          opacity: CurvedAnimation(parent: a, curve: KageMotion.enter),
-          child: child,
-        ),
+        transitionDuration: KageMotion.page,
+        reverseTransitionDuration: KageMotion.pageBack,
+        transitionsBuilder: _transition,
       );
+
+  static Widget _transition(
+    BuildContext context,
+    Animation<double> a,
+    Animation<double> b,
+    Widget child,
+  ) {
+    final eased = a.drive(CurveTween(curve: KageMotion.enter));
+    final still =
+        AppLayout.tvOf(context) || MediaQuery.disableAnimationsOf(context);
+    if (still) return FadeTransition(opacity: eased, child: child);
+    // Solid halfway in, so two pages of text never mix for long.
+    return FadeTransition(
+      opacity: a.drive(
+        CurveTween(curve: const Interval(0, .5, curve: KageMotion.enter)),
+      ),
+      child: SlideTransition(
+        position: eased.drive(
+          Tween(begin: KageMotion.pageSide, end: Offset.zero),
+        ),
+        child: child,
+      ),
+    );
+  }
 }
 
 class PosterNavigation extends InheritedWidget {
@@ -3238,46 +3620,6 @@ class _RankMark extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _SplitFrame extends CustomPainter {
-  _SplitFrame(this.radius, this.tv, this.accent);
-  final Color accent;
-  final double radius;
-  final bool tv;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    RRect shape(Rect r) =>
-        RRect.fromRectAndRadius(r, Radius.circular(radius + 5));
-    if (tv) {
-      canvas.drawRRect(
-        shape(rect.inflate(6).shift(const Offset(4, 3))),
-        Paint()
-          ..color = accent.withValues(alpha: .145)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
-    }
-    canvas.drawRRect(
-      shape(rect.inflate(3)),
-      Paint()
-        ..color = bg
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 8,
-    );
-    canvas.drawRRect(
-      shape(rect.inflate(6)),
-      Paint()
-        ..color = accent
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_SplitFrame old) =>
-      old.radius != radius || old.tv != tv || old.accent != accent;
 }
 
 /// The card width that fills a row of [available] width exactly, with

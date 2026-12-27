@@ -479,6 +479,10 @@ abstract final class KageSpace {
       s6 = 32.0,
       s7 = 48.0,
       s8 = 64.0;
+
+  /// How much of a scroll view stays in sight past the control a remote is
+  /// on.
+  static const peek = .1;
 }
 
 /// Durations and curves.
@@ -487,6 +491,12 @@ abstract final class KageMotion {
       base = Duration(milliseconds: 200),
       slow = Duration(milliseconds: 320);
   static const enter = Curves.easeOutCubic, exit = Curves.easeInCubic;
+
+  /// A page coming in on a phone, any page going away, and how far to the
+  /// side it starts, in parts of its width.
+  static const page = Duration(milliseconds: 240),
+      pageBack = Duration(milliseconds: 180);
+  static const pageSide = Offset(.07, 0);
 
   /// How long a search waits for the next letter.
   static const typing = Duration(milliseconds: 450);
@@ -536,6 +546,22 @@ abstract final class KageMotion {
 
   /// Moving something already on screen, such as scrolling it into view.
   static const move = Curves.ease;
+
+  /// Scrolling after a remote: there in about a fifth of a second, without
+  /// swinging past.
+  static final glide = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: 780,
+  );
+
+  /// How hard the focus frame is pulled to the control it goes to: most of
+  /// the way in a tenth of a second.
+  static const frame = 36.0;
+
+  /// The soonest a held arrow takes its next step, along a row and between
+  /// rows. Some remotes repeat faster than the eye follows.
+  static const heldAcross = Duration(milliseconds: 90),
+      heldDown = Duration(milliseconds: 130);
 
   /// Something pushed that does not give way.
   static const springBack = Curves.easeOutBack;

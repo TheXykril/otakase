@@ -674,14 +674,11 @@ class EndScoreNote extends StatelessWidget {
 
 /// The buttons of an end screen: the way on first.
 class _Buttons extends StatelessWidget {
-  const _Buttons({required this.isTV, required this.children});
-  final bool isTV;
+  const _Buttons({required this.children});
   final List<Widget> children;
   @override
-  Widget build(BuildContext context) => RemoteButtonRow(
-    isTV: isTV,
-    child: FrameOutdent(child: Wrap(runSpacing: 4, children: children)),
-  );
+  Widget build(BuildContext context) =>
+      FrameOutdent(child: Wrap(runSpacing: 4, children: children));
 }
 
 /// Beside the credits of a finale: the stats, the score, and a way past
@@ -737,8 +734,6 @@ class EndCreditsPanel extends StatelessWidget {
             top: picture.bottom + 10,
             width: picture.width,
             child: _Buttons(
-              // Right goes on to the score beside them.
-              isTV: false,
               children: [
                 AppButton(
                   key: const Key('end-skip-credits'),
@@ -832,7 +827,6 @@ class EndStatsView extends StatelessWidget {
       ),
       SizedBox(height: 18 * s),
       _Buttons(
-        isTV: isTV,
         children: [
           if (onNext != null)
             AppButton(
@@ -900,7 +894,6 @@ class EndPicksView extends StatelessWidget {
         scale: s,
       );
       final buttons = _Buttons(
-        isTV: isTV,
         children: [
           if (info.play case (final label, final play)?)
             AppButton(
@@ -1134,7 +1127,6 @@ class _EndCaughtUpViewState extends State<EndCaughtUpView> {
         ],
         SizedBox(height: 24 * s),
         _Buttons(
-          isTV: widget.isTV,
           children: [
             if (widget.onWait != null)
               AppButton(
@@ -1309,7 +1301,6 @@ class _EndQuietViewState extends State<EndQuietView>
                   ),
                 SizedBox(height: 26 * s),
                 _Buttons(
-                  isTV: widget.isTV,
                   children: [
                     AppButton(
                       key: const Key('end-back'),
