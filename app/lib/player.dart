@@ -638,9 +638,11 @@ class _PlayerPageState extends State<PlayerPage>
     video = VideoController(
       player,
       configuration: VideoControllerConfiguration(
-        hwdec: Host.android
-            ? videoDecoder(widget.services.store, tv: widget.isTV)
-            : 'mediacodec',
+        hwdec: videoDecoder(
+          widget.services.store,
+          tv: widget.isTV,
+          computer: !Host.android,
+        ),
         enableHardwareAcceleration: true,
       ),
     );
@@ -1021,12 +1023,10 @@ class _PlayerPageState extends State<PlayerPage>
     }
     unawaited(player.stop().catchError((Object _) {}));
     startTimeouts++;
-    // A hardware decoder that never delivers a frame (seen on Android TV)
-    // is the likely hold-up, so this player decodes in software from now
-    // on.
+    // A hardware decoder that never delivers a frame, as seen on Android TV,
+    // is the likely hold-up, so this player decodes in software from now on.
     // One that had its length was past that: it waited on subtitles.
     if (!searching &&
-        Host.android &&
         !softwareDecoding &&
         player.state.duration == Duration.zero) {
       softwareDecoding = true;

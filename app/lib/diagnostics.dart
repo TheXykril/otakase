@@ -7,6 +7,8 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'core.dart';
+import 'data/store.dart';
+import 'host.dart';
 import 'ui/components.dart';
 import 'probe.dart';
 
@@ -51,8 +53,8 @@ class DiagnosticsPageState extends State<DiagnosticsPage> {
     );
     video = VideoController(
       player,
-      configuration: const VideoControllerConfiguration(
-        hwdec: 'mediacodec',
+      configuration: VideoControllerConfiguration(
+        hwdec: Host.android ? 'mediacodec' : computerDecoder,
         enableHardwareAcceleration: true,
       ),
     );

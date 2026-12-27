@@ -9,6 +9,18 @@ case "${1:-}" in
 esac
 # An installed copy keeps its menu entry and icon current after updates.
 sh "$here/usr/share/otakase/install.sh" --refresh > /dev/null 2>&1 || true
+# The graphics driver decodes video only for the libva it came with. The bundled
+# one is for systems without, so that libmpv still starts.
+known=$(PATH="$PATH:/sbin:/usr/sbin" ldconfig -p 2> /dev/null)
+for lib in "$here"/usr/lib/otakase/lib/va/*; do
+  case "$known" in
+    *"$(basename "$lib") (libc6,x86-64)"*) ;;
+    *)
+      export LD_LIBRARY_PATH="$here/usr/lib/otakase/lib/va${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      break
+      ;;
+  esac
+done
 # media_kit loads this exact libmpv instead of searching the system.
 export LIBMPV_LIBRARY_PATH="$here/usr/lib/otakase/lib/libmpv.so.2"
 exec "$here/usr/lib/otakase/otakase" "$@"

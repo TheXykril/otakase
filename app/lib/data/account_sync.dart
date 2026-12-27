@@ -39,6 +39,8 @@ const deviceOnlySettings = {
   'NoticePopups',
   'TorrentOnMobileData',
   'NightPacking',
+  'VideoDecoding',
+  'Renderer',
   'SharperPicture',
   'SharperLimits',
   'SharperOffered',

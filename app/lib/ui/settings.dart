@@ -721,14 +721,18 @@ class _SettingsPageState extends State<SettingsPage> {
               await store.set('SharperLimits', <String, dynamic>{});
             },
           ),
-        if (Host.android)
+        if (Host.android || isDesktop)
           row(
             'VideoDecoding',
             'Change this if the picture shows blocks, dots or green flashes. '
                 'Software works everywhere but uses more power.',
             value: settingValue(store, 'VideoDecoding'),
-            onTap: () =>
-                choose('VideoDecoding', ['auto', 'direct', 'copy', 'software']),
+            onTap: () => choose(
+              'VideoDecoding',
+              isDesktop
+                  ? ['auto', 'software']
+                  : ['auto', 'direct', 'copy', 'software'],
+            ),
           ),
         if (Host.android)
           row(

@@ -32,16 +32,23 @@ const volumeLeveller =
 String audioFilter(AppStore store) =>
     store.flag('NormalizeVolume') ? volumeLeveller : '';
 
-/// The mpv `hwdec` value for the viewer's VideoDecoding setting on Android.
-/// Phones decode straight to the screen. TVs copy each decoded frame back
-/// first: several TV chips draw directly decoded video as a grid of blocks.
-String videoDecoder(AppStore store, {required bool tv}) =>
-    switch (store.text('VideoDecoding')) {
-      'direct' => 'mediacodec',
-      'copy' => 'mediacodec-copy',
-      'software' => 'no',
-      _ => tv ? 'mediacodec-copy' : 'mediacodec',
-    };
+/// The mpv `hwdec` value for the viewer's VideoDecoding setting. Phones decode
+/// straight to the screen. TVs copy each decoded frame back first: several TV
+/// chips draw directly decoded video as a grid of blocks.
+String videoDecoder(
+  AppStore store, {
+  required bool tv,
+  required bool computer,
+}) => switch (store.text('VideoDecoding')) {
+  'software' => 'no',
+  _ when computer => computerDecoder,
+  'direct' => 'mediacodec',
+  'copy' => 'mediacodec-copy',
+  _ => tv ? 'mediacodec-copy' : 'mediacodec',
+};
+
+/// Whatever mpv trusts on the graphics card it finds, or the processor.
+const computerDecoder = 'auto-safe';
 
 const settingDefaults = <String, dynamic>{
   'AniListUsername': '',

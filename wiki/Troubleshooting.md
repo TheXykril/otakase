@@ -22,6 +22,11 @@ On a playback error, choose **Report playback problem**. It fills in what you
 were watching. Nothing is sent until you choose **Send report**, and you can
 switch off **Send the app log too**. You need no account.
 
+## The video shows blocks, dots or green flashes
+
+Change **Playback > Video decoding** to Software. The graphics card then stays
+out of it, which works everywhere but uses more power.
+
 ## The app closes by itself
 
 After the app closes on an error, **Diagnostics** shows a **Crashes** section

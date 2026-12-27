@@ -361,6 +361,9 @@
   Those lists no longer load again every minute while you watch. Covers open
   faster and stay on the device longer. Gold, rain and snow look the same for
   about half the work, and rest after a while.
+- **Computers play video on the graphics card.** It used to be all up to the
+  processor. A laptop now stays cooler and its battery lasts longer. If the
+  picture ever looks wrong, set Settings, Playback, Video decoding to Software.
 - **The Android app uses less memory.** Android closes apps that hold too
   much. The app now keeps fewer pictures and pages in memory, less of the
   video already watched, and hands memory back when the phone runs low. A

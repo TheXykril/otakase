@@ -28,6 +28,8 @@ mkdir -p "$out"
 # and that must match the running system (glibc, the C++ runtime, graphics
 # drivers, X11/Wayland, sound servers, GTK and friends) stay out. Each copy
 # and the app's own plugins look in their own folder first ($ORIGIN).
+# libva goes in a folder of its own: it only opens a graphics driver as old as
+# itself, so AppRun takes the system's where there is one.
 bundle_libmpv() {
   local dir=$1 lib name
   lib=$(ldconfig -p | awk '/libmpv\.so\.2 .*x86-64/ {print $NF; exit}')
@@ -42,6 +44,8 @@ bundle_libmpv() {
   for lib in "$dir"/*.so*; do
     patchelf --add-rpath '$ORIGIN' "$lib"
   done
+  mkdir -p "$dir/va"
+  mv "$dir"/libva.so* "$dir"/libva-*.so* "$dir/va/"
   echo "bundled libmpv with $(ls "$dir" | wc -l) libraries in $dir"
 }
 
