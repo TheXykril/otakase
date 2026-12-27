@@ -1,9 +1,12 @@
 // A paused picture is covered before it burns in, and comes back at a touch.
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/player/still_picture.dart';
 import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/gold_things.dart';
+import 'package:otakase/ui/liquid_gold.dart';
 import 'package:otakase/ui/still_cover.dart';
 
 import 'search_test.dart' show codePoints;
@@ -12,6 +15,7 @@ import 'site_fixture.dart';
 void main() {
   readShows();
   setUpAll(loadArt);
+  setUp(() => FireflyPause.tallest = 720);
 
   var stands = true;
   late StillPicture picture;
@@ -146,6 +150,7 @@ void main() {
   });
 
   testWidgets('the words fade out before they move', (tester) async {
+    FireflyPause.tallest = 0;
     await open(tester, moves: true);
     await tester.pump(StillPicture.after);
     await tester.pump(KageMotion.arrive);
@@ -170,6 +175,119 @@ void main() {
     await tester.pump(KageMotion.arrive);
     expect(tester.getRect(find.text('Shows')), isNot(first));
     expect(lit(), 1);
+    await close(tester);
+  });
+
+  testWidgets('fireflies draw, and the words come and go', (tester) async {
+    await open(tester, moves: true);
+    await tester.pump(StillPicture.after);
+    await tester.pump();
+    expect(find.byType(GoldenPause), findsNothing);
+    final words = find.text('Episode 5, paused at 12:34');
+    double lit() => tester
+        .widget<AnimatedOpacity>(
+          find.ancestor(of: words, matching: find.byType(AnimatedOpacity)),
+        )
+        .opacity;
+    final places = <Rect>[];
+    for (var round = 0; round < 3; round++) {
+      final steps = [
+        for (var i = 0; i * .4 < GoldDrawing.every; i++)
+          await () async {
+            await tester.pump(const Duration(milliseconds: 400));
+            return lit();
+          }(),
+      ];
+      expect(steps.first, 0);
+      expect(
+        steps.where((lit) => lit == 1),
+        hasLength(inInclusiveRange(9, 13)),
+      );
+      expect(steps.last, 0);
+      places.add(tester.getRect(words));
+    }
+    expect(places.toSet(), hasLength(3));
+    expect(tester.takeException(), isNull);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pump();
+    await tester.pump(KageMotion.arrive);
+    await tester.pump();
+    expect(find.byType(FireflyPause), findsNothing);
+    await close(tester);
+  });
+
+  test('gold and words fit on every screen, away from each other', () {
+    for (final (screen, words, margin) in [
+      (const Size(1280, 720), const Size(440, 120), 40.0),
+      (const Size(960, 600), const Size(440, 180), 40.0),
+      (const Size(780, 360), const Size(280, 84), 24.0),
+      (const Size(360, 740), const Size(280, 168), 24.0),
+    ]) {
+      final seen = <Offset>{};
+      for (var round = 0; round < 40; round++) {
+        final thing = round == 39 ? goldSeal : goldThing(round, 3);
+        final place = goldPlace(
+          thing,
+          round,
+          screen,
+          words: words,
+          margin: margin,
+        );
+        final gold =
+            thing.bounds.topLeft * place.scale + place.shift &
+            thing.bounds.size * place.scale;
+        final inside = (Offset.zero & screen).deflate(margin - .01);
+        expect(inside.expandToInclude(gold), inside, reason: '$screen $round');
+        expect(inside.expandToInclude(place.words), inside);
+        expect(gold.overlaps(place.words), isFalse);
+        expect(gold.shortestSide, greaterThan(screen.shortestSide * .2));
+        seen.add(gold.topLeft);
+      }
+      expect(seen, hasLength(40), reason: '$screen');
+    }
+  });
+
+  test('the seal is rare and never first', () {
+    var seals = 0;
+    for (var luck = 0; luck < 200; luck++) {
+      expect(goldThing(0, luck), isNot(goldSeal));
+      for (var round = 1; round <= 20; round++) {
+        if (goldThing(round, luck * 5003) == goldSeal) seals++;
+      }
+    }
+    expect(seals, inInclusiveRange(120, 280));
+  });
+
+  testWidgets('a slow device draws smaller, then only the kanji', (
+    tester,
+  ) async {
+    await open(tester, moves: true);
+    await tester.pump(StillPicture.after);
+    await tester.pump();
+    Future<void> frames(int milliseconds) async {
+      await tester.pump(const Duration(seconds: 4));
+      SchedulerBinding.instance.platformDispatcher.onReportTimings!([
+        for (var i = 0; i < 72; i++)
+          FrameTiming(
+            vsyncStart: 0,
+            buildStart: 0,
+            buildFinish: 0,
+            rasterStart: 0,
+            rasterFinish: milliseconds * 1000,
+            rasterFinishWallTime: 0,
+          ),
+      ]);
+      await tester.pump();
+    }
+
+    await frames(15);
+    expect(FireflyPause.tallest, 720);
+    await frames(60);
+    expect(FireflyPause.tallest, 400);
+    expect(find.byType(FireflyPause), findsOneWidget);
+    await frames(60);
+    expect(find.byType(FireflyPause), findsNothing);
+    expect(find.text('間'), findsOneWidget);
     await close(tester);
   });
 

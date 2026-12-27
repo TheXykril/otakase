@@ -394,9 +394,12 @@
   fit an upright phone too.
 - **A paused video no longer burns into the screen.** After two minutes of
   pause without a touch the picture goes dark, on TVs, phones and computers.
-  Only a small golden mark and the title stay, in a new place every minute. OK,
-  Play or Space plays on at once, and any other button shows the picture again.
-  End screens and errors go dark in the same way.
+  Fireflies draw a small shop on a break there in liquid gold, or one of the
+  cook's dishes, each time in another place. Once in a while it is something
+  rarer. With reduced motion or on a slow TV a golden mark stands there instead
+  and moves every minute. OK, Play or Space plays on at once, and any other
+  button shows the picture again. End screens and errors go dark in the same
+  way.
 - **A paused cast no longer burns into the TV.** After five minutes of pause a
   Chromecast or DLNA TV goes back to its own screen, and play goes on where you
   were. A paused browser goes dark after two minutes. A pause made with the
