@@ -17,7 +17,6 @@ import 'lit_windows_page.dart';
 import 'note_pile.dart';
 import 'notices_page.dart';
 import 'playing_card.dart';
-import 'remote_now_playing.dart';
 import 'show_page.dart';
 import 'year_page.dart' show TryingBar;
 import '../words/words.dart';
@@ -119,14 +118,14 @@ class Pile extends ChangeNotifier {
       if (services.casting.value case final cast?)
         PileNote(
           id: 'cast',
-          headline: 'Playing on ${cast.device.screenName}',
+          headline: tr('Playing on {name}', {'name': cast.device.screenName}),
           child: CastCard(services: services, cast: cast, isTV: false),
         ),
       if (link != null && link.status['has_player'] == true)
         PileNote(
           id: 'remote ${link.tv.id}',
           headline: tr('Playing on {name}', {'name': link.tv.name}),
-          child: RemoteMiniBar(services: services, link: link),
+          child: TVCard(services: services, link: link),
         ),
       if (services.litWindows.asking case final asks when asks > _asksCleared)
         PileNote(

@@ -38,7 +38,9 @@ import 'data/presence.dart';
 import 'data/skip_times.dart';
 import 'desktop/desktop_core.dart';
 import 'desktop/desktop_updates.dart';
+import 'host.dart';
 import 'player/cast_session.dart';
+import 'player/system_volume.dart';
 import 'words/words.dart';
 
 class AppServices {
@@ -83,8 +85,15 @@ class AppServices {
         TVRemote(storage: this.auth.storage, lookupName: localDeviceName);
     tvRemote.command = steer;
     store.addListener(_relayCheck);
-    tvRemote.status = () =>
-        nowPlaying ?? {'has_player': false, 'playing': false};
+    tvRemote.status = () => {
+      ...nowPlaying ??
+          {
+            'has_player': false,
+            'playing': false,
+            'volume': ?_idleVolume.current(),
+          },
+      if (isDesktop) 'computer': true,
+    };
     resolver = SourceResolver(core, store, report: discord.reportProvider);
     skipTimes = SkipTimes(core, store);
     presence = DiscordPresence(core, store);
@@ -390,9 +399,17 @@ class AppServices {
   /// What plays, on this screen or on a cast device.
   Json? get nowPlaying => playerStatus?.call() ?? casting.value?.toJson();
 
+  /// How loud this TV is while it plays nothing.
+  final _idleVolume = SystemVolume(enabled: Host.android && Host.tv);
+
   /// Does what a phone remote or a watch party asks for.
-  Future<void> steer(String action, Json args) async =>
-      await (playerCommand ?? casting.value?.control)?.call(action, args);
+  Future<void> steer(String action, Json args) async {
+    final control = playerCommand ?? casting.value?.control;
+    if (control != null) return control(action, args);
+    if (action == 'volume') {
+      await _idleVolume.set(number(args['volume']).round());
+    }
+  }
 
   final ProfileManager? profiles;
   final String profileId;

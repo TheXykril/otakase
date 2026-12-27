@@ -20,9 +20,11 @@ import 'movies_pages.dart' show openTitle;
 import 'profile_books.dart' show BooksHeader;
 import 'red_line.dart';
 import 'red_thread_titles.dart';
-import 'remote_now_playing.dart';
+import 'tv_controls.dart';
+import 'tv_page.dart';
 import 'show_page.dart';
-import 'tv_remote_page.dart';
+import 'add_tv_page.dart';
+import 'screens_page.dart';
 import '../words/words.dart';
 
 class RedThreadPage extends StatefulWidget {
@@ -97,12 +99,9 @@ class _RedThreadPageState extends State<RedThreadPage>
     final tv = await Navigator.push(
       context,
       OtakaseRoute<TVDevice>(
-        builder: (_) => TVRemotePage(
-          services: services,
-          isTV: false,
-          pairCode: code,
-          pick: true,
-        ),
+        builder: (_) => code == null
+            ? ScreensPage(services: services, pick: true)
+            : AddTVPage(services: services, pairCode: code),
       ),
     );
     if (tv != null && mounted) await join(tv);
@@ -194,8 +193,9 @@ class _RedThreadPageState extends State<RedThreadPage>
   void watch(String name) {
     if (gone) return;
     gone = true;
+    services.remoteLink.value?.expect(name);
     final route = OtakaseRoute<void>(
-      builder: (_) => RemoteNowPlaying(services: services, starting: name),
+      builder: (_) => TVPage(services: services),
     );
     final navigator = Navigator.of(context);
     if (ModalRoute.of(context)!.isCurrent) {

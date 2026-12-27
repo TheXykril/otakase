@@ -63,21 +63,21 @@ Scan it and type on the phone instead.
 
 ## Your phone as a remote
 
-### Pairing
+### Adding a TV
 
-1. On the phone, open **More > Control TV**. It lists the TVs and computers
-   running Otakase on the same network, by the name set on each device.
-2. Tap one. The TV asks **Allow** and shows two numbers. The phone shows the
-   same two, so you know the request is yours.
-3. Pick **Allow** on the TV. You only pair once.
+1. On the phone, open **More > Your screens**. It lists everything you can play
+   on: your TVs and computers with Otakase, cast TVs and any browser.
+2. Tap **Add a TV or computer**. The phone shows a big gold number, and so does
+   the TV.
+3. If the numbers are the same, pick **Allow** on the TV. You only do this once.
 
-**Not now** refuses. After three refusals in a row phones have to wait 30
-seconds before asking again.
+**No** refuses. After three refusals in a row phones have to wait 30 seconds
+before asking again.
 
 If the phone finds nothing, open **More > Phone remote** on the TV or
-computer. Scan the QR code there with the phone camera, or tap **Enter code**
-on the phone and type the pairing code (and the address, if it asks). A code
-lasts ten minutes.
+computer. Scan the QR code there with the phone camera (**Scan the code on the
+TV** opens it), or tap **Type the code** on the phone and type the code of the
+TV (and the address, if it asks). A code lasts ten minutes.
 
 On a computer with a firewall, that page shows **Allow phone remote**. Tap it
 and enter your password once, or allow port 8654 (TCP and UDP) yourself.
@@ -87,15 +87,21 @@ phone on the TV.
 
 ### Using the remote
 
-The remote shows the cover, a seek bar with the opening and ending marked,
-ten-second jumps, previous and next episode, volume, and buttons for episodes,
-subtitles, audio, quality and stop. A skip button shows when the TV offers one.
-The remote stays upright when you turn the phone.
+While a TV or computer plays, the page of that show or film on your phone turns
+into the remote: a seek bar with the opening and ending marked, ten-second
+jumps, previous and next episode, volume, subtitles, audio, the queue, a way
+past the opening, and stop. **More** has the quality. The episodes stay below:
+press one and it plays there. To move what plays to another screen at the same
+spot, press the gold name of the TV.
 
-The TV button at the top of the phone app opens the remote. While a TV or
-computer of yours plays something, a card above the phone's tabs shows what is
-on, pauses it, and opens the remote too. Other news may lie behind it: swipe up
-or down to see it.
+When the TV plays nothing, its page lists what you are watching and the next
+episodes. Press one and it starts on the TV. You can also search for something
+else, or set the volume.
+
+**Your screens** and the TV button at the top of the phone app both lead there.
+While a TV or computer of yours plays something, a card above the phone's tabs
+shows what is on, pauses it, and opens the page too. Other news may lie behind
+it: swipe up or down to see it.
 
 On Android TVs the volume slider sets the TV's own volume. When an amplifier
 or sound bar sets the volume instead, the slider changes the player's volume.
@@ -105,14 +111,13 @@ again even when its address changed.
 
 ### Starting something from the phone
 
-**Play on…** on an anime, film or show page lists your paired TVs and
-computers, this phone and cast devices in one place. Pick a TV and it plays
-there, with the phone as its remote. The player's cast button has the same
-list and moves what you are watching to the TV at the same spot. Downloads
-play on the phone or go through casting.
+Press the screen button beside **Play** on the page of a show or film and pick
+your TV. Everything you play goes there until you pick **This phone** again.
+The player's cast button has the same list and moves what you are watching to
+the TV at the same spot. Downloads play on the phone or go through casting.
 
-While the TV plays something, **Play on…** also offers **Add to queue**. The
-remote lists the queue under **Up next on TV**, where the cross takes
+To put something behind what plays now, press **⋯** on an episode or film and
+pick **Add to queue**. **Queue** on the remote lists it, and the cross takes
 something off.
 
 When a show or film ends, the phone asks for the score and the TV only shows
@@ -128,7 +133,7 @@ TV. You need no port or firewall rule for this, and TVs on your account need no
 code or Allow.
 
 The remote then says **Away, through your Otakase account**. It goes back to
-the Wi-Fi on its own when it can. If it can't reach the TV at all, Control TV
+the Wi-Fi on its own when it can. If it can't reach the TV at all, the page
 says why, for example that the TV is not online or this phone isn't signed in.
 
 Turn this off under **More > Playback > Phone remote from anywhere**.

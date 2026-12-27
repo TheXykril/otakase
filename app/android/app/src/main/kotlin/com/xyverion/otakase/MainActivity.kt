@@ -1,6 +1,7 @@
 package com.xyverion.otakase
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -19,6 +20,7 @@ import android.speech.RecognizerIntent
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
@@ -346,6 +348,17 @@ class MainActivity : FlutterActivity() {
                     setSystemVolume(call.argument<Int>("level") ?: 100)
                     result.success(systemVolume())
                 }
+                // The camera reads the code on a TV and opens its link.
+                "openCamera" -> result.success(
+                    try {
+                        startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+                        true
+                    } catch (_: ActivityNotFoundException) {
+                        false
+                    } catch (_: SecurityException) {
+                        false
+                    },
+                )
                 "keepAwake" -> {
                     keepAwake(call.argument<Boolean>("screen") == true, call.argument<String>("work"))
                     result.success(null)

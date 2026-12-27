@@ -23,6 +23,9 @@ class ToPlay {
   final PlayRequest? request;
   final int episode;
 
+  /// The number of its episode, 0 for a film.
+  int get number => request?.number ?? episode;
+
   /// Whether the episode is wanted in the "sub" or the "dub".
   final String mode;
 
@@ -31,6 +34,9 @@ class ToPlay {
 
   /// The evening this is a course of: what comes after it is on its menu.
   final Evening? evening;
+
+  /// Which show or film it is, null for a file that belongs to none.
+  String? get key => anime?.key ?? request?.item?.key;
 
   /// What a line about it says: "Frieren · Episode 7".
   String get name {

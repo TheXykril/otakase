@@ -2,9 +2,8 @@
 
 Otakase plays on a Chromecast, a DLNA TV or Kodi on the same network. Most
 smart TVs (LG, Samsung, Sony, Hisense, Philips) are DLNA renderers and show up
-in the list on their own. The last entry, **Any phone, TV or console on this
-network**, shows a link and a QR code: open it in any browser on the network
-and the episode plays there.
+in the list on their own. **Any browser** shows a link and a QR code: open it
+on another phone, TV or console on the network and the episode plays there.
 
 Open a show or film and press the screen button beside **Play**. Pick your TV
 once, and everything you play goes there until you pick **This phone** (or

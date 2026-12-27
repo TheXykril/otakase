@@ -20,6 +20,7 @@ import 'package:otakase/ui/settings.dart';
 import 'package:otakase/ui/sky_town.dart';
 import 'package:otakase/ui/status_editor.dart';
 import 'package:otakase/ui/theme.dart';
+import 'package:otakase/ui/screens_page.dart';
 import 'package:otakase/ui/tv_remote_page.dart';
 import 'package:otakase/ui/watch_party_page.dart';
 
@@ -91,11 +92,13 @@ void main() {
     }
   }
 
-  for (final (tv, name) in [(false, 'Control TV'), (true, 'Phone remote')]) {
+  for (final (tv, name) in [(false, 'Your screens'), (true, 'Phone remote')]) {
     testWidgets('$name says its name once', (tester) async {
       await open(
         tester,
-        (s) => TVRemotePage(services: s, isTV: tv),
+        (s) => tv
+            ? PhoneRemotePage(services: s)
+            : ScreensPage(services: s, findTVs: () async => []),
         tv: tv,
       );
       expect(find.text(name), findsOneWidget);

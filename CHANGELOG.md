@@ -232,17 +232,16 @@
   The TV only says "Rate it on your phone". Pick a score or Not now; with
   no answer in 10 seconds the score is skipped and nothing waits on the TV.
 - **A queue from the phone remote.** While something plays on the TV,
-  Play on… on an anime, film or show page offers **Add to queue**. What you
-  queue plays after what is on now, in order, and the remote lists it under
-  "Up next on TV", where you can take things off. With nothing playing it
-  just starts.
+  the ⋯ of an episode, film or show offers **Add to queue**. What you queue
+  plays after what is on now, in order, and **Queue** on the remote lists it,
+  where you can take things off. With nothing playing it just starts.
 - **Where to next on your phone.** When a show or film ends on the TV while
   a phone remote is connected, the phone lists the same picks (sequel,
   similar titles). Tap one to open it on the phone, then Play on.
 - **Your TV from the main screen.** A TV button at the top of the phone app
-  opens the remote. When a TV or computer you paired, or one on your
-  Otakase account, is playing something as you open the app, the now
-  playing bar shows on its own.
+  opens your screens. When a TV or computer you paired, or one on your
+  Otakase account, is playing something as you open the app, its card shows
+  on its own.
 - **Smarter skipping.** Skip quickly the same way and the steps grow: the
   first three skips are 10 seconds, then 30, then a minute. Holding the
   arrow does the same at a steady pace.
@@ -266,6 +265,12 @@
   Kodi and the browser link, on phones and computers. You can change subtitles
   on the way, move a video between screens at the same spot, and press Play or
   Try another copy when the TV can't play one.
+- **Your screens, on one page.** TVs and computers with Otakase, cast TVs and
+  browsers are listed together in More, Your screens. A TV that plays opens the
+  page of the show with all its controls, just like casting. One that plays
+  nothing offers what you are watching and your next episodes: press one and it
+  starts there. Its volume can be set too. Adding a TV shows one big number on
+  both screens, so you know it is yours.
 
 ### Fixed
 

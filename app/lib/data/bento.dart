@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import 'episode_metadata.dart' show episodeNumber;
 import 'evening.dart';
 import 'models.dart';
 import 'trakt.dart' show MediaTitle, TitleEpisode;
@@ -37,25 +36,6 @@ class Bite {
 
   factory Bite.of(Dish dish, Serving serving) {
     final anime = dish.anime, title = dish.title;
-    String picture;
-    if (anime != null) {
-      final still = anime.episodeArt
-          .where((e) => episodeNumber(e) == serving.episode)
-          .firstOrNull;
-      picture = still?['thumbnail'] as String? ?? '';
-      if (picture.isEmpty) picture = anime.banner;
-    } else {
-      picture =
-          dish.episodes
-              .where(
-                (e) =>
-                    e.season == serving.season && e.number == serving.episode,
-              )
-              .firstOrNull
-              ?.thumbnail ??
-          '';
-      if (picture.isEmpty) picture = title!.fanart;
-    }
     return Bite(
       anime: anime,
       title: title,
@@ -63,7 +43,7 @@ class Bite {
       episode: serving.episode,
       length: serving.length,
       position: serving.position,
-      picture: picture,
+      picture: dish.picture(serving),
     );
   }
 

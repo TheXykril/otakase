@@ -12,16 +12,16 @@ import '../data/to_play.dart';
 import '../data/tracking.dart';
 import '../data/whole_story.dart';
 import '../data/movies.dart' show genreTitle;
-import '../player/cast_session.dart';
 import '../services.dart';
 import 'book_spine.dart';
-import 'cast_controls.dart';
 import 'components.dart';
 import 'downloads_page.dart';
 import 'episode_controls.dart';
 import 'more_page.dart' show openDetail;
 import 'open_book.dart';
+import 'other_screen.dart';
 import 'play.dart';
+import 'screen_controls.dart' show PlayingEpisode;
 import 'screen_menu.dart';
 import 'status_editor.dart';
 import 'story_page.dart';
@@ -267,23 +267,23 @@ class _ShowPageState extends State<ShowPage> {
     super.dispose();
   }
 
-  /// The cast that plays this show.
-  CastSession? get cast => switch (widget.services.casting.value) {
-    final cast? when onCast(cast) => cast,
-    _ => null,
-  };
-  bool onCast(CastSession cast) => !cast.isTitle && cast.anime.key == anime.key;
+  /// The other screen that plays this show.
+  OtherScreen? get elsewhere =>
+      OtherScreen.of(widget.services).where(playsThis).firstOrNull;
+  bool playsThis(OtherScreen screen) => screen.anime?.key == anime.key;
 
   Future<void> play(int ep, {int startAt = 0}) async {
     askedEpisode = null;
-    final cast = this.cast;
-    if (cast != null && cast.episode == ep && startAt == 0) {
-      return cast.control('toggle');
+    final screen = elsewhere;
+    if (screen != null && screen.episode == ep && startAt == 0) {
+      return screen.toggle();
     }
+    final what = ToPlay(anime, ep, mode: mode, startAt: startAt);
+    if (screen != null) return screen.play(context, what, isTV: widget.isTV);
     await startPlaying(
       context,
       widget.services,
-      ToPlay(anime, ep, mode: mode, startAt: startAt),
+      what,
       isTV: widget.isTV,
       onPage: true,
     );
@@ -613,7 +613,7 @@ class _ShowPageState extends State<ShowPage> {
 
   Widget still(int ep, double width) {
     final seen = seenEpisode(ep), seconds = resumeEpisode(ep);
-    final cast = this.cast, playing = cast?.episode == ep;
+    final screen = elsewhere, playing = screen?.episode == ep;
     final entry = widget.services.store.entry(anime);
     final length = entry?.episode == ep && (entry?.duration ?? 0) > 0
         ? entry!.duration
@@ -623,7 +623,7 @@ class _ShowPageState extends State<ShowPage> {
       number: ep,
       name: episodeTitle(ep),
       state: playing
-          ? cast!.device.playsNow
+          ? screen!.playsNow
           : seen
           ? tr('Watched')
           : seconds > 0 && length > seconds
@@ -641,7 +641,7 @@ class _ShowPageState extends State<ShowPage> {
       focusNode: focusForEpisode(ep),
       seen: seen,
       resumed: !seen && seconds > 0,
-      current: cast == null ? started && ep == nextEpisode : playing,
+      current: screen == null ? started && ep == nextEpisode : playing,
       playing: playing,
       hidden: hiddenEpisode(ep),
       onPlay: () => play(ep),
@@ -674,10 +674,10 @@ class _ShowPageState extends State<ShowPage> {
           widget.services.store,
           widget.services.tracking,
         ]),
-        builder: (context, _) => WithCast(
+        builder: (context, _) => WithOtherScreen(
           services: widget.services,
-          plays: onCast,
-          builder: (context, cast) {
+          plays: playsThis,
+          builder: (context, screen) {
             if (!widget.services.store.visible(anime)) {
               return SafeArea(
                 child: Center(
@@ -711,21 +711,18 @@ class _ShowPageState extends State<ShowPage> {
                 if (anime.score > 0) '★ ${anime.score.toStringAsFixed(1)}',
               ],
               actions: actions(next),
-              playing: cast == null
-                  ? null
-                  : castHead(
-                      cast,
-                      isTV: widget.isTV,
-                      still: hiddenEpisode(cast.episode)
-                          ? ''
-                          : art(cast.episode)?['thumbnail'] as String? ?? '',
-                      episode: anime.episodes == 1
-                          ? null
-                          : CastEpisode(
-                              cast.episode,
-                              episodeTitle(cast.episode),
-                            ),
-                    ),
+              playing: screen?.head(
+                isTV: widget.isTV,
+                still: hiddenEpisode(screen.episode)
+                    ? ''
+                    : art(screen.episode)?['thumbnail'] as String? ?? '',
+                episode: anime.episodes == 1
+                    ? null
+                    : PlayingEpisode(
+                        screen.episode,
+                        episodeTitle(screen.episode),
+                      ),
+              ),
               story: switch (story(next)) {
                 final story? => StoryStrip(story),
                 null => null,
@@ -773,7 +770,7 @@ class _ShowPageState extends State<ShowPage> {
                     isTV: widget.isTV,
                     id: anime.key,
                     count: aired,
-                    start: (cast?.episode ?? next) - 1,
+                    start: (screen?.episode ?? next) - 1,
                     spine: (height) => BookSpine(
                       kanji: '話',
                       name: tr('Episodes'),

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'episode_metadata.dart' show episodeNumber;
 import 'models.dart';
 import 'trakt.dart' show MediaTitle, TitleEpisode;
 import '../words/words.dart';
@@ -42,6 +43,27 @@ class Dish {
 
   /// What the show would go on with after them.
   final List<Serving> rest;
+
+  /// A still of [serving], or a wide picture of the show or film.
+  String picture(Serving serving) {
+    final still = switch (anime) {
+      final anime? =>
+        anime.episodeArt
+                .where((e) => episodeNumber(e) == serving.episode)
+                .firstOrNull?['thumbnail']
+            as String?,
+      null =>
+        episodes
+            .where(
+              (e) => e.season == serving.season && e.number == serving.episode,
+            )
+            .firstOrNull
+            ?.thumbnail,
+    };
+    return still != null && still.isNotEmpty
+        ? still
+        : anime?.banner ?? title!.fanart;
+  }
 
   /// [anime] from [episode] on, as far as it is out.
   factory Dish.ofAnime(

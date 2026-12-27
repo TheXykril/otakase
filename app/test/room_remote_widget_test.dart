@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:otakase/cast/screens.dart';
 import 'package:otakase/cast/cast.dart';
-import 'package:otakase/core.dart';
 import 'package:otakase/data/auth.dart';
 import 'package:otakase/data/catalog.dart';
 import 'package:otakase/data/models.dart';
@@ -16,13 +15,15 @@ import 'package:otakase/data/tv_remote.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/play_on.dart';
-import 'package:otakase/ui/remote_now_playing.dart';
 import 'package:otakase/ui/screen_orientation.dart';
+import 'package:otakase/ui/screens_page.dart';
+import 'package:otakase/ui/tv_page.dart';
 import 'package:otakase/ui/tv_remote_page.dart';
 import 'package:otakase/ui/movie_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_test.dart' show MemoryTokens, json;
+import 'cast_fixture.dart' show CastCore;
 import 'widget_test.dart' as fixture;
 
 const tv = TVDevice(
@@ -169,7 +170,7 @@ Future<AppServices> services({FakeLan? lan}) async {
   final s = AppServices(
     catalog: Catalog(client: client),
     store: AppStore(await SharedPreferences.getInstance()),
-    core: CoreClient(),
+    core: CastCore()..found = [],
     auth: AuthService(client: client, storage: tokens),
     remoteControl: TVRemote(storage: tokens, transport: lan ?? FakeLan()),
   );
@@ -264,18 +265,12 @@ void main() {
       version: 2,
     );
     await tester.pumpWidget(
-      page(
-        TVRemotePage(
-          services: active,
-          isTV: false,
-          findTVs: () async => [newer],
-        ),
-      ),
+      page(ScreensPage(services: active, findTVs: () async => [newer])),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Living room'));
+    await tester.tap(find.byKey(const Key('screen-new-tv-1')));
     await tester.pump();
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.byKey(const Key('tv-pair-code')), findsNothing);
     expect(find.byKey(const Key('tv-ask-digits')), findsOneWidget);
     expect(find.text('47'), findsOneWidget);
@@ -284,7 +279,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('tv-ask-digits')), findsNothing);
     expect(active.tvRemote.paired.single.id, tv.id);
-    expect(find.byType(RemoteNowPlaying), findsOneWidget);
+    expect(find.byType(TVPage), findsOneWidget);
     expect(find.text('Playing story'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     expect(ScreenOrientation.upright, isFalse);
@@ -361,14 +356,14 @@ void main() {
     final lan = FakeLan();
     final active = await services(lan: lan);
     await tester.pumpWidget(
-      page(
-        TVRemotePage(services: active, isTV: false, findTVs: () async => []),
-      ),
+      page(ScreensPage(services: active, findTVs: () async => [])),
     );
     await tester.pumpAndSettle();
     // The phone remote stays upright while it is open.
     expect(ScreenOrientation.upright, isTrue);
     expect(find.text('Living room'), findsNothing);
+    await tester.tap(find.byKey(const Key('screens-add')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('tv-enter-code')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('tv-code')), '012345');
@@ -393,9 +388,7 @@ void main() {
     final lan = FakeLan();
     final active = await services(lan: lan);
     await tester.pumpWidget(
-      page(
-        TVRemotePage(services: active, isTV: false, findTVs: () async => [tv]),
-      ),
+      page(ScreensPage(services: active, findTVs: () async => [tv])),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Living room'));
@@ -404,10 +397,9 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Pair'));
     await tester.pumpAndSettle();
-    expect(find.byType(RemoteNowPlaying), findsOneWidget);
-    expect(find.byKey(const Key('remote-title')), findsOneWidget);
+    expect(find.byType(TVPage), findsOneWidget);
     expect(find.text('Playing story'), findsOneWidget);
-    expect(find.text('EPISODE 3'), findsOneWidget);
+    expect(find.text('Episode 3', findRichText: true), findsOneWidget);
     for (final key in [
       'remote-play',
       'remote-forward',
@@ -428,23 +420,27 @@ void main() {
       'previous:{}',
       'party_skip:{}',
     ]);
-    await tester.ensureVisible(find.byKey(const Key('remote-tool-Subtitles')));
-    await tester.tap(find.byKey(const Key('remote-tool-Subtitles')));
+    await tester.ensureVisible(find.byKey(const Key('playing-subtitles')));
+    await tester.tap(find.byKey(const Key('playing-subtitles')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('remote-choice-no')));
     await tester.pumpAndSettle();
     expect(lan.commands.last, 'subtitle:{"id":"no"}');
-    await tester.tap(find.byKey(const Key('remote-tool-Audio')));
+    await tester.tap(find.byKey(const Key('playing-audio')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('remote-choice-2')));
     await tester.pumpAndSettle();
     expect(lan.commands.last, 'audio:{"id":"2"}');
-    await tester.tap(find.byKey(const Key('remote-tool-Quality')));
+    await tester.tap(find.byKey(const Key('playing-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('playing-more-quality')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('720p').last);
     await tester.pumpAndSettle();
     expect(lan.commands.last, 'quality:{"value":"720"}');
-    await tester.tap(find.byKey(const Key('remote-tool-Episodes')));
+    await tester.tap(find.byKey(const Key('playing-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('playing-more-episodes')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('4').last);
     await tester.pumpAndSettle();
@@ -477,25 +473,21 @@ void main() {
       final active = await services(lan: lan);
       await active.tvRemote.pair(tv, '012345');
       await tester.pumpWidget(
-        page(
-          TVRemotePage(
-            services: active,
-            isTV: false,
-            findTVs: () async => [tv],
-          ),
-        ),
+        page(ScreensPage(services: active, findTVs: () async => [tv])),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Paired'), findsOneWidget);
-      await tester.tap(find.text('Living room'));
+      // What plays there is on the card, without its name.
+      expect(find.text('Hidden title'), findsNothing);
+      await tester.tap(find.byKey(const Key('screen-tv-tv-1')));
       await tester.pumpAndSettle();
-      expect(find.byType(RemoteNowPlaying), findsOneWidget);
+      expect(find.byType(TVPage), findsOneWidget);
       expect(find.text('Hidden title'), findsNothing);
       expect(find.text('Playing on Living room'), findsOneWidget);
-      final episodes = tester.widget<InkWell>(
-        find.byKey(const Key('remote-tool-Episodes')),
-      );
-      expect(episodes.onTap, isNull);
+      expect(find.textContaining('Episode'), findsNothing);
+      await tester.tap(find.byKey(const Key('playing-more')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('playing-more-quality')), findsOneWidget);
+      expect(find.byKey(const Key('playing-more-episodes')), findsNothing);
       await tester.pumpWidget(const SizedBox());
       await active.close();
     },
@@ -509,10 +501,7 @@ void main() {
       final active = await services();
       final firewall = FakeFirewall();
       await tester.pumpWidget(
-        page(
-          TVRemotePage(services: active, isTV: true, firewall: firewall),
-          tv: true,
-        ),
+        page(PhoneRemotePage(services: active, firewall: firewall), tv: true),
       );
       await tester.pump(const Duration(milliseconds: 100));
       if (!Platform.isLinux && !Platform.isWindows) {
@@ -543,13 +532,12 @@ void main() {
     final active = await services(lan: lan);
     await active.tvRemote.pair(tv, '012345');
     final link = active.controlTV(tv);
-    await tester.pumpWidget(page(RemoteNowPlaying(services: active)));
+    await tester.pumpWidget(page(TVPage(services: active)));
     await tester.runAsync(link.ready);
     await tester.pumpAndSettle();
     expect(find.text('A film'), findsOneWidget);
-    expect(find.textContaining('EPISODE'), findsNothing);
-    expect(find.byKey(const Key('remote-tool-Episodes')), findsNothing);
-    expect(find.byKey(const Key('remote-tool-Subtitles')), findsOneWidget);
+    expect(find.textContaining('Episode'), findsNothing);
+    expect(find.byKey(const Key('playing-more')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await active.close();
   });
@@ -563,16 +551,15 @@ void main() {
     final active = await services(lan: lan);
     await active.tvRemote.pair(tv, '012345');
     final link = active.controlTV(tv);
-    await tester.pumpWidget(
-      page(RemoteNowPlaying(services: active, starting: 'A film (2020)')),
-    );
+    link.expect('A film (2020)');
+    await tester.pumpWidget(page(TVPage(services: active)));
     await tester.runAsync(link.ready);
     await tester.pump();
     expect(find.text('Starting on Living room'), findsOneWidget);
     expect(find.text('A film (2020)'), findsOneWidget);
     await tester.pump(const Duration(seconds: 61));
-    expect(find.text('Nothing is playing on Living room'), findsOneWidget);
-    expect(find.textContaining('Open an episode'), findsNothing);
+    expect(find.text('Nothing playing'), findsOneWidget);
+    expect(find.text('A film (2020)'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await active.close();
   });
@@ -587,15 +574,15 @@ void main() {
     final active = await services(lan: lan);
     await active.tvRemote.pair(tv, '012345');
     final link = active.controlTV(tv);
-    await tester.pumpWidget(page(RemoteNowPlaying(services: active)));
+    await tester.pumpWidget(page(TVPage(services: active)));
     await tester.runAsync(link.ready);
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel(RegExp('Nothing is playing')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Nothing playing')), findsOneWidget);
     lan.idle = false;
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(find.text('Playing story'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('Nothing is playing')), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('Nothing playing')), findsNothing);
     expect(find.bySemanticsLabel(RegExp('Playing story')), findsOneWidget);
     for (final label in [
       'Pause',

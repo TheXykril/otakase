@@ -14,9 +14,7 @@ import '../data/store.dart';
 import '../data/story.dart';
 import '../data/trakt.dart';
 import '../desktop/desktop_core.dart';
-import '../player/cast_session.dart';
 import '../services.dart';
-import 'cast_controls.dart';
 import 'components.dart';
 import 'downloads_page.dart';
 import 'play_on.dart';
@@ -27,7 +25,9 @@ import 'episode_controls.dart';
 import '../data/availability.dart';
 import 'more_page.dart' show openDetail;
 import 'open_book.dart';
+import 'other_screen.dart';
 import 'rate_prompt.dart';
+import 'screen_controls.dart' show PlayingEpisode;
 import 'screen_menu.dart';
 import 'show_page.dart' show episodeName;
 import 'story_page.dart';
@@ -460,9 +460,11 @@ class _TitlePageState extends State<TitlePage> {
         if (!episodesLoaded ||
             !preserveSeason ||
             !list.any((episode) => episode.season == season)) {
-          season = e != null && e.season > 0
-              ? e.season
-              : (list.isEmpty ? 1 : list.first.season);
+          season = switch ((elsewhere, e)) {
+            (final screen?, _) when screen.season > 0 => screen.season,
+            (_, final e?) when e.season > 0 => e.season,
+            _ => list.isEmpty ? 1 : list.first.season,
+          };
         }
         episodesLoaded = true;
       });
@@ -476,21 +478,14 @@ class _TitlePageState extends State<TitlePage> {
     }
   }
 
-  /// The cast that plays this film or series, and the episode it is at.
-  CastSession? get cast => switch (widget.services.casting.value) {
-    final cast? when onCast(cast) => cast,
-    _ => null,
-  };
-  bool onCast(CastSession cast) => cast.request?.item?.key == title.key;
-  TitleEpisode? castEpisode(CastSession cast) {
-    final remote = cast.request?.remote;
-    return episodes
-        .where(
-          (e) =>
-              e.season == remote?['season'] && e.number == remote?['episode'],
-        )
-        .firstOrNull;
-  }
+  /// The other screen that plays this film or series, and the episode it is
+  /// at.
+  OtherScreen? get elsewhere =>
+      OtherScreen.of(widget.services).where(playsThis).firstOrNull;
+  bool playsThis(OtherScreen screen) => screen.title?.key == title.key;
+  TitleEpisode? episodeOn(OtherScreen screen) => episodes
+      .where((e) => e.season == screen.season && e.number == screen.episode)
+      .firstOrNull;
 
   ToPlay toPlay([TitleEpisode? episode, int startAt = 0]) => ToPlay.title(
     titlePlay(widget.services, title, episode: episode, episodes: episodes),
@@ -498,16 +493,18 @@ class _TitlePageState extends State<TitlePage> {
   );
 
   Future<void> play([TitleEpisode? episode, int startAt = 0]) async {
-    final cast = this.cast;
-    if (cast != null &&
-        castEpisode(cast)?.code == episode?.code &&
+    final screen = elsewhere;
+    if (screen != null &&
+        episodeOn(screen)?.code == episode?.code &&
         startAt == 0) {
-      return cast.control('toggle');
+      return screen.toggle();
     }
+    final what = toPlay(episode, startAt);
+    if (screen != null) return screen.play(context, what, isTV: widget.isTV);
     await startPlaying(
       context,
       widget.services,
-      toPlay(episode, startAt),
+      what,
       isTV: widget.isTV,
       onPage: true,
     );
@@ -583,8 +580,8 @@ class _TitlePageState extends State<TitlePage> {
   /// The place on the shelf of the episode that plays on another screen, or
   /// of the one to carry on with.
   int get startIndex {
-    final next = switch (cast) {
-      final cast? => castEpisode(cast),
+    final next = switch (elsewhere) {
+      final screen? => episodeOn(screen),
       null => upNext,
     };
     return next == null
@@ -1023,14 +1020,14 @@ class _TitlePageState extends State<TitlePage> {
     final watched = seen(e), seconds = watched ? 0 : resumeOf(e);
     final length = seconds > 0 ? movies.entry(title)!.duration : 0;
     final minutes = e.runtime > 0 ? e.runtime : title.runtime;
-    final cast = this.cast;
-    final playing = cast != null && castEpisode(cast)?.code == e.code;
+    final screen = elsewhere;
+    final playing = screen != null && episodeOn(screen)?.code == e.code;
     return EpisodeStill(
       key: ValueKey('episode-${e.code}'),
       number: e.number,
       name: hiddenEpisode(e) ? '' : episodeName(e.title, e.number),
       state: playing
-          ? cast.device.playsNow
+          ? screen.playsNow
           : watched
           ? tr('Watched')
           : length > seconds
@@ -1048,7 +1045,7 @@ class _TitlePageState extends State<TitlePage> {
       focusNode: focusFor(e),
       seen: watched,
       resumed: seconds > 0,
-      current: cast == null ? started && e.code == upNext?.code : playing,
+      current: screen == null ? started && e.code == upNext?.code : playing,
       playing: playing,
       hidden: hiddenEpisode(e),
       onPlay: () => play(e),
@@ -1094,11 +1091,11 @@ class _TitlePageState extends State<TitlePage> {
   Widget build(BuildContext context) => Scaffold(
     body: ListenableBuilder(
       listenable: movies,
-      builder: (context, _) => WithCast(
+      builder: (context, _) => WithOtherScreen(
         services: widget.services,
-        plays: onCast,
-        builder: (context, cast) {
-          final playing = cast == null ? null : castEpisode(cast);
+        plays: playsThis,
+        builder: (context, screen) {
+          final playing = screen == null ? null : episodeOn(screen);
           final side = EdgeInsets.symmetric(horizontal: wide ? 48 : 20);
           final all = shown;
           return OpenBookPage(
@@ -1123,23 +1120,20 @@ class _TitlePageState extends State<TitlePage> {
               if (title.rating > 0) '★ ${title.rating.toStringAsFixed(1)}',
             ],
             actions: actions(context),
-            playing: cast == null
-                ? null
-                : castHead(
-                    cast,
-                    isTV: widget.isTV,
-                    still: playing == null || hiddenEpisode(playing)
-                        ? ''
-                        : playing.thumbnail,
-                    episode: playing == null
-                        ? null
-                        : CastEpisode(
-                            playing.number,
-                            hiddenEpisode(playing)
-                                ? ''
-                                : episodeName(playing.title, playing.number),
-                          ),
-                  ),
+            playing: screen?.head(
+              isTV: widget.isTV,
+              still: playing == null || hiddenEpisode(playing)
+                  ? ''
+                  : playing.thumbnail,
+              episode: playing == null
+                  ? null
+                  : PlayingEpisode(
+                      playing.number,
+                      hiddenEpisode(playing)
+                          ? ''
+                          : episodeName(playing.title, playing.number),
+                    ),
+            ),
             story: switch (story) {
               final story? => StoryStrip(story),
               null => null,

@@ -20,7 +20,7 @@ import 'home_strip.dart';
 import 'movies_pages.dart' show openTitle;
 import 'play_on.dart';
 import 'profile_books.dart' show BooksHeader;
-import 'remote_now_playing.dart';
+import 'tv_page.dart';
 import 'show_page.dart';
 import '../words/dates.dart';
 import '../words/words.dart';
@@ -206,6 +206,12 @@ class _EveningPageState extends State<EveningPage> {
       final link = services.controlTV(tv);
       await link.ready();
       await link.send('menu', args: menu!.toJson());
+      final first = dishPlay(
+        services,
+        menu!.courses.first.$2,
+        menu!.courses.first.$2.servings.first,
+      );
+      link.expect(first.name, first);
     } on StateError catch (e) {
       problem = e is TVRefusal && e.unknown
           ? tr('Update Otakase on {name} to serve a menu there.', {
@@ -224,12 +230,7 @@ class _EveningPageState extends State<EveningPage> {
     if (!mounted) return;
     await Navigator.pushReplacement(
       context,
-      OtakaseRoute<void>(
-        builder: (_) => RemoteNowPlaying(
-          services: services,
-          starting: menu!.courses.first.$2.name,
-        ),
-      ),
+      OtakaseRoute<void>(builder: (_) => TVPage(services: services)),
     );
   }
 

@@ -66,6 +66,7 @@ const lithuanianWords = <String, String>{
   'Add a friend': 'Pridėti draugą',
   'Add a gate': 'Pridėti vartus',
   'Add a TV': 'Pridėti televizorių',
+  'Add a TV or computer': 'Pridėti televizorių ar kompiuterį',
   'Add Discord to your Otakase account first (Accounts → Otakase account).': 'Pirma prie Otakase paskyros prijunk Discord (Paskyros → Otakase paskyra).',
   'Add one': 'Ką įdėti?',
   'Add profile': 'Pridėti profilį',
@@ -114,6 +115,8 @@ const lithuanianWords = <String, String>{
   'All titles': 'Viskas',
   'Allow': 'Leisti',
   'Allow casting': 'Leisti perduoti',
+  'Allow it if it shows the same number.':
+      'Leisk, jei jis rodo tą patį skaičių.',
   'Allow Otakase to install updates in Android settings, then return here.':
       'Android nustatymuose leisk Otakase diegti naujinius ir grįžk čia.',
   'Allow phone remote': 'Leisti valdyti telefonu',
@@ -214,6 +217,7 @@ const lithuanianWords = <String, String>{
   'Art': 'Piešinys',
   'As long as you want': 'Kiek nori',
   'Ask': 'Paklausti',
+  'Ask again': 'Klausti dar kartą',
   'Ask before next episode': 'Klausti prieš kitą seriją',
   'Ask for a score after a film, or after the last episode of a show that has ended.': 'Klausti įvertinimo po filmo arba po paskutinės pasibaigusio serialo serijos.',
   'Ask for a score at the end': 'Pabaigoje klausti įvertinimo',
@@ -224,7 +228,7 @@ const lithuanianWords = <String, String>{
   'Asked. Their window comes to your street once they say yes.':
       'Paklausta. Kai sutiks, langas atsiras tavo gatvėje.',
   'Asking': 'Klausiama',
-  'Asking the TV…': 'Klausiama televizoriaus…',
+  'Asking it…': 'Klausiama…',
   'Asking…': 'Klausiama…',
   'Asks public DNS (Cloudflare, Google, Quad9) for sources that your internet provider, router or DNS filter hides. Off follows your network, family filters included.': 'Šaltinių, kuriuos slepia interneto tiekėjas, maršrutizatorius ar DNS filtras, klausia viešų DNS (Cloudflare, Google, Quad9). Išjungus laikomasi tavo tinklo, kartu ir šeimos filtrų.',
   'At night it asks after an hour without a touch, then fades out and stops. Home takes you back the next day.': 'Naktį, jei valandą nieko nelietei, paklaus, tada pamažu pritildys ir sustos. Kitą dieną pradžios puslapis grąžins ten, kur užmigai.',
@@ -311,8 +315,6 @@ const lithuanianWords = <String, String>{
   'Check for a new Otakase version.':
       'Patikrink, ar yra nauja Otakase versija.',
   'Check for updates': 'Ieškoti naujinių',
-  'Check that the phone shows these numbers:':
-      'Patikrink, ar telefonas rodo šiuos skaičius:',
   'Check that {name} shows the code {check} under Devices. Only approve your own devices.': 'Patikrink, ar {name} skiltyje „Įrenginiai“ rodo kodą {check}. Tvirtink tik savo įrenginius.',
   'Check your text and try again.': 'Patikrink tekstą ir bandyk dar kartą.',
   'Checking': 'Tikrinama',
@@ -326,6 +328,7 @@ const lithuanianWords = <String, String>{
   'Choose a score from 1 to 10.': 'Įvertink nuo 1 iki 10.',
   'Choose a season': 'Pasirink sezoną',
   'Choose a track.': 'Pasirink takelį.',
+  'Choose a TV': 'Pasirink televizorių',
   'Choose a TV on your local network.':
       'Pasirink televizorių savo namų tinkle.',
   'Choose an episode from 1 to {total}.': 'Pasirink seriją nuo 1 iki {total}.',
@@ -397,7 +400,6 @@ const lithuanianWords = <String, String>{
   'Continue: {title}': 'Tęsti: {title}',
   'Continue: {title} · Ep {episode}': 'Tęsti: {title} · {episode} ser.',
   'Continue: {title} · {code}': 'Tęsti: {title} · {code}',
-  'Control TV': 'Valdyti televizorių',
   'Copied': 'Nukopijuota',
   'Copied.': 'Nukopijuota.',
   'Copied. Send it to a friend.': 'Nukopijuota. Nusiųsk draugui.',
@@ -545,7 +547,6 @@ const lithuanianWords = <String, String>{
       'Baigsis {end}, tada {screen} užges.',
   'English': 'Anglų',
   'Enter a value': 'Įvesk reikšmę',
-  'Enter code': 'Įvesti kodą',
   'Enter pick': 'Enter rinktis',
   'Enter the TV code': 'Įvesk televizoriaus kodą',
   'Enter this profile’s direction code.': 'Įvesk šio profilio krypčių kodą.',
@@ -565,12 +566,12 @@ const lithuanianWords = <String, String>{
   'Episode information is unavailable. Retry below.':
       'Informacijos apie serijas nėra. Žemiau gali bandyti dar kartą.',
   'Episode number': 'Serijos numeris',
-  'EPISODE {episode}': '{episode} SERIJA',
   'Episode {episode}': '{episode} serija',
   'episode {episode}': '{episode} serija',
   'Episode {episode} comes in': '{episode} serija bus po',
   'Episode {episode} is out': 'Išėjo {episode} serija',
   'Episode {episode} of {title} is out': 'Išėjo {episode} serija: {title}',
+  'Episode {episode} of {total}': '{episode} serija iš {total}',
   'Episode {episode} should be out now.': '{episode} serija jau turėtų būti.',
   'Episode {episode} · {mode}': '{episode} serija · {mode}',
   'episode {last}': '{last} serija',
@@ -681,6 +682,7 @@ const lithuanianWords = <String, String>{
       'Vaikams ar šeimai. Sinchronizuojasi su tavo įrenginiais.',
   'For your book': 'Tavo knygai',
   'Forget': 'Pamiršti',
+  'Forget it': 'Pamiršti jį',
   'Forget marks': 'Pamiršti žymas',
   'Forget paired phones': 'Pamiršti susietus telefonus',
   'Forget paired phones?': 'Pamiršti susietus telefonus?',
@@ -759,6 +761,7 @@ const lithuanianWords = <String, String>{
   'Hardware': 'Aparatinis',
   'Hardware, copied': 'Aparatinis, su kopijavimu',
   'Has not answered yet': 'Dar neatsakė',
+  'Has Otakase, press to add it': 'Turi Otakase, paspausk ir pridėk',
   'Height on screen. Higher numbers sit lower.':
       'Aukštis ekrane. Didesnis skaičius reiškia žemiau.',
   'Hello!': 'Sveiki!',
@@ -858,13 +861,20 @@ const lithuanianWords = <String, String>{
   'It expired or was turned down. Start again in Otakase.': 'Baigėsi laikas arba prašymas atmestas. Pradėk iš naujo Otakase programoje.',
   'It expired or was turned down. Start again in {device}.':
       'Baigėsi laikas arba prašymas atmestas. Pradėk iš naujo: {device}.',
+  'It has to be on, with Otakase open.':
+      'Jis turi būti įjungtas, o Otakase – atidaryta.',
   'It is dark at {name}’s': '{name}: langas tamsus',
   'It is ready': 'Jau padaryta',
   'It is signed out of your account and stops getting your settings and logins.': 'Jis bus atjungtas nuo paskyros ir nebegaus tavo nustatymų bei prisijungimų.',
+  'It keeps playing there': 'Ten rodoma toliau',
   'It leaves every app and all answers are deleted.':
       'Jis dings iš visų programų, o atsakymai bus ištrinti.',
   'It leaves every app.': 'Jis dings iš visų programų.',
+  'It shows a code. Type it here to pair with it.':
+      'Ten rodomas kodas. Įvesk jį čia, ir susiesi.',
   'It shows the code {check}': 'Rodo kodą {check}',
+  'It shows the same number. Press Allow there.':
+      'Ten rodomas tas pats skaičius. Paspausk ten „Leisti“.',
   'It slipped away': 'Išsprūdo',
   'It stays on every Home for': 'Visų pradžioje liks',
   'It stays on your book when the street is gone.':
@@ -1028,6 +1038,7 @@ const lithuanianWords = <String, String>{
   'Longer': 'Ilgiau',
   'Longest night': 'Ilgiausia naktis',
   'Longest night: {day}': 'Ilgiausia naktis: {day}',
+  'Look again': 'Ieškoti dar kartą',
   'Look for a new version when the app starts.':
       'Paleidus programą ieškoti naujos versijos.',
   'Look up. Every open Otakase counts with you.':
@@ -1213,6 +1224,8 @@ const lithuanianWords = <String, String>{
   'No title like that matches these filters.':
       'Tokio pavadinimo pagal šiuos filtrus nėra.',
   'No town by that name.': 'Tokio miesto nėra.',
+  'No TV found. Open Otakase on it, on the same Wi-Fi as this computer.': 'Televizorių nerasta. Atidaryk jame Otakase. Jis turi būti tame pačiame Wi-Fi tinkle kaip šis kompiuteris.',
+  'No TV found. Open Otakase on it, on the same Wi-Fi as this phone.': 'Televizorių nerasta. Atidaryk jame Otakase. Jis turi būti tame pačiame Wi-Fi tinkle kaip šis telefonas.',
   'No TV found. Type the address shown under the code on the TV.':
       'Televizorius nerastas. Įvesk adresą, rodomą televizoriuje po kodu.',
   'No TV is showing that code. Check the digits on the TV.': 'Tokio kodo nerodo joks televizorius. Patikrink skaitmenis televizoriuje.',
@@ -1245,7 +1258,6 @@ const lithuanianWords = <String, String>{
   'Not checked': 'Netikrinta',
   'Not connected. Keeps your anime list, episode progress and scores in sync with {service}.': 'Neprisijungta. Anime sąrašas, serijos ir įvertinimai sutaps su {service}.',
   'Not connected. Keeps your movie and show watchlist, what you watched and where you stopped in sync.': 'Neprisijungta. Visur sutaps filmų ir serialų norų sąrašas, kas žiūrėta ir kur sustota.',
-  'Not controlling a TV': 'Televizorius nevaldomas',
   'Not enough space to download an update.':
       'Naujiniui atsiųsti trūksta vietos.',
   'Not enough space to install the update. Free some space and try again.': 'Naujiniui įdiegti trūksta vietos. Atlaisvink vietos ir bandyk dar kartą.',
@@ -1262,6 +1274,7 @@ const lithuanianWords = <String, String>{
   'Not scored yet': 'Dar neįvertinta',
   'not set': 'nenustatyta',
   'Not signed in to Trakt.': 'Neprisijungta prie Trakt.',
+  'Not the right TV?': 'Ne tas televizorius?',
   'Not this time': 'Šįkart ne',
   'Not watched': 'Nežiūrėta',
   'Not yet': 'Dar ne',
@@ -1295,11 +1308,13 @@ const lithuanianWords = <String, String>{
   'Nothing matches these filters.': 'Pagal šiuos filtrus nieko nėra.',
   'Nothing matches.': 'Nieko nerasta.',
   'Nothing on the menu could be found.': 'Nieko iš meniu rasti nepavyko.',
+  'Nothing playing': 'Niekas nerodoma',
   'Nothing plays next': 'Toliau nieko nėra',
   'Nothing pressed': 'Niekas nespausta',
   'Nothing to change.': 'Nėra ko keisti.',
   'Nothing to write yet': 'Dar nėra ko rašyti',
   'Nothing typed yet': 'Dar nieko neįvesta',
+  'Nothing waits to play next. The button with the dots on the page of another title adds it.': 'Eilėje nieko nėra. Kitą kūrinį į ją įdėsi jo puslapyje, mygtuku su taškeliais.',
   'Nothing watched yet': 'Dar nieko nežiūrėta',
   'Nothing you both want yet': 'Kol kas niekas nesutapo',
   'Notice when you fall asleep': 'Pastebėti, kai užmiegi',
@@ -1321,6 +1336,7 @@ const lithuanianWords = <String, String>{
   'Off': 'Išjungta',
   'Off by default. Watch time is sent without title details.':
       'Įprastai išjungta. Žiūrėjimo laikas siunčiamas be pavadinimų.',
+  'Off, or Otakase is closed': 'Išjungta arba Otakase uždaryta',
   'OK pauses, and held down it plays at double speed. Up or down shows everything else.': 'OK pristabdo, o laikant rodo dvigubu greičiu. Aukštyn arba žemyn parodo visa kita.',
   'on both your lists': 'abiejų sąrašuose',
   'On every Home until {time}': 'Visų pradžioje iki {time}',
@@ -1330,7 +1346,7 @@ const lithuanianWords = <String, String>{
   'On in every app': 'Įjungta visose programose',
   'On now': 'Jau vyksta',
   'On since {day}': 'Rodoma nuo {day}',
-  'On the phone open More > Control TV and tap this TV, then pick Allow here. Or scan with the phone camera, or tap Enter code.\nCode expires in {minutes} min {seconds} s.': 'Telefone atverk „Daugiau“ > „Valdyti televizorių“, paliesk šį televizorių ir čia pasirink „Leisti“. Arba nuskenuok telefono kamera, arba spausk „Įvesti kodą“.\nKodas galioja dar {minutes} min. {seconds} sek.',
+  'On the phone open More > Your screens, press Add a TV or computer, then Allow here. Or scan the code with the phone camera, or type it there.\nCode expires in {minutes} min {seconds} s.': 'Telefone atverk „Daugiau“ > „Tavo ekranai“, paspausk „Pridėti televizorių ar kompiuterį“, tada čia „Leisti“. Arba nuskenuok kodą telefono kamera, arba įvesk jį ten.\nKodas galioja dar {minutes} min. {seconds} sek.',
   'On the TV now': 'Dabar televizoriuje',
   'On the TV, open Accounts and pick Otakase account. Type the 6 digits it shows.': 'Televizoriuje atverk „Paskyras“ ir pasirink „Otakase paskyra“. Įvesk 6 rodomus skaitmenis.',
   'On the watchlist.': 'Įdėta į norų sąrašą.',
@@ -1340,6 +1356,7 @@ const lithuanianWords = <String, String>{
   'On your list': 'Tavo sąraše',
   'on your list': 'tavo sąraše',
   'On your list · {episode}': 'Tavo sąraše · {episode}',
+  'On your Otakase account': 'Tavo Otakase paskyroje',
   'On your street': 'Tavo gatvėje',
   "on {friend}'s list": 'sąraše: {friend}',
   'On {name}': 'Ekrane: {name}',
@@ -1392,7 +1409,6 @@ const lithuanianWords = <String, String>{
   'Open in Discord': 'Atidaryti Discord',
   'Open in full app': 'Atidaryti visoje programoje',
   'Open Lit windows first.': 'Pirma atverk „Šviečiantys langai“.',
-  'Open More > Phone remote on the TV or computer. Scan its QR code with the phone camera, tap Enter code, or find TVs again.': 'Televizoriuje ar kompiuteryje atverk „Daugiau“ > „Telefonas kaip pultelis“. Telefono kamera nuskenuok QR kodą, spausk „Įvesti kodą“ arba ieškok televizorių iš naujo.',
   'Open More, then Pick together, on both phones. Or scan the code with the camera.': 'Abiejuose telefonuose atverkite „Daugiau“, tada „Renkamės kartu“. Arba kamera nuskenuokite kodą.',
   'Open More, then Pick together, on it too. Or scan the code on {tv} with its camera.': 'Jame irgi atverk „Daugiau“, tada „Renkamės kartu“. Arba jo kamera nuskenuok kodą ekrane {tv}.',
   'Open More, then Pick together, on it. Or scan the code with the camera.': 'Jame atverkite „Daugiau“, tada „Renkamės kartu“. Arba kamera nuskenuokite kodą.',
@@ -1401,8 +1417,9 @@ const lithuanianWords = <String, String>{
   'Open Otakase from its app to add this.':
       'Kad tai pridėtum, atidaryk Otakase iš pačios programos.',
   'Open Otakase on the TV first.': 'Pirma televizoriuje atidaryk Otakase.',
-  'Open remote': 'Atidaryti pultelį',
   'Open the book': 'Atversti knygą',
+  'Open the camera of this phone and point it at the code on the TV.':
+      'Atidaryk šio telefono kamerą ir nukreipk ją į kodą televizoriuje.',
   'Open the link': 'Atidaryti nuorodą',
   'Open the Otakase Discord': 'Atverti Otakase Discord',
   'Open Trakt': 'Atidaryti Trakt',
@@ -1445,6 +1462,7 @@ const lithuanianWords = <String, String>{
   'Otakase: The Movie': 'Otakase: filmas',
   'Other': 'Kita',
   'Other source': 'Kitas šaltinis',
+  'Other ways': 'Kiti būdai',
   'Otsukare! Rest those eyes.': 'Otsukare! Pailsink akis.',
   'Our pick for you': 'Mūsų pasiūlymas tau',
   'Out until {time}': 'Rodoma iki {time}',
@@ -1505,12 +1523,10 @@ const lithuanianWords = <String, String>{
   'Pick a title first.': 'Pirma išrink kūrinį.',
   'Pick a title together': 'Išsirinkite kartu',
   'Pick a weather or an hour first.': 'Pirma išrink orą arba paros metą.',
-  'Pick Allow on the TV. It shows these numbers too, so you know it is this phone.': 'Televizoriuje pasirink „Leisti“. Ten matysi tuos pačius skaičius, todėl žinosi, kad tai šis telefonas.',
   'Pick another': 'Rinktis kitą',
   'Pick any categories. Press one again to leave it out.':
       'Rinkis kategorijas. Paspaudus dar kartą, kategorija bus atmesta.',
   'Pick days that are still to come.': 'Išrink dienas, kurios dar ateis.',
-  'Pick something on this phone and choose Play on, or start it on {name}. Its controls show up here.': 'Šiame telefone ką nors išsirink ir spausk „Žiūrėti kitur“ arba paleisk pačiame ekrane {name}. Mygtukai atsiras čia.',
   'Pick together': 'Renkamės kartu',
   'Pick together was closed on the TV.':
       '„Renkamės kartu“ televizoriuje uždaryta.',
@@ -1569,7 +1585,6 @@ const lithuanianWords = <String, String>{
   'Playing': 'Rodoma',
   'Playing in {seconds} seconds': 'Prasidės po {seconds} sek.',
   'Playing now': 'Dabar rodoma',
-  'Playing on TV': 'Rodoma televizoriuje',
   'Playing on {device}': 'Rodoma: {device}',
   'Playing on {name}': 'Rodoma: {name}',
   'Plot twist: you go touch grass now.':
@@ -1583,6 +1598,7 @@ const lithuanianWords = <String, String>{
   'Portuguese': 'Portugalų',
   'Position {clock} of {total}': '{clock} iš {total}',
   'Position {time} of {total}': '{time} iš {total}',
+  'Press a title and it starts there.': 'Paspausk kūrinį, ir jis pasileis ten.',
   'Press Back again to exit': 'Kad išeitum, spausk „Atgal“ dar kartą',
   'Press here to find your TV. Then play, pause and pick titles from the sofa.': 'Spausk čia ir rask televizorių. Tada rinkis, leisk ir stabdyk nuo sofos.',
   'Press Now where it starts and where it ends, or nudge by a second.':
@@ -1590,6 +1606,7 @@ const lithuanianWords = <String, String>{
   'Press OK on': 'Spausk OK ant',
   'Press OK to try one.\nOnly you see it.':
       'Spausk OK ir išbandyk vieną.\nMatysi tik tu.',
+  'Press to play titles here again': 'Paspausk ir vėl žiūrėk čia',
   'Press to see what is new': 'Spausk ir pamatyk, kas naujo',
   'Press your arrow keys. It opens by itself.':
       'Spausk savo rodyklių klavišus. Atsirakins pats.',
@@ -1632,6 +1649,7 @@ const lithuanianWords = <String, String>{
       'QR kodas su tavo kodu telefono kamerai',
   'Quality': 'Kokybė',
   'Question': 'Klausimas',
+  'Queue': 'Eilė',
   'Quiet day': 'Rami diena',
   'Quit': 'Išeiti',
   'Quit the player': 'Išeiti iš grotuvo',
@@ -1749,6 +1767,7 @@ const lithuanianWords = <String, String>{
       'Keliais žodžiais parašyk, kas nutiko.',
   'Say or type a command': 'Sakyk arba rašyk įsakymą',
   'Say yes or no on your phones': 'Telefonuose sakykite „taip“ arba „ne“',
+  'Scan the code on the TV': 'Nuskenuoti kodą televizoriuje',
   'Scan the code on the TV with your camera and sign in there.':
       'Nuskenuok televizoriaus kodą kamera ir prisijunk ten.',
   'Scan the code or open this link on the other screen. It has to be on the same network.': 'Nuskenuok kodą arba atidaryk šią nuorodą kitame ekrane. Jis turi būti tame pačiame tinkle.',
@@ -1784,6 +1803,8 @@ const lithuanianWords = <String, String>{
       'Paieška kartu randa anime, filmus ir serialus.',
   'Search finds any anime.': 'Paieška randa bet kokį anime.',
   'Search finds movies and shows.': 'Paieška randa filmus ir serialus.',
+  'Search for something': 'Ieškoti, ką žiūrėti',
+  'Search for something else': 'Ieškoti ko nors kito',
   'Search for “{query}”': 'Ieškoti „{query}“',
   'Search movies & shows': 'Ieškoti filmų ir serialų',
   'Search movies and shows': 'Ieškoti filmų ir serialų',
@@ -2120,7 +2141,6 @@ const lithuanianWords = <String, String>{
   'Take {name} off your street?': 'Išimti iš tavo gatvės: {name}?',
   'Tap': 'Paliesk',
   'Tap the picture to look closer': 'Bakstelėk vaizdą, kad matytum iš arčiau',
-  'Tap to pair': 'Paliesk ir susiek',
   'Teens': 'Paaugliams',
   'Tell me about new episodes': 'Pranešti apie naujas serijas',
   'Tell me when they start': 'Pranešti, kai prasidės',
@@ -2305,6 +2325,8 @@ const lithuanianWords = <String, String>{
       'Televizorius dabar atsako kitam telefonui. Bandyk po minutės.',
   'The TV is resting, so the paused picture does not burn in. Press play to go on.': 'Televizorius ilsisi, kad sustabdytas vaizdas neišdegtų ekrane. Paspausk leisti ir žiūrėk toliau.',
   'The TV said not now.': 'Televizoriuje pasirinkta „Ne dabar“.',
+  'The TV shows the same number. Press Allow there.':
+      'Televizorius rodo tą patį skaičių. Paspausk ten „Leisti“.',
   'The TV stopped waiting for a score.': 'Televizorius įvertinimo nebelaukia.',
   'The TV went offline.': 'Televizorius atsijungė.',
   'The update site did not answer in time. Retry later.':
@@ -2434,6 +2456,7 @@ const lithuanianWords = <String, String>{
   'timed out': 'neatsakė laiku',
   'Title on every Home': 'Kūrinys visų pradžioje',
   'Titles could not be loaded.': 'Nepavyko įkelti kūrinių.',
+  'Titles play here': 'Žiūrima čia',
   'To bring your tracker logins here, open Devices on another of your devices and approve this one. It shows the code {code}.': 'Kad čia atkeliautų sąrašų prisijungimai, kitame savo įrenginyje atverk „Įrenginius“ ir patvirtink šį. Jo kodas {code}.',
   'To control your TVs from another network, sign in to the same Otakase account on this phone and on the TV.': 'Kad valdytum televizorius iš kito tinklo, šiame telefone ir televizoriuje prisijunk prie tos pačios Otakase paskyros.',
   'To control {name} from another network, sign in to the same Otakase account on this phone and on {name}.': 'Kad valdytum iš kito tinklo ({name}), abiejuose įrenginiuose prisijunk prie tos pačios Otakase paskyros.',
@@ -2526,6 +2549,8 @@ const lithuanianWords = <String, String>{
   'TV response too large': 'Televizoriaus atsakymas per didelis',
   'TV short': 'Trumpas TV serialas',
   'TV special': 'TV specialioji',
+  'TVs and computers to play on':
+      'Televizoriai ir kompiuteriai, kuriuose žiūri',
   'Two corks tonight.': 'Šįvakar turi du kamščius.',
   'Two courses': 'Du patiekalai',
   'Two more corks tonight.': 'Šįvakar liko dar du kamščiai.',
@@ -2544,6 +2569,7 @@ const lithuanianWords = <String, String>{
   'type a title': 'rašyk pavadinimą',
   'Type a title, then Enter.': 'Įrašyk pavadinimą ir spausk Enter.',
   'Type it or use the keypad.': 'Įrašyk arba naudok mygtukus.',
+  'Type its code': 'Įvesti jo kodą',
   'Type on phone': 'Rašyti telefonu',
   'Type otakase in a new terminal to open Otakase, or otakase --launcher for the quick launcher.': 'Naujame terminale rašyk otakase ir atsidarys Otakase, o otakase --launcher atvers greitąjį langą.',
   'Type the 6 digits on the TV.':
@@ -2552,6 +2578,7 @@ const lithuanianWords = <String, String>{
       'Įvesk 6 skaitmenis, rodomus televizoriuje.',
   'Type the address shown on the TV, like 192.168.1.20.':
       'Įvesk televizoriuje rodomą adresą, pvz., 192.168.1.20.',
+  'Type the code': 'Įvesti kodą',
   'Type the code the TV shows': 'Įvesk televizoriuje rodomą kodą',
   'Typed: {kanji} {digits}': 'Įvesta: {kanji} {digits}',
   'Typing a title still finds it.': 'Įrašius pavadinimą vis tiek ras.',
@@ -2589,7 +2616,6 @@ const lithuanianWords = <String, String>{
   'Up': 'Aukštyn',
   'Up brings you here': 'Aukštyn atveda čia',
   'UP NEXT': 'TOLIAU',
-  'Up next on TV': 'Toliau televizoriuje',
   'Up next: {label}': 'Toliau: {label}',
   'Update': 'Naujinys',
   'Update available': 'Yra naujinys',
@@ -2649,7 +2675,6 @@ const lithuanianWords = <String, String>{
   'Use the profiles of {name} on this device, or add the profiles and settings of this device to that account?': 'Naudoti čia paskyros {name} profilius ar pridėti prie jos šio įrenginio profilius ir nustatymus?',
   'Use the TV QR code if the phone does not find this TV.':
       'Jei telefonas neranda šio televizoriaus, naudok QR kodą televizoriuje.',
-  'Use this one': 'Naudoti šį',
   'Use voice': 'Sakyti balsu',
   'Vampires': 'Vampyrai',
   'Very bad': 'Labai prasta',
@@ -2748,6 +2773,7 @@ const lithuanianWords = <String, String>{
   'Where to next?': 'Kur toliau?',
   'Which audio to pick first when an episode has several.':
       'Kokį garsą rinktis pirma, kai serija turi kelis.',
+  'Which one?': 'Kurį?',
   'Which screen is yours?': 'Kuris ekranas tavo?',
   'Which version to play when an episode has both.':
       'Ką rodyti, kai serija turi ir subtitrus, ir įgarsinimą.',
@@ -2882,6 +2908,7 @@ const lithuanianWords = <String, String>{
   'Your profiles, accounts and watch progress are kept. Otakase closes for a moment and opens again on the new version.': 'Profiliai, paskyros ir žiūrėjimo eiga išliks. Otakase trumpam užsidarys ir atsidarys jau nauja versija.',
   'Your profiles, accounts and watch progress stay on this device. Android may ask you to approve the installation; on Android 12 and later it usually asks only once.': 'Profiliai, paskyros ir žiūrėjimo eiga lieka šiame įrenginyje. Android gali paprašyti patvirtinti diegimą; nuo Android 12 dažniausiai klausia tik kartą.',
   'Your score': 'Tavo įvertinimas',
+  'Your screens': 'Tavo ekranai',
   'Your show for {year}': 'Tavo {year} metų serialas',
   'Your show for {year} is {title}. The slip is yours until the street is gone.':
       'Tavo {year} metų serialas: {title}. Lapelis tavo, kol stovi gatvė.',
@@ -3066,6 +3093,7 @@ const lithuanianWords = <String, String>{
   '{title} · Episode {episode}': '{title} · {episode} serija',
   '{title}, as everybody will see it': '{title}, taip matys visi',
   '{title}, episode {episode}': '{title}, {episode} serija',
+  '{title}, on {name}': '{title}, ekrane {name}',
   '{total} episodes': '{total} ser.',
   '{username} · Login expired. Sign in again to sync.': '{username} · Prisijungimas nebegalioja. Kad sinchronizuotų, prisijunk iš naujo.',
   '{votes} of {needed} want to {action}': '{votes} iš {needed} nori {action}',

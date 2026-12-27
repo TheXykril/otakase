@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'data/tv_remote.dart';
-import 'ui/remote_now_playing.dart';
+import 'ui/tv_page.dart';
 import 'ui/community_page.dart' show communityMessage;
 import 'ui/play_on.dart';
 
@@ -2432,8 +2432,8 @@ class _PlayerPageState extends State<PlayerPage>
     }
   }
 
-  /// Moves this episode to an Otakase TV at the same spot, then turns this
-  /// screen into its remote.
+  /// Moves this episode to an Otakase TV at the same spot. The page of the
+  /// show or film has the controls from then on.
   Future<void> handOff(TVDevice tv) async {
     final what = playing;
     flash.show(tr('Sending to {name}…', {'name': tv.name}));
@@ -2441,6 +2441,7 @@ class _PlayerPageState extends State<PlayerPage>
       final link = services.controlTV(tv);
       await link.ready();
       await link.send('start', args: what.forTV!);
+      link.expect(what.name, what);
     } catch (e) {
       if (mounted) flash.show(errorMessage(e));
       return;
@@ -2448,12 +2449,13 @@ class _PlayerPageState extends State<PlayerPage>
     if (!mounted) return;
     await handOver(PlayOnTV(tv));
     if (!mounted) return;
-    replaceWith(
-      OtakaseRoute<void>(
-        builder: (_) =>
-            RemoteNowPlaying(services: services, starting: what.name),
-      ),
-    );
+    if (widget.onPage) {
+      Navigator.pop(context);
+    } else {
+      replaceWith(
+        OtakaseRoute<void>(builder: (_) => TVPage(services: services)),
+      );
+    }
   }
 
   Future<void> control(String action, Json args) async {

@@ -2,14 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../data/models.dart';
+import '../data/tv_remote.dart';
 import '../player/cast_session.dart';
 import '../services.dart';
 import '../words/words.dart';
 import 'components.dart';
 import 'gold.dart';
 import 'note_pile.dart';
-import 'now_playing.dart' show remoteEpisode;
 import 'play.dart';
+import 'playing_page.dart' show namedEpisode;
+import 'tv_controls.dart';
+import 'tv_page.dart';
 
 /// The card of what plays on another screen: its cover, where it plays, how
 /// far it is, and one button to pause it.
@@ -114,7 +118,7 @@ class CastCard extends StatelessWidget {
         key: const Key('cast-card'),
         cover: '${status['cover'] ?? ''}',
         title: '${status['title'] ?? ''}',
-        episode: remoteEpisode(status),
+        episode: namedEpisode(status),
         caption: caption,
         captionColor: cast.problem.isEmpty ? sealGold : warn,
         icon: cast.device.screenIcon,
@@ -126,6 +130,56 @@ class CastCard extends StatelessWidget {
                 cast.upcoming.showing ? cast.next() : cast.control('toggle'),
               ),
         onPressed: () => unawaited(openPlaying(context, services, isTV: isTV)),
+      );
+    },
+  );
+}
+
+/// The card above the phone's tabs while a TV this phone controls plays
+/// something: art, title, connection and play/pause. Tap opens the TV's page.
+class TVCard extends StatefulWidget {
+  const TVCard({super.key, required this.services, required this.link});
+  final AppServices services;
+  final RemoteLink link;
+
+  @override
+  State<TVCard> createState() => _TVCardState();
+}
+
+class _TVCardState extends State<TVCard> {
+  /// What played last, which stays on the card while it goes away.
+  Json last = const {};
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.link,
+    builder: (context, _) {
+      final link = widget.link;
+      if (link.status['has_player'] == true) last = link.status;
+      final status = last,
+          visible = remoteVisible(widget.services, status),
+          episode = namedEpisode(status),
+          duration = number(status['duration']),
+          playing = status['playing'] == true,
+          near = link.live && !link.away;
+      return PlayingCard(
+        key: const Key('remote-mini-bar'),
+        cover: visible ? '${status['cover'] ?? ''}' : '',
+        title: visible ? '${status['title'] ?? ''}' : tr('Playing'),
+        episode: visible ? episode : 0,
+        caption: near
+            ? link.tv.name
+            : '${link.tv.name} · ${remoteStateText(link)}',
+        captionColor: near ? sealGold : warn,
+        playing: playing,
+        progress: duration > 0 ? number(status['position']) / duration : null,
+        onToggle: () => unawaited(
+          link.send(playing ? 'pause' : 'play').catchError((Object _) {}),
+        ),
+        onPressed: () => Navigator.push(
+          context,
+          OtakaseRoute<void>(builder: (_) => TVPage(services: widget.services)),
+        ),
       );
     },
   );

@@ -30,6 +30,7 @@ import 'red_thread_tv.dart';
 import 'community_page.dart';
 import 'community_extras_page.dart';
 import 'watch_party_page.dart';
+import 'screens_page.dart';
 import 'tv_remote_page.dart';
 import 'account_sync_status.dart';
 import 'account_page.dart';
@@ -449,11 +450,17 @@ List<(String, List<MoreDestination>)> moreDestinations(
       tr('Devices'),
       [
         MoreDestination(
-          isTV ? 'Phone remote' : 'Control TV',
+          isTV ? tr('Phone remote') : tr('Your screens'),
           LucideIcons.tv,
           '繋',
-          subtitle: tr('Pair on your local network'),
-          open: () => detail(TVRemotePage(services: services, isTV: isTV)),
+          subtitle: isTV
+              ? tr('Pair on your local network')
+              : tr('TVs and computers to play on'),
+          open: () => detail(
+            isTV
+                ? PhoneRemotePage(services: services)
+                : ScreensPage(services: services),
+          ),
         ),
       ],
     ),

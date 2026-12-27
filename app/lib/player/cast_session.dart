@@ -97,8 +97,17 @@ class CastSession extends ChangeNotifier with Watching {
     ToPlay what, {
     Watching? from,
   }) {
-    final session = services.casting.value ??= CastSession(services, to);
+    // Whoever hears of the cast asks at once what it plays.
+    final session = services.casting.value ??= CastSession(services, to)
+      .._take(what);
     return session.play(what, on: to, from: from);
+  }
+
+  void _take(ToPlay what) {
+    request = what.request;
+    anime = what.anime ?? Anime(id: 0, title: request!.title);
+    episode = what.episode;
+    audioMode = what.mode;
   }
 
   Future<void> play(ToPlay what, {CastDevice? on, Watching? from}) async {
@@ -123,10 +132,7 @@ class CastSession extends ChangeNotifier with Watching {
     source = null;
     media = null;
     copy = 0;
-    request = what.request;
-    anime = what.anime ?? Anime(id: 0, title: request!.title);
-    episode = what.episode;
-    audioMode = what.mode;
+    _take(what);
     if (!isTitle) services.tracking.remember(anime);
     if (!cast.active) cast.begin(_device);
     _watch();

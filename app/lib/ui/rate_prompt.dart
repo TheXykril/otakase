@@ -11,7 +11,7 @@ import '../services.dart';
 import 'community_page.dart';
 import 'components.dart';
 import 'gold.dart';
-import 'remote_now_playing.dart';
+import 'tv_controls.dart';
 import '../words/words.dart';
 
 /// Whether finishing [episode] finishes the show, so a score is asked for

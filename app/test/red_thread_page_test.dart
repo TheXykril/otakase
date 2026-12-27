@@ -17,9 +17,9 @@ import 'package:otakase/ui/red_line.dart';
 import 'package:otakase/ui/red_thread_page.dart';
 import 'package:otakase/ui/red_thread_titles.dart';
 import 'package:otakase/ui/red_thread_tv.dart';
-import 'package:otakase/ui/remote_now_playing.dart';
+import 'package:otakase/ui/tv_page.dart';
 import 'package:otakase/ui/theme.dart';
-import 'package:otakase/ui/tv_remote_page.dart';
+import 'package:otakase/ui/add_tv_page.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -323,7 +323,7 @@ void main() {
     await settle(t);
     await t.tap(button('thread-play'));
     await settle(t, 8);
-    expect(find.byType(RemoteNowPlaying), findsOneWidget);
+    expect(find.byType(TVPage), findsOneWidget);
     expect(find.byType(RedThreadPage), findsNothing);
     // It is the remote now, so it did not leave.
     expect(r.thread.people.length, 2);
@@ -413,10 +413,10 @@ void main() {
       DateTime(2027),
     );
     final r = await room(t, tvs: [], scanned: code);
-    expect(find.byType(TVRemotePage), findsOneWidget);
+    expect(find.byType(AddTVPage), findsOneWidget);
     await t.tap(find.text('Pair').last);
     await settle(t, 10);
-    expect(find.byType(TVRemotePage), findsNothing);
+    expect(find.byType(AddTVPage), findsNothing);
     expect(r.thread.people.length, 1);
   });
 

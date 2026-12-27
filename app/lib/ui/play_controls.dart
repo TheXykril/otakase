@@ -1,6 +1,6 @@
 // The controls of something that plays on another screen, shared by the page
 // of a cast and the phone remote. They take what plays in the words of the
-// remote, see [NowPlaying.status].
+// remote, see [ScreenControls.status].
 import 'dart:async';
 import 'dart:math' as math;
 

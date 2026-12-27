@@ -296,8 +296,16 @@ Future<Menu> menuFromPhone(AppServices services, Json sent) async {
 }
 
 /// What [evening] has on the table.
-ToPlay eveningPlay(AppServices services, Evening evening) {
-  final dish = evening.dish, serving = evening.now;
+ToPlay eveningPlay(AppServices services, Evening evening) =>
+    dishPlay(services, evening.dish, evening.now, evening: evening);
+
+/// Plays [serving] of [dish].
+ToPlay dishPlay(
+  AppServices services,
+  Dish dish,
+  Serving serving, {
+  Evening? evening,
+}) {
   final title = dish.title;
   if (title == null) {
     return ToPlay(

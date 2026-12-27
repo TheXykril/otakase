@@ -19,7 +19,6 @@ import '../data/models.dart';
 import '../data/movies.dart';
 import '../data/search.dart' show Search;
 import '../data/notices.dart';
-import '../data/trakt.dart';
 import '../player.dart';
 import '../player/cast_session.dart';
 import '../services.dart';
@@ -46,7 +45,10 @@ import 'rate_prompt.dart';
 import 'red_thread_page.dart';
 import 'red_thread_tv.dart';
 import 'remote_end_picks.dart';
-import 'remote_now_playing.dart';
+import 'add_tv_page.dart';
+import 'other_screen.dart' show toPlayFrom;
+import 'screens_page.dart';
+import 'tv_page.dart';
 import 'opened_gate.dart';
 import 'pile_notes.dart';
 import 'playing_card.dart';
@@ -803,8 +805,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   double get headerButtonWidth =>
       MediaQuery.sizeOf(context).width < 390 ? 40 : 48;
 
-  /// The phone's way to its TV from the main screen: the remote when one
-  /// is connected, else the TV list to pick or pair one.
+  /// The phone's way to its screens from the main screen: to the TV it
+  /// controls, else to all of them.
   Widget tvButton() => ValueListenableBuilder(
     valueListenable: widget.services.remoteLink,
     builder: (context, link, _) => SizedBox(
@@ -816,7 +818,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         child: IconButton(
           key: const Key('top-control-tv'),
           iconSize: 20,
-          tooltip: link == null ? tr('Control TV') : link.tv.name,
+          tooltip: link == null ? tr('Your screens') : link.tv.name,
           // Centred by its screen, in line with the battery; the aerial
           // stands above that.
           icon: Padding(
@@ -826,19 +828,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               color: link == null ? fg : context.accent,
             ),
           ),
-          onPressed: () {
-            if (link != null) widget.services.autoLink = null;
-            unawaited(
-              Navigator.push(
-                context,
-                OtakaseRoute<void>(
-                  builder: (_) => link != null
-                      ? RemoteNowPlaying(services: widget.services)
-                      : TVRemotePage(services: widget.services, isTV: false),
-                ),
+          onPressed: () => unawaited(
+            Navigator.push(
+              context,
+              OtakaseRoute<void>(
+                builder: (_) => link != null
+                    ? TVPage(services: widget.services)
+                    : ScreensPage(services: widget.services),
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     ),
@@ -1053,28 +1052,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     String mode, {
     bool along = false,
   }) async {
-    final services = widget.services;
-    final anime = await services.catalog.detail(
-      Anime(id: id, title: ''),
-      adult: services.store.adultAllowed,
-    );
-    if (anime.isAdult && !services.store.adultAllowed) {
-      throw StateError(tr('This profile hides 18+ titles.'));
-    }
-    if (!mounted) return;
-    await services.stopPlayback?.call();
-    if (!mounted) return;
-    openPlayer(
-      PlayerPage(
-        services: services,
-        anime: anime,
-        episode: episode,
-        isTV: widget.isTV,
-        mode: mode,
-        startAt: position,
-      ),
-      along: along,
-    );
+    await startAsked({
+      'anilist_id': id,
+      'episode': episode,
+      'mode': mode,
+      'position': position,
+    }, along: along);
   }
 
   /// A paired phone picked a film or a series episode for this TV: close
@@ -1086,45 +1069,21 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     int position, {
     bool along = false,
   }) async {
+    await startAsked({
+      'title': sent,
+      'season': season,
+      'episode': number,
+      'position': position,
+    }, along: along);
+  }
+
+  Future<void> startAsked(Json start, {required bool along}) async {
     final services = widget.services;
-    var title = MediaTitle.fromJson(sent);
-    try {
-      title = await services.trakt.details(title);
-    } catch (caught) {
-      logCaught('app_shell', caught);
-      /* What the phone sent is enough to play from. */
-    }
-    var episodes = <TitleEpisode>[];
-    TitleEpisode? episode;
-    if (title.isShow) {
-      try {
-        episodes = await services.trakt.episodes(title);
-      } catch (caught) {
-        logCaught('app_shell', caught);
-        /* Plays this one episode without a next one. */
-      }
-      episode = episodes.firstWhere(
-        (e) => e.season == season && e.number == number,
-        orElse: () => TitleEpisode(season: season, number: number),
-      );
-    }
+    final what = await toPlayFrom(services, start);
     if (!mounted) return;
     await services.stopPlayback?.call();
     if (!mounted) return;
-    openPlayer(
-      PlayerPage.title(
-        services: services,
-        isTV: widget.isTV,
-        startAt: position,
-        request: titlePlay(
-          services,
-          title,
-          episode: episode,
-          episodes: episodes,
-        ),
-      ),
-      along: along,
-    );
+    openPlayer(playerFor(services, what, isTV: widget.isTV), along: along);
   }
 
   /// A paired phone put an evening together for this TV.
@@ -1190,20 +1149,18 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       await const MethodChannel('otakase/device')
           .invokeMethod<String>('initialRemote');
       final code = RemotePairCode.fromUri(uri);
-      if (mounted) {
+      if (!mounted) return;
+      if (uri.queryParameters['page'] == 'thread') {
         await Navigator.push(
           context,
           OtakaseRoute<void>(
-            builder: (_) => uri.queryParameters['page'] == 'thread'
-                ? RedThreadPage(services: widget.services, pairCode: code)
-                : TVRemotePage(
-                    services: widget.services,
-                    isTV: false,
-                    pairCode: code,
-                  ),
+            builder: (_) =>
+                RedThreadPage(services: widget.services, pairCode: code),
           ),
         );
+        return;
       }
+      await addTV(context, widget.services, pairCode: code);
     } catch (e) {
       if (mounted) communityMessage(context, errorMessage(e));
     }

@@ -12,10 +12,8 @@ import '../player.dart';
 import '../player/cast_session.dart';
 import '../services.dart';
 import 'components.dart';
-import 'movies_pages.dart' show TitlePage;
-import 'playing_page.dart';
-import 'remote_now_playing.dart';
-import 'show_page.dart';
+import 'other_screen.dart';
+import 'tv_page.dart';
 
 /// The player on this screen for [what]. [onPage] when it opens over the page
 /// of the show or film itself.
@@ -45,9 +43,9 @@ PlayerPage playerFor(
       );
 
 /// Plays [what] on the screen the viewer chose. The page of a show or film
-/// turns into the controls of a cast by itself: from anywhere else, with
-/// [onPage] off, that page is opened. With [replace] what opens takes the
-/// place of the page it was asked from.
+/// turns into the controls of another screen by itself: from anywhere else,
+/// with [onPage] off, that page is opened. With [replace] what opens takes
+/// the place of the page it was asked from.
 Future<void> startPlaying(
   BuildContext context,
   AppServices services,
@@ -58,7 +56,14 @@ Future<void> startPlaying(
 }) async {
   switch (services.screens.chosen) {
     case PlayOnTV(:final tv) when what.forTV != null:
-      await playOnTV(context, services, tv, what, replace: replace);
+      await playOnTV(
+        context,
+        services,
+        tv,
+        what,
+        onPage: onPage,
+        replace: replace,
+      );
     case PlayOnCast(:final device):
       unawaited(CastSession.start(services, device, what));
       if (!onPage) {
@@ -82,13 +87,27 @@ Future<void> _open(
   return replace ? navigator.pushReplacement(route) : navigator.push(route);
 }
 
-/// Starts [what] on [tv] and opens the remote for it. False when the TV did
-/// not take it.
+/// Plays [what] on this screen, over the page it is about.
+Future<void> playHere(
+  BuildContext context,
+  AppServices services,
+  ToPlay what, {
+  required bool isTV,
+}) => _open(
+  Navigator.of(context),
+  playerFor(services, what, isTV: isTV, onPage: true),
+  replace: false,
+);
+
+/// Starts [what] on [tv]. The page of a show or film turns into the controls
+/// by itself: from anywhere else, with [onPage] off, the TV's page opens.
+/// False when the TV did not take it.
 Future<bool> playOnTV(
   BuildContext context,
   AppServices services,
   TVDevice tv,
   ToPlay what, {
+  bool onPage = false,
   bool replace = false,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
@@ -96,24 +115,25 @@ Future<bool> playOnTV(
     final link = services.controlTV(tv);
     await link.ready();
     await link.send('start', args: what.forTV!);
+    link.expect(what.name, what);
   } catch (e) {
     final note = SnackBar(content: Text(errorMessage(e)));
     messenger.showSnackBar(context.mounted ? placeNote(context, note) : note);
     return false;
   }
-  if (!context.mounted) return true;
-  unawaited(
-    _open(
-      Navigator.of(context),
-      RemoteNowPlaying(services: services, starting: what.name),
-      replace: replace,
-    ),
-  );
+  if (!onPage && context.mounted) {
+    unawaited(
+      _open(
+        Navigator.of(context),
+        TVPage(services: services),
+        replace: replace,
+      ),
+    );
+  }
   return true;
 }
 
-/// Opens the page with the controls of what is cast: the page of the show or
-/// film, or a plain one for a file that has none.
+/// Opens the page with the controls of what is cast.
 Future<void> openPlaying(
   BuildContext context,
   AppServices services, {
@@ -124,16 +144,7 @@ Future<void> openPlaying(
   if (cast == null) return;
   await _open(
     Navigator.of(context),
-    !cast.isTitle
-        ? ShowPage(services: services, anime: cast.anime, isTV: isTV)
-        : switch (cast.request!.item) {
-            final title? => TitlePage(
-              services: services,
-              title: title,
-              isTV: isTV,
-            ),
-            null => PlayingPage(services: services, isTV: isTV),
-          },
+    pageOf(OnCast(services, cast), isTV: isTV),
     replace: replace,
   );
 }

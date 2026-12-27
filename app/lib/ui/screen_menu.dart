@@ -6,18 +6,20 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../cast/screens.dart';
+import '../data/tv_remote.dart' show TVDevice;
 import '../desktop/desktop_core.dart';
 import '../services.dart';
 import 'book_spine.dart' show placeOf;
 import 'components.dart';
-import 'tv_remote_page.dart';
+import 'add_tv_page.dart';
 import '../words/words.dart';
 
 String get _hereName => isDesktop ? tr('This computer') : tr('This phone');
 IconData get _hereIcon =>
     isDesktop ? LucideIcons.monitor : LucideIcons.smartphone;
 
-extension on PlayTarget {
+/// How a screen is shown where one is picked.
+extension ScreenLook on PlayTarget {
   String get name => switch (this) {
     PlayHere() => _hereName,
     PlayOnTV(:final tv) => tv.name,
@@ -187,14 +189,11 @@ Future<PlayTarget?> openScreenMenu(
     items: [_ScreenList(services, selected)],
   );
   if (picked is PlayTarget) return picked;
-  if (picked == _pair) {
-    await navigator.push(
-      OtakaseRoute<void>(
-        builder: (_) => TVRemotePage(services: services, isTV: false),
-      ),
-    );
-  }
-  return null;
+  if (picked != _pair) return null;
+  final tv = await navigator.push(
+    OtakaseRoute<TVDevice>(builder: (_) => AddTVPage(services: services)),
+  );
+  return tv == null ? null : PlayOnTV(tv);
 }
 
 const _pair = 'pair';

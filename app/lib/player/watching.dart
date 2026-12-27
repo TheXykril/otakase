@@ -604,6 +604,9 @@ mixin Watching {
         : anime.coverLarge.isNotEmpty
         ? anime.coverLarge
         : anime.cover,
+    'banner': isTitle ? request!.item?.fanart ?? '' : anime.banner,
+    // What another device needs to open the page of it.
+    if (isTitle) 'start': ?request!.remote else 'mode': audioMode,
     'spans': [
       for (final s in spans) {'type': s.type, 'start': s.start, 'end': s.end},
     ],

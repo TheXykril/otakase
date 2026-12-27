@@ -11,7 +11,7 @@ import '../data/tv_remote.dart';
 import '../desktop/desktop_core.dart';
 import '../services.dart';
 import 'components.dart';
-import 'tv_remote_page.dart';
+import 'add_tv_page.dart';
 import '../words/words.dart';
 
 /// Whether the TV this phone controls plays something and keeps a queue
@@ -143,7 +143,7 @@ class _PlayOnSheetState extends State<_PlayOnSheet> {
     ),
   );
 
-  /// One place to play, as a lying book like the TVs on Control TV.
+  /// One place to play, as a lying book like on the page of all screens.
   Widget row({
     required Key key,
     required IconData icon,
@@ -228,16 +228,7 @@ class _PlayOnSheetState extends State<_PlayOnSheet> {
                 onTap: () {
                   final navigator = Navigator.of(context);
                   navigator.pop();
-                  unawaited(
-                    navigator.push(
-                      OtakaseRoute<void>(
-                        builder: (_) => TVRemotePage(
-                          services: widget.services,
-                          isTV: false,
-                        ),
-                      ),
-                    ),
-                  );
+                  unawaited(addTV(navigator.context, widget.services));
                 },
               ),
             ],

@@ -15,6 +15,8 @@ import 'lan_page.dart';
 import 'models.dart';
 import 'red_thread.dart';
 import 'remote_relay.dart';
+import 'to_play.dart';
+import 'trakt.dart' show MediaTitle;
 import '../words/words.dart';
 
 const tvDiscoveryPort = 8654;
@@ -1000,7 +1002,10 @@ class TVRemote extends ChangeNotifier {
       if (_queue.length != before) notifyListeners();
       return (202, {'id': id, 'name': name, ..._state()});
     }
-    if (command == null || status?.call()['has_player'] != true) {
+    final now = status?.call();
+    // A TV that plays nothing can still be made louder.
+    final idle = action == 'volume' && now?['volume'] is num;
+    if (command == null || now?['has_player'] != true && !idle) {
       return (409, {'error': 'Open an episode on the TV first.'});
     }
     if (action == 'seek' && number(args['seconds']).abs() != 10) {
@@ -1643,6 +1648,73 @@ class RemoteLink extends ChangeNotifier {
   /// How long the TV has to take a control.
   static const _answerIn = Duration(seconds: 5);
 
+  /// What this phone sent to start there, until it plays: its name, and what
+  /// it is when the phone knows more than that.
+  ({String name, ToPlay? what})? starting;
+  Timer? _starts;
+
+  /// How long a TV may look for a copy before the phone stops saying that it
+  /// starts. One that found none says so on its own screen.
+  static const _startsWithin = Duration(seconds: 60);
+
+  /// Says that [name] starts there, [what] when it is known.
+  void expect(String name, [ToPlay? what]) {
+    if (_closed) return;
+    _starts?.cancel();
+    _starts = Timer(_startsWithin, () {
+      starting = null;
+      if (!_closed) notifyListeners();
+    });
+    starting = (name: name, what: what);
+    _started();
+    notifyListeners();
+  }
+
+  /// Whether something plays there.
+  bool get plays => status['has_player'] == true;
+
+  /// The anime that plays there, or the film or series. Both null for a file,
+  /// in a watch room, and on a TV too old to say.
+  Anime? get anime => switch (status) {
+    {'room': true} => null,
+    {'has_player': true, 'anilist_id': final int id} when id > 0 => Anime(
+      id: id,
+      title: '${status['title'] ?? ''}',
+      cover: '${status['cover'] ?? ''}',
+      banner: '${status['banner'] ?? ''}',
+      episodes: number(status['episodes']),
+      isAdult: status['adult'] == true,
+    ),
+    _ => null,
+  };
+  MediaTitle? get title => switch (status) {
+    {'has_player': true, 'start': {'title': final Map title}} =>
+      MediaTitle.fromJson(title.cast<String, dynamic>()),
+    _ => null,
+  };
+
+  /// What was sent there has started once it plays, or once anything does
+  /// when the phone or the TV cannot tell what it is.
+  void _started() {
+    final wanted = starting?.what?.key, there = anime?.key ?? title?.key;
+    if (starting == null || !plays) return;
+    if (wanted != null && there != null) {
+      final what = starting!.what!;
+      if (wanted != there ||
+          what.number > 0 && what.number != number(status['episode'])) {
+        return;
+      }
+    }
+    _starts?.cancel();
+    starting = null;
+  }
+
+  /// Takes in what the TV says about itself.
+  void told(Json next) {
+    status = next;
+    _started();
+  }
+
   bool get live =>
       state == LinkState.live ||
       state == LinkState.polling ||
@@ -1674,7 +1746,7 @@ class RemoteLink extends ChangeNotifier {
     } on WebSocketException {
       // Not upgraded: an older TV, or this phone is no longer paired.
       try {
-        status = await remote.send(tv);
+        told(await remote.send(tv));
         if (_closed) return;
         _fails = 0;
         _set(LinkState.polling);
@@ -1802,7 +1874,7 @@ class RemoteLink extends ChangeNotifier {
   Future<void> _refresh() async {
     if (_closed || state != LinkState.polling) return;
     try {
-      status = await remote.send(tv);
+      told(await remote.send(tv));
       _set(LinkState.polling);
     } catch (e) {
       _poll?.cancel();
@@ -1815,7 +1887,7 @@ class RemoteLink extends ChangeNotifier {
     try {
       final j = (jsonDecode(data) as Map).cast<String, dynamic>();
       if (j['type'] == 'status') {
-        status = j;
+        told(j);
         final name = j['name'];
         if (name is String && name.isNotEmpty && name != tv.name) {
           tv = TVDevice(
@@ -1961,6 +2033,7 @@ class RemoteLink extends ChangeNotifier {
     _retry?.cancel();
     _poll?.cancel();
     _home?.cancel();
+    _starts?.cancel();
     for (final done in _acks.values) {
       done.completeError(StateError(tr('Closed.')));
     }

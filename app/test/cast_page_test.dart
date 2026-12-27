@@ -156,7 +156,7 @@ void main() {
     expect(core.asked, ['start chromecast:abc 0']);
     expect(shown('show-play'), isFalse);
     expect(shown('remote-play'), isTrue);
-    await tap(tester, 'cast-stop');
+    await tap(tester, 'playing-stop');
     expect(app.casting.value, isNull);
     expect(find.text('Resume on Living room TV'), findsOneWidget);
     // Back to this phone.
@@ -170,7 +170,7 @@ void main() {
   testWidgets('the page says what plays, and where', (tester) async {
     await open(tester);
     await plays(tester);
-    expect(key('cast-screen'), findsOneWidget);
+    expect(key('playing-screen'), findsOneWidget);
     expect(find.text('Living room TV'), findsOneWidget);
     expect(find.text('11 min left'), findsOneWidget);
     expect(find.text('13:00'), findsOneWidget);
@@ -196,7 +196,7 @@ void main() {
       await tap(tester, button);
     }
     expect(core.asked, ['pause', 'play', 'seek 790', 'seek 780']);
-    await tap(tester, 'cast-subtitles');
+    await tap(tester, 'playing-subtitles');
     await tester.tap(find.text('Lithuanian'));
     await settle(tester);
     expect(core.sent['subtitle'], 'https://cdn.invalid/lt.vtt');
@@ -229,7 +229,7 @@ void main() {
   testWidgets('the name of the TV moves it to another one', (tester) async {
     await open(tester);
     await plays(tester);
-    await tap(tester, 'cast-screen');
+    await tap(tester, 'playing-screen');
     await tap(tester, 'screen-cast-dlna:def');
     expect(core.asked, ['stop', 'start dlna:def 780']);
     expect(find.text('Kitchen TV'), findsOneWidget);
@@ -395,7 +395,7 @@ void main() {
     await settle(tester);
     expect(find.byType(PlayingPage), findsOneWidget);
     expect(find.text('My film'), findsWidgets);
-    await tap(tester, 'cast-stop');
+    await tap(tester, 'playing-stop');
     await settle(tester);
     expect(find.byType(PlayingPage), findsNothing);
     expect(find.text('go'), findsOneWidget);
@@ -484,7 +484,7 @@ void main() {
         ..state = 'error';
       await settle(tester);
       expect(tester.takeException(), isNull);
-      await tap(tester, 'cast-stop');
+      await tap(tester, 'playing-stop');
       expect(app.casting.value, isNull);
       await end(tester);
     });

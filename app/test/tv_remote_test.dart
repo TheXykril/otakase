@@ -5,7 +5,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/data/evening.dart';
 import 'package:otakase/data/lan_page.dart';
+import 'package:otakase/data/models.dart';
 import 'package:otakase/data/profiles.dart';
+import 'package:otakase/data/to_play.dart';
 import 'package:otakase/data/trakt.dart';
 import 'package:otakase/data/tv_remote.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -776,6 +778,51 @@ void lookupTests() {
     }
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(started, ['154587:8:492:dub', '5:1:0:sub']);
+  });
+
+  test('a TV that plays nothing can be made louder, no more', () async {
+    final (tv, phone, device) = await tvAndPhone();
+    final code = await tv.beginPair();
+    await phone.pair(device, code.code);
+    final asked = <String>[];
+    tv
+      ..status = (() => {'has_player': false, 'volume': 30})
+      ..command = (action, args) async =>
+          asked.add('$action ${args['volume']}');
+    await phone.send(device, action: 'volume', args: {'volume': 45});
+    await expectLater(phone.send(device, action: 'pause'), throwsStateError);
+    // One that cannot tell its volume cannot change it.
+    tv.status = () => {'has_player': false};
+    await expectLater(
+      phone.send(device, action: 'volume', args: {'volume': 50}),
+      throwsStateError,
+    );
+    expect(asked, ['volume 45']);
+  });
+
+  test('what a phone started is over once the TV plays it', () async {
+    final (_, phone, device) = await tvAndPhone();
+    final link = RemoteLink(phone, device, findTVs: () async => []);
+    addTearDown(link.close);
+    const show = Anime(id: 5, title: 'Show');
+    Json plays(int id, int episode) => {
+      'has_player': true,
+      'anilist_id': id,
+      'episode': episode,
+    };
+    link.expect('Show', ToPlay(show, 3, mode: 'sub'));
+    link.told({'has_player': false});
+    expect(link.starting, isNotNull);
+    link.told(plays(9, 3));
+    expect(link.starting, isNotNull, reason: 'the last one still plays');
+    link.told(plays(5, 2));
+    expect(link.starting, isNotNull, reason: 'the episode before it');
+    link.told(plays(5, 3));
+    expect(link.starting, isNull);
+    // A TV too old to say what it plays.
+    link.expect('Show', ToPlay(show, 4, mode: 'sub'));
+    link.told({'has_player': true, 'title': 'Show'});
+    expect(link.starting, isNull);
   });
 
   test('a phone starts a film or a series episode on the TV', () async {

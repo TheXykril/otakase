@@ -15,7 +15,7 @@ import 'package:otakase/ui/downloads_page.dart';
 import 'package:otakase/ui/note_pile.dart';
 import 'package:otakase/ui/notices_page.dart';
 import 'package:otakase/ui/pile_notes.dart';
-import 'package:otakase/ui/remote_now_playing.dart';
+import 'package:otakase/ui/playing_card.dart';
 import 'package:otakase/ui/show_page.dart';
 
 import 'accessibility_test.dart' show check;
@@ -37,7 +37,7 @@ class PretendTV extends RemoteLink {
   }
   final asked = <String>[];
 
-  void plays(Anime anime, int episode) => says({
+  void play(Anime anime, int episode) => says({
     'has_player': true,
     'playing': true,
     'title': anime.title,
@@ -167,8 +167,8 @@ void main() {
     addTearDown(tv.close);
     app.remoteLink.value = tv;
     await settle(tester);
-    expect(find.byType(RemoteMiniBar), findsNothing);
-    tv.plays(shows[2], 7);
+    expect(find.byType(TVCard), findsNothing);
+    tv.play(shows[2], 7);
     await settle(tester);
     expect(pile(tester).first, shows[2].title);
     expect(find.text('Living room TV'), findsOneWidget);
@@ -310,7 +310,7 @@ void main() {
     testWidgets('the cards fit $size at ${text}x text', (tester) async {
       final app = await open(tester, size: size, text: text);
       final tv = PretendTV('The big screen in the living room')
-        ..plays(
+        ..play(
           Anime(id: 5, title: 'A very long name that no phone has room for'),
           112,
         );
