@@ -233,8 +233,8 @@ plays, new episodes, messages from Otakase, downloads and a new version.
 - Swipe sideways to clear a card. News and episodes stay behind the bell, and a
   download goes on.
 - What plays on your TV stays there until it stops.
-- A new card looks out from behind the one in front for a few seconds. Press it
-  to bring it forward.
+- A new card comes up from behind the one in front for a few seconds. Press it
+  to bring it forward. A gold edge marks a card you have not looked at yet.
 
 **More > Notifications** switches the pop-ups off, and **New episode alerts**
 on. On Android 13 and later, allow notifications for Otakase when it asks.

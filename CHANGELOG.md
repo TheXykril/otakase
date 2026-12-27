@@ -114,8 +114,9 @@
 - **Everything new in one pile.** On a phone, what your TV plays, new
   episodes, downloads, a new version and messages from Otakase lie on each
   other above the tabs. Swipe up or down to go between them, and sideways to
-  clear one. What plays on the TV stays. A new card looks out from behind for
-  a moment, so nothing moves away under your finger.
+  clear one. What plays on the TV stays. A new card comes up from behind for a
+  moment with its picture and sinks back, so nothing moves away under your
+  finger. Its gold edge stays until you have looked.
 - **New episodes wait behind the bell.** With New episode alerts on, every
   episode that came out stays there until you saw or watched it, on phones,
   TVs and computers.

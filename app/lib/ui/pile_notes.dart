@@ -328,12 +328,7 @@ class _EpisodeCard extends StatelessWidget {
       key: ValueKey('pile-episode-${out.id}'),
       bandWidth: wide ? width : null,
       band: wide
-          ? CoverImage(
-              out.anime.banner,
-              width: width,
-              height: NotePile.cardHeight(context),
-              banner: true,
-            )
+          ? PilePicture(out.anime.banner, width: width)
           : PileCover(out.anime.cover),
       title: out.anime.title,
       caption: '${large ? 'Ep' : 'Episode'} $number is out',

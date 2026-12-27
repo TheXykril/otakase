@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otakase/ui/gold.dart';
 import 'package:otakase/ui/note_pile.dart';
 
 /// A pile of cards by name on a phone. Names in capitals can't be cleared.
@@ -70,6 +71,11 @@ List<String> order(WidgetTester tester) {
     ..sort((a, b) => b.size!.width.compareTo(a.size!.width));
   return [for (final c in cards) (c.widget as PileCard).title];
 }
+
+/// What a screen reader says about [name] while its card is up.
+Finder said(String name) => find.byWidgetPredicate(
+  (w) => w is Semantics && w.properties.label == '$name is new',
+);
 
 void main() {
   const middle = Offset(180, 760);
@@ -144,30 +150,56 @@ void main() {
     expect(order(tester), ['TV']);
   });
 
-  testWidgets('a new card looks out from behind for a moment', (tester) async {
+  testWidgets('a new card comes up from behind for a moment', (tester) async {
     final state = await desk(tester, ['TV', 'one']);
     state.put(['TV', 'new', 'one']);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('new is new'), findsOneWidget);
+    expect(said('new'), findsOneWidget);
+    expect(find.text('新'), findsOneWidget);
     expect(order(tester), ['TV', 'new', 'one']);
+    // All of its words are over the front one.
+    expect(
+      tester.getBottomLeft(find.text('About new')).dy,
+      lessThan(tester.getTopLeft(find.byType(PileCard).last).dy),
+    );
     // The front one still takes the finger.
     await tester.tapAt(middle);
     expect(state.pressed, ['TV']);
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
-    expect(find.text('new is new'), findsNothing);
+    expect(said('new'), findsNothing);
+    expect(find.text('新'), findsNothing);
     expect(order(tester), ['TV', 'new', 'one']);
   });
 
-  testWidgets('a press on the one looking out brings it forward', (
+  testWidgets('its edge stays gold until it was in front', (tester) async {
+    final state = await desk(tester, ['TV', 'one']);
+    expect(find.byType(GoldBar), findsNothing);
+    state.put(['TV', 'new', 'one']);
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(find.byType(GoldBar), findsOneWidget);
+    // Lifted a little and let go: nobody saw it yet.
+    await tester.dragFrom(middle, const Offset(0, -25));
+    await tester.pumpAndSettle();
+    expect(find.byType(GoldBar), findsOneWidget);
+    await tester.dragFrom(middle, const Offset(0, -70));
+    await tester.pumpAndSettle();
+    expect(order(tester).first, 'new');
+    await tester.dragFrom(middle, const Offset(0, 70));
+    await tester.pumpAndSettle();
+    expect(order(tester).first, 'TV');
+    expect(find.byType(GoldBar), findsNothing);
+  });
+
+  testWidgets('a press on the one that came up brings it forward', (
     tester,
   ) async {
     final state = await desk(tester, ['TV']);
     state.put(['TV', 'new']);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('new is new'), warnIfMissed: false);
+    await tester.tap(find.text('new'), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(order(tester), ['new', 'TV']);
   });
@@ -180,7 +212,7 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
     expect(order(tester), ['TV', 'two', 'one']);
-    expect(find.textContaining('is new'), findsNothing);
+    expect(find.text('新'), findsNothing);
     // And when it stops, the pile is as it was.
     state.put(['one', 'two']);
     await tester.pumpAndSettle();
@@ -212,10 +244,10 @@ void main() {
     expect(order(tester), ['TV']);
     state.put(['TV', 'new']);
     await tester.pump();
-    expect(find.text('new is new'), findsOneWidget);
+    expect(said('new'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     await tester.pump();
-    expect(find.text('new is new'), findsNothing);
+    expect(said('new'), findsNothing);
   });
 
   testWidgets('a screen reader goes between them and clears them', (

@@ -540,7 +540,7 @@ abstract final class KageMotion {
   /// Something pushed that does not give way.
   static const springBack = Curves.easeOutBack;
 
-  /// How long a new card in the pile above the tabs looks out from behind.
+  /// How long a new card in the pile above the tabs is up from behind.
   static const lookOut = Duration(seconds: 3);
 
   /// Lightning, from the first flash until its light is gone.

@@ -6,6 +6,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import 'components.dart';
+import 'gold.dart';
 
 /// One card of a [NotePile].
 class PileNote {
@@ -17,7 +18,7 @@ class PileNote {
   });
   final String id;
 
-  /// The card in one line, for when it looks out from behind.
+  /// What a screen reader says when the card comes up from behind.
   final String headline;
   final Widget child;
 
@@ -27,8 +28,9 @@ class PileNote {
 }
 
 /// Cards piled on each other: a swipe up or down goes between them, one
-/// sideways clears the card in front. A new card looks out from behind, so
-/// nothing moves away under a finger.
+/// sideways clears the card in front. A new card comes up from behind and
+/// sinks back, so nothing moves away under a finger. Its edge stays gold until
+/// it was in front.
 class NotePile extends StatefulWidget {
   const NotePile(this.notes, {super.key});
   final List<PileNote> notes;
@@ -50,6 +52,10 @@ const _edge = 9.0, _edges = 2;
 
 /// How far up the front card is lifted before it goes to the back.
 const _lift = 92.0;
+
+/// How much of a card stays behind the front one when it comes up: the room
+/// under its words.
+const _tucked = 10.0;
 
 /// The room beside the cards; the dots are in it.
 const _side = 20.0;
@@ -73,7 +79,7 @@ class _NotePileState extends State<NotePile> with TickerProviderStateMixin {
   /// How far the front card is pulled sideways.
   late final slide = AnimationController.unbounded(vsync: this);
 
-  /// How far the second card looks out.
+  /// How far the second card has come up.
   late final peek = AnimationController(vsync: this, duration: KageMotion.slow);
 
   /// From 1 to 0 while the cards close a gap or make room.
@@ -93,6 +99,9 @@ class _NotePileState extends State<NotePile> with TickerProviderStateMixin {
   Map<String, double> moved = const {};
   _Leaving? leaving;
   Timer? peeking;
+
+  /// The cards that came while others were here and were not in front yet.
+  final unseen = <String>{};
 
   /// Where the drag that is going on began, and how far it pulled.
   int held = 0;
@@ -176,6 +185,10 @@ class _NotePileState extends State<NotePile> with TickerProviderStateMixin {
         looksOut = behind.firstOrNull;
       }
     }
+    unseen
+      ..addAll([for (final n in fresh) n.id])
+      ..retainAll(given.keys)
+      ..remove(next.elementAtOrNull(at)?.id);
     if (given.containsKey(leaving?.note.id)) leaving = null;
     if (cleared != null || gone != null) {
       leaving = cleared ?? (note: gone!, from: slide.value, to: slide.value);
@@ -212,7 +225,14 @@ class _NotePileState extends State<NotePile> with TickerProviderStateMixin {
   void turnTo(int card) {
     peeking?.cancel();
     if (peek.value > 0) run(peek, 0);
-    run(turn, card.toDouble(), then: () => turn.value = front.toDouble());
+    run(
+      turn,
+      card.toDouble(),
+      then: () {
+        unseen.remove(cards.elementAtOrNull(front)?.id);
+        turn.value = front.toDouble();
+      },
+    );
   }
 
   void clear([double way = 1]) {
@@ -268,13 +288,13 @@ class _NotePileState extends State<NotePile> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     if (cards.isEmpty && leaving == null) return const SizedBox.shrink();
     final tall = NotePile.cardHeight(context);
-    final out = 28 * MediaQuery.textScalerOf(context).scale(1);
+    final out = tall - _tucked;
     return Center(
       heightFactor: 1,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
         child: SizedBox(
-          height: tall + _edge * _edges + out,
+          height: tall + out,
           child: LayoutBuilder(
             builder: (context, box) {
               width = box.maxWidth;
@@ -358,7 +378,7 @@ class _NotePileState extends State<NotePile> with TickerProviderStateMixin {
       key: ValueKey(back ? '${note.id} at the back' : note.id),
       left: inset,
       right: inset,
-      bottom: _edge * under + out * rise + _lift * lifted,
+      bottom: _edge * under * (1 - rise) + out * rise + _lift * lifted,
       height: tall,
       child: Opacity(
         opacity:
@@ -393,7 +413,7 @@ class _NotePileState extends State<NotePile> with TickerProviderStateMixin {
             },
             onHorizontalDragUpdate: pull,
             onHorizontalDragEnd: endPull,
-            child: card(note, under, front: front, rise: rise, out: out),
+            child: card(note, under, front: front, rise: rise),
           ),
         ),
       ),
@@ -405,7 +425,6 @@ class _NotePileState extends State<NotePile> with TickerProviderStateMixin {
     double under, {
     required bool front,
     required double rise,
-    required double out,
   }) {
     final corners = BorderRadius.circular(KageRadius.spine);
     final many = cards.length > 1;
@@ -446,7 +465,7 @@ class _NotePileState extends State<NotePile> with TickerProviderStateMixin {
                     if (note.onClear != null)
                       const CustomSemanticsAction(label: 'Clear'): clear,
                   },
-                  child: RepaintBoundary(child: note.child),
+                  child: RepaintBoundary(child: _Rise(rise, child: note.child)),
                 ),
               ),
             ),
@@ -460,37 +479,23 @@ class _NotePileState extends State<NotePile> with TickerProviderStateMixin {
                 ),
               ),
             ),
-          if (rise > 0)
-            Align(
-              alignment: Alignment.topCenter,
-              child: Opacity(
-                opacity: rise,
-                child: Container(
-                  height: out + _edge,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  alignment: Alignment.centerLeft,
-                  decoration: BoxDecoration(
-                    color: selectedPanel,
-                    borderRadius: corners,
-                    border: Border.all(color: lineStrong),
-                  ),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      note.headline,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: uiStyle(
-                        context,
-                        size: 16,
-                        weight: FontWeight.w600,
-                        color: fgBright,
-                        height: 1.2,
-                      ),
-                    ),
-                  ),
+          if (under > 0 && unseen.contains(note.id))
+            Opacity(
+              opacity: math.min(1, under) * (1 - rise),
+              child: ClipRRect(
+                borderRadius: corners,
+                child: const Align(
+                  alignment: Alignment.topCenter,
+                  child: GoldBar(1),
                 ),
               ),
+            ),
+          if (rise > 0)
+            Semantics(
+              container: true,
+              liveRegion: true,
+              label: note.headline,
+              child: const SizedBox.expand(),
             ),
         ],
       ),
@@ -535,7 +540,20 @@ class _NotePileState extends State<NotePile> with TickerProviderStateMixin {
   );
 }
 
-/// How a card in the pile looks: a lying book with its picture first.
+/// How far the card around a widget has come up from behind the front one.
+class _Rise extends InheritedWidget {
+  const _Rise(this.value, {required super.child});
+  final double value;
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_Rise>()?.value ?? 0;
+
+  @override
+  bool updateShouldNotify(_Rise old) => value != old.value;
+}
+
+/// How a card in the pile looks: a lying book with its picture first. While
+/// it comes up from behind it has 新, new, in place of its button.
 class PileCard extends StatelessWidget {
   const PileCard({
     super.key,
@@ -552,7 +570,7 @@ class PileCard extends StatelessWidget {
   });
 
   /// The picture or the kanji at the start, as wide as a [PileCover] or
-  /// [bandWidth].
+  /// [bandWidth], such as a [PilePicture].
   final Widget band;
   final double? bandWidth;
 
@@ -571,8 +589,9 @@ class PileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final large = largeText(context);
+    final large = largeText(context), rise = _Rise.of(context);
     final start = bandWidth ?? PileCover.widthOf(context);
+    final end = rise < .5 ? trailing : const KanjiMark('新', size: 30);
     final first = uiStyle(
       context,
       size: 17,
@@ -646,10 +665,18 @@ class PileCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (trailing == null)
+                  if (end == null)
                     const SizedBox(width: 14)
                   else
-                    SizedBox(width: 66, child: Center(child: trailing)),
+                    SizedBox(
+                      width: 66,
+                      child: Center(
+                        child: Opacity(
+                          opacity: (1 - 2 * rise).abs(),
+                          child: end,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -669,6 +696,51 @@ bool largeText(BuildContext context) =>
 /// "episode 7" for [PileCard.tail], shorter where there is little room.
 String episodeTail(BuildContext context, int episode) =>
     '${tightActions(context) ? 'ep' : 'episode'} $episode';
+
+/// A wide picture for [PileCard.band]. While the card comes up it reaches on
+/// under the words and fades there.
+class PilePicture extends StatelessWidget {
+  const PilePicture(this.picture, {super.key, required this.width});
+  final String picture;
+
+  /// The [PileCard.bandWidth].
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final rise = _Rise.of(context), full = width * 1.44;
+    final shown = width + (full - width) * rise;
+    return OverflowBox(
+      alignment: Alignment.centerLeft,
+      minWidth: shown,
+      maxWidth: shown,
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              panelRaised.withValues(alpha: 0),
+              panelRaised.withValues(alpha: rise),
+            ],
+            stops: const [.25, 1],
+          ),
+        ),
+        child: ClipRect(
+          child: OverflowBox(
+            minWidth: full,
+            maxWidth: full,
+            child: CoverImage(
+              picture,
+              width: full,
+              height: NotePile.cardHeight(context),
+              banner: true,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// A cover with the spine of a book beside it, for [PileCard.band].
 class PileCover extends StatelessWidget {
