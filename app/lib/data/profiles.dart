@@ -321,6 +321,12 @@ class ProfileManager extends ChangeNotifier {
   AccountCenter? accounts;
   int generation = 0;
   bool busy = false, closed = false;
+
+  /// The page someone picked a profile on stays up while that profile loads.
+  bool staying = false;
+
+  /// Takes that page off the screen, before the profile shows.
+  Future<void> Function()? leave;
   bool initialized = false;
   bool _disposed = false;
   @override
@@ -668,12 +674,18 @@ class ProfileManager extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> switchTo(String id, {ProfileUnlock? unlock}) async {
+  /// Opens a profile. With [stays] the page that asked for it is [staying].
+  Future<void> switchTo(
+    String id, {
+    ProfileUnlock? unlock,
+    bool stays = false,
+  }) async {
     if (busy) return;
     final target = profile(id);
     if (session != null && activeId == id) return;
     if (asks(target)) _authorize(target, unlock);
     busy = true;
+    staying = stays;
     error = null;
     notifyListeners();
     try {
@@ -693,6 +705,7 @@ class ProfileManager extends ChangeNotifier {
         profileId: id,
       );
       await auth.initialize(platformCallbacks: platformCallbacks);
+      if (stays) await leave?.call();
       if (closed) {
         await services.close();
         return;
@@ -707,7 +720,7 @@ class ProfileManager extends ChangeNotifier {
       error = errorMessage(e);
       rethrow;
     } finally {
-      busy = false;
+      busy = staying = false;
       if (!closed) notifyListeners();
     }
   }

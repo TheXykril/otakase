@@ -274,11 +274,10 @@ void main() {
       final m = await household(isTV: device != Device.phone);
       await tester.pumpWidget(framed(ProfileHost(manager: m)));
       await capture(tester, device, 'who');
-      final code = requestProfileUnlock(
+      final code = openLockedProfile(
         tester.element(find.byKey(const ValueKey('profile-1'))),
         m,
         '3',
-        opening: true,
       );
       await tester.pumpAndSettle();
       for (final arrow in [

@@ -30,6 +30,9 @@ class ProfilesChooser extends StatefulWidget {
 class _ProfilesChooserState extends State<ProfilesChooser> {
   String? error;
 
+  /// The book that was picked.
+  String? picked;
+
   /// The book on the shelf that shows its cover.
   late String open = widget.manager.activeId;
   late final last = {
@@ -43,18 +46,13 @@ class _ProfilesChooserState extends State<ProfilesChooser> {
     if (manager.busy) return;
     if (error != null) setState(() => error = null);
     try {
-      ProfileUnlock? unlock;
       if (manager.asks(p) &&
           !(manager.activeId == p.id && manager.session != null)) {
-        unlock = await requestProfileUnlock(
-          context,
-          manager,
-          p.id,
-          opening: true,
-        );
-        if (unlock == null) return;
+        await openLockedProfile(context, manager, p.id);
+        return;
       }
-      await manager.switchTo(p.id, unlock: unlock);
+      picked = p.id;
+      await manager.switchTo(p.id, stays: true);
       if (mounted && widget.canGoBack) Navigator.pop(context);
     } catch (e) {
       if (mounted) setState(() => error = errorMessage(e));
@@ -62,6 +60,7 @@ class _ProfilesChooserState extends State<ProfilesChooser> {
   }
 
   void edit() {
+    if (manager.busy) return;
     if (widget.canGoBack) {
       Navigator.pop(context);
       return;
@@ -88,6 +87,7 @@ class _ProfilesChooserState extends State<ProfilesChooser> {
     bool opens = false,
   }) {
     final watched = shown(p), golden = manager.golden(p);
+    final opening = manager.busy && picked == p.id;
     return BoundInGold(
       golden,
       child: FocusBox(
@@ -110,7 +110,11 @@ class _ProfilesChooserState extends State<ProfilesChooser> {
               }
             : null,
         onPressed: () => choose(p),
-        child: golden ? GoldFrame(corners: corners, child: child) : child,
+        child: GoldFrame(
+          corners: corners,
+          lit: golden || opening,
+          child: child,
+        ),
       ),
     );
   }
@@ -136,21 +140,30 @@ class _ProfilesChooserState extends State<ProfilesChooser> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: manager,
-    builder: (context, _) => Scaffold(
-      body: Column(
-        children: [
-          BooksHeader(isTV: manager.isTV, back: widget.canGoBack),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final fit = manager.isTV
-                    ? ShelfFit.of(context, box.biggest, manager.profiles.length)
-                    : null;
-                return fit == null ? stack(context, box) : shelf(context, fit);
-              },
+    builder: (context, _) => PopScope(
+      canPop: !manager.busy,
+      child: Scaffold(
+        body: Column(
+          children: [
+            BooksHeader(isTV: manager.isTV, back: widget.canGoBack),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final fit = manager.isTV
+                      ? ShelfFit.of(
+                          context,
+                          box.biggest,
+                          manager.profiles.length,
+                        )
+                      : null;
+                  return fit == null
+                      ? stack(context, box)
+                      : shelf(context, fit);
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );
@@ -164,7 +177,6 @@ class _ProfilesChooserState extends State<ProfilesChooser> {
     final problem = errorLine(context);
     return BookShelf(
       fit: fit,
-      busy: manager.busy,
       books: [
         for (final (i, p) in people.indexed)
           book(
@@ -292,7 +304,7 @@ class _ProfilesChooserState extends State<ProfilesChooser> {
                       left: 0,
                       right: 0,
                       bottom: 0,
-                      child: BookBoard(height: frame, busy: manager.busy),
+                      child: const BookBoard(height: frame),
                     ),
                     row(
                       Column(

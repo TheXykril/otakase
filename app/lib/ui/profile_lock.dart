@@ -8,19 +8,26 @@ import '../core.dart';
 import '../data/profiles.dart';
 import 'components.dart';
 import 'forgot_code.dart';
+import 'gold.dart';
 import 'paper_seal.dart';
 import 'profile_books.dart';
 
-/// Asks for the code of a profile. [opening] says that the right code opens
-/// the profile, so the book opens and the device can be told to stop asking.
+/// Asks for the code of a profile before it is changed.
 Future<ProfileUnlock?> requestProfileUnlock(
   BuildContext context,
   ProfileManager manager,
-  String id, {
-  bool opening = false,
-}) => pushOverAll(
+  String id,
+) => pushOverAll(context, ProfileLockPage(manager: manager, id: id));
+
+/// Asks for the code of a profile and opens it with that. The open book stays
+/// on screen until the profile takes its place.
+Future<void> openLockedProfile(
+  BuildContext context,
+  ProfileManager manager,
+  String id,
+) => pushOverAll(
   context,
-  ProfileLockPage(manager: manager, id: id, opening: opening),
+  ProfileLockPage(manager: manager, id: id, opening: true),
 );
 
 /// Asks for a new code, twice.
@@ -49,7 +56,9 @@ String deviceWord(BuildContext context) =>
     };
 
 /// A locked profile's book under its paper seal. Every arrow tears the paper
-/// a bit more; the right code takes it off. With [fresh] it takes a new code.
+/// a bit more; the right code takes it off. With [opening] that opens the book
+/// and the profile, and the device can be told to stop asking. With [fresh] it
+/// takes a new code.
 class ProfileLockPage extends StatefulWidget {
   const ProfileLockPage({
     super.key,
@@ -76,6 +85,9 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
   int sealed = 0;
   bool busy = false, trust = false;
   ProfileUnlock? unlock;
+
+  /// The book is open and the profile loads.
+  bool entering = false;
   Offset swipe = Offset.zero;
   Timer? pause, clock;
 
@@ -197,8 +209,33 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
     if (wait > 0) tick();
   }
 
-  void opened() {
-    if (mounted) Navigator.pop(context, unlock);
+  Future<void> opened() async {
+    // Back may have been pressed while the seal melted.
+    if (!mounted || !ModalRoute.of(context)!.isActive) return;
+    if (widget.opening) {
+      setState(() => entering = true);
+      try {
+        await manager.switchTo(profile.id, unlock: unlock, stays: true);
+      } catch (_) {
+        // The page behind this one shows what went wrong.
+      }
+      if (!mounted) return;
+    }
+    Navigator.pop(context, widget.opening ? null : unlock);
+  }
+
+  /// What leaves the open book alone on the page.
+  Widget around(Widget child) {
+    final gone = widget.opening && unlock != null;
+    return IgnorePointer(
+      ignoring: gone,
+      child: AnimatedOpacity(
+        opacity: gone ? 0 : 1,
+        duration: KageMotion.slow,
+        curve: KageMotion.enter,
+        child: child,
+      ),
+    );
   }
 
   Future<void> forgot() async {
@@ -399,59 +436,62 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
     final note = warning(context, size: large);
     return BookShelf(
       fit: fit,
-      busy: busy,
       books: [
         for (final (i, p) in manager.profiles.indexed)
           book(p, fit, fit.heightOf(i, gold: manager.golden(p))),
       ],
-      lead: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Heading(
-            child: Text(
-              title,
-              maxLines: 5,
-              overflow: TextOverflow.ellipsis,
-              style: wholeWords(
-                context,
+      lead: around(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Heading(
+              child: Text(
                 title,
-                shelfQuestion(context),
-                fit.question,
+                maxLines: 5,
+                overflow: TextOverflow.ellipsis,
+                style: wholeWords(
+                  context,
+                  title,
+                  shelfQuestion(context),
+                  fit.question,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 18),
-          line(context, size: large),
-          if (note != null) ...[const SizedBox(height: 12), note],
-          const SizedBox(height: 26),
-          hints,
-        ],
+            const SizedBox(height: 18),
+            line(context, size: large),
+            if (note != null) ...[const SizedBox(height: 12), note],
+            const SizedBox(height: 26),
+            hints,
+          ],
+        ),
       ),
-      above: Row(
-        children: [
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Heading(
-                    child: Text(
-                      title,
-                      style: roleStyle(context, TextRole.display),
+      above: around(
+        Row(
+          children: [
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Heading(
+                      child: Text(
+                        title,
+                        style: roleStyle(context, TextRole.display),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  line(context, size: large),
-                  ?note,
-                ],
+                    const SizedBox(height: 6),
+                    line(context, size: large),
+                    ?note,
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 24),
-          hints,
-        ],
+            const SizedBox(width: 24),
+            hints,
+          ],
+        ),
       ),
     );
   }
@@ -466,7 +506,8 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
         borderRadius: BorderRadius.circular(radius + 2),
         border: Border.all(
           width: 2,
-          color: mine && remote ? fgBright : Colors.transparent,
+          // The gold edge of the open book takes its place.
+          color: mine && remote && !entering ? fgBright : Colors.transparent,
         ),
       ),
       child: mine
@@ -508,8 +549,10 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
           band: band,
           tears: code.length,
           sealed: sealed,
+          checking: busy,
           opening: widget.opening,
           open: unlock != null,
+          entering: entering,
           onOpened: opened,
         ),
       ),
@@ -529,26 +572,28 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
                     : 330))
             .clamp(150.0, 330.0);
     final note = warning(context);
-    final words = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Heading(
-          child: LayoutBuilder(
-            builder: (context, box) => Text(
-              title,
-              style: wholeWords(
-                context,
+    final words = around(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Heading(
+            child: LayoutBuilder(
+              builder: (context, box) => Text(
                 title,
-                roleStyle(context, TextRole.display),
-                box.maxWidth,
+                style: wholeWords(
+                  context,
+                  title,
+                  roleStyle(context, TextRole.display),
+                  box.maxWidth,
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 6),
-        line(context),
-        if (note != null) ...[const SizedBox(height: 6), note],
-      ],
+          const SizedBox(height: 6),
+          line(context),
+          if (note != null) ...[const SizedBox(height: 6), note],
+        ],
+      ),
     );
     final book = LayoutBuilder(
       builder: (context, box) {
@@ -557,16 +602,20 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
       },
     );
     final arrows = pad
-        ? _ArrowPad(
-            isTV: manager.isTV,
-            onArrow: code.length == PaperSeal.most || !ready ? null : add,
+        ? around(
+            _ArrowPad(
+              isTV: manager.isTV,
+              onArrow: code.length == PaperSeal.most || !ready ? null : add,
+            ),
           )
         : null;
-    final foot = widget.fresh
-        ? Row(children: [for (final c in controls) Expanded(child: c)])
-        : wide
-        ? Wrap(spacing: 8, runSpacing: 8, children: controls)
-        : Column(children: controls);
+    final foot = around(
+      widget.fresh
+          ? Row(children: [for (final c in controls) Expanded(child: c)])
+          : wide
+          ? Wrap(spacing: 8, runSpacing: 8, children: controls)
+          : Column(children: controls),
+    );
     final bottom = math.max(8.0, MediaQuery.viewPaddingOf(context).bottom) + 8;
 
     /// Text and book keep to the middle of a wide window.
@@ -595,7 +644,7 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
                       words,
                       const SizedBox(height: 16),
                       book,
-                      BookBoard(height: 3, busy: busy),
+                      const BookBoard(height: 3),
                       const SizedBox(height: 8),
                       foot,
                     ],
@@ -613,12 +662,7 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           narrow(words, top: 12, bottom: 20),
-          Column(
-            children: [
-              narrow(book),
-              BookBoard(height: 3, busy: busy),
-            ],
-          ),
+          Column(children: [narrow(book), const BookBoard(height: 3)]),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: arrows,
@@ -639,7 +683,7 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
   @override
   Widget build(BuildContext context) => PopScope(
     // A remote has no key to take one arrow back.
-    canPop: !remote || code.isEmpty || unlock != null,
+    canPop: !entering && (!remote || code.isEmpty || unlock != null),
     onPopInvokedWithResult: (popped, _) {
       if (!popped) clear();
     },
@@ -677,7 +721,8 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
 }
 
 /// The locked book itself. The right code takes the seal off and, when the
-/// profile opens with it, turns the cover over to what is inside.
+/// profile opens with it, turns the cover over to what is inside. The book
+/// lies in a gold edge while the profile loads.
 class _SealedBook extends StatefulWidget {
   const _SealedBook({
     required this.profile,
@@ -687,15 +732,17 @@ class _SealedBook extends StatefulWidget {
     required this.band,
     required this.tears,
     required this.sealed,
+    required this.checking,
     required this.opening,
     required this.open,
+    required this.entering,
     required this.onOpened,
   });
   final Profile profile;
   final LastWatched? last;
   final double width, height, band;
   final int tears, sealed;
-  final bool opening, open;
+  final bool checking, opening, open, entering;
   final VoidCallback onOpened;
   @override
   State<_SealedBook> createState() => _SealedBookState();
@@ -733,84 +780,92 @@ class _SealedBookState extends State<_SealedBook>
     final cloth = widget.width - widget.band;
     final long = widget.height * .89;
     final strip = math.min(long / PaperSeal.shape, cloth * .46);
-    return SizedBox(
-      width: widget.width,
-      height: widget.height,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          if (widget.open && widget.opening)
-            Positioned.fill(
-              child: ClipRRect(
-                borderRadius: bookCorners,
-                child: BookCover(
-                  profile: widget.profile,
-                  last: widget.last,
-                  width: widget.width,
-                  band: widget.band,
+    return GoldFrame(
+      corners: bookCorners,
+      lit: widget.entering,
+      child: SizedBox(
+        width: widget.width,
+        height: widget.height,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            if (widget.open && widget.opening)
+              Positioned.fill(
+                child: ClipRRect(
+                  borderRadius: bookCorners,
+                  child: BookCover(
+                    profile: widget.profile,
+                    last: widget.last,
+                    width: widget.width,
+                    band: widget.band,
+                  ),
                 ),
-              ),
-            )
-          else
-            Positioned.fill(
-              child: ClipRRect(
-                borderRadius: bookCorners,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: CoverBand(profile: widget.profile, width: widget.band),
-                ),
-              ),
-            ),
-          Positioned(
-            left: widget.band,
-            top: 0,
-            right: 0,
-            bottom: 0,
-            child: AnimatedBuilder(
-              animation: turn,
-              builder: (context, child) {
-                final t = widget.opening
-                    ? KageMotion.move.transform(
-                        ((turn.value - .5) / .5).clamp(0, 1),
-                      )
-                    : 0.0;
-                return Opacity(
-                  opacity: 1 - ((t - .7) / .3).clamp(0, 1),
-                  child: Transform(
+              )
+            else
+              Positioned.fill(
+                child: ClipRRect(
+                  borderRadius: bookCorners,
+                  child: Align(
                     alignment: Alignment.centerLeft,
-                    transform: Matrix4.identity()
-                      ..setEntry(3, 2, .0008)
-                      ..rotateY(t * 1.95),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Color.lerp(
-                          clothOf(context, widget.profile),
-                          bgDeep,
-                          math.sin(t * math.pi / 2) * .6,
-                        ),
-                        borderRadius: BorderRadius.only(
-                          topRight: bookCorners.topRight,
-                          bottomRight: bookCorners.bottomRight,
+                    child: CoverBand(
+                      profile: widget.profile,
+                      width: widget.band,
+                    ),
+                  ),
+                ),
+              ),
+            Positioned(
+              left: widget.band,
+              top: 0,
+              right: 0,
+              bottom: 0,
+              child: AnimatedBuilder(
+                animation: turn,
+                builder: (context, child) {
+                  final t = widget.opening
+                      ? KageMotion.move.transform(
+                          ((turn.value - .5) / .5).clamp(0, 1),
+                        )
+                      : 0.0;
+                  return Opacity(
+                    opacity: 1 - ((t - .7) / .3).clamp(0, 1),
+                    child: Transform(
+                      alignment: Alignment.centerLeft,
+                      transform: Matrix4.identity()
+                        ..setEntry(3, 2, .0008)
+                        ..rotateY(t * 1.95),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Color.lerp(
+                            clothOf(context, widget.profile),
+                            bgDeep,
+                            math.sin(t * math.pi / 2) * .6,
+                          ),
+                          borderRadius: BorderRadius.only(
+                            topRight: bookCorners.topRight,
+                            bottomRight: bookCorners.bottomRight,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
-          Positioned(
-            left: widget.band + (cloth - strip) / 2,
-            top: 0,
-            child: PaperSeal(
-              width: strip,
-              height: long,
-              tears: widget.tears,
-              refused: widget.sealed,
-              broken: widget.open,
+            Positioned(
+              left: widget.band + (cloth - strip) / 2,
+              top: 0,
+              child: PaperSeal(
+                width: strip,
+                height: long,
+                tears: widget.tears,
+                refused: widget.sealed,
+                checking: widget.checking,
+                broken: widget.open,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -558,14 +558,16 @@ abstract final class KageMotion {
       stampHold = Duration(milliseconds: 2300);
   static const stampLand = Curves.easeOutBack;
 
-  /// The paper seal of a locked profile: one tear, gold mending all of them
-  /// after a wrong code, and the right code melting it away.
+  /// The paper seal of a locked profile: one tear, all of them heating up
+  /// while the code is checked, gold mending them after a wrong one, and the
+  /// right one melting it away.
   static const sealTear = Duration(milliseconds: 180),
+      sealGlow = Duration(milliseconds: 700),
       sealMend = Duration(milliseconds: 1000),
-      sealBurn = Duration(milliseconds: 850);
+      sealBurn = Duration(milliseconds: 1700);
 
   /// The same melt, with the cover turning over behind it.
-  static const sealOpen = Duration(milliseconds: 1150);
+  static const sealOpen = Duration(milliseconds: 2300);
   static const sealCatch = Curves.easeInSine;
 
   /// How long a fire on a page keeps its flames, and how it sinks to a glow.

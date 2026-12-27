@@ -261,85 +261,132 @@ class ProfileHost extends StatefulWidget {
   State<ProfileHost> createState() => _ProfileHostState();
 }
 
-class _ProfileHostState extends State<ProfileHost> {
+class _ProfileHostState extends State<ProfileHost>
+    with SingleTickerProviderStateMixin {
+  /// The page a profile was picked on goes dark, and the profile comes out of
+  /// it.
+  late final dark = AnimationController(
+    vsync: this,
+    duration: KageMotion.slow,
+    reverseDuration: KageMotion.hero,
+  );
+
+  /// What is on screen. It stays until the next profile is ready, though the
+  /// one before is closed by then.
+  Widget? shown;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.manager.leave = leave;
+  }
+
   @override
   void dispose() {
+    widget.manager.leave = null;
+    dark.dispose();
     unawaited(widget.manager.close());
     super.dispose();
+  }
+
+  Future<void> leave() async {
+    try {
+      await dark.forward().orCancel;
+    } on TickerCanceled {
+      // The app is closing.
+    }
   }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([widget.manager, desktopLauncher]),
     builder: (context, _) {
-      final services = widget.manager.session;
-      if (services != null) {
-        return Directionality(
-          textDirection: TextDirection.ltr,
-          child: Stack(
-            children: [
-              OtakaseApp(
-                key: ValueKey(
-                  'session-${widget.manager.activeId}-${widget.manager.generation}-${desktopLauncher.value}',
-                ),
-                services: services,
-                isTV: widget.manager.isTV,
-                playback: widget.playback,
-              ),
-              if (widget.manager.busy)
-                const Positioned.fill(
-                  child: ColoredBox(color: bg, child: PageSkeleton(hero: true)),
-                ),
-            ],
-          ),
-        );
+      final manager = widget.manager;
+      final now = manager.busy
+          ? shown ??= page(manager.session)
+          : shown = page(manager.session);
+      if (!manager.busy && dark.isCompleted) {
+        // The first picture of a profile takes the longest. It is there
+        // before the light comes back.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && dark.isCompleted) unawaited(dark.reverse());
+        });
       }
-      return AppLayout(
-        isTV: widget.manager.isTV,
-        child: MaterialApp(
-          shortcuts: appShortcuts,
-          debugShowCheckedModeBanner: false,
-          builder: (context, child) => desktopLauncher.value
-              ? child!
-              : DesktopFrame(
-                  child: widget.manager.isTV
-                      ? TVViewport(child: child!)
-                      : CutoutInset(child: child!),
-                ),
-          theme: buildOtakaseTheme(isTV: widget.manager.isTV),
-          home: widget.manager.profiles.isEmpty || !widget.manager.initialized
-              ? Scaffold(
-                  body: SafeArea(
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(widget.manager.error ?? 'Loading profiles'),
-                          if (widget.manager.error != null)
-                            TextButton(
-                              onPressed: () async {
-                                try {
-                                  await widget.manager.initialize(
-                                    playbackProfile: widget.playback?.profileId,
-                                  );
-                                } catch (e) {
-                                  logCaught('profiles', e);
-                                  widget.manager.error = errorMessage(e);
-                                  if (mounted) setState(() {});
-                                }
-                              },
-                              child: const Text('Retry'),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                )
-              : ProfilesChooser(manager: widget.manager),
+      return Directionality(
+        textDirection: TextDirection.ltr,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            now,
+            if (manager.busy && !manager.staying)
+              const ColoredBox(color: bg, child: PageSkeleton(hero: true)),
+            IgnorePointer(
+              child: FadeTransition(
+                opacity: dark,
+                child: const ColoredBox(color: bg),
+              ),
+            ),
+          ],
         ),
       );
     },
   );
+
+  /// What [services] has open, or the question whose it should be.
+  Widget page(AppServices? services) => services != null
+      ? OtakaseApp(
+          key: ValueKey(
+            'session-${widget.manager.activeId}-${widget.manager.generation}-${desktopLauncher.value}',
+          ),
+          services: services,
+          isTV: widget.manager.isTV,
+          playback: widget.playback,
+        )
+      : AppLayout(
+          isTV: widget.manager.isTV,
+          child: MaterialApp(
+            shortcuts: appShortcuts,
+            debugShowCheckedModeBanner: false,
+            builder: (context, child) => desktopLauncher.value
+                ? child!
+                : DesktopFrame(
+                    child: widget.manager.isTV
+                        ? TVViewport(child: child!)
+                        : CutoutInset(child: child!),
+                  ),
+            theme: buildOtakaseTheme(isTV: widget.manager.isTV),
+            home: widget.manager.profiles.isEmpty || !widget.manager.initialized
+                ? Scaffold(
+                    body: SafeArea(
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(widget.manager.error ?? 'Loading profiles'),
+                            if (widget.manager.error != null)
+                              TextButton(
+                                onPressed: () async {
+                                  try {
+                                    await widget.manager.initialize(
+                                      playbackProfile:
+                                          widget.playback?.profileId,
+                                    );
+                                  } catch (e) {
+                                    logCaught('profiles', e);
+                                    widget.manager.error = errorMessage(e);
+                                    if (mounted) setState(() {});
+                                  }
+                                },
+                                child: const Text('Retry'),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                : ProfilesChooser(manager: widget.manager),
+          ),
+        );
 }
 
 class OtakaseApp extends StatefulWidget {

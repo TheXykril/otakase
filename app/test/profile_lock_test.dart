@@ -1,4 +1,6 @@
 // A locked profile: entering, setting and forgetting its code.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +8,7 @@ import 'package:otakase/data/account.dart';
 import 'package:otakase/data/account_center.dart';
 import 'package:otakase/data/profiles.dart';
 import 'package:otakase/main.dart';
+import 'package:otakase/ui/app_shell.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/forgot_code.dart';
 import 'package:otakase/ui/gold_fire.dart';
@@ -175,7 +178,50 @@ void main() {
     await leave(tester, m);
   });
 
-  testWidgets('the book opens before the profile does', (tester) async {
+  for (final device in Device.values) {
+    testWidgets('the open book stays until the profile shows: ${device.name}', (
+      tester,
+    ) async {
+      final m = await show(tester, device);
+      await m.unlock('3', 'UDLRUD');
+      final storage = m.tokens as MemoryTokens, slow = Completer<void>();
+      storage.ready = slow.future;
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      await tester.pumpAndSettle();
+      await tester.tap(book(3));
+      await tester.pumpAndSettle();
+      await tester.arrows('UDLRUD');
+      Future<void> pass(Duration time) async {
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(time ~/ 20);
+          expect(find.byType(ProfileLockPage), findsOneWidget);
+          expect(find.text("Who's watching?"), findsNothing);
+        }
+      }
+
+      await pass(KageMotion.sealOpen - const Duration(milliseconds: 100));
+      expect(m.busy, isFalse);
+      // What Dad watched last shows on the open book, and nothing else.
+      expect(find.text(shows[2].title), findsOneWidget);
+      expect(find.text('Dad is locked').hitTestable(), findsNothing);
+      await pass(const Duration(seconds: 3));
+      expect(m.busy, isTrue);
+      // Back does not break in now.
+      await tester.binding.handlePopRoute();
+      await pass(KageMotion.base);
+      slow.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(AppShell), findsOneWidget);
+      expect(find.byType(ProfileLockPage), findsNothing);
+      expect(m.activeId, '3');
+      await leave(tester, m);
+    });
+  }
+
+  testWidgets('Back while the seal melts leaves the profile closed', (
+    tester,
+  ) async {
     final m = await show(tester, Device.phone);
     await m.unlock('3', 'UDLRUD');
     tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -184,16 +230,27 @@ void main() {
     await tester.tap(book(3));
     await tester.pumpAndSettle();
     await tester.arrows('UDLRUD');
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byType(ProfileLockPage), findsOneWidget);
+    await tester.pump();
+    await tester.pump(KageMotion.sealOpen - const Duration(milliseconds: 80));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text("Who's watching?"), findsOneWidget);
     expect(m.session, isNull);
-    // What Dad watched last shows on the open book.
-    expect(find.text(shows[2].title), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 700));
+    await leave(tester, m);
+  });
+
+  testWidgets('a profile that cannot load says so on the shelf', (
+    tester,
+  ) async {
+    final m = await locked(tester, Device.tv);
+    (m.tokens as MemoryTokens).ready = Future.error(StateError('Disk is full'))
+      ..ignore();
+    await tester.arrows('UDLRUD');
+    await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(find.byType(ProfileLockPage), findsNothing);
-    expect(m.activeId, '3');
+    expect(find.text("Who's watching?"), findsOneWidget);
+    expect(find.textContaining('Disk is full'), findsOneWidget);
     await leave(tester, m);
   });
 
@@ -250,18 +307,23 @@ void main() {
   testWidgets('gold mends the seal, and the right code melts it', (
     tester,
   ) async {
-    Future<void> seal(int tears, {int refused = 0, bool broken = false}) =>
-        tester.pumpWidget(
-          Center(
-            child: PaperSeal(
-              width: 100,
-              height: 100 * PaperSeal.shape,
-              tears: tears,
-              refused: refused,
-              broken: broken,
-            ),
-          ),
-        );
+    Future<void> seal(
+      int tears, {
+      int refused = 0,
+      bool checking = false,
+      bool broken = false,
+    }) => tester.pumpWidget(
+      Center(
+        child: PaperSeal(
+          width: 100,
+          height: 100 * PaperSeal.shape,
+          tears: tears,
+          refused: refused,
+          checking: checking,
+          broken: broken,
+        ),
+      ),
+    );
     Future<void> play(Duration length) async {
       for (var i = 0; i < 20; i++) {
         await tester.pump(length ~/ 20);
@@ -275,6 +337,10 @@ void main() {
           FakeAccessibilityFeatures(disableAnimations: still);
       for (var tears = 1; tears <= PaperSeal.most; tears++) {
         await seal(tears);
+        // It glows for as long as the check takes.
+        await seal(tears, checking: true);
+        await play(KageMotion.sealGlow * 4);
+        expect(tester.hasRunningAnimations, !still);
         await seal(0, refused: 1);
         expect(tester.hasRunningAnimations, !still);
         await play(KageMotion.sealMend);

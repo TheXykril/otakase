@@ -9,8 +9,15 @@ import 'package:otakase/data/oauth_config.dart';
 
 class MemoryTokens implements TokenStore {
   final values = <String, String>{};
+
+  /// What reading waits for.
+  Future<void>? ready;
   @override
-  Future<String?> read(String key) async => values[key];
+  Future<String?> read(String key) async {
+    await ready;
+    return values[key];
+  }
+
   @override
   Future<void> write(String key, String? value) async {
     if (value == null) {

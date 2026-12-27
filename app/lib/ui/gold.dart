@@ -79,34 +79,55 @@ class _Cloth extends CustomPainter {
 
 /// An edge of molten gold around [child], with its light on the page.
 class GoldFrame extends StatelessWidget {
-  const GoldFrame({super.key, required this.corners, required this.child});
+  const GoldFrame({
+    super.key,
+    required this.corners,
+    this.lit = true,
+    required this.child,
+  });
   final BorderRadius corners;
+
+  /// Without it there is only [child], and the gold comes in once it is set.
+  final bool lit;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.passthrough,
-    children: [
-      Positioned.fill(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: corners,
-            boxShadow: [
-              BoxShadow(color: sealGold.withValues(alpha: .45), blurRadius: 18),
-            ],
-          ),
+  Widget build(BuildContext context) {
+    Widget gold(Widget Function() build) => Positioned.fill(
+      child: IgnorePointer(
+        child: AnimatedOpacity(
+          opacity: lit ? 1 : 0,
+          duration: KageMotion.slow,
+          curve: KageMotion.enter,
+          child: lit ? build() : null,
         ),
       ),
-      child,
-      Positioned.fill(
-        child: IgnorePointer(
-          child: Burning(
+    );
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        gold(
+          () => DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: corners,
+              boxShadow: [
+                BoxShadow(
+                  color: sealGold.withValues(alpha: .45),
+                  blurRadius: 18,
+                ),
+              ],
+            ),
+          ),
+        ),
+        child,
+        gold(
+          () => Burning(
             builder: (clock) => CustomPaint(painter: _Edge(corners, clock)),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class _Edge extends CustomPainter {

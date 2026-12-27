@@ -15,6 +15,7 @@ class PaperSeal extends StatefulWidget {
     required this.height,
     this.tears = 0,
     this.refused = 0,
+    this.checking = false,
     this.broken = false,
   });
   final double width, height;
@@ -24,6 +25,9 @@ class PaperSeal extends StatefulWidget {
 
   /// How many codes were wrong so far. One more runs gold into the tears.
   final int refused;
+
+  /// A code is being checked: the tears glow until it is right or wrong.
+  final bool checking;
 
   /// The code was right: the strip melts away.
   final bool broken;
@@ -51,6 +55,10 @@ class _PaperSealState extends State<PaperSeal> with TickerProviderStateMixin {
     vsync: this,
     duration: KageMotion.sealBurn,
   );
+  late final glow = AnimationController(
+    vsync: this,
+    duration: KageMotion.sealGlow,
+  );
 
   /// The tears a wrong code left, which [mend] closes.
   double mending = 0;
@@ -60,6 +68,18 @@ class _PaperSealState extends State<PaperSeal> with TickerProviderStateMixin {
   @override
   void didUpdateWidget(PaperSeal old) {
     super.didUpdateWidget(old);
+    if (widget.checking && !old.checking) {
+      if (still) {
+        glow.value = 1;
+      } else {
+        glow.forward(from: 0).whenComplete(() {
+          if (widget.checking) glow.repeat(min: .6, max: 1, reverse: true);
+        });
+      }
+    } else if (!widget.checking && old.checking) {
+      // What comes next goes on from this heat.
+      glow.stop();
+    }
     if (widget.broken && !old.broken) {
       if (still) {
         burn.value = 1;
@@ -90,6 +110,7 @@ class _PaperSealState extends State<PaperSeal> with TickerProviderStateMixin {
     tear.dispose();
     mend.dispose();
     burn.dispose();
+    glow.dispose();
     super.dispose();
   }
 
@@ -104,7 +125,9 @@ class _PaperSealState extends State<PaperSeal> with TickerProviderStateMixin {
 
 class _SealPainter extends CustomPainter {
   _SealPainter(this.seal)
-    : super(repaint: Listenable.merge([seal.tear, seal.mend, seal.burn]));
+    : super(
+        repaint: Listenable.merge([seal.tear, seal.mend, seal.burn, seal.glow]),
+      );
   final _PaperSealState seal;
 
   // One torn edge, from the paper's side to the tip and back, as parts of
@@ -149,16 +172,33 @@ class _SealPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (seal.burn.value > 0) return _paintBurn(canvas, size);
     if (seal.mend.isAnimating) return _paintMend(canvas, size);
-    final w = size.width, tears = seal.tear.value;
+    final w = size.width, tears = seal.tear.value, open = _open(tears);
+    final heat = seal.widget.checking ? seal.glow.value : 0.0;
     canvas.save();
     // A tug on the paper with every tear.
     canvas.translate(w / 2, 0);
     canvas.rotate(math.sin((tears - tears.floor()) * math.pi) * .018);
     canvas.translate(-w / 2, 0);
-    _paintStrip(canvas, size, _open(tears));
-    _paintKanji(canvas, size);
+    _paintHot(canvas, size, open, heat);
     canvas.restore();
   }
+
+  /// The strip with its tears glowing by [heat], which reaches the stamp too.
+  void _paintHot(Canvas canvas, Size size, List<double> open, double heat) {
+    _paintStrip(canvas, size, open, heat: heat);
+    if (heat > 0) {
+      for (var i = 0; i < open.length; i++) {
+        if (open[i] == 0) continue;
+        final edge = Path()..addPolygon(_notch(i, size, open[i]), false);
+        _paintHotEdge(canvas, edge, size.width, heat);
+      }
+    }
+    _paintKanji(canvas, size, ink: Color.lerp(shu, sealEmber, heat)!);
+  }
+
+  void _paintHotEdge(Canvas canvas, Path edge, double w, double heat) => canvas
+    ..drawPath(edge, _stroke(w * .07, sealEmber.withValues(alpha: heat * .4)))
+    ..drawPath(edge, _stroke(w * .028, sealGold.withValues(alpha: heat)));
 
   Path _outline(Size size, List<double> open) {
     final w = size.width, h = size.height;
@@ -228,7 +268,8 @@ class _SealPainter extends CustomPainter {
   void _paintMend(Canvas canvas, Size size) {
     final w = size.width, h = size.height, t = seal.mend.value;
     final open = _open(seal.mending);
-    final heat = _span(t, 0, .14) * (1 - _span(t, .6, .95));
+    final heat =
+        math.max(seal.glow.value, _span(t, 0, .14)) * (1 - _span(t, .6, .95));
     final set = KageMotion.move.transform(_span(t, .54, .72));
     final cool = _span(t, .8, 1);
     // Under gold in every tear the paper is whole.
@@ -246,16 +287,7 @@ class _SealPainter extends CustomPainter {
       final y = _line(i, size);
       final notch = _notch(i, size, open[i], 1 - .72 * set);
       final edge = Path()..addPolygon(notch, false);
-      if (flow < 1) {
-        canvas.drawPath(
-          edge,
-          _stroke(w * .07, sealEmber.withValues(alpha: heat * .4)),
-        );
-        canvas.drawPath(
-          edge,
-          _stroke(w * .028, sealGold.withValues(alpha: heat)),
-        );
-      }
+      if (flow < 1) _paintHotEdge(canvas, edge, w, heat);
       if (flow == 0) continue;
       final reach = _tip.$1 * w * _reach[i] * flow;
       final shine = 1 - cool;
@@ -432,8 +464,7 @@ class _SealPainter extends CustomPainter {
         ..maskFilter = MaskFilter.blur(BlurStyle.outer, w * .11),
     );
     canvas.saveLayer(all.inflate(w * .5), Paint());
-    _paintStrip(canvas, size, open);
-    _paintKanji(canvas, size);
+    _paintHot(canvas, size, open, seal.glow.value * (1 - _span(t, 0, .25)));
     final gold = KageMotion.sealCatch.transform(_span(t, 0, .82));
     final lit = _span(t, 0, .1);
     canvas

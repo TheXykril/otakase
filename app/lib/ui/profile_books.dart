@@ -97,12 +97,10 @@ class BookShelf extends StatelessWidget {
     required this.books,
     required this.lead,
     required this.above,
-    this.busy = false,
   });
   final ShelfFit fit;
   final List<Widget> books;
   final Widget lead, above;
-  final bool busy;
   @override
   Widget build(BuildContext context) => Stack(
     children: [
@@ -110,7 +108,7 @@ class BookShelf extends StatelessWidget {
         left: 0,
         right: 0,
         bottom: fit.floor,
-        child: BookBoard(height: ShelfFit.board, busy: busy),
+        child: const BookBoard(height: ShelfFit.board),
       ),
       Positioned(
         left: fit.beside ? fit.margin * 2 + fit.question : fit.margin,
@@ -141,22 +139,15 @@ class BookShelf extends StatelessWidget {
   );
 }
 
-/// The board the books stand on; it fills up while something loads.
+/// The board the books stand on.
 class BookBoard extends StatelessWidget {
-  const BookBoard({super.key, required this.height, this.busy = false});
+  const BookBoard({super.key, required this.height});
   final double height;
-  final bool busy;
   @override
-  Widget build(BuildContext context) => busy
-      ? LinearProgressIndicator(
-          minHeight: height,
-          color: shu,
-          backgroundColor: lineStrong,
-        )
-      : ColoredBox(
-          color: lineStrong,
-          child: SizedBox(height: height, width: double.infinity),
-        );
+  Widget build(BuildContext context) => ColoredBox(
+    color: lineStrong,
+    child: SizedBox(height: height, width: double.infinity),
+  );
 }
 
 TextStyle shelfQuestion(BuildContext context) => display.copyWith(

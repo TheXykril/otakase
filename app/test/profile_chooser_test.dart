@@ -1,15 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/data/profiles.dart';
 import 'package:otakase/main.dart';
+import 'package:otakase/ui/app_shell.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/gold.dart';
 import 'package:otakase/ui/paper_seal.dart';
+import 'package:otakase/ui/profile_chooser.dart';
 import 'package:otakase/ui/profiles_page.dart';
 
 import 'accessibility_test.dart' as a11y;
+import 'auth_test.dart' show MemoryTokens;
 import 'goldens/screens_golden_test.dart' show Device, sizes;
 import 'household.dart';
 import 'site_fixture.dart';
@@ -189,6 +194,51 @@ void main() {
     );
     await leave(tester, m);
   });
+
+  for (final device in Device.values) {
+    testWidgets('the picked book waits in gold in the app: ${device.name}', (
+      tester,
+    ) async {
+      final m = await show(tester, device);
+      await m.switchTo('1');
+      await tester.pumpAndSettle();
+      unawaited(
+        Navigator.of(tester.element(find.byType(AppShell))).push(
+          OtakaseRoute<void>(
+            builder: (_) => ProfilesChooser(manager: m, canGoBack: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      bool lit(int id) => tester
+          .widget<GoldFrame>(
+            find
+                .descendant(of: book(id), matching: find.byType(GoldFrame))
+                .first,
+          )
+          .lit;
+      expect(lit(2), isFalse);
+      final slow = Completer<void>();
+      (m.tokens as MemoryTokens).ready = slow.future;
+      await tester.tap(book(2));
+      await tester.pumpAndSettle();
+      expect(m.busy, isTrue);
+      expect([lit(1), lit(2), lit(3)], [false, true, false]);
+      // Nothing else on the page answers until it is there.
+      await tester.tap(find.byKey(const Key('edit-profiles')));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text("Who's watching?"), findsOneWidget);
+      expect(find.byType(PageSkeleton), findsNothing);
+      slow.complete();
+      await tester.pumpAndSettle();
+      expect(m.activeId, '2');
+      expect(find.byType(AppShell), findsOneWidget);
+      expect(find.text("Who's watching?"), findsNothing);
+      expect(tester.takeException(), isNull);
+      await leave(tester, m);
+    });
+  }
 
   testWidgets('profiles are edited before anyone is chosen', (tester) async {
     final m = await show(tester, Device.phone);
