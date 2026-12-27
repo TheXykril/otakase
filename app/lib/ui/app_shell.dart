@@ -1953,11 +1953,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 context,
                 widget.services.outside.now,
               ).lying) {
-                final scene? when pileRoom(context) == 0 => LyingPainter(
-                  scene,
-                  _navDeep,
-                  _navSeed,
-                ),
+                final scene?
+                    when !widget.isTV && !keyboard && pileRoom(context) == 0 =>
+                  LyingPainter(scene, _navDeep, _navSeed),
                 _ => null,
               },
               child: child!,

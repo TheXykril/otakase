@@ -58,22 +58,27 @@ void main() {
   readShows();
   setUpAll(loadArt);
 
-  for (final (look, lies) in [('winter', true), ('summer', false)]) {
-    testWidgets('a note comes up behind what lies on the tabs in $look', (
-      tester,
-    ) async {
-      final app = await home(tester, look: look);
-      ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first))
-          .showSnackBar(const TabNote(content: Text('Hello')));
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<CustomPaint>(find.byKey(const Key('before-note')))
-            .foregroundPainter,
-        lies ? isNotNull : isNull,
-      );
-      await leave(tester, app);
-    });
+  for (final (look, tv, lies) in [
+    ('winter', false, true),
+    ('summer', false, false),
+    ('winter', true, false),
+  ]) {
+    testWidgets(
+      'a note comes up behind what lies on the tabs in $look, tv: $tv',
+      (tester) async {
+        final app = await home(tester, look: look, tv: tv);
+        ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first))
+            .showSnackBar(const TabNote(content: Text('Hello')));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<CustomPaint>(find.byKey(const Key('before-note')))
+              .foregroundPainter,
+          lies ? isNotNull : isNull,
+        );
+        await leave(tester, app);
+      },
+    );
   }
 
   testWidgets('the page is plain while no sky is known', (tester) async {
