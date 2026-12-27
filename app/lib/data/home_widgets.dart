@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../host.dart';
+import '../words/words.dart';
 import 'app_log.dart';
 import 'continuation.dart';
 import 'models.dart';
@@ -25,10 +26,12 @@ class WidgetShow {
   static String line(WatchEntry e, {String? code}) {
     if (code != null) return code;
     if (e.anime.airedEpisodes != 1 && e.anime.format != 'MOVIE') {
-      return 'Episode ${e.episode}';
+      return tr('Episode {episode}', {'episode': e.episode});
     }
     final left = ((e.duration - e.position) / 60).ceil();
-    return e.position > 0 && left > 0 ? '$left min left' : 'Movie';
+    return e.position > 0 && left > 0
+        ? tr('{left} min left', {'left': left})
+        : tr('Movie');
   }
 
   String get key => '${entry.anime.key}#${entry.episode}';
@@ -100,7 +103,8 @@ class HomeWidgets {
           },
       ],
     };
-    final text = jsonEncode([profile, data]);
+    // The widgets have words of their own, in the app's language.
+    final text = jsonEncode([profile, appLanguage.value.code, data]);
     if (text == _sent) return;
     _sent = text;
     try {

@@ -1,5 +1,7 @@
 import 'package:html/parser.dart' as html;
 
+import '../words/words.dart';
+
 typedef Json = Map<String, dynamic>;
 
 /// The tags that AniList puts into descriptions.
@@ -80,11 +82,11 @@ class Anime {
       ? 0
       : episodes;
   String get formatLabel => switch (format) {
-    'MOVIE' => 'Movie',
-    'SPECIAL' => 'Special',
-    'MUSIC' => 'Music',
-    'TV_SHORT' => 'TV short',
-    'TV_SPECIAL' => 'TV special',
+    'MOVIE' => tr('Movie'),
+    'SPECIAL' => tr('Special'),
+    'MUSIC' => tr('Music'),
+    'TV_SHORT' => tr('TV short'),
+    'TV_SPECIAL' => tr('TV special'),
     _ => format.replaceAll('_', ' '),
   };
   factory Anime.fromJson(Json j) {
@@ -243,7 +245,8 @@ class Airing {
 
   /// The episode line, such as S2E5 for a series; empty says Episode N.
   final String label;
-  String get episodeLabel => label.isNotEmpty ? label : 'Episode $episode';
+  String get episodeLabel =>
+      label.isNotEmpty ? label : tr('Episode {episode}', {'episode': episode});
 }
 
 class CatalogPage {
@@ -469,9 +472,9 @@ class SkipSpan {
   final String id;
   bool contains(double seconds) => seconds >= start && seconds < end;
   String get label => switch (type) {
-    'op' => 'Skip Intro',
-    'recap' => 'Skip Recap',
-    _ => 'Skip Ending',
+    'op' => tr('Skip Intro'),
+    'recap' => tr('Skip Recap'),
+    _ => tr('Skip Ending'),
   };
 }
 

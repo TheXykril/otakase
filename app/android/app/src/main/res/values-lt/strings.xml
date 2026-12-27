@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_continue">Tęsti žiūrėjimą</string>
+    <string name="widget_continue_about">Tavo serijos ir filmai: paliesk ir žiūrėk</string>
+    <string name="widget_continue_empty">Čia laukia tai, ką pradedi žiūrėti</string>
+    <string name="widget_continue_play">Žiūrėti: %1$s, %2$s</string>
+    <string name="widget_next">Kita serija</string>
+    <string name="widget_next_about">Kiek liko iki serijos, kurios lauki</string>
+    <string name="widget_next_none">Naujų serijų kol kas nelaukiam</string>
+    <string name="widget_next_none_about">Čia matysi, kiek liko iki tavo žiūrimų serialų serijų</string>
+    <string name="widget_next_in">%1$d serija po</string>
+    <string name="widget_next_date">MMMM d</string>
+
+    <string name="episode">Serija</string>
+    <string name="episode_number">%1$d serija</string>
+    <string name="episode_out">Išėjo %1$d serija</string>
+    <string name="episode_new">Nauja serija</string>
+    <string name="episodes_channel">Naujos serijos</string>
+    <string name="episodes_channel_about">Išėjo nauja tavo žiūrimo serialo serija</string>
+
+    <string name="news_channel">Naujienos ir naujos versijos</string>
+    <string name="news_channel_about">Otakase naujienos ir naujos programos versijos</string>
+
+    <string name="downloads_channel">Siuntiniai</string>
+    <string name="downloads_channel_about">Rodoma, kol Otakase siunčia fone</string>
+    <string name="downloading">Siunčiama</string>
+
+    <string name="updates_channel">Programos naujiniai</string>
+    <string name="updates_channel_about">Otakase atsinaujino</string>
+    <string name="updated">Otakase atnaujinta iki %1$s</string>
+    <string name="updated_open">Paliesk ir atverk iš naujo.</string>
+
+    <string name="player_back">10 sekundžių atgal</string>
+    <string name="player_forward">10 sekundžių pirmyn</string>
+    <string name="player_next">Žiūrėti toliau</string>
+    <string name="player_pause">Pristabdyti</string>
+    <string name="player_play">Leisti</string>
+
+    <string name="car_closed">Pirma atverk Otakase automobilio ekrane.</string>
+    <string name="car_driving">Pristabdyta, kol važiuoji</string>
+    <string name="car_empty">Pasirink seriją sąrašo mygtuku arba paleisk ją telefone ir perdavimo mygtuku pasirink automobilio ekraną.</string>
+    <string name="car_failed">Nepavyko paleisti</string>
+    <string name="car_failed_copy">Automobilis negali paleisti šios kopijos (%1$s).</string>
+    <string name="car_idle">Automobilio ekrane niekas nerodoma.</string>
+    <string name="car_list_empty">Kad sąrašas užsipildytų, kartą atverk Otakase telefone.</string>
+    <string name="car_list_none">Nėra ką tęsti.</string>
+    <string name="car_no_video">Nėra ko leisti.</string>
+    <string name="car_parked_only">Vaizdas rodomas tik automobiliui stovint.</string>
+    <string name="car_screen">Automobilio ekranas</string>
+</resources>

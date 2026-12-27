@@ -9,8 +9,10 @@ import '../data/profiles.dart';
 import '../data/store.dart';
 import '../desktop/desktop_core.dart';
 import '../services.dart';
+import '../words/words.dart';
 import 'components.dart';
 import 'cover_wall.dart';
+import 'first_start_language.dart';
 import 'first_start_questions.dart';
 import 'first_start_sign_in.dart';
 import 'profile_books.dart';
@@ -19,7 +21,7 @@ import 'tour.dart';
 
 /// What a new profile is asked, in this order. The place it stopped at is
 /// saved, so an app closed halfway carries on there.
-enum SetupStep { signIn, who, taste, lists, habits, done }
+enum SetupStep { language, signIn, who, taste, lists, habits, done }
 
 /// The first start of the app, and the same questions for every profile added
 /// later. Shown in the place of the app until they are through.
@@ -53,10 +55,20 @@ class _SetupPageState extends State<SetupPage> {
 
   bool get joined => manager.profile(id).account.isNotEmpty;
 
+  /// The languages to pick from, the one of the device or of whoever was here
+  /// last first.
+  late final languages = {appLanguage.value, ...AppLanguage.values}.toList();
+
+  /// The one the page that asks for it speaks. It goes round them, for
+  /// somebody who reads only one.
+  late AppLanguage saying = languages.first;
+  Timer? _saying;
+
   /// Whether this step is one of the questions, which can be skipped.
-  bool get asking => step != SetupStep.signIn && step != SetupStep.done;
+  bool get asking =>
+      step.index > SetupStep.signIn.index && step != SetupStep.done;
   bool get canGoBack => switch (step) {
-    SetupStep.signIn => adding,
+    SetupStep.language => adding,
     // The account it signed in to already has this profile.
     SetupStep.who => !joined,
     _ => true,
@@ -75,7 +87,42 @@ class _SetupPageState extends State<SetupPage> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final media = MediaQuery.of(context);
+    if (step != SetupStep.language ||
+        media.disableAnimations ||
+        media.accessibleNavigation) {
+      return;
+    }
+    _saying ??= Timer.periodic(const Duration(seconds: 4), (_) => sayNext());
+  }
+
+  void sayNext() {
+    if (step != SetupStep.language) return _saying?.cancel();
+    setState(
+      () => saying =
+          languages[(languages.indexOf(saying) + 1) % languages.length],
+    );
+  }
+
+  /// With a remote or keys the page speaks the language they stand on.
+  void say(AppLanguage language) {
+    if (language == saying) return;
+    _saying?.cancel();
+    setState(() => saying = language);
+  }
+
+  Future<void> pickLanguage(AppLanguage language) async {
+    _saying?.cancel();
+    saying = language;
+    await manager.pickLanguage(language);
+    if (mounted) await goTo(SetupStep.signIn);
+  }
+
+  @override
   void dispose() {
+    _saying?.cancel();
     first.dispose();
     answers.dispose();
     super.dispose();
@@ -115,7 +162,7 @@ class _SetupPageState extends State<SetupPage> {
 
   Future<void> back() async {
     if (!canGoBack) return;
-    if (step == SetupStep.signIn) return manager.cancelSetup();
+    if (step == SetupStep.language) return manager.cancelSetup();
     final before = SetupStep.values[step.index - 1];
     // An account signed in to now may bring this profile with answers of its
     // own, which are the ones to keep.
@@ -143,7 +190,7 @@ class _SetupPageState extends State<SetupPage> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: step == SetupStep.signIn && !adding,
+    canPop: step == SetupStep.language && !adding,
     onPopInvokedWithResult: (popped, _) {
       if (!popped) unawaited(back());
     },
@@ -160,31 +207,35 @@ class _SetupPageState extends State<SetupPage> {
   );
 
   String get title => switch (step) {
-    SetupStep.signIn => adding ? 'Who is it for?' : 'Leave it to Otakase',
-    SetupStep.who => 'Who is watching?',
-    SetupStep.taste => 'What do you want to watch?',
-    SetupStep.lists => 'Bring your lists',
-    SetupStep.habits => 'How do you watch?',
+    SetupStep.language => saying.say('Hello!'),
+    SetupStep.signIn =>
+      adding ? tr('Who is it for?') : tr('Leave it to Otakase'),
+    SetupStep.who => tr('Who is watching?'),
+    SetupStep.taste => tr('What do you want to watch?'),
+    SetupStep.lists => tr('Bring your lists'),
+    SetupStep.habits => tr('How do you watch?'),
     SetupStep.done =>
-      SetupAnswers.isNamed(manager.profile(id))
-          ? 'All set, ${manager.profile(id).name}'
-          : 'All set',
+      manager.profile(id).named
+          ? tr('All set, {name}', {'name': manager.profile(id).name})
+          : tr('All set'),
   };
 
   String get lead => switch (step) {
+    SetupStep.language => saying.say('Pick your language.'),
     SetupStep.signIn =>
       adding
-          ? 'With their own login, their lists follow them everywhere.'
-          : 'Anime, movies and shows on every screen you own.',
-    SetupStep.who => 'Name, colour and kanji go on the book on your shelf.',
-    SetupStep.taste => 'Pick a few. Home starts with these.',
-    SetupStep.lists =>
+          ? tr('With their own login, their lists follow them everywhere.')
+          : tr('Anime, movies and shows on every screen you own.'),
+    SetupStep.who => tr('Name, colour and kanji go on the book on your shelf.'),
+    SetupStep.taste => tr('Pick a few. Home starts with these.'),
+    SetupStep.lists => tr(
       'Use one of these? Sign in, and what you watch is ticked off there too.',
-    SetupStep.habits => 'Every episode and movie starts this way.',
+    ),
+    SetupStep.habits => tr('Every episode and movie starts this way.'),
     SetupStep.done =>
       store.strings('Genres').isEmpty
-          ? 'Home is ready.'
-          : 'Home is ready with things you like.',
+          ? tr('Home is ready.')
+          : tr('Home is ready with things you like.'),
   };
 
   Widget heading(BuildContext context) => LayoutBuilder(
@@ -194,22 +245,30 @@ class _SetupPageState extends State<SetupPage> {
       children: [
         // On a phone it stays above the page.
         if (asking && widget.isTV) ...[
-          _Progress(step.index, SetupStep.habits.index),
+          _Progress(step),
           const SizedBox(height: 20),
         ],
-        Heading(
-          child: Text(
-            title,
-            style: wholeWords(
-              context,
-              title,
-              roleStyle(context, TextRole.display),
-              box.maxWidth,
-            ),
+        SaidAnew(
+          language: saying,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Heading(
+                child: Text(
+                  title,
+                  style: wholeWords(
+                    context,
+                    title,
+                    roleStyle(context, TextRole.display),
+                    box.maxWidth,
+                  ),
+                ),
+              ),
+              const SizedBox(height: KageSpace.s2),
+              Text(lead, style: roleStyle(context, TextRole.body)),
+            ],
           ),
         ),
-        const SizedBox(height: KageSpace.s2),
-        Text(lead, style: roleStyle(context, TextRole.body)),
         SizedBox(height: widget.isTV ? 28 : 20),
       ],
     ),
@@ -218,11 +277,21 @@ class _SetupPageState extends State<SetupPage> {
   /// The new book as it looks so far.
   Profile get shown {
     final book = answers.shown(manager.profile(id));
-    return step == SetupStep.signIn ? book.copyWith(name: 'New book') : book;
+    return step == SetupStep.signIn
+        ? book.copyWith(name: tr('New book'))
+        : book;
   }
 
   /// The questions of this step, under its heading.
   Widget body(BuildContext context) => switch (step) {
+    SetupStep.language => LanguageStep(
+      languages: languages,
+      saying: saying,
+      isTV: widget.isTV,
+      first: first,
+      onFocused: say,
+      onPicked: pickLanguage,
+    ),
     SetupStep.signIn => SignInStep(
       services: widget.services,
       isTV: widget.isTV,
@@ -270,7 +339,7 @@ class _SetupPageState extends State<SetupPage> {
     final buttons = [
       AppButton(
         key: const Key('setup-tour'),
-        label: 'Show me around',
+        label: tr('Show me around'),
         filled: true,
         isTV: widget.isTV,
         focusNode: first,
@@ -278,7 +347,7 @@ class _SetupPageState extends State<SetupPage> {
       ),
       AppButton(
         key: const Key('setup-home'),
-        label: 'Go to Home',
+        label: tr('Go to Home'),
         isTV: widget.isTV,
         onPressed: () => finish(tour: false),
       ),
@@ -298,7 +367,7 @@ class _SetupPageState extends State<SetupPage> {
         ),
         const SizedBox(height: KageSpace.s3),
         Text(
-          'Everything here can be changed later in More.',
+          tr('Everything here can be changed later in More.'),
           style: roleStyle(context, TextRole.meta),
         ),
       ],
@@ -308,7 +377,9 @@ class _SetupPageState extends State<SetupPage> {
   // ---- Phone -------------------------------------------------------------
 
   Widget phone(BuildContext context) =>
-      step == SetupStep.done || step == SetupStep.signIn && !adding
+      step == SetupStep.language ||
+          step == SetupStep.done ||
+          step == SetupStep.signIn && !adding
       ? hero(context)
       : question(context);
 
@@ -336,7 +407,10 @@ class _SetupPageState extends State<SetupPage> {
         const _TopShade(),
         Column(
           children: [
-            const BooksHeader(isTV: false, back: false),
+            BooksHeader(
+              isTV: false,
+              back: step == SetupStep.language && adding,
+            ),
             Expanded(
               child: LayoutBuilder(
                 builder: (context, box) => SingleChildScrollView(
@@ -425,7 +499,7 @@ class _SetupPageState extends State<SetupPage> {
                     if (asking)
                       AppButton(
                         key: const Key('setup-skip'),
-                        label: 'Skip',
+                        label: tr('Skip'),
                         size: ButtonSize.sm,
                         variant: ButtonVariant.text,
                         onPressed: () => next(skip: true),
@@ -436,10 +510,7 @@ class _SetupPageState extends State<SetupPage> {
             ),
             if (asking)
               narrow(
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: _Progress(step.index, SetupStep.habits.index),
-                ),
+                Align(alignment: Alignment.centerLeft, child: _Progress(step)),
               ),
             Expanded(
               child: SingleChildScrollView(
@@ -477,7 +548,7 @@ class _SetupPageState extends State<SetupPage> {
                             child: Align(
                               alignment: Alignment.centerLeft,
                               child: AppButton(
-                                label: 'Back',
+                                label: tr('Back'),
                                 variant: ButtonVariant.text,
                                 onPressed: back,
                               ),
@@ -486,7 +557,9 @@ class _SetupPageState extends State<SetupPage> {
                         Expanded(
                           child: AppButton(
                             key: const Key('setup-next'),
-                            label: step == SetupStep.habits ? 'Finish' : 'Next',
+                            label: step == SetupStep.habits
+                                ? tr('Finish')
+                                : tr('Next'),
                             filled: true,
                             onPressed: next,
                           ),
@@ -524,7 +597,7 @@ class _SetupPageState extends State<SetupPage> {
                 children: [
                   AppButton(
                     key: const Key('setup-next'),
-                    label: step == SetupStep.habits ? 'Finish' : 'Next',
+                    label: step == SetupStep.habits ? tr('Finish') : tr('Next'),
                     filled: true,
                     isTV: true,
                     focusNode: full ? null : first,
@@ -532,7 +605,7 @@ class _SetupPageState extends State<SetupPage> {
                   ),
                   AppButton(
                     key: const Key('setup-skip'),
-                    label: 'Skip',
+                    label: tr('Skip'),
                     variant: ButtonVariant.text,
                     isTV: true,
                     onPressed: () => next(skip: true),
@@ -613,11 +686,13 @@ const _wallHeight = 250.0;
 
 /// How far the questions are.
 class _Progress extends StatelessWidget {
-  const _Progress(this.at, this.of);
-  final int at, of;
+  const _Progress(this.step);
+  final SetupStep step;
+  static final of = SetupStep.habits.index - SetupStep.signIn.index;
+  int get at => step.index - SetupStep.signIn.index;
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Step $at of $of',
+    label: tr('Step {at} of {of}', {'at': at, 'of': of}),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [

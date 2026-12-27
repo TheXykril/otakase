@@ -11,6 +11,7 @@ import '../data/synced_resume.dart';
 import '../data/to_play.dart';
 import '../data/tracking.dart';
 import '../data/whole_story.dart';
+import '../data/movies.dart' show genreTitle;
 import '../player/cast_session.dart';
 import '../services.dart';
 import 'book_spine.dart';
@@ -28,6 +29,7 @@ import 'tour.dart';
 import 'whole_story_page.dart';
 import 'play_on.dart';
 import '../desktop/desktop_core.dart';
+import '../words/words.dart';
 
 /// An episode's own name without the "Episode 3 - " that some sources put
 /// in front, so it doesn't read "3. Episode 3 - Killing Magic".
@@ -125,7 +127,7 @@ class _ShowPageState extends State<ShowPage> {
         builder: (context, update) => EpisodeInfo(
           episode: ep,
           title: switch (episodeTitle(ep)) {
-            '' => 'Episode $ep',
+            '' => tr('Episode {episode}', {'episode': ep}),
             final name => '$ep. $name',
           },
           airdate: art(ep)?['airdate'] as String? ?? '',
@@ -209,8 +211,9 @@ class _ShowPageState extends State<ShowPage> {
       logCaught('show_page', caught);
       if (mounted) {
         setState(
-          () =>
-              error = 'Show details are unavailable. Your saved data is shown.',
+          () => error = tr(
+            'Show details are unavailable. Your saved data is shown.',
+          ),
         );
       }
     }
@@ -322,11 +325,15 @@ class _ShowPageState extends State<ShowPage> {
     return StoryDetails(
       story: story,
       title: anime.title,
-      last: 'episode ${seen.last}',
-      unfinished: resumed ? 'episode $next' : '',
-      play: '${resumed ? 'Resume' : 'Play'} episode $next',
+      last: tr('episode {last}', {'last': seen.last}),
+      unfinished: resumed ? tr('episode {next}', {'next': next}) : '',
+      play: resumed
+          ? tr('Resume episode {next}', {'next': next})
+          : tr('Play episode {next}', {'next': next}),
       onPlay: () => leaveFor(next),
-      again: resumed ? 'Episode $next from its start' : 'From episode 1',
+      again: resumed
+          ? tr('Episode {next} from its start', {'next': next})
+          : tr('From episode 1'),
       onAgain: () => resumed ? leaveFor(next, 1) : leaveFor(1, 1),
       onScene: (scene) => unawaited(
         episodeInfo(scene.episode, leaving: () => Navigator.pop(context)),
@@ -338,7 +345,9 @@ class _ShowPageState extends State<ShowPage> {
   Future<void> more(int ep) async {
     final services = widget.services, link = services.remoteLink.value;
     final save = 'Download episode $ep';
-    final queue = remoteQueues(link) ? 'Add to queue on ${link!.tv.name}' : '';
+    final queue = remoteQueues(link)
+        ? tr('Add to queue on {name}', {'name': link!.tv.name})
+        : '';
     final picked = await chooseValue(context, anime.title, [
       save,
       if (queue.isNotEmpty) queue,
@@ -397,7 +406,7 @@ class _ShowPageState extends State<ShowPage> {
   Widget subOrDub() => AppSegmented<String>(
     isTV: widget.isTV,
     keyOf: (value) => ValueKey('show-mode-$value'),
-    options: const [('sub', 'Sub'), ('dub', 'Dub')],
+    options: [('sub', tr('Sub')), ('dub', tr('Dub'))],
     selected: mode,
     onChanged: (value) => setState(() => mode = value),
   );
@@ -405,7 +414,7 @@ class _ShowPageState extends State<ShowPage> {
   Widget jumpButton({bool iconOnly = false}) => AppButton(
     key: const Key('episode-jump'),
     focusNode: jumpButtonFocus,
-    label: 'Go to episode',
+    label: tr('Go to episode'),
     icon: LucideIcons.hash,
     iconOnly: iconOnly,
     size: iconOnly ? ButtonSize.sm : ButtonSize.md,
@@ -414,21 +423,23 @@ class _ShowPageState extends State<ShowPage> {
   );
 
   Widget actions(int last) {
-    final unavailable = soon ? 'No episodes have aired yet.' : null;
+    final unavailable = soon ? tr('No episodes have aired yet.') : null;
     final entry = widget.services.tracking.mergedCached(anime);
     final local = widget.services.auth.hasAccounts
         ? ''
         : widget.services.store.text('LocalStatus.${anime.key}');
     final label = entry == null
-        ? (anilistStatuses[local] ?? 'Add to list')
+        ? (anilistStatuses[local] ?? tr('Add to list'))
         : (anilistStatuses[entry.status] ??
               malStatuses[entry.status] ??
-              'List status');
-    final verb = resumeEpisode(last) > 0 ? 'Resume' : 'Play';
+              tr('List status'));
+    final resume = resumeEpisode(last) > 0;
     final playLabel = playLabelOn(
       widget.services,
-      verb: verb,
-      here: '$verb episode $last',
+      resume: resume,
+      here: resume
+          ? tr('Resume episode {last}', {'last': last})
+          : tr('Play episode {last}', {'last': last}),
     );
     final controls = FrameOutdent(
       child: !wide
@@ -477,7 +488,7 @@ class _ShowPageState extends State<ShowPage> {
                     AppButton(
                       key: const Key('show-download'),
                       disabledReason: unavailable,
-                      label: 'Download',
+                      label: tr('Download'),
                       icon: LucideIcons.download,
                       isTV: widget.isTV,
                       onPressed: soon
@@ -494,7 +505,7 @@ class _ShowPageState extends State<ShowPage> {
                   if (!about.isEmpty)
                     AppButton(
                       key: const Key('show-about'),
-                      label: 'About',
+                      label: tr('About'),
                       icon: LucideIcons.info,
                       isTV: widget.isTV,
                       onPressed: () =>
@@ -563,7 +574,7 @@ class _ShowPageState extends State<ShowPage> {
         more: AppButton(
           key: const Key('show-more'),
           disabledReason: unavailable,
-          label: 'More actions',
+          label: tr('More actions'),
           icon: LucideIcons.ellipsis,
           iconOnly: true,
           size: ButtonSize.sm,
@@ -584,14 +595,16 @@ class _ShowPageState extends State<ShowPage> {
     overview: anime.description,
     lines: wide ? null : 3,
     facts: {
-      'Genres': anime.genres.join(', '),
-      'Studio': anime.studio,
-      'Format': anime.formatLabel,
-      'Status': titleCase(anime.status),
-      'Length': anime.duration > 0
-          ? 'About ${lengthText(anime.duration)} per episode'
+      tr('Genres'): anime.genres.map(genreTitle).join(', '),
+      tr('Studio'): anime.studio,
+      tr('Format'): anime.formatLabel,
+      tr('Status'): trKnown(titleCase(anime.status)),
+      tr('Length'): anime.duration > 0
+          ? tr('About {length} per episode', {
+              'length': lengthText(anime.duration),
+            })
           : '',
-      'Also known as': anime.titles
+      tr('Also known as'): anime.titles
           .where((t) => t != anime.title)
           .take(2)
           .join(', '),
@@ -612,11 +625,13 @@ class _ShowPageState extends State<ShowPage> {
       state: playing
           ? cast!.device.playsNow
           : seen
-          ? 'Watched'
+          ? tr('Watched')
           : seconds > 0 && length > seconds
-          ? '${max(1, (length - seconds) ~/ 60)} min left'
+          ? tr('{minutes} min left', {
+              'minutes': max(1, (length - seconds) ~/ 60),
+            })
           : seconds > 0
-          ? 'Started'
+          ? tr('Started')
           : length > 0
           ? lengthText(length ~/ 60)
           : '',
@@ -667,7 +682,7 @@ class _ShowPageState extends State<ShowPage> {
               return SafeArea(
                 child: Center(
                   child: AppButton(
-                    label: 'This title is unavailable · Back',
+                    label: tr('This title is unavailable · Back'),
                     isTV: widget.isTV,
                     onPressed: () => Navigator.pop(context),
                   ),
@@ -691,7 +706,7 @@ class _ShowPageState extends State<ShowPage> {
                 if (anime.episodes == 1)
                   anime.formatLabel
                 else if (anime.episodes > 0)
-                  '${anime.episodes} episodes',
+                  tr('{episodes} episodes', {'episodes': anime.episodes}),
                 if (anime.studio.isNotEmpty) anime.studio,
                 if (anime.score > 0) '★ ${anime.score.toStringAsFixed(1)}',
               ],
@@ -727,8 +742,11 @@ class _ShowPageState extends State<ShowPage> {
                 EpisodesHeading(
                   isTV: widget.isTV,
                   count: aired > 0
-                      ? '$watched of $aired watched'
-                      : '$watched watched',
+                      ? tr('{watched} of {aired} watched', {
+                          'watched': watched,
+                          'aired': aired,
+                        })
+                      : tr('{watched} watched', {'watched': watched}),
                   tools: [
                     if (!wide) ...[
                       if (aired > 12) ...[
@@ -743,7 +761,9 @@ class _ShowPageState extends State<ShowPage> {
                   Padding(
                     padding: side,
                     child: Text(
-                      'Episode availability is checked when you press Play.',
+                      tr(
+                        'Episode availability is checked when you press Play.',
+                      ),
                       style: uiStyle(context, color: muted),
                     ),
                   )
@@ -756,8 +776,8 @@ class _ShowPageState extends State<ShowPage> {
                     start: (cast?.episode ?? next) - 1,
                     spine: (height) => BookSpine(
                       kanji: '話',
-                      name: 'Episodes',
-                      letters: 'Episodes'.length,
+                      name: tr('Episodes'),
+                      letters: tr('Episodes').length,
                       height: height,
                     ),
                     still: (i, width) => still(i + 1, width),
@@ -780,14 +800,14 @@ class _ShowPageState extends State<ShowPage> {
                 if (!wide && !about.isEmpty) AboutSection(about),
                 for (final (title, items) in [
                   (
-                    'Related',
+                    tr('Related'),
                     [
                       for (final a in anime.related)
                         if (whole?.part(a) == null) a,
                     ],
                   ),
                   (
-                    'More like this',
+                    tr('More like this'),
                     widget.services.availability.visible(anime.recommended),
                   ),
                 ])

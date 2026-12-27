@@ -6,6 +6,7 @@ import 'continuation.dart' show UpcomingEpisode;
 import 'models.dart';
 import 'store.dart';
 import 'whole_story.dart' show Seen;
+import '../words/words.dart';
 
 /// What the time is for the season pages. Tests set it.
 DateTime Function() seasonClock = DateTime.now;
@@ -28,8 +29,8 @@ class Season {
   final int quarter;
 
   static const _names = ['Winter', 'Spring', 'Summer', 'Fall'];
-  String get word => _names[quarter].toLowerCase();
-  String get name => '${_names[quarter]} $year';
+  String get word => tr(_names[quarter]).toLowerCase();
+  String get name => '${tr(_names[quarter])} $year';
   String get code => _names[quarter].toUpperCase();
   String get key => '$year-${quarter + 1}';
   DateTime get start => DateTime(year, quarter * 3 + 1);

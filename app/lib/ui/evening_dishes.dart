@@ -11,6 +11,7 @@ import '../data/trakt.dart' show MediaTitle, TitleEpisode;
 import '../services.dart';
 import 'movies_pages.dart' show shelvesOf, titleCardsOf, titlePlay, titleUpNext;
 import 'taste.dart' show pickedForYou;
+import '../words/words.dart';
 
 /// So many series are asked for their episodes.
 const _series = 6;
@@ -285,7 +286,9 @@ Future<Menu> menuFromPhone(AppServices services, Json sent) async {
       _or(null, () => course(c.cast<String, dynamic>())),
   ]);
   final served = courses.nonNulls.toList();
-  if (served.isEmpty) throw StateError('Nothing on the menu could be found.');
+  if (served.isEmpty) {
+    throw StateError(tr('Nothing on the menu could be found.'));
+  }
   return Menu(
     served,
     bed: DateTime.fromMillisecondsSinceEpoch(number(sent['bed'])),

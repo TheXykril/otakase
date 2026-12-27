@@ -15,6 +15,7 @@ import '../player.dart';
 import '../ui/movies_pages.dart';
 import 'window_frame.dart';
 import '../host.dart';
+import '../words/words.dart';
 
 /// The media and profile selected in the popup. The player opens in its own
 /// process and loads the normal profile settings and progress there.
@@ -92,7 +93,7 @@ class LauncherPlayback {
             await Directory.systemTemp.resolveSymbolicLinks() ||
         await FileSystemEntity.type(directory.path, followLinks: false) !=
             FileSystemEntityType.directory) {
-      throw const FormatException('Invalid player handoff path.');
+      throw FormatException(tr('Invalid player handoff path.'));
     }
     for (var attempt = 0; attempt < 100; attempt++) {
       if (await FileSystemEntity.type(file.path, followLinks: false) ==
@@ -108,7 +109,7 @@ class LauncherPlayback {
       }
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
-    throw StateError('The launcher did not finish opening playback.');
+    throw StateError(tr('The launcher did not finish opening playback.'));
   }
 
   Widget player(AppServices services) {
@@ -198,7 +199,7 @@ class _LauncherPlayerWindowState extends State<LauncherPlayerWindow> {
           ? const LoadingMark(size: 76)
           : TextButton(
               onPressed: close,
-              child: const Text('Close player. The selected profile changed.'),
+              child: Text(tr('Close player. The selected profile changed.')),
             ),
     ),
   );

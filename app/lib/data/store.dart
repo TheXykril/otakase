@@ -5,6 +5,7 @@ import 'dart:math' show min;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../words/words.dart';
 import 'app_log.dart';
 import 'models.dart';
 
@@ -51,6 +52,8 @@ String videoDecoder(
 const computerDecoder = 'auto-safe';
 
 const settingDefaults = <String, dynamic>{
+  // The language the app speaks, by its code; empty until one is picked.
+  'Language': '',
   'AniListUsername': '',
   'MyAnimeListUsername': '',
   'SubOrDub': 'sub',
@@ -144,6 +147,20 @@ bool continueHiddenIn(Object? hidden, String key, int episode, int updated) {
   return number(h['episode']) == episode &&
       (updated <= number(h['updated']) || updated < number(h['at']));
 }
+
+/// The language picked at this device's first start.
+const deviceLanguageKey = 'language';
+
+/// The language the app spoke last. Android's notifications and widgets read
+/// it while the app is closed.
+const spokenLanguageKey = 'language.last';
+
+/// The language of a profile that picked [own]. One that picked none is
+/// spoken to like the first person here, or in the device's language.
+AppLanguage languageFor(SharedPreferences preferences, Object? own) =>
+    AppLanguage.of('$own') ??
+    AppLanguage.of('${preferences.getString(deviceLanguageKey)}') ??
+    AppLanguage.ofDevice;
 
 class AppStore extends ChangeNotifier {
   AppStore(this.preferences, {this.namespace = ''}) {

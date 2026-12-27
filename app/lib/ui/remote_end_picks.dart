@@ -9,6 +9,7 @@ import '../services.dart';
 import 'components.dart';
 import 'movies_pages.dart';
 import 'show_page.dart';
+import '../words/words.dart';
 
 /// On the phone: the TV this phone controls finished a show or film and
 /// offers where to go next. The same picks show here; one opens on the
@@ -114,7 +115,7 @@ class _RemoteEndPicksState extends State<RemoteEndPicks> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text(
-              '${widget.end['heading'] ?? 'Where to next?'}',
+              '${widget.end['heading'] ?? tr('Where to next?')}',
               style: uiStyle(
                 context,
                 size: 20,
@@ -126,8 +127,13 @@ class _RemoteEndPicksState extends State<RemoteEndPicks> {
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
             child: Text(
-              'You finished ${widget.end['title'] ?? ''} on '
-              '${widget.link.tv.name}. Open one here, then Play on.',
+              tr(
+                'You finished {title} on {name}. Open one here, then Play on.',
+                {
+                  'title': widget.end['title'] ?? '',
+                  'name': widget.link.tv.name,
+                },
+              ),
               style: uiStyle(context, color: muted),
             ),
           ),
@@ -174,7 +180,9 @@ class _RemoteEndPicksState extends State<RemoteEndPicks> {
                     unawaited(widget.link.send('stop').catchError((_) {}));
                     close();
                   },
-                  child: Text('Close player on ${widget.link.tv.name}'),
+                  child: Text(
+                    tr('Close player on {name}', {'name': widget.link.tv.name}),
+                  ),
                 ),
               ),
             ],

@@ -30,7 +30,9 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -114,7 +116,13 @@ object HomeWidgets {
         val shows = entries(data.optJSONArray("continue"))
         val spine = width >= 230
         views.setViewVisibility(R.id.widget_spine, if (spine) View.VISIBLE else View.GONE)
+        views.setImageViewResource(
+            R.id.widget_spine,
+            if (language(context) == "lt") R.drawable.widget_spine_lt else R.drawable.widget_spine,
+        )
+        views.setContentDescription(R.id.widget_spine, context.say(R.string.widget_continue))
         views.setViewVisibility(R.id.widget_empty, if (shows.isEmpty()) View.VISIBLE else View.GONE)
+        views.setTextViewText(R.id.widget_empty, context.say(R.string.widget_continue_empty))
         views.setViewVisibility(R.id.widget_tiles, if (shows.isEmpty()) View.GONE else View.VISIBLE)
         views.setOnClickPendingIntent(android.R.id.background, open(context, 0))
         views.removeAllViews(R.id.widget_tiles)
@@ -137,7 +145,7 @@ object HomeWidgets {
             for (line in listOf(R.id.widget_title, R.id.widget_detail)) {
                 tile.setViewVisibility(line, if (words) View.VISIBLE else View.GONE)
             }
-            tile.setContentDescription(R.id.widget_tile, "Play ${show.optString("title")}, ${show.optString("detail")}")
+            tile.setContentDescription(R.id.widget_tile, context.say(R.string.widget_continue_play, show.optString("title"), show.optString("detail")))
             tile.setOnClickPendingIntent(R.id.widget_tile, open(context, i + 1, page = "continue:${show.optString("key")}"))
             views.addView(R.id.widget_tiles, tile)
         }
@@ -152,8 +160,8 @@ object HomeWidgets {
         views.setViewVisibility(R.id.widget_when, View.GONE)
         views.setViewVisibility(R.id.widget_picture, if (next == null) View.GONE else View.VISIBLE)
         if (next == null) {
-            views.setTextViewText(R.id.widget_title, "No episode is on its way")
-            views.setTextViewText(R.id.widget_detail, "Shows you watch count down here")
+            views.setTextViewText(R.id.widget_title, context.say(R.string.widget_next_none))
+            views.setTextViewText(R.id.widget_detail, context.say(R.string.widget_next_none_about))
             views.setOnClickPendingIntent(android.R.id.background, open(context, 0))
             return views
         }
@@ -162,19 +170,20 @@ object HomeWidgets {
         views.setTextViewText(R.id.widget_title, next.optString("title"))
         views.setImageViewBitmap(R.id.widget_picture, pictures.draw(next.optString("tall"), 38f, 54f, 6f))
         when {
-            at <= now -> views.setTextViewText(R.id.widget_detail, "Episode $episode is out")
+            at <= now -> views.setTextViewText(R.id.widget_detail, context.say(R.string.episode_out, episode))
             at - now < day -> {
-                views.setTextViewText(R.id.widget_detail, "Episode $episode in")
+                views.setTextViewText(R.id.widget_detail, context.say(R.string.widget_next_in, episode))
                 views.setChronometerCountDown(R.id.widget_left, true)
                 views.setChronometer(R.id.widget_left, SystemClock.elapsedRealtime() + at - now, null, true)
                 views.setViewVisibility(R.id.widget_left, View.VISIBLE)
             }
             else -> {
-                views.setTextViewText(R.id.widget_detail, "Episode $episode")
-                val pattern = if (at - now < 6 * day) "EEE" else "d MMM"
+                views.setTextViewText(R.id.widget_detail, context.say(R.string.episode_number, episode))
+                val pattern = if (at - now < 6 * day) "EEE" else context.say(R.string.widget_next_date)
+                val written = SimpleDateFormat(pattern, language(context)?.let(Locale::forLanguageTag) ?: Locale.getDefault())
                 views.setTextViewText(
                     R.id.widget_when,
-                    "${DateFormat.format(pattern, at)}\n${DateFormat.getTimeFormat(context).format(Date(at))}",
+                    "${written.format(Date(at))}\n${DateFormat.getTimeFormat(context).format(Date(at))}",
                 )
                 views.setViewVisibility(R.id.widget_when, View.VISIBLE)
             }

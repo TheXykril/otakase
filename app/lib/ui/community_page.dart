@@ -14,6 +14,7 @@ import 'components.dart';
 import 'device_status.dart';
 import 'movies_pages.dart' show openTitle;
 import 'show_page.dart';
+import '../words/words.dart';
 
 void communityMessage(BuildContext context, String text) {
   if (context.mounted) {
@@ -31,16 +32,16 @@ class DiscordPage extends StatelessWidget {
     final yes = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Unlink this profile?'),
+        title: Text(tr('Unlink this profile?')),
         actions: [
           TextButton(
             autofocus: true,
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Keep linked'),
+            child: Text(tr('Keep linked')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Unlink'),
+            child: Text(tr('Unlink')),
           ),
         ],
       ),
@@ -50,7 +51,11 @@ class DiscordPage extends StatelessWidget {
     if (context.mounted) {
       communityMessage(
         context,
-        online ? 'Discord unlinked.' : 'Local link removed. The bot was unreachable. Use /unlink-app in Discord to revoke it there.',
+        online
+            ? tr('Discord unlinked.')
+            : tr(
+                'Local link removed. The bot was unreachable. Use /unlink-app in Discord to revoke it there.',
+              ),
       );
     }
   }
@@ -79,12 +84,16 @@ class DiscordPage extends StatelessWidget {
                   filterQuality: FilterQuality.medium,
                 ),
               ),
-              title: d.linked ? d.name : 'Not linked',
+              title: d.linked ? d.name : tr('Not linked'),
               caption: d.linked
-                  ? 'Linked to this profile'
+                  ? tr('Linked to this profile')
                   : d.revoked
-                  ? 'This profile’s link was revoked. Link again to continue.'
-                  : 'Link this profile with /link-app in the Otakase Discord.',
+                  ? tr(
+                      'This profile’s link was revoked. Link again to continue.',
+                    )
+                  : tr(
+                      'Link this profile with /link-app in the Otakase Discord.',
+                    ),
               children: [
                 const SizedBox(height: 12),
                 FrameOutdent(
@@ -92,13 +101,13 @@ class DiscordPage extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: d.linked
                         ? AppButton(
-                            label: 'Unlink Discord',
+                            label: tr('Unlink Discord'),
                             size: ButtonSize.sm,
                             isTV: isTV,
                             onPressed: () => unlink(context),
                           )
                         : AppButton(
-                            label: 'Link Discord',
+                            label: tr('Link Discord'),
                             filled: true,
                             autofocus: true,
                             isTV: isTV,
@@ -117,15 +126,16 @@ class DiscordPage extends StatelessWidget {
             if (d.linked) ...[
               const SizedBox(height: 16),
               PageSwitch(
-                title: 'Share what I’m watching',
-                subtitle:
-                    'Off by default. Watch time is sent without title details.',
+                title: tr('Share what I’m watching'),
+                subtitle: tr(
+                  'Off by default. Watch time is sent without title details.',
+                ),
                 isTV: isTV,
                 value: services.store.flag('DiscordShareWatching'),
                 onChanged: (v) => services.store.set('DiscordShareWatching', v),
               ),
               PageSwitch(
-                title: 'Ask to share finished scores',
+                title: tr('Ask to share finished scores'),
                 isTV: isTV,
                 value: services.store.text('DiscordShareRatings') != 'never',
                 onChanged: (v) => services.store.set(
@@ -143,12 +153,14 @@ class DiscordPage extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 28),
-            const SectionLabel('From Discord', kanji: '報'),
+            SectionLabel(tr('From Discord'), kanji: '報'),
             if (d.inbox.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 child: Text(
-                  'Shows and movies sent to you, new episodes of shows you follow and replies appear here.',
+                  tr(
+                    'Shows and movies sent to you, new episodes of shows you follow and replies appear here.',
+                  ),
                   style: uiStyle(context, color: muted),
                 ),
               ),
@@ -171,7 +183,7 @@ class DiscordPage extends StatelessWidget {
                         if (title == null) {
                           communityMessage(
                             context,
-                            'Couldn\'t find this title on Trakt.',
+                            tr('Couldn\'t find this title on Trakt.'),
                           );
                           return;
                         }
@@ -184,7 +196,7 @@ class DiscordPage extends StatelessWidget {
                     } else if (number(item['anilist_id']) > 0) {
                       final a = Anime(
                         id: number(item['anilist_id']),
-                        title: item['title'] as String? ?? 'From Discord',
+                        title: item['title'] as String? ?? tr('From Discord'),
                       );
                       await Navigator.push(
                         context,
@@ -230,7 +242,7 @@ class DiscordPage extends StatelessWidget {
                       size: 22,
                       color: context.accentText,
                     ),
-                    title: item['title'] as String? ?? 'From Discord',
+                    title: item['title'] as String? ?? tr('From Discord'),
                     caption: item['text'] as String?,
                     lines: 4,
                   ),
@@ -287,9 +299,11 @@ class _DiscordLinkDialogState extends State<DiscordLinkDialog> {
       if (handOff) {
         try {
           final uri = await phone.open(
-            title: 'Link Discord',
-            message:
-                'In the Otakase Discord, run:\n/link-app code:${pending.code}\n\nReturn to your TV after linking. This code expires in 10 minutes.',
+            title: tr('Link Discord'),
+            message: tr(
+              'In the Otakase Discord, run:\n/link-app code:{code}\n\nReturn to your TV after linking. This code expires in 10 minutes.',
+              {'code': pending.code},
+            ),
           );
           if (!mounted) {
             await phone.closeServer();
@@ -334,7 +348,7 @@ class _DiscordLinkDialogState extends State<DiscordLinkDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Link Discord'),
+    title: Text(tr('Link Discord')),
     content: SizedBox(
       width: 420,
       child: SingleChildScrollView(
@@ -348,7 +362,7 @@ class _DiscordLinkDialogState extends State<DiscordLinkDialog> {
               ),
             if (code != null) ...[
               Text(
-                'Run this command in the Otakase Discord:',
+                tr('Run this command in the Otakase Discord:'),
                 style: uiStyle(context),
               ),
               const SizedBox(height: 12),
@@ -359,7 +373,7 @@ class _DiscordLinkDialogState extends State<DiscordLinkDialog> {
               if (!handOff) ...[
                 const SizedBox(height: 8),
                 AppButton(
-                  label: copied ? 'Copied' : 'Copy command',
+                  label: copied ? tr('Copied') : tr('Copy command'),
                   icon: copied ? LucideIcons.check : LucideIcons.copy,
                   isTV: widget.isTV,
                   onPressed: () async {
@@ -380,12 +394,12 @@ class _DiscordLinkDialogState extends State<DiscordLinkDialog> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Scan with your phone on the same Wi-Fi.',
+                  tr('Scan with your phone on the same Wi-Fi.'),
                   style: uiStyle(context, color: muted),
                 ),
               ],
               Text(
-                'Waiting for Discord. The code expires in 10 minutes.',
+                tr('Waiting for Discord. The code expires in 10 minutes.'),
                 style: uiStyle(context, color: muted, size: 15),
               ),
             ],
@@ -399,7 +413,7 @@ class _DiscordLinkDialogState extends State<DiscordLinkDialog> {
       TextButton(
         autofocus: true,
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(tr('Cancel')),
       ),
       if (code != null && !handOff)
         TextButton(
@@ -410,10 +424,10 @@ class _DiscordLinkDialogState extends State<DiscordLinkDialog> {
               if (mounted) setState(() => error = errorMessage(e));
             }
           },
-          child: const Text('Open Discord'),
+          child: Text(tr('Open Discord')),
         ),
       if (error != null)
-        TextButton(onPressed: begin, child: const Text('New code')),
+        TextButton(onPressed: begin, child: Text(tr('New code'))),
     ],
   );
 }
@@ -433,13 +447,13 @@ class LinkDiscordFirst extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(
-        'This needs your Discord account linked to this profile.',
+        tr('This needs your Discord account linked to this profile.'),
         style: uiStyle(context, color: muted),
       ),
       const SizedBox(height: 12),
       FrameOutdent(
         child: AppButton(
-          label: 'Link Discord',
+          label: tr('Link Discord'),
           filled: true,
           autofocus: true,
           isTV: isTV,
@@ -513,7 +527,7 @@ class _CommunityTextDialogState extends State<CommunityTextDialog> {
     try {
       final url = await phone.open(
         title: widget.title,
-        message: 'Write your message, then send it to your TV.',
+        message: tr('Write your message, then send it to your TV.'),
         textInput: true,
         initial: text.text,
         maxLength: widget.maxLength,
@@ -529,7 +543,7 @@ class _CommunityTextDialogState extends State<CommunityTextDialog> {
       await showDialog<void>(
         context: context,
         builder: (c) => AlertDialog(
-          title: const Text('Type on phone'),
+          title: Text(tr('Type on phone')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -538,8 +552,10 @@ class _CommunityTextDialogState extends State<CommunityTextDialog> {
                 child: QrImageView(data: url.toString(), size: 184),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'Scan with your phone on the same Wi-Fi. This page closes in 10 minutes.',
+              Text(
+                tr(
+                  'Scan with your phone on the same Wi-Fi. This page closes in 10 minutes.',
+                ),
               ),
             ],
           ),
@@ -547,7 +563,7 @@ class _CommunityTextDialogState extends State<CommunityTextDialog> {
             TextButton(
               autofocus: true,
               onPressed: () => Navigator.pop(c),
-              child: const Text('Back'),
+              child: Text(tr('Back')),
             ),
           ],
         ),
@@ -586,20 +602,20 @@ class _CommunityTextDialogState extends State<CommunityTextDialog> {
                 minLines: 3,
                 maxLines: 8,
                 maxLength: widget.maxLength,
-                decoration: const InputDecoration(labelText: 'Your message'),
+                decoration: InputDecoration(labelText: tr('Your message')),
                 onChanged: (_) => setState(() {}),
               ),
             ),
             if (widget.isTV && !isDesktop)
               AppButton(
-                label: 'Type on phone',
+                label: tr('Type on phone'),
                 isTV: true,
                 onPressed: typeOnPhone,
               ),
             if (voiceAvailable)
               TextButton.icon(
                 icon: const Icon(LucideIcons.mic),
-                label: const Text('Use voice'),
+                label: Text(tr('Use voice')),
                 onPressed: () async {
                   try {
                     final value = await CoreClient.channel.invokeMethod<String>(
@@ -625,7 +641,7 @@ class _CommunityTextDialogState extends State<CommunityTextDialog> {
       TextButton(
         autofocus: true,
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(tr('Cancel')),
       ),
       TextButton(
         onPressed: text.text.trim().isEmpty
@@ -634,7 +650,7 @@ class _CommunityTextDialogState extends State<CommunityTextDialog> {
                 context,
                 clipRunes(text.text.trim(), widget.maxLength),
               ),
-        child: const Text('Save'),
+        child: Text(tr('Save')),
       ),
     ],
   );
@@ -648,30 +664,24 @@ Future<void> offerRatingShare(
   bool isTV,
 ) async {
   if (!services.discord.ratingWanted(anime, score)) return;
+  final score_ = tr('Share my score'), words = tr('Share with a few words');
+  final never = tr('Don’t ask again'), no = tr('Not this time');
   final choice = await chooseValue(
     context,
-    'Share your score in the Otakase Discord?',
-    [
-      'Share my score',
-      'Share with a few words',
-      'Not this time',
-      'Don’t ask again',
-    ],
-    selected: 'Not this time',
+    tr('Share your score in the Otakase Discord?'),
+    [score_, words, no, never],
+    selected: no,
   );
-  if (choice == 'Don’t ask again') {
+  if (choice == never) {
     await services.store.set('DiscordShareRatings', 'never');
     return;
   }
-  if (choice != 'Share my score' && choice != 'Share with a few words' ||
-      !context.mounted) {
-    return;
-  }
+  if (choice != score_ && choice != words || !context.mounted) return;
   String text = '';
-  if (choice == 'Share with a few words') {
+  if (choice == words) {
     final value = await communityText(
       context,
-      title: 'A few words about it',
+      title: tr('A few words about it'),
       isTV: isTV,
       maxLength: 300,
     );
@@ -681,13 +691,16 @@ Future<void> offerRatingShare(
   try {
     await services.discord.shareRating(anime, score, text: text);
     if (context.mounted) {
-      communityMessage(context, 'Shared your score in the Otakase Discord.');
+      communityMessage(
+        context,
+        tr('Shared your score in the Otakase Discord.'),
+      );
     }
   } catch (e) {
     if (context.mounted) {
       communityMessage(
         context,
-        'Could not share your score: ${errorMessage(e)}',
+        tr('Could not share your score: {reason}', {'reason': errorMessage(e)}),
       );
     }
   }

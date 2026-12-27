@@ -8,6 +8,7 @@ import '../data/auth.dart';
 import '../desktop/desktop_core.dart';
 import '../services.dart';
 import 'components.dart';
+import '../words/words.dart';
 
 /// Signs in to AniList or MAL, and returns once that is done or given up.
 Future<void> signInTracker(
@@ -83,7 +84,7 @@ class _LoginDialogState extends State<_LoginDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text('Sign in to ${widget.service}'),
+    title: Text(tr('Sign in to {service}', {'service': widget.service})),
     content: SizedBox(
       width: 360,
       child: SingleChildScrollView(
@@ -103,24 +104,32 @@ class _LoginDialogState extends State<_LoginDialog> {
             if (widget.isTV && widget.auth.loginCode != null) ...[
               const SizedBox(height: 12),
               Text(
-                'Check code ${widget.auth.loginCode}',
+                tr('Check code {code}', {'code': widget.auth.loginCode}),
                 key: const Key('login-check-code'),
                 style: mono.copyWith(fontSize: 26, color: fgBright),
               ),
               const SizedBox(height: 4),
               Text(
-                'Only finish on your phone if its page shows this same code.',
+                tr(
+                  'Only finish on your phone if its page shows this same code.',
+                ),
                 style: uiStyle(context, size: 15, color: muted),
               ),
               const SizedBox(height: 8),
             ],
             Text(
               widget.isTV
-                  ? 'Scan with your phone. Keep both devices on the same home network, then finish sign in on the page.'
+                  ? tr(
+                      'Scan with your phone. Keep both devices on the same home network, then finish sign in on the page.',
+                    )
                   : widget.opened
-                  ? 'Finish sign in in your browser. Return here after approval.'
-                  : "Your browser didn't open. Copy the link, paste it into a "
-                        'browser on this computer and finish sign in there.',
+                  ? tr(
+                      'Finish sign in in your browser. Return here after approval.',
+                    )
+                  : tr(
+                      "Your browser didn't open. Copy the link, paste it into a "
+                      'browser on this computer and finish sign in there.',
+                    ),
               style: uiStyle(context),
             ),
             if (!widget.isTV)
@@ -135,7 +144,7 @@ class _LoginDialogState extends State<_LoginDialog> {
                         /* Copy link still works. */
                       }
                     },
-                    child: const Text('Open browser'),
+                    child: Text(tr('Open browser')),
                   ),
                   TextButton(
                     onPressed: () async {
@@ -144,7 +153,7 @@ class _LoginDialogState extends State<_LoginDialog> {
                       );
                       if (mounted) setState(() => copied = true);
                     },
-                    child: Text(copied ? 'Copied' : 'Copy link'),
+                    child: Text(copied ? tr('Copied') : tr('Copy link')),
                   ),
                 ],
               ),
@@ -156,7 +165,7 @@ class _LoginDialogState extends State<_LoginDialog> {
       TextButton(
         autofocus: true,
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(tr('Cancel')),
       ),
     ],
   );

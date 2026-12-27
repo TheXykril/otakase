@@ -16,6 +16,8 @@ import '../services.dart';
 import 'components.dart';
 import 'open_book.dart' show lengthText;
 import 'profile_books.dart' show BooksHeader;
+import '../words/words.dart';
+import '../words/dates.dart';
 
 /// How far this profile is with [anime], from the device and its lists.
 Seen seenOf(AppServices services, Anime anime) {
@@ -33,38 +35,41 @@ Seen seenOf(AppServices services, Anime anime) {
   );
 }
 
-String _count(int n, String one, [String? more]) =>
-    n == 1 ? '1 $one' : '$n ${more ?? '${one}s'}';
-
 /// "TV, 26 episodes", "Film, 1 h 57 min", or when it comes out. Under a book
 /// it is [short].
 String partFacts(StoryPart part, {bool short = false}) {
   final (y, month, day) = part.released;
   if (!part.out) {
-    if (y == 0) return 'No date yet';
-    if (month == 0) return short ? '$y' : 'Comes in $y';
-    final name = fullMonths[month - 1];
-    if (short) return [if (day > 0) day, name.substring(0, 3), y].join(' ');
-    return day == 0 ? 'Comes in $name $y' : 'Comes on $day $name $y';
+    if (y == 0) return tr('No date yet');
+    if (month == 0) return short ? '$y' : tr('Comes in {year}', {'year': y});
+    if (day == 0) {
+      return short
+          ? monthOfYear(y, month, short: true)
+          : tr('Comes in {month}', {'month': inMonth(y, month)});
+    }
+    final date = DateTime(y, month, day);
+    return short
+        ? shortDate(date)
+        : tr('Comes on {date}', {'date': fullDate(date)});
   }
   final anime = part.anime;
-  final kind = part.film ? 'Film' : anime.formatLabel;
+  final kind = part.film ? tr('Film') : anime.formatLabel;
   final count = anime.episodes > 0 ? anime.episodes : anime.airedEpisodes;
   return [
     kind,
     if (count == 1 && anime.duration > 0)
       lengthText(anime.duration)
     else if (count > 0)
-      _count(count, 'episode'),
+      trn(count, '1 episode', '{n} episodes'),
     if (!short && y > 0) '$y',
   ].join(', ');
 }
 
 /// "30 episodes and one film".
 String partsLeft(int episodes, int films) => [
-  if (episodes > 0) _count(episodes, 'episode'),
-  if (films == 1) 'one film' else if (films > 1) '$films films',
-].join(' and ');
+  if (episodes > 0) trn(episodes, '1 episode', '{n} episodes'),
+  if (films > 0) trn(films, 'one film', '{n} films'),
+].join(tr(' and '));
 
 class WholeStoryPage extends StatefulWidget {
   const WholeStoryPage({
@@ -139,33 +144,36 @@ class _WholeStoryPageState extends State<WholeStoryPage> {
 
   String placeOf(StoryPlace place) {
     final here = place.next ?? story.main.lastWhere(place.begun);
-    return 'part ${here.number} of ${story.main.length}';
+    return tr('part {number} of {main}', {
+      'number': here.number,
+      'main': story.main.length,
+    });
   }
 
   String same(StoryPart part, StoryPart other, StoryPlace place) {
-    final what = other.film ? 'the film' : other.name;
+    final what = other.film ? tr('the film') : other.name;
     return place.done(other)
-        ? 'Same story, you saw $what'
-        : 'Same story as $what';
+        ? tr('Same story, you saw {what}', {'what': what})
+        : tr('Same story as {what}', {'what': what});
   }
 
   /// The words under two books, which have no room for a long name.
   String tie(StoryPart part, StoryPart other, StoryPlace place) {
     if (other.film || other.name.length <= 12) return same(part, other, place);
     return place.done(other)
-        ? 'Same story, you saw it already'
-        : 'Both tell the same story';
+        ? tr('Same story, you saw it already')
+        : tr('Both tell the same story');
   }
 
   /// What a screen reader says for [part].
   String said(StoryPart part, StoryPlace place) => [
-    part.side ? 'Side story' : 'Part ${part.number}',
+    part.side ? tr('Side story') : tr('Part {number}', {'number': part.number}),
     part.name,
     if (place.sameAs(part) case final other?)
       same(part, other, place)
     else
       partFacts(part),
-    if (place.done(part)) 'Watched',
+    if (place.done(part)) tr('Watched'),
   ].join('. ');
 
   Widget? playButton(StoryPlace place) {
@@ -175,8 +183,11 @@ class _WholeStoryPageState extends State<WholeStoryPage> {
     return AppButton(
       key: const Key('whole-story-play'),
       label: next.anime.episodes == 1
-          ? 'Play part ${next.number}'
-          : 'Play part ${next.number}, episode $episode',
+          ? tr('Play part {number}', {'number': next.number})
+          : tr('Play part {number}, episode {episode}', {
+              'number': next.number,
+              'episode': episode,
+            }),
       icon: LucideIcons.play,
       filled: true,
       isTV: widget.isTV,
@@ -192,8 +203,10 @@ class _WholeStoryPageState extends State<WholeStoryPage> {
       children: [
         Text(
           place.next == null
-              ? 'You have seen all of it that is out'
-              : '${lengthText(left.minutes)} to the end of what is out',
+              ? tr('You have seen all of it that is out')
+              : tr('{length} to the end of what is out', {
+                  'length': lengthText(left.minutes),
+                }),
           style: roleStyle(
             context,
             TextRole.body,
@@ -214,7 +227,7 @@ class _WholeStoryPageState extends State<WholeStoryPage> {
       ? null
       : AppChip(
           key: const Key('whole-story-sides'),
-          label: 'Side stories',
+          label: tr('Side stories'),
           selected: sides,
           isTV: widget.isTV,
           onPressed: () => setState(() => sides = !sides),
@@ -246,7 +259,9 @@ class _WholeStoryPageState extends State<WholeStoryPage> {
         Text(
           other == null || wide && beside(part, other)
               ? partFacts(part, short: wide)
-              : 'Same story as ${other.film ? 'the film' : other.name}',
+              : other.film
+              ? tr('Same story as the film')
+              : tr('Same story as {name}', {'name': other.name}),
           maxLines: wide ? 1 : 3,
           overflow: TextOverflow.ellipsis,
           style: roleStyle(context, TextRole.meta),
@@ -392,7 +407,7 @@ class _WholeStoryPageState extends State<WholeStoryPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const PageHeading('The whole story', '巻'),
+                PageHeading(tr('The whole story'), '巻'),
                 Text(
                   '${story.title}, ${placeOf(place)}',
                   style: roleStyle(context, TextRole.body),
@@ -516,7 +531,7 @@ class _WholeStoryPageState extends State<WholeStoryPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const PageHeading('The whole story', '巻'),
+              PageHeading(tr('The whole story'), '巻'),
               Text(
                 '${story.title}, ${placeOf(place)}',
                 style: roleStyle(context, TextRole.body),
@@ -762,7 +777,7 @@ class WholeStoryStrip extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'The whole story',
+                            tr('The whole story'),
                             style: roleStyle(
                               context,
                               TextRole.body,
@@ -772,10 +787,15 @@ class WholeStoryStrip extends StatelessWidget {
                           ),
                           Text(
                             part == null || part.side
-                                ? 'Side story of ${story.title}'
+                                ? tr('Side story of {title}', {
+                                    'title': story.title,
+                                  })
                                 : main.length == 1
-                                ? _count(sides, 'side story', 'side stories')
-                                : 'Part ${part.number} of ${main.length}',
+                                ? trn(sides, '1 side story', '{n} side stories')
+                                : tr('Part {number} of {main}', {
+                                    'number': part.number,
+                                    'main': main.length,
+                                  }),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: roleStyle(context, TextRole.meta),

@@ -17,6 +17,7 @@ import 'gold.dart';
 import '../data/play_request.dart';
 import '../player.dart';
 import 'movies_pages.dart';
+import '../words/words.dart';
 
 Future<void> openDownloads(
   BuildContext context,
@@ -35,8 +36,9 @@ void _notice(BuildContext context, String text) {
       .showSnackBar(placeNote(context, SnackBar(content: Text(text))));
 }
 
-String _startedText(DownloadItem item, String what) =>
-    item.done ? '$what is already downloaded.' : 'Downloading $what.';
+String _startedText(DownloadItem item, String what) => item.done
+    ? tr('{what} is already downloaded.', {'what': what})
+    : tr('Downloading {what}.', {'what': what});
 
 /// Finds a copy of a film or episode and saves it.
 Future<void> downloadTitle(
@@ -46,7 +48,7 @@ Future<void> downloadTitle(
   TitleEpisode? episode,
   Json extra = const {},
 }) async {
-  _notice(context, 'Finding a copy to download…');
+  _notice(context, tr('Finding a copy to download…'));
   try {
     final saved = await saveTitle(
       services,
@@ -62,10 +64,10 @@ Future<void> downloadTitle(
       );
     }
   } on CoreFailure catch (e) {
-    if (context.mounted) _notice(context, e.message);
+    if (context.mounted) _notice(context, errorMessage(e));
   } catch (caught) {
     logCaught('downloads_page', caught);
-    if (context.mounted) _notice(context, 'The download could not start.');
+    if (context.mounted) _notice(context, tr('The download could not start.'));
   }
 }
 
@@ -79,21 +81,21 @@ Future<void> downloadAnimeEpisode(
   String mode,
 ) async {
   final last = anime.airedEpisodes > 0 ? anime.airedEpisodes : suggested;
-  final choices = [
+  final choices = {
     for (
       var ep = suggested.clamp(1, last);
       ep <= last && ep < suggested + 24;
       ep++
     )
-      'Episode $ep',
-  ];
+      tr('Episode {n}', {'n': ep}): ep,
+  };
   final picked = await chooseValue(
     context,
-    'Download',
-    choices,
-    selected: choices.firstOrNull ?? '',
+    tr('Download'),
+    choices.keys.toList(),
+    selected: choices.keys.firstOrNull ?? '',
   );
-  final episode = int.tryParse(picked?.replaceFirst('Episode ', '') ?? '');
+  final episode = choices[picked];
   if (episode == null || !context.mounted) return;
   await _downloadAnime(context, services, anime, episode, mode);
 }
@@ -106,17 +108,26 @@ Future<void> _downloadAnime(
   String mode, {
   Json extra = const {},
 }) async {
-  _notice(context, 'Finding episode $episode…');
+  _notice(context, tr('Finding episode {episode}…', {'episode': episode}));
   try {
     final saved = await saveAnime(services, anime, episode, mode, extra: extra);
     if (context.mounted) {
-      _notice(context, _startedText(saved, '${anime.title} episode $episode'));
+      _notice(
+        context,
+        _startedText(
+          saved,
+          tr('{title} episode {episode}', {
+            'title': anime.title,
+            'episode': episode,
+          }),
+        ),
+      );
     }
   } on CoreFailure catch (e) {
-    if (context.mounted) _notice(context, e.message);
+    if (context.mounted) _notice(context, errorMessage(e));
   } catch (caught) {
     logCaught('downloads_page', caught);
-    if (context.mounted) _notice(context, 'The download could not start.');
+    if (context.mounted) _notice(context, tr('The download could not start.'));
   }
 }
 
@@ -162,7 +173,7 @@ Future<void> retryDownload(
   }
   _notice(
     context,
-    'This download is too old to retry. Delete it and download it again.',
+    tr('This download is too old to retry. Delete it and download it again.'),
   );
 }
 
@@ -191,12 +202,15 @@ class DownloadsPage extends StatelessWidget {
   String status(DownloadItem d) => switch (d.state) {
     'done' => fileSize(d.bytes),
     'failed' => downloadErrorText(d.error),
-    'cancelled' => 'Cancelled',
-    'queued' => 'Waiting',
+    'cancelled' => tr('Cancelled'),
+    'queued' => tr('Waiting'),
     _ => [
-      if (d.progress > 0) '${(d.progress * 100).round()}%' else 'Downloading',
+      if (d.progress > 0)
+        '${(d.progress * 100).round()}%'
+      else
+        tr('Downloading'),
       if (d.partsTotal <= 0 && d.total > 0)
-        'of ${fileSize(d.total)}'
+        tr('of {size}', {'size': fileSize(d.total)})
       else if (d.bytes > 0)
         '· ${fileSize(d.bytes)}',
     ].join(' '),
@@ -235,7 +249,7 @@ class DownloadsPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const PageHeading('Downloads', '蔵'),
+                    PageHeading(tr('Downloads'), '蔵'),
                     BentoStrip(
                       services: services,
                       isTV: isTV,
@@ -243,10 +257,11 @@ class DownloadsPage extends StatelessWidget {
                       padding: const EdgeInsets.only(top: KageSpace.s3),
                     ),
                     if (items.isEmpty)
-                      const EmptyState(
-                        message:
-                            'Nothing downloaded yet. Use Download on a show, '
-                            'film or episode to watch it offline.',
+                      EmptyState(
+                        message: tr(
+                          'Nothing downloaded yet. Use Download on a show, '
+                          'film or episode to watch it offline.',
+                        ),
                       ),
                     for (final group in _groups(items)) ...show(context, group),
                   ],
@@ -344,7 +359,7 @@ class DownloadsPage extends StatelessWidget {
                   ),
                   if (d.done) ...[
                     const SizedBox(width: 10),
-                    WatchedStamp(size: isTV ? 40 : 32, label: 'Downloaded'),
+                    WatchedStamp(size: isTV ? 40 : 32, label: tr('Downloaded')),
                   ],
                 ],
               ),
@@ -354,12 +369,14 @@ class DownloadsPage extends StatelessWidget {
         if ((d.state == 'failed' || d.state == 'cancelled') &&
             canRetryDownload(d))
           IconButton(
-            tooltip: 'Retry $name',
+            tooltip: tr('Retry {name}', {'name': name}),
             onPressed: () => retryDownload(context, services, d),
             icon: Icon(LucideIcons.refreshCw, color: context.accentText),
           ),
         IconButton(
-          tooltip: d.running ? 'Cancel $name' : 'Delete $name',
+          tooltip: d.running
+              ? tr('Cancel {name}', {'name': name})
+              : tr('Delete {name}', {'name': name}),
           onPressed: () => d.running
               ? services.downloads.remove(d)
               : _confirmDelete(context, d),
@@ -428,18 +445,20 @@ class DownloadsPage extends StatelessWidget {
       context: context,
       builder: (c) => AlertDialog(
         title: Text(
-          'Delete ${d.title}${d.label.isEmpty ? '' : ' ${d.label}'}?',
+          tr('Delete {title}?', {
+            'title': d.label.isEmpty ? d.title : '${d.title} ${d.label}',
+          }),
         ),
-        content: const Text('The file is removed from this device.'),
+        content: Text(tr('The file is removed from this device.')),
         actions: [
           TextButton(
             autofocus: true,
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Keep'),
+            child: Text(tr('Keep')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Delete'),
+            child: Text(tr('Delete')),
           ),
         ],
       ),

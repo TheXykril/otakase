@@ -7,12 +7,13 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../data/watch_party.dart' show monthNames;
 import '../data/world.dart';
 import 'components.dart';
 import 'gold.dart';
 import 'gold_ink.dart' show RulerSeal;
 import 'ruler_parts.dart';
+import '../words/words.dart';
+import '../words/dates.dart';
 
 /// Wears [look] in this app alone. [days] says when everybody would.
 typedef LookTrier = void Function(AppLook look, String days);
@@ -32,12 +33,12 @@ int _shift(int at, int days) {
 /// The last minute of a look that is over at [until].
 DateTime _last(int until) => _date(until).subtract(const Duration(minutes: 1));
 
-String _moment(DateTime date) =>
-    '${dayLabel(date)}, ${date.hour.toString().padLeft(2, '0')}'
-    ':${date.minute.toString().padLeft(2, '0')}';
+String _moment(DateTime date) => '${dayLabel(date)}, ${clockTime(date)}';
 
-String _span(LookDays days) =>
-    '${dayLabel(_date(days.from))} to ${dayLabel(_last(days.until))}';
+String _span(LookDays days) => tr('{from} to {to}', {
+  'from': dayLabel(_date(days.from)),
+  'to': dayLabel(_last(days.until)),
+});
 
 class YearPage extends StatefulWidget {
   const YearPage(this.reign, {super.key, this.look, required this.onTry});
@@ -100,7 +101,9 @@ class _YearPageState extends State<YearPage> {
     final from = _date(now.from), last = _last(now.until);
     final picked = await showDatePicker(
       context: context,
-      helpText: first ? '${look.label} starts on' : '${look.label} ends on',
+      helpText: first
+          ? tr('{label} starts on', {'label': look.label})
+          : tr('{label} ends on', {'label': look.label}),
       initialDate: first ? from : last,
       firstDate: first
           ? (from.isBefore(today) ? from : today)
@@ -154,7 +157,7 @@ class _YearPageState extends State<YearPage> {
     final done =
         set != null && set.from == days.from && set.until == days.until;
     return RulerFrame(
-      name: 'Theme',
+      name: tr('Theme'),
       ground: AnimatedContainer(
         duration: KageMotion.slow,
         decoration: BoxDecoration(
@@ -197,7 +200,7 @@ class _YearPageState extends State<YearPage> {
                 Expanded(
                   child: PickBox(
                     key: Key(first ? 'year-from' : 'year-until'),
-                    label: first ? 'From' : 'Until',
+                    label: first ? tr('From') : tr('Until'),
                     value: _moment(
                       first ? _date(days.from) : _last(days.until),
                     ),
@@ -214,16 +217,17 @@ class _YearPageState extends State<YearPage> {
           children: [
             Expanded(
               child: Text(switch (away) {
-                _ when !ahead => done ? 'On in every app' : 'Starts at once',
-                0 => 'Starts by itself today',
-                1 => 'Starts by itself tomorrow',
-                _ => 'Starts by itself in $away days',
+                _ when !ahead =>
+                  done ? tr('On in every app') : tr('Starts at once'),
+                0 => tr('Starts by itself today'),
+                1 => tr('Starts by itself tomorrow'),
+                _ => tr('Starts by itself in {away} days', {'away': away}),
               }, style: uiStyle(context, color: muted)),
             ),
             if (ahead)
               AppButton(
                 key: const Key('year-now'),
-                label: 'Start now',
+                label: tr('Start now'),
                 variant: ButtonVariant.text,
                 isTV: isTV,
                 onPressed: startNow,
@@ -241,7 +245,7 @@ class _YearPageState extends State<YearPage> {
         FrameOutdent(
           child: AppButton(
             key: const Key('year-try'),
-            label: 'Try it, only in my app',
+            label: tr('Try it, only in my app'),
             isTV: isTV,
             onPressed: () => widget.onTry(look, _span(days)),
           ),
@@ -249,7 +253,7 @@ class _YearPageState extends State<YearPage> {
         const SizedBox(height: KageSpace.s2),
         if (set != null)
           StandsNow(
-            'Set for everybody',
+            tr('Set for everybody'),
             detail: _span(set),
             isTV: isTV,
             onTakeBack: busy ? null : () => unawaited(takeBack()),
@@ -259,9 +263,9 @@ class _YearPageState extends State<YearPage> {
           HoldButton(
             key: const Key('year-hold'),
             label: set == null
-                ? 'Hold to set it for everybody'
-                : 'Hold to change it for everybody',
-            busyLabel: 'Setting it…',
+                ? tr('Hold to set it for everybody')
+                : tr('Hold to change it for everybody'),
+            busyLabel: tr('Setting it…'),
             isTV: isTV,
             busy: busy,
             onHeld: busy ? null : () => unawaited(send()),
@@ -439,7 +443,7 @@ class _YearRingState extends State<YearRing> {
         selected: on,
         semanticLabel:
             '${look.label}, ${_span(days)}, '
-            '${set == null ? 'not set' : 'set for everybody'}',
+            '${set == null ? tr('not set') : tr('set for everybody')}',
         onPressed: () => widget.onChoose(look),
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -522,7 +526,7 @@ class _RingPainter extends CustomPainter {
         ..strokeWidth = width
         ..color = fgBright.withValues(alpha: .1),
     );
-    for (final (i, name) in monthNames.indexed) {
+    for (var i = 0; i < 12; i++) {
       final turn = (i - 3) / 12 * 2 * math.pi;
       canvas.drawLine(
         year.middle + Offset.fromDirection(turn, year.radius - width / 2),
@@ -532,7 +536,7 @@ class _RingPainter extends CustomPainter {
           ..color = fgBright.withValues(alpha: .25),
       );
       final label = TextPainter(
-        text: TextSpan(text: name, style: labels),
+        text: TextSpan(text: shortMonthName(i + 1), style: labels),
         textDirection: TextDirection.ltr,
       )..layout();
       label
@@ -608,7 +612,7 @@ class TryingBar extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Only you see this',
+                    tr('Only you see this'),
                     style: uiStyle(
                       context,
                       weight: FontWeight.w600,
@@ -622,7 +626,7 @@ class TryingBar extends StatelessWidget {
             const SizedBox(width: KageSpace.s2),
             AppButton(
               key: const Key('trying-back'),
-              label: 'Back',
+              label: tr('Back'),
               size: ButtonSize.sm,
               isTV: AppLayout.tvOf(context),
               onPressed: onBack,

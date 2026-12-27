@@ -17,6 +17,7 @@ import 'more_page.dart' show openAccounts;
 import 'profile_books.dart' show BooksHeader;
 import 'window_art.dart';
 import 'your_window_page.dart';
+import '../words/words.dart';
 
 /// [code] is a friend's, from a link: the page asks whether to use it.
 Future<void> openLitWindows(
@@ -33,30 +34,37 @@ Future<void> openLitWindows(
 
 /// "Mio is watching Frieren".
 String watchingLine(Neighbour who, Light? light) => light == null
-    ? 'It is dark at ${who.name}’s'
-    : '${who.name} is watching ${light.playing.title}';
+    ? tr('It is dark at {name}’s', {'name': who.name})
+    : tr('{name} is watching {title}', {
+        'name': who.name,
+        'title': light.playing.title,
+      });
 
 /// "Episode 12, 7 minutes in".
 String placeLine(Light light, DateTime now) {
   final playing = light.playing;
   final minutes = light.positionAt(now) ~/ 60;
   final said = switch (minutes) {
-    0 => 'just started',
-    1 => '1 minute in',
-    _ => '$minutes minutes in',
+    0 => tr('just started'),
+    1 => tr('1 minute in'),
+    _ => tr('{minutes} minutes in', {'minutes': minutes}),
   };
   final words = [
-    if (playing.season > 1) 'season ${playing.season}',
-    if (playing.episode > 0) 'episode ${playing.episode}',
-    playing.playing ? said : 'paused $said',
+    if (playing.season > 1) tr('season {season}', {'season': playing.season}),
+    if (playing.episode > 0)
+      tr('episode {episode}', {'episode': playing.episode}),
+    playing.playing ? said : tr('paused {time}', {'time': said}),
   ].join(', ');
   return words[0].toUpperCase() + words.substring(1);
 }
 
 /// "2 people want to be your friends".
-String askingLine(List<Neighbour> asks) => asks.length == 1
-    ? '${asks.first.name} wants to be your friend'
-    : '${asks.length} people want to be your friends';
+String askingLine(List<Neighbour> asks) => trn(
+  asks.length,
+  '{name} wants to be your friend',
+  '{n} people want to be your friends',
+  {'name': asks.first.name},
+);
 
 class LitWindowsPage extends StatefulWidget {
   const LitWindowsPage({
@@ -179,7 +187,7 @@ class _LitWindowsPageState extends State<LitWindowsPage> {
 
   void knock(Neighbour friend) {
     if (!windows.knock(friend)) {
-      communityMessage(context, 'You are offline. Try again in a moment.');
+      communityMessage(context, tr('You are offline. Try again in a moment.'));
       return;
     }
     setState(() {
@@ -206,18 +214,18 @@ class _LitWindowsPageState extends State<LitWindowsPage> {
     // Large letters need the whole width of a phone.
     final large = !wide && MediaQuery.textScalerOf(context).scale(100) > 125;
     final title = PageHeading(
-      'Lit windows',
+      tr('Lit windows'),
       '灯',
       note: street == null
           ? null
           : street.open
-          ? 'Your curtain is open'
-          : 'Your curtain is closed',
+          ? tr('Your curtain is open')
+          : tr('Your curtain is closed'),
     );
     if (street == null) return title;
     final own = AppButton(
       key: const Key('own-window'),
-      label: wide && asked ? askingLine(asks) : 'Your window',
+      label: wide && asked ? askingLine(asks) : tr('Your window'),
       icon: LucideIcons.blinds,
       iconOnly: !wide && !large,
       filled: wide && asked,
@@ -245,17 +253,17 @@ class _LitWindowsPageState extends State<LitWindowsPage> {
     final light = friend == null ? null : lightOf(friend);
     final (title, more) = friend == null
         ? (
-            'Your street is still empty',
-            'Give a friend your code. Their window comes here.',
+            tr('Your street is still empty'),
+            tr('Give a friend your code. Their window comes here.'),
           )
         : light == null
         ? (
             watchingLine(friend, null),
-            'Nobody watches there, or the curtain is closed.',
+            tr('Nobody watches there, or the curtain is closed.'),
           )
         : (
             watchingLine(friend, light),
-            '${placeLine(light, windows.now())}${wide ? '. The curtain is open.' : ''}',
+            '${placeLine(light, windows.now())}${wide ? tr('. The curtain is open.') : ''}',
           );
     return Semantics(
       container: true,
@@ -288,7 +296,7 @@ class _LitWindowsPageState extends State<LitWindowsPage> {
       return [
         AppButton(
           key: const Key('add-friend'),
-          label: 'Add a friend',
+          label: tr('Add a friend'),
           icon: LucideIcons.userPlus,
           filled: true,
           isTV: widget.isTV,
@@ -301,7 +309,9 @@ class _LitWindowsPageState extends State<LitWindowsPage> {
       if (lightOf(friend) != null)
         AppButton(
           key: const Key('sit-down'),
-          label: wide ? 'Sit down with ${friend.name}' : 'Sit down',
+          label: wide
+              ? tr('Sit down with {name}', {'name': friend.name})
+              : tr('Sit down'),
           filled: true,
           isTV: widget.isTV,
           focusNode: sitDown,
@@ -310,10 +320,10 @@ class _LitWindowsPageState extends State<LitWindowsPage> {
       AppButton(
         key: const Key('knock'),
         label: waits
-            ? 'You knocked'
+            ? tr('You knocked')
             : wide
-            ? 'Knock on the window'
-            : 'Knock',
+            ? tr('Knock on the window')
+            : tr('Knock'),
         variant: ButtonVariant.secondary,
         isTV: widget.isTV,
         onPressed: waits ? null : () => knock(friend),
@@ -335,9 +345,9 @@ class _LitWindowsPageState extends State<LitWindowsPage> {
       isTV: widget.isTV,
       autofocus: first && widget.isTV,
       label: friend == null
-          ? 'Add a friend'
+          ? tr('Add a friend')
           : light == null
-          ? '${friend.name}, dark'
+          ? tr('{name}, dark', {'name': friend.name})
           : '${watchingLine(friend, light)}, '
                 '${placeLine(light, windows.now())}',
       onPicked: friend == null
@@ -609,12 +619,13 @@ class _LitWindowsPageState extends State<LitWindowsPage> {
     if (!windows.available) {
       return apart(
         EmptyState(
-          message:
-              'Lit windows need an Otakase account, so that friends can find '
-              'your window.',
+          message: tr(
+            'Lit windows need an Otakase account, so that friends can find '
+            'your window.',
+          ),
           action: AppButton(
             key: const Key('windows-sign-in'),
-            label: 'Sign in',
+            label: tr('Sign in'),
             filled: true,
             isTV: widget.isTV,
             autofocus: widget.isTV,
@@ -627,9 +638,10 @@ class _LitWindowsPageState extends State<LitWindowsPage> {
     if (failed) {
       return apart(
         FailureView(
-          message:
-              'The street could not be loaded. Check your connection and '
-              'retry.',
+          message: tr(
+            'The street could not be loaded. Check your connection and '
+            'retry.',
+          ),
           onRetry: () => unawaited(load()),
           isTV: widget.isTV,
         ),
@@ -813,7 +825,7 @@ class _AskStripState extends State<AskStrip> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '${widget.who.name} wants to be your friend',
+          tr('{name} wants to be your friend', {'name': widget.who.name}),
           style: roleStyle(context, TextRole.label, color: fgBright),
         ),
         const SizedBox(height: 4),
@@ -822,14 +834,14 @@ class _AskStripState extends State<AskStrip> {
             children: [
               AppButton(
                 key: const Key('ask-yes'),
-                label: 'Let them in',
+                label: tr('Let them in'),
                 filled: true,
                 isTV: widget.isTV,
                 onPressed: busy ? null : () => unawaited(answer(true)),
               ),
               AppButton(
                 key: const Key('ask-no'),
-                label: 'No',
+                label: tr('No'),
                 variant: ButtonVariant.secondary,
                 isTV: widget.isTV,
                 onPressed: busy ? null : () => unawaited(answer(false)),

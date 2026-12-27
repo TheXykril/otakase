@@ -22,6 +22,8 @@ import 'play_on.dart';
 import 'profile_books.dart' show BooksHeader;
 import 'remote_now_playing.dart';
 import 'show_page.dart';
+import '../words/dates.dart';
+import '../words/words.dart';
 
 /// The time somebody goes to bed, in minutes past midnight.
 const bedtimeKey = 'Bedtime';
@@ -205,8 +207,10 @@ class _EveningPageState extends State<EveningPage> {
       await link.ready();
       await link.send('menu', args: menu!.toJson());
     } on StateError catch (e) {
-      problem = e.message == 'Unknown control.'
-          ? 'Update Otakase on ${tv.name} to serve a menu there.'
+      problem = e is TVRefusal && e.unknown
+          ? tr('Update Otakase on {name} to serve a menu there.', {
+              'name': tv.name,
+            })
           : e.message;
     } catch (e) {
       problem = errorMessage(e);
@@ -251,11 +255,11 @@ class _EveningPageState extends State<EveningPage> {
   bool get wide => widget.isTV;
 
   /// "Bedtime", or what it is called in the afternoon.
-  String get bedName => _isBedtime(bed) ? 'Bedtime' : 'Until';
+  String get bedName => _isBedtime(bed) ? tr('Bedtime') : tr('Until');
 
   Widget bedStep(int by) => AppButton(
     key: Key(by < 0 ? 'bed-earlier' : 'bed-later'),
-    label: by < 0 ? 'Earlier' : 'Later',
+    label: by < 0 ? tr('Earlier') : tr('Later'),
     icon: by < 0 ? LucideIcons.minus : LucideIcons.plus,
     iconOnly: true,
     isTV: wide,
@@ -288,7 +292,10 @@ class _EveningPageState extends State<EveningPage> {
         : tvs.isEmpty
         ? 'phone'
         : 'TV';
-    return 'Ends at $end, then the $screen goes dark.';
+    return tr('Ends at {end}, then the {screen} goes dark.', {
+      'end': end,
+      'screen': screen,
+    });
   }
 
   List<Widget> buttons() {
@@ -298,14 +305,14 @@ class _EveningPageState extends State<EveningPage> {
       if (remote)
         AppButton(
           key: const Key('serve-on-tv'),
-          label: 'Serve it on the TV',
+          label: tr('Serve it on the TV'),
           icon: LucideIcons.cast,
           filled: true,
           onPressed: off ? null : () => unawaited(serveOnTV()),
         ),
       AppButton(
         key: const Key('serve'),
-        label: remote ? 'Serve it here' : 'Serve it',
+        label: remote ? tr('Serve it here') : tr('Serve it'),
         icon: LucideIcons.play,
         filled: !remote,
         isTV: wide,
@@ -314,7 +321,7 @@ class _EveningPageState extends State<EveningPage> {
       ),
       AppButton(
         key: const Key('something-else'),
-        label: 'Something else',
+        label: tr('Something else'),
         icon: LucideIcons.rotateCcw,
         variant: ButtonVariant.secondary,
         isTV: wide,
@@ -326,16 +333,20 @@ class _EveningPageState extends State<EveningPage> {
   /// In place of the courses while there are none.
   Widget empty() {
     if (dishes == null) {
-      return const Column(
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [WorkingLine(label: 'Looking through your lists')],
+        children: [WorkingLine(label: tr('Looking through your lists'))],
       );
     }
     return Text(
       dishes!.isEmpty
-          ? 'There is nothing to serve yet. Start a show or save a film, '
-                'then come back.'
-          : 'Nothing fits before ${clockTime(bed)}. A later bedtime helps.',
+          ? tr(
+              'There is nothing to serve yet. Start a show or save a film, '
+              'then come back.',
+            )
+          : tr('Nothing fits before {time}. A later bedtime helps.', {
+              'time': clockTime(bed),
+            }),
       style: roleStyle(context, TextRole.body),
     );
   }
@@ -344,7 +355,12 @@ class _EveningPageState extends State<EveningPage> {
       mono.copyWith(fontSize: wide ? 21 : 15, color: sealGold);
 
   String said(Course course, Dish dish, DateTime at) =>
-      '${course.label} at ${clockTime(at)}. ${dish.name}. ${dish.label}';
+      tr('{course} at {time}. {name}. {facts}', {
+        'course': course.label,
+        'time': clockTime(at),
+        'name': dish.name,
+        'facts': dish.label,
+      });
 
   Widget words(Dish dish) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -465,7 +481,7 @@ class _EveningPageState extends State<EveningPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    for (final word in ['Now', bedName])
+                    for (final word in [tr('Now'), bedName])
                       Text(
                         word,
                         style: mono.copyWith(fontSize: 15, color: muted),
@@ -595,7 +611,7 @@ class _EveningPageState extends State<EveningPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const PageHeading("Tonight's menu", '献'),
+          PageHeading(tr("Tonight's menu"), '献'),
           const SizedBox(height: KageSpace.s5),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -659,7 +675,7 @@ class _EveningPageState extends State<EveningPage> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const PageHeading("Tonight's menu", '献'),
+        PageHeading(tr("Tonight's menu"), '献'),
         const SizedBox(height: KageSpace.s5),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -779,8 +795,8 @@ class EveningStrip extends StatelessWidget {
   Widget build(BuildContext context) => HomeStrip(
     key: const Key('evening-strip'),
     mark: (wide) => KanjiMark('献', size: wide ? 50 : 40),
-    title: "Tonight's menu",
-    words: 'An evening that ends at bedtime',
+    title: tr("Tonight's menu"),
+    words: tr('An evening that ends at bedtime'),
     onOpen: onOpen,
   );
 }

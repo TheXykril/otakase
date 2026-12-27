@@ -20,6 +20,7 @@ import 'playing_card.dart';
 import 'remote_now_playing.dart';
 import 'show_page.dart';
 import 'year_page.dart' show TryingBar;
+import '../words/words.dart';
 
 /// What lies in the pile above a phone's tabs: the TV this phone controls,
 /// who wants to be a friend, new episodes, messages from Otakase, downloads
@@ -112,7 +113,7 @@ class Pile extends ChangeNotifier {
       if (_trying case final days?)
         PileNote(
           id: 'trying',
-          headline: 'Only you see this',
+          headline: tr('Only you see this'),
           child: TryingBar(days, onBack: onStopTrying),
         ),
       if (services.casting.value case final cast?)
@@ -124,15 +125,17 @@ class Pile extends ChangeNotifier {
       if (link != null && link.status['has_player'] == true)
         PileNote(
           id: 'remote ${link.tv.id}',
-          headline: 'Playing on ${link.tv.name}',
+          headline: tr('Playing on {name}', {'name': link.tv.name}),
           child: RemoteMiniBar(services: services, link: link),
         ),
       if (services.litWindows.asking case final asks when asks > _asksCleared)
         PileNote(
           id: 'asks $asks',
-          headline: asks == 1
-              ? 'Someone wants to be your friend'
-              : '$asks people want to be your friends',
+          headline: trn(
+            asks,
+            'Someone wants to be your friend',
+            '{n} people want to be your friends',
+          ),
           onClear: () {
             _asksCleared = asks;
             look();
@@ -143,7 +146,7 @@ class Pile extends ChangeNotifier {
       if (mine.any((d) => d.running))
         PileNote(
           id: 'saving',
-          headline: 'Saving for offline',
+          headline: tr('Saving for offline'),
           onClear: clearSaves,
           child: _SavesCard(this),
         )
@@ -151,8 +154,8 @@ class Pile extends ChangeNotifier {
         PileNote(
           id: 'saved',
           headline: mine.every((d) => d.done)
-              ? 'Saved for offline'
-              : 'A download failed',
+              ? tr('Saved for offline')
+              : tr('A download failed'),
           onClear: clearSaves,
           child: _SavesCard(this),
         ),
@@ -160,7 +163,7 @@ class Pile extends ChangeNotifier {
           when services.store.preferences.getString(_versionKey) != name)
         PileNote(
           id: 'update $name',
-          headline: 'Otakase $name is out',
+          headline: tr('Otakase {name} is out', {'name': name}),
           onClear: clearUpdate,
           child: UpdateCard(name, onPressed: onUpdate),
         ),
@@ -179,7 +182,10 @@ class Pile extends ChangeNotifier {
             e.aired,
             PileNote(
               id: 'episode ${e.id}',
-              headline: 'Episode ${e.episode} of ${e.anime.title} is out',
+              headline: tr('Episode {episode} of {title} is out', {
+                'episode': e.episode,
+                'title': e.anime.title,
+              }),
               onClear: () => clear('episode ${e.id}'),
               child: _EpisodeCard(this, e),
             ),
@@ -263,8 +269,8 @@ class _AsksCardState extends State<_AsksCard> {
         if (windows.asking > 0) {
           many = windows.asking > 1;
           who = many
-              ? '${windows.asking} people'
-              : windows.street?.asks.firstOrNull?.name ?? 'Someone';
+              ? trn(windows.asking, '{n} person', '{n} people')
+              : windows.street?.asks.firstOrNull?.name ?? tr('Someone');
         }
         return PileCard(
           key: const Key('pile-asks'),
@@ -273,7 +279,7 @@ class _AsksCardState extends State<_AsksCard> {
             child: Center(child: KanjiMark('灯', size: 32)),
           ),
           title: who,
-          caption: many ? 'Want to be friends' : 'Wants to be friends',
+          caption: many ? tr('Want to be friends') : tr('Wants to be friends'),
           trailing: const Icon(
             LucideIcons.chevronRight,
             size: 22,
@@ -331,12 +337,14 @@ class _EpisodeCard extends StatelessWidget {
           ? PilePicture(out.anime.banner, width: width)
           : PileCover(out.anime.cover),
       title: out.anime.title,
-      caption: '${large ? 'Ep' : 'Episode'} $number is out',
+      caption: large
+          ? tr('Ep {n} is out', {'n': number})
+          : tr('Episode {n} is out', {'n': number}),
       captionColor: sealGold,
       onPressed: () => open(context),
       trailing: IconButton(
         key: ValueKey('pile-play-${out.id}'),
-        tooltip: 'Play episode $number',
+        tooltip: tr('Play episode {number}', {'number': number}),
         icon: Icon(LucideIcons.play, color: context.accentText),
         onPressed: () => play(context),
       ),
@@ -385,8 +393,8 @@ class UpdateCard extends StatelessWidget {
       color: context.accent,
       child: const Center(child: KanjiMark('版', size: 34, color: bgDeep)),
     ),
-    title: 'Otakase $version is out',
-    caption: 'Press to see what is new',
+    title: tr('Otakase {version} is out', {'version': version}),
+    caption: tr('Press to see what is new'),
     trailing: const Icon(LucideIcons.chevronRight, size: 22, color: muted),
     onPressed: onPressed,
   );
@@ -428,17 +436,19 @@ class _SavesCardState extends State<_SavesCard> {
         return PileCard(
           key: const Key('pile-saves'),
           band: PileCover(first.poster, icon: LucideIcons.download),
-          title: one ? first.title : '${about.length} downloads',
+          title: one
+              ? first.title
+              : tr('{about} downloads', {'about': about.length}),
           tail: one && first.kind != 'movie' && first.label.isNotEmpty
               ? _tail(context, first.label)
               : '',
           caption: running.length > 1
-              ? 'Saving, ${running.length - 1} more'
+              ? tr('Saving, {running} more', {'running': running.length - 1})
               : running.isNotEmpty
-              ? 'Saving'
+              ? tr('Saving')
               : failed.isNotEmpty
-              ? 'Could not be saved'
-              : 'Saved for offline',
+              ? tr('Could not be saved')
+              : tr('Saved for offline'),
           captionColor: running.isEmpty && failed.isNotEmpty ? warn : muted,
           trailing: running.isEmpty
               ? const Icon(LucideIcons.chevronRight, size: 22, color: muted)

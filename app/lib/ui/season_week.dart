@@ -12,6 +12,8 @@ import '../services.dart';
 import 'components.dart';
 import 'profile_books.dart' show BooksHeader;
 import 'settings.dart' show notificationSettingsShown;
+import '../words/words.dart';
+import '../words/dates.dart';
 
 const _band = BoxDecoration(
   border: Border(right: BorderSide(color: hairline)),
@@ -32,10 +34,9 @@ String? _when(SeasonShow show) => switch (show.airs) {
 /// "From 6 January", or "From 6 Jan" when [short], until it has started.
 String? _from(SeasonShow show, DateTime now, {bool short = false}) =>
     switch (show.starts) {
-      final at? when at.isAfter(now) =>
-        short
-            ? 'From ${at.day} ${fullMonths[at.month - 1].substring(0, 3)}'
-            : 'From ${dayAndMonth(at)}',
+      final at? when at.isAfter(now) => tr('From {day}', {
+        'day': short ? shortDayAndMonth(at) : dayAndMonth(at),
+      }),
       _ => null,
     };
 
@@ -66,7 +67,10 @@ class WeekBoxes extends StatelessWidget {
       child: FocusBox(
         isTV: AppLayout.tvOf(context),
         radius: KageRadius.tile,
-        semanticLabel: 'Your $word week, ${shows.length} kept',
+        semanticLabel: tr('Your {word} week, {shows} kept', {
+          'word': word,
+          'shows': shows.length,
+        }),
         onPressed: onPressed,
         child: LayoutBuilder(
           builder: (context, box) {
@@ -187,9 +191,9 @@ class SeasonWeekPage extends StatelessWidget {
   Widget heading(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      PageHeading('Your ${season.word} week', '週'),
+      PageHeading(tr('Your {word} week', {'word': season.word}), '週'),
       Text(
-        '${kept.length} kept from $count',
+        tr('{kept} kept from {count}', {'kept': kept.length, 'count': count}),
         style: roleStyle(context, TextRole.meta),
       ),
     ],
@@ -201,15 +205,17 @@ class SeasonWeekPage extends StatelessWidget {
     builder: (context, _) => services.store.flag('EpisodeAlerts')
         ? Text(
             isDesktop
-                ? 'Otakase tells you when each one starts, while it is open.'
-                : 'You get a note when each one starts.',
+                ? tr(
+                    'Otakase tells you when each one starts, while it is open.',
+                  )
+                : tr('You get a note when each one starts.'),
             style: roleStyle(context, TextRole.meta),
           )
         : Align(
             alignment: Alignment.centerLeft,
             child: AppButton(
               key: const Key('season-alerts'),
-              label: 'Tell me when they start',
+              label: tr('Tell me when they start'),
               icon: LucideIcons.bell,
               variant: ButtonVariant.secondary,
               isTV: isTV,
@@ -287,7 +293,10 @@ class SeasonWeekPage extends StatelessWidget {
       if (day == 7)
         Padding(
           padding: const EdgeInsets.only(top: 8, bottom: 8),
-          child: Text('No day yet', style: roleStyle(context, TextRole.meta)),
+          child: Text(
+            tr('No day yet'),
+            style: roleStyle(context, TextRole.meta),
+          ),
         ),
       Container(
         clipBehavior: Clip.antiAlias,
@@ -407,7 +416,7 @@ class SeasonWeekPage extends StatelessWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              i == today ? 'Today' : day.$2,
+                              i == today ? tr('Today') : day.$2,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: roleStyle(
@@ -431,7 +440,7 @@ class SeasonWeekPage extends StatelessWidget {
       ),
       if (week[7].isNotEmpty) ...[
         const SizedBox(height: KageSpace.s4),
-        Text('No day yet', style: roleStyle(context, TextRole.meta)),
+        Text(tr('No day yet'), style: roleStyle(context, TextRole.meta)),
         const SizedBox(height: 10),
         Wrap(
           spacing: 12,

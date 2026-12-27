@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../desktop/player_bar.dart';
 import 'components.dart';
+import '../words/words.dart';
 
 class KageSeekSlider extends StatefulWidget {
   const KageSeekSlider({
@@ -78,9 +79,12 @@ class _KageSeekSliderState extends State<KageSeekSlider> {
         onChangeEnd: widget.onChangeEnd,
         // In steps of ten seconds: a screen reader resting here would read
         // out every second otherwise.
-        semanticFormatterCallback: (value) =>
-            'Position ${DesktopPlayerBar.time(Duration(seconds: value ~/ 10000 * 10))}'
-            ' of ${DesktopPlayerBar.time(Duration(milliseconds: widget.max.round()))}',
+        semanticFormatterCallback: (value) => tr('Position {time} of {total}', {
+          'time': DesktopPlayerBar.time(Duration(seconds: value ~/ 10000 * 10)),
+          'total': DesktopPlayerBar.time(
+            Duration(milliseconds: widget.max.round()),
+          ),
+        }),
       ),
     ),
   );

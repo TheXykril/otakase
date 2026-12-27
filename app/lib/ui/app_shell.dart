@@ -69,6 +69,7 @@ import '../desktop/launcher.dart';
 import '../desktop/popups.dart';
 import '../desktop/system_install.dart';
 import '../host.dart';
+import '../words/words.dart';
 
 /// What the active profile shows; the shell sets it as it builds.
 ContentMode shellContent = ContentMode.anime;
@@ -391,9 +392,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final labels = contentLabels.values.toList();
     final chosen = await chooseValue(
       context,
-      'What do you want to watch?',
+      tr('What do you want to watch?'),
       labels,
-      note: 'You can change this later in More, Display.',
+      note: tr('You can change this later in More, Display.'),
     );
     if (chosen == null) return;
     await store.set(
@@ -453,9 +454,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     // A remote does not reach the button of a note.
     final (label, onPressed) = switch (note.news) {
       _ when widget.isTV && !isDesktop => (null, null),
-      WindowNews.knock => ('Wave back', () => windows.wave(note.who)),
+      WindowNews.knock => (tr('Wave back'), () => windows.wave(note.who)),
       WindowNews.asked => (
-        'See who',
+        tr('See who'),
         () => openLitWindows(context, widget.services, widget.isTV),
       ),
       _ => (null, null),
@@ -473,7 +474,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// A followed show's episode came out: computers pop it up.
   void episodeOut(String text) {
     unawaited(
-      SystemPopups.instance.show(title: 'New episode', text: text).then((ok) {
+      SystemPopups.instance.show(title: tr('New episode'), text: text).then((
+        ok,
+      ) {
         if (!ok) fromDiscord(text);
       }),
     );
@@ -645,16 +648,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   Future<bool?> _askLeavePlayer() => showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
-      title: const Text('Stop watching and open the link?'),
+      title: Text(tr('Stop watching and open the link?')),
       actions: [
         TextButton(
           autofocus: true,
           onPressed: () => Navigator.pop(c, false),
-          child: const Text('Keep watching'),
+          child: Text(tr('Keep watching')),
         ),
         TextButton(
           onPressed: () => Navigator.pop(c, true),
-          child: const Text('Open the link'),
+          child: Text(tr('Open the link')),
         ),
       ],
     ),
@@ -663,7 +666,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// A watch party member opens the host's show and episode.
   Future<void> partyOpen(int anilistId, int episode) async {
     if (!mounted) return;
-    var anime = Anime(id: anilistId, title: 'Watch party');
+    var anime = Anime(id: anilistId, title: tr('Watch party'));
     try {
       anime = await widget.services.catalog.detail(
         anime,
@@ -813,7 +816,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         child: IconButton(
           key: const Key('top-control-tv'),
           iconSize: 20,
-          tooltip: link == null ? 'Control TV' : link.tv.name,
+          tooltip: link == null ? tr('Control TV') : link.tv.name,
           // Centred by its screen, in line with the battery; the aerial
           // stands above that.
           icon: Padding(
@@ -849,7 +852,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       maxHeight: 48,
       child: IconButton(
         key: const Key('top-control-notices'),
-        tooltip: 'Notifications',
+        tooltip: tr('Notifications'),
         icon: NoticeBell(services: widget.services, size: 20, color: fg),
         onPressed: () => openPage('notices'),
       ),
@@ -1056,7 +1059,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       adult: services.store.adultAllowed,
     );
     if (anime.isAdult && !services.store.adultAllowed) {
-      throw StateError('This profile hides 18+ titles.');
+      throw StateError(tr('This profile hides 18+ titles.'));
     }
     if (!mounted) return;
     await services.stopPlayback?.call();
@@ -1344,11 +1347,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   /// What is said, after asking for it with [prompt].
-  Future<String?> voice([String prompt = 'Search Otakase']) async {
+  Future<String?> voice([String? prompt]) async {
     try {
       return await CoreClient.channel.invokeMethod<String>(
         'voiceSearch',
-        prompt,
+        prompt ?? tr('Search Otakase'),
       );
     } on PlatformException {
       return null;
@@ -1366,17 +1369,17 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   Future<bool?> _askExit() => showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
-      title: const Text('Exit Otakase?'),
+      title: Text(tr('Exit Otakase?')),
       actions: [
         TextButton(
           autofocus: !widget.isTV,
           onPressed: () => Navigator.pop(c, false),
-          child: const Text('Stay'),
+          child: Text(tr('Stay')),
         ),
         TextButton(
           autofocus: widget.isTV,
           onPressed: () => Navigator.pop(c, true),
-          child: const Text('Exit'),
+          child: Text(tr('Exit')),
         ),
       ],
     ),
@@ -1411,7 +1414,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           ?..hideCurrentSnackBar()
           ..showSnackBar(
             shellNote(
-              const Text('Press Back again to exit'),
+              Text(tr('Press Back again to exit')),
               duration: const Duration(seconds: 2),
             ),
           );
@@ -1451,7 +1454,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               TextButton(
                 autofocus: true,
                 onPressed: () => Navigator.pop(c),
-                child: const Text('Close'),
+                child: Text(tr('Close')),
               ),
             ],
           ),
@@ -1561,7 +1564,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          label,
+                          tr(label),
                           style: uiStyle(
                             context,
                             weight: focused || active
@@ -1587,7 +1590,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               : ListenableBuilder(
                   listenable: FocusRings.instance,
                   builder: (context, _) => _PhoneTab(
-                    label: label,
+                    label: tr(label),
                     icon: _tabIcons[label] ?? LucideIcons.circle,
                     active: active,
                     marked: label == 'More' && updateShown != null,
@@ -1630,7 +1633,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       adult: false,
       query: name,
     ).next(),
-    hear: () => voice('What do you command?'),
+    hear: () => voice(tr('What do you command?')),
     onTry: tryLook,
     child: const Brand(),
   );
@@ -2136,7 +2139,7 @@ class _PhoneTab extends StatelessWidget {
                 icon,
                 size: 22,
                 color: active ? context.accentText : muted,
-                semanticLabel: marked ? 'Update available' : null,
+                semanticLabel: marked ? tr('Update available') : null,
               ),
             ),
             const SizedBox(height: 2),

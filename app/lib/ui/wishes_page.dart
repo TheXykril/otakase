@@ -9,6 +9,7 @@ import 'components.dart';
 import 'gate.dart';
 import 'profile_books.dart' show BooksHeader;
 import 'vote_page.dart' show WishStrip;
+import '../words/words.dart';
 
 class WishesPage extends StatefulWidget {
   const WishesPage(this.load, {super.key});
@@ -78,9 +79,9 @@ class _WishesPageState extends State<WishesPage> {
                 Heading(
                   child: Text(
                     switch (wishes.length) {
-                      0 => 'No wishes yet',
-                      1 => '1 wish',
-                      final count => '$count wishes',
+                      0 => tr('No wishes yet'),
+                      1 => tr('1 wish'),
+                      final count => tr('{count} wishes', {'count': count}),
                     },
                     textAlign: TextAlign.center,
                     style: roleStyle(context, TextRole.title, color: sealGold),
@@ -88,7 +89,7 @@ class _WishesPageState extends State<WishesPage> {
                 ),
                 const SizedBox(height: KageSpace.s1),
                 Text(
-                  'Nobody can see whose they are, not even you.',
+                  tr('Nobody can see whose they are, not even you.'),
                   textAlign: TextAlign.center,
                   style: uiStyle(context, color: muted),
                 ),

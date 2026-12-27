@@ -58,7 +58,7 @@ class NearTV extends LanTransport {
     final (code, answer) = old
         ? (400, <String, dynamic>{'error': 'Unknown control.'})
         : tv.control(body['action'] as String, body['args'] as Json);
-    if (code >= 400) throw StateError('${answer['error']}');
+    if (code >= 400) throw TVRefusal('${answer['error']}');
     return answer;
   }
 }

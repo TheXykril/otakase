@@ -10,12 +10,14 @@ import '../desktop/desktop_core.dart';
 import '../services.dart';
 import 'components.dart';
 import 'movies_pages.dart' show titleCardsOf;
+import '../words/words.dart';
+import '../words/dates.dart';
 
 // Browse messages describe the failed task, never an upstream name, URL or
 // arbitrary exception. Keep the useful rate-limit instruction without naming it.
 String catalogMessage(Object error, String fallback) =>
     error is CatalogFailure && error.statusCode == 429
-    ? 'Too many requests. Wait a moment and retry.'
+    ? tr('Too many requests. Wait a moment and retry.')
     : fallback;
 
 class SchedulePage extends StatefulWidget {
@@ -127,7 +129,9 @@ class _SchedulePageState extends State<SchedulePage> {
         setState(
           () => error = catalogMessage(
             e,
-            'Airing times could not be loaded. Check your connection and retry.',
+            tr(
+              'Airing times could not be loaded. Check your connection and retry.',
+            ),
           ),
         );
       }
@@ -174,7 +178,7 @@ class _SchedulePageState extends State<SchedulePage> {
                     Text(
                       clockTime(row.at),
                       semanticsLabel:
-                          '${clockTime(row.at)}${mine ? ', on your list' : ''}',
+                          '${clockTime(row.at)}${mine ? tr(', on your list') : ''}',
                       style: mono.copyWith(
                         fontSize: 17,
                         color: mine ? context.accentText : muted,
@@ -209,25 +213,9 @@ class _SchedulePageState extends State<SchedulePage> {
   }
 
   Widget desktopWeek() {
-    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
     final start = monday;
     final end = DateTime(start.year, start.month, start.day + 6);
     final today = DateTime(now.year, now.month, now.day);
-    String day(DateTime d) => '${months[d.month - 1]} ${d.day}';
     Widget arrow(IconData icon, String tip, int step) => IconButton(
       tooltip: tip,
       onPressed: () {
@@ -248,31 +236,34 @@ class _SchedulePageState extends State<SchedulePage> {
             Expanded(
               child: PageHeading(
                 week == 0
-                    ? 'This week'
+                    ? tr('This week')
                     : week == 1
-                    ? 'Next week'
+                    ? tr('Next week')
                     : week == -1
-                    ? 'Last week'
-                    : 'Week of ${day(start)}',
+                    ? tr('Last week')
+                    : tr('Week of {day}', {'day': shortDayAndMonth(start)}),
                 '暦',
               ),
             ),
             AppSegmented<bool>(
               isTV: true,
-              options: const [(true, 'My list only'), (false, 'Everything')],
+              options: [(true, tr('My list only')), (false, tr('Everything'))],
               selected: mineOnly,
               onChanged: (value) => setState(() => mineOnly = value),
             ),
             const SizedBox(width: 16),
-            arrow(LucideIcons.chevronLeft, 'Previous week', -1),
+            arrow(LucideIcons.chevronLeft, tr('Previous week'), -1),
             const SizedBox(width: 8),
-            arrow(LucideIcons.chevronRight, 'Next week', 1),
+            arrow(LucideIcons.chevronRight, tr('Next week'), 1),
           ],
         ),
         const SizedBox(height: 6),
         Text(
-          '${day(start)} – ${day(end)} · When episodes air. They can play a '
-          'little later.',
+          tr(
+            '{start} – {end} · When episodes air. They can play a little '
+            'later.',
+            {'start': shortDayAndMonth(start), 'end': shortDayAndMonth(end)},
+          ),
           style: uiStyle(context, size: 17, color: muted),
         ),
         const SizedBox(height: 22),
@@ -315,7 +306,7 @@ class _SchedulePageState extends State<SchedulePage> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  '${names[i]} ${date.day}',
+                                  '${shortDayName(i + 1)} ${date.day}',
                                   style: uiStyle(
                                     context,
                                     weight: FontWeight.w700,
@@ -325,11 +316,10 @@ class _SchedulePageState extends State<SchedulePage> {
                               ),
                               Text(
                                 isToday
-                                    ? 'Today'
+                                    ? tr('Today')
                                     : busy
                                     ? ''
-                                    : '${rows.length} '
-                                          '${rows.length == 1 ? 'ep' : 'eps'}',
+                                    : trn(rows.length, '{n} ep', '{n} eps'),
                                 style: uiStyle(
                                   context,
                                   size: 15,
@@ -343,7 +333,9 @@ class _SchedulePageState extends State<SchedulePage> {
                           const SkeletonBlock(height: 100)
                         else if (rows.isEmpty && error == null)
                           Text(
-                            mineOnly ? 'Nothing from your list' : 'Quiet day',
+                            mineOnly
+                                ? tr('Nothing from your list')
+                                : tr('Quiet day'),
                             style: uiStyle(context, size: 15, color: muted),
                           ),
                         for (final row in rows) weekItem(row),
@@ -398,7 +390,9 @@ class _SchedulePageState extends State<SchedulePage> {
         setState(() {
           error = catalogMessage(
             e,
-            'Airing times could not be loaded. Check your connection and retry.',
+            tr(
+              'Airing times could not be loaded. Check your connection and retry.',
+            ),
           );
           retryAppend = append;
         });
@@ -424,11 +418,11 @@ class _SchedulePageState extends State<SchedulePage> {
         contentBottom(context),
       ),
       children: [
-        const PageHeading('Schedule', '暦'),
+        PageHeading(tr('Schedule'), '暦'),
         const SizedBox(height: 8),
-        const Text(
-          'When episodes air. They can play a little later.',
-          style: TextStyle(color: muted),
+        Text(
+          tr('When episodes air. They can play a little later.'),
+          style: const TextStyle(color: muted),
         ),
         const SizedBox(height: 20),
         // The whole week fits: one cell per day, no scrolling.
@@ -448,7 +442,7 @@ class _SchedulePageState extends State<SchedulePage> {
           child: AppSegmented<bool>(
             isTV: widget.isTV,
             expand: !widget.isTV,
-            options: const [(true, 'My list only'), (false, 'Everything')],
+            options: [(true, tr('My list only')), (false, tr('Everything'))],
             selected: mineOnly,
             onChanged: (value) => setState(() => mineOnly = value),
           ),
@@ -464,8 +458,8 @@ class _SchedulePageState extends State<SchedulePage> {
         if (!busy && shown.isEmpty && error == null)
           EmptyState(
             message: mineOnly && rows.isNotEmpty
-                ? 'Nothing from your list airs this day.'
-                : 'Nothing airs this day.',
+                ? tr('Nothing from your list airs this day.')
+                : tr('Nothing airs this day.'),
           ),
         for (final row in shown)
           Padding(
@@ -498,7 +492,7 @@ class _SchedulePageState extends State<SchedulePage> {
                       children: [
                         if (onList(row.anime))
                           Text(
-                            'On your list',
+                            tr('On your list'),
                             style: uiStyle(
                               context,
                               size: 15,
@@ -526,8 +520,8 @@ class _SchedulePageState extends State<SchedulePage> {
           ),
         if (more && error == null)
           AppButton(
-            label: 'Load more',
-            disabledReason: busy ? 'More airing times are loading.' : null,
+            label: tr('Load more'),
+            disabledReason: busy ? tr('More airing times are loading.') : null,
             onPressed: busy ? null : () => unawaited(load(append: true)),
             isTV: widget.isTV,
           ),
@@ -551,8 +545,6 @@ class WeekStrip extends StatelessWidget {
   final ValueChanged<DateTime> onChanged;
   final bool isTV;
 
-  static const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(2),
@@ -569,8 +561,10 @@ class WeekStrip extends StatelessWidget {
             Expanded(
               child: FocusBox(
                 selected: date == selected,
-                semanticLabel:
-                    '${names[i]} ${date.day}${date == today ? ', today' : ''}',
+                semanticLabel: [
+                  '${shortDayName(i + 1)} ${date.day}',
+                  if (date == today) tr('today'),
+                ].join(', '),
                 key: ValueKey('schedule-day-$i'),
                 isTV: isTV,
                 radius: KageRadius.segment,
@@ -588,7 +582,7 @@ class WeekStrip extends StatelessWidget {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          names[i],
+                          shortDayName(i + 1),
                           style: uiStyle(
                             context,
                             size: 15,

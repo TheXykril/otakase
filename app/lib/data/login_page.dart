@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../words/words.dart';
+
 /// The page a browser shows once it has handed a sign-in back to the app,
 /// on this computer (127.0.0.1) or on a TV in the same home network. Same
 /// look as the site's and the account server's sign-in pages.
@@ -13,7 +15,7 @@ String loginResultPage({
   final text = escape.convert(message);
   final mark = ok ? '&#10003;' : '!';
   return '''<!doctype html>
-<html lang="en">
+<html lang="${appLanguage.value.code}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

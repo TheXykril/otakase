@@ -3,6 +3,7 @@ import '../services.dart';
 import 'downloads.dart';
 import 'models.dart';
 import 'trakt.dart' show MediaTitle, TitleEpisode;
+import '../words/words.dart';
 
 /// The height to save in, 0 for the best there is.
 int saveQuality(AppServices services) =>
@@ -66,7 +67,7 @@ Future<DownloadItem> saveAnime(
     id: 'anime:${anime.key}:$episode:${source.mode}',
     kind: 'anime',
     title: anime.title,
-    label: 'Episode $episode',
+    label: tr('Episode {episode}', {'episode': episode}),
     stream: source.streams.first,
     poster: anime.cover,
     quality: saveQuality(services),

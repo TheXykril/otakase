@@ -11,6 +11,7 @@ import '../host.dart';
 import 'auth.dart';
 import 'models.dart';
 import 'store.dart';
+import '../words/words.dart';
 
 const discordBotUrl = 'https://bot.xyverion.com';
 const discordInviteUrl = 'https://otakase.com/discord/';
@@ -27,8 +28,11 @@ class BotFailure implements Exception {
   final String message;
   @override
   String toString() => status == 401
-      ? 'This app is no longer linked to Discord. Link it again.'
-      : 'Discord bot: $message (HTTP $status)';
+      ? tr('This app is no longer linked to Discord. Link it again.')
+      : tr('Discord bot: {message} (HTTP {status})', {
+          'message': message,
+          'status': status,
+        });
 }
 
 class DiscordLinkCode {
@@ -239,13 +243,13 @@ class DiscordService extends ChangeNotifier {
     bool revokeOnUnauthorized = true,
     Duration timeout = const Duration(seconds: 5),
   }) async {
-    if (closed) throw StateError('Profile closed');
+    if (closed) throw StateError(tr('Profile closed'));
     if (viaAccount && bridgedPath(path)) {
       return _accountRequest(method, path, body: body, timeout: timeout);
     }
     final token = authenticated ? _link['token'] as String? ?? '' : '';
     if (authenticated && token.isEmpty) {
-      throw const BotFailure(401, 'Not linked');
+      throw BotFailure(401, tr('Not linked'));
     }
     final r = http.Request(method, Uri.parse('$baseUrl$path'));
     r.headers.addAll({
@@ -261,7 +265,7 @@ class DiscordService extends ChangeNotifier {
       await client.send(r),
     ))().timeout(timeout);
     if (closed || authenticated && token != _link['token']) {
-      throw StateError('Profile link changed');
+      throw StateError(tr('Profile link changed'));
     }
     if (response.statusCode == 401 &&
         token.isNotEmpty &&
@@ -269,7 +273,7 @@ class DiscordService extends ChangeNotifier {
       _epoch++;
       _inboxTimer?.cancel();
       await _saveLink({'discord_name': name, 'revoked': true});
-      throw const BotFailure(401, 'Link revoked');
+      throw BotFailure(401, tr('Link revoked'));
     }
     Json value = {};
     try {
@@ -279,13 +283,13 @@ class DiscordService extends ChangeNotifier {
     } catch (caught) {
       logCaught('discord', caught);
       if (response.statusCode ~/ 100 == 2) {
-        throw const FormatException('Discord bot: unreadable answer');
+        throw FormatException(tr('Discord bot: unreadable answer'));
       }
     }
     if (response.statusCode ~/ 100 != 2) {
       throw BotFailure(
         response.statusCode,
-        value['error']?.toString().trim() ?? 'Request failed',
+        value['error']?.toString().trim() ?? tr('Request failed'),
       );
     }
     return {'_status': response.statusCode, ...value};
@@ -319,13 +323,13 @@ class DiscordService extends ChangeNotifier {
     } catch (caught) {
       logCaught('discord', caught);
       if (response.statusCode ~/ 100 == 2) {
-        throw const FormatException('Discord bot: unreadable answer');
+        throw FormatException(tr('Discord bot: unreadable answer'));
       }
     }
     if (response.statusCode ~/ 100 != 2) {
       throw BotFailure(
         response.statusCode == 401 ? 403 : response.statusCode,
-        value['error']?.toString().trim() ?? 'Request failed',
+        value['error']?.toString().trim() ?? tr('Request failed'),
       );
     }
     return {'_status': response.statusCode, ...value};
@@ -340,7 +344,7 @@ class DiscordService extends ChangeNotifier {
     );
     final code = r['code'] as String? ?? '', poll = r['poll'] as String? ?? '';
     if (code.isEmpty || poll.isEmpty) {
-      throw const FormatException('Discord bot: no link code in the answer');
+      throw FormatException(tr('Discord bot: no link code in the answer'));
     }
     final seconds = number(r['expires_in']);
     return DiscordLinkCode(
@@ -352,7 +356,7 @@ class DiscordService extends ChangeNotifier {
 
   Future<bool> pollLink(DiscordLinkCode pending) async {
     if (!now().isBefore(pending.expires)) {
-      throw const BotFailure(410, 'The link code expired. Start again.');
+      throw BotFailure(410, tr('The link code expired. Start again.'));
     }
     final attempt = _linkAttempt;
     final r = await request(
@@ -515,7 +519,7 @@ class DiscordService extends ChangeNotifier {
 
   /// Takes inbox items from the bot or the Otakase account.
   Future<void> handleInbox(List<Json> items) async {
-    if (closed) throw StateError('Profile closed');
+    if (closed) throw StateError(tr('Profile closed'));
     final epoch = _epoch;
     var kept = inbox;
     for (final item in items) {
@@ -530,7 +534,7 @@ class DiscordService extends ChangeNotifier {
                 k['imdb'] == item['imdb'],
           );
           kept.insert(0, item);
-          _tell(item, 'Sent to you');
+          _tell(item, tr('Sent to you'));
         case 'airing':
           // A new episode of a show followed with /follow in Discord.
           kept.removeWhere(
@@ -540,17 +544,17 @@ class DiscordService extends ChangeNotifier {
                 k['episode'] == item['episode'],
           );
           kept.insert(0, item);
-          _tell(item, 'New episode');
+          _tell(item, tr('New episode'));
         case 'notice':
           kept.insert(0, item);
-          _tell(item, 'From Discord');
+          _tell(item, tr('From Discord'));
         case 'setting':
           if (item['key'] == 'DevBuilds') {
             await store.set('DevBuilds', item['value'] == 'true');
           }
       }
     }
-    if (closed || epoch != _epoch) throw StateError('Profile closed');
+    if (closed || epoch != _epoch) throw StateError(tr('Profile closed'));
     await store.set('DiscordInbox', kept.take(50).toList());
     notifyListeners();
   }
@@ -601,7 +605,7 @@ class DiscordService extends ChangeNotifier {
     String text = '',
   }) async {
     if (!ratingWanted(anime, score)) {
-      throw StateError('Score sharing unavailable');
+      throw StateError(tr('Score sharing unavailable'));
     }
     final r = await request(
       'POST',
@@ -660,12 +664,12 @@ class DiscordService extends ChangeNotifier {
     final choose = roll ?? Random.secure().nextInt;
     final rare = choose(100) == 0;
     final greetings = rare
-        ? const [
-            'Achievement unlocked: touch grass.',
-            'Side quest unlocked: touch grass.',
-            'Plot twist: you go touch grass now.',
+        ? [
+            tr('Achievement unlocked: touch grass.'),
+            tr('Side quest unlocked: touch grass.'),
+            tr('Plot twist: you go touch grass now.'),
           ]
-        : const ['Mata ne!', 'Otsukare! Rest those eyes.'];
+        : ['Mata ne!', tr('Otsukare! Rest those eyes.')];
     return greetings[choose(greetings.length)];
   }
 

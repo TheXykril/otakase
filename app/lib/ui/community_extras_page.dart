@@ -9,17 +9,14 @@ import '../data/models.dart';
 import '../services.dart';
 import 'components.dart';
 import 'device_status.dart';
+import '../words/words.dart';
+import '../words/dates.dart';
 
-String _day(DateTime d) {
-  const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-  return '${d.day} ${months[d.month - 1]}';
-}
-
-String clubLabel(ServerClub c) =>
-    '${c.title} · ep ${c.episode} by ${c.deadline == null ? '?' : _day(c.deadline!)}';
+String clubLabel(ServerClub c) => tr('{title} · ep {episode} by {day}', {
+  'title': c.title,
+  'episode': c.episode,
+  'day': c.deadline == null ? '?' : shortDayAndMonth(c.deadline!),
+});
 
 /// Report a problem: the viewer's words, with the app log sent along unless
 /// they leave it out. The log itself is not shown.
@@ -70,7 +67,7 @@ class _ReportPageState extends State<ReportPage> {
 
   Future<void> send() async {
     if (title.text.trim().isEmpty) {
-      setState(() => message = 'Say in a few words what went wrong.');
+      setState(() => message = tr('Say in a few words what went wrong.'));
       return;
     }
     setState(() {
@@ -94,16 +91,16 @@ class _ReportPageState extends State<ReportPage> {
       setState(() {
         sent = true;
         message = number > 0
-            ? 'Sent as report $number. Thank you.'
-            : 'Report sent. Thank you.';
+            ? tr('Sent as report {number}. Thank you.', {'number': number})
+            : tr('Report sent. Thank you.');
       });
     } catch (e) {
       logCaught('report', e);
       if (mounted) {
         setState(
           () => message = e is ReportFailure
-              ? e.message
-              : 'The report was not sent. Try again later.',
+              ? trKnown(e.message)
+              : tr('The report was not sent. Try again later.'),
         );
       }
     } finally {
@@ -117,7 +114,7 @@ class _ReportPageState extends State<ReportPage> {
     body: ListView(
       padding: pagePadding(context),
       children: [
-        const PageHeading('Report a problem', '報'),
+        PageHeading(tr('Report a problem'), '報'),
         const SizedBox(height: 12),
         RemoteTextInput(
           isTV: widget.isTV,
@@ -125,9 +122,9 @@ class _ReportPageState extends State<ReportPage> {
             focusNode: focus,
             controller: title,
             maxLength: 100,
-            decoration: const InputDecoration(
-              labelText: 'What went wrong',
-              hintText: 'Episode 3 of Frieren won’t play',
+            decoration: InputDecoration(
+              labelText: tr('What went wrong'),
+              hintText: tr('Episode 3 of Frieren won’t play'),
             ),
           ),
         ),
@@ -140,17 +137,18 @@ class _ReportPageState extends State<ReportPage> {
             maxLength: 4000,
             minLines: 3,
             maxLines: 8,
-            decoration: const InputDecoration(
-              labelText: 'More details (optional)',
+            decoration: InputDecoration(
+              labelText: tr('More details (optional)'),
             ),
           ),
         ),
         PageSwitch(
-          title: 'Send the app log too',
-          subtitle:
-              'What the app did lately, with the titles you opened and the '
-              'sources it tried. Logins, names and addresses are taken out. '
-              'Only the Otakase team can read it.',
+          title: tr('Send the app log too'),
+          subtitle: tr(
+            'What the app did lately, with the titles you opened and the '
+            'sources it tried. Logins, names and addresses are taken out. '
+            'Only the Otakase team can read it.',
+          ),
           isTV: widget.isTV,
           value: details,
           onChanged: sending || sent
@@ -163,10 +161,10 @@ class _ReportPageState extends State<ReportPage> {
           child: FrameOutdent(
             child: AppButton(
               label: sending
-                  ? 'Sending…'
+                  ? tr('Sending…')
                   : sent
-                  ? 'Sent'
-                  : 'Send report',
+                  ? tr('Sent')
+                  : tr('Send report'),
               filled: true,
               isTV: widget.isTV,
               onPressed: sending || sent ? null : send,
@@ -194,13 +192,11 @@ Future<void> offerCrashReport(
 ) async {
   final crash = await newCrash(services.core, services.store.preferences);
   if (crash == null || !context.mounted) return;
-  const send = 'Report it';
-  final chosen = await chooseValue(
-    context,
-    'Otakase closed on an error',
-    const [send, 'Not now'],
-    note: 'A report helps get it fixed. You can add what you were doing.',
-  );
+  final send = tr('Report it');
+  final chosen = await chooseValue(context, tr('Otakase closed on an error'), [
+    send,
+    tr('Not now'),
+  ], note: tr('A report helps get it fixed. You can add what you were doing.'));
   if (chosen != send || !context.mounted) return;
   await Navigator.push(
     context,
@@ -208,7 +204,7 @@ Future<void> offerCrashReport(
       builder: (_) => ReportPage(
         services: services,
         isTV: isTV,
-        initialTitle: 'The app closed: ${crash.reason}',
+        initialTitle: tr('The app closed: {reason}', {'reason': crash.reason}),
         crash: true,
       ),
     ),
@@ -227,8 +223,14 @@ Widget? clubTile(
   return ListTile(
     contentPadding: EdgeInsets.zero,
     leading: const Icon(Icons.groups_outlined),
-    title: const Text('Server club'),
-    subtitle: Text('${clubLabel(c)} · ${c.caughtUp} of ${c.joined} caught up'),
+    title: Text(tr('Server club')),
+    subtitle: Text(
+      tr('{club} · {caughtUp} of {joined} caught up', {
+        'club': clubLabel(c),
+        'caughtUp': c.caughtUp,
+        'joined': c.joined,
+      }),
+    ),
     onTap: () => open(Anime(id: c.anilistId, title: c.title)),
   );
 }
@@ -259,7 +261,7 @@ class CommunityExtrasSection extends StatelessWidget {
               runSpacing: 12,
               children: [
                 AppButton(
-                  label: 'Report a problem',
+                  label: tr('Report a problem'),
                   isTV: isTV,
                   onPressed: () => Navigator.push(
                     context,

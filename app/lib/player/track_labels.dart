@@ -1,5 +1,6 @@
 import '../data/movies.dart';
 import '../data/play_request.dart';
+import '../words/words.dart';
 
 /// Language names for the codes players and files usually carry.
 const _languageCodes = <String, String>{
@@ -39,7 +40,13 @@ String languageLabel(String? language) {
   final value = (language ?? '').trim();
   if (value.isEmpty) return '';
   final code = value.toLowerCase().split(RegExp('[-_]')).first;
-  return _languageCodes[code] ?? languageTitle(value);
+  final known = _languageCodes[code];
+  return known == null ? languageTitle(value) : trKnown(known);
+}
+
+String _english(String? language) {
+  final value = (language ?? '').trim().toLowerCase();
+  return _languageCodes[value.split(RegExp('[-_]')).first] ?? value;
 }
 
 /// The name of a track in the Subtitles & audio menu. [kind] names an
@@ -52,8 +59,8 @@ String trackLabel(
   required String kind,
   String? fallback,
 }) {
-  if (id == 'auto') return 'Automatic';
-  if (id == 'no') return 'Off';
+  if (id == 'auto') return tr('Automatic');
+  if (id == 'no') return tr('Off');
   final name = (title ?? '').trim();
   final lang = languageLabel(language);
   if (name.isNotEmpty) {
@@ -61,7 +68,9 @@ String trackLabel(
         lang.isEmpty ||
         name.toLowerCase() == lang.toLowerCase() ||
         name.toLowerCase() == (language ?? '').trim().toLowerCase() ||
-        name.toLowerCase().contains(lang.toLowerCase());
+        name.toLowerCase().contains(lang.toLowerCase()) ||
+        // Most files name their tracks in English.
+        name.toLowerCase().contains(_english(language).toLowerCase());
     return same ? name : '$name · $lang';
   }
   if (lang.isNotEmpty) return lang;
@@ -75,7 +84,7 @@ String trackLabel(
 Map<String, String> secondChoices(
   Iterable<({String? language, String? title})> tracks,
 ) {
-  final out = {'off': 'Off'};
+  final out = {'off': tr('Off')};
   for (final t in tracks) {
     final code = (t.language ?? '').trim().toLowerCase();
     final known = subtitleNames
@@ -106,8 +115,8 @@ List<String> distinctLabels(List<String> labels) {
 /// A quality choice as people read it: "best" is "Best available", "1080"
 /// is "1080p".
 String qualityLabel(String value) => switch (value) {
-  'best' => 'Best available',
-  'worst' => 'Lowest',
+  'best' => tr('Best available'),
+  'worst' => tr('Lowest'),
   _ when int.tryParse(value) != null => '${value}p',
   _ => value,
 };

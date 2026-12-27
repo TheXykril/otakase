@@ -10,6 +10,7 @@ import '../services.dart';
 import 'components.dart';
 import 'device_status.dart';
 import 'seal.dart';
+import '../words/words.dart';
 
 Future<void> openUpdate(
   BuildContext context,
@@ -19,7 +20,7 @@ Future<void> openUpdate(
   context,
   UpdatePage(updates: services.updates, isTV: isTV),
   isTV: isTV,
-  label: 'Update',
+  label: tr('Update'),
 );
 
 String _megabytes(int bytes) => (bytes / 1024 / 1024).toStringAsFixed(0);
@@ -28,9 +29,9 @@ String _megabytes(int bytes) => (bytes / 1024 / 1024).toStringAsFixed(0);
 /// its page.
 String updateWord(AppUpdates updates) => switch (updates.phase) {
   UpdatePhase.downloading => '${((updates.progress ?? 0) * 100).floor()}%',
-  UpdatePhase.installing => 'Installing',
-  _ when updates.downloaded => 'Install',
-  _ => 'Update',
+  UpdatePhase.installing => tr('Installing'),
+  _ when updates.downloaded => tr('Install'),
+  _ => tr('Update'),
 };
 
 /// A new version: what it brings, and one button that downloads and
@@ -116,9 +117,12 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
           const SizedBox(height: KageSpace.s5),
           ...state(update),
           if (notes.isNotEmpty) ...[
-            const GroupHeading(
-              "What's new",
-              padding: EdgeInsets.only(top: KageSpace.s6, bottom: KageSpace.s2),
+            GroupHeading(
+              tr("What's new"),
+              padding: const EdgeInsets.only(
+                top: KageSpace.s6,
+                bottom: KageSpace.s2,
+              ),
             ),
             for (final group in notes) ...[
               if (group.heading.isNotEmpty)
@@ -155,13 +159,16 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                update == null ? 'Otakase' : 'Otakase ${update.name}',
+                update == null
+                    ? 'Otakase'
+                    : tr('Otakase {name}', {'name': update.name}),
                 style: roleStyle(context, TextRole.title),
               ),
               const SizedBox(height: KageSpace.s1),
               Text(
                 [
-                  if (installed != null) 'You have ${installed.name}',
+                  if (installed != null)
+                    tr('You have {name}', {'name': installed.name}),
                   if (update != null) '${_megabytes(update.size)} MB',
                   if (update?.published case final day?)
                     MaterialLocalizations.of(context).formatMediumDate(day),
@@ -180,19 +187,20 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
     final phase = updates.phase;
     final platform = updates.platform;
     final text = switch (phase) {
-      UpdatePhase.idle || UpdatePhase.checking => 'Checking for updates…',
-      UpdatePhase.current => 'Your app is up to date.',
-      UpdatePhase.unpublished => 'No in-app update has been published yet.',
+      UpdatePhase.idle || UpdatePhase.checking => tr('Checking for updates…'),
+      UpdatePhase.current => tr('Your app is up to date.'),
+      UpdatePhase.unpublished => tr('No in-app update has been published yet.'),
       UpdatePhase.available => platform.footnote,
-      UpdatePhase.downloading =>
+      UpdatePhase.downloading => tr(
         'You can go on watching. If you leave this page, the update waits '
-            'for you to install it.',
+        'for you to install it.',
+      ),
       UpdatePhase.ready => platform.readyText,
       UpdatePhase.permission => permissionText,
       UpdatePhase.installing => platform.installingText,
       UpdatePhase.installer => installerText,
       UpdatePhase.manual => updates.manualReason ?? '',
-      UpdatePhase.failed => updates.error ?? 'Update failed. Please retry.',
+      UpdatePhase.failed => updates.error ?? tr('Update failed. Please retry.'),
     };
     final working =
         phase == UpdatePhase.checking || phase == UpdatePhase.installing;
@@ -203,12 +211,14 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
           spacing: KageSpace.s3,
           children: [
             Text(
-              'Downloading · ${updateWord(updates)}',
+              tr('Downloading · {progress}', {'progress': updateWord(updates)}),
               style: roleStyle(context, TextRole.label),
             ),
             Text(
-              '${_megabytes(updates.received)} of '
-              '${_megabytes(update.size)} MB',
+              tr('{done} of {total} MB', {
+                'done': _megabytes(updates.received),
+                'total': _megabytes(update.size),
+              }),
               style: roleStyle(context, TextRole.meta),
             ),
           ],
@@ -221,13 +231,13 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
             minHeight: 6,
             color: context.accent,
             backgroundColor: line,
-            semanticsLabel: 'Update download',
+            semanticsLabel: tr('Update download'),
           ),
         ),
         const SizedBox(height: KageSpace.s3),
       ],
       if (working) ...[
-        const WorkingLine(label: 'Update'),
+        WorkingLine(label: tr('Update')),
         const SizedBox(height: KageSpace.s3),
       ],
       Text(
@@ -242,7 +252,7 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
         FrameOutdent(
           child: AppButton(
             key: const Key('open-update-page'),
-            label: 'Open download page',
+            label: tr('Open download page'),
             icon: LucideIcons.externalLink,
             filled: true,
             isTV: isTV,
@@ -255,7 +265,7 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
         FrameOutdent(
           child: AppButton(
             key: const Key('cancel-update'),
-            label: 'Cancel',
+            label: tr('Cancel'),
             isTV: isTV,
             autofocus: isTV,
             onPressed: updates.cancel,
@@ -265,7 +275,9 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
         FrameOutdent(
           child: AppButton(
             key: const Key('install-update'),
-            label: updates.downloaded ? platform.installLabel : 'Update now',
+            label: updates.downloaded
+                ? platform.installLabel
+                : tr('Update now'),
             icon: updates.downloaded
                 ? LucideIcons.packageCheck
                 : LucideIcons.download,
@@ -279,7 +291,7 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
         FrameOutdent(
           child: AppButton(
             key: const Key('check-update'),
-            label: 'Check for updates',
+            label: tr('Check for updates'),
             icon: LucideIcons.refreshCw,
             isTV: isTV,
             autofocus: isTV,
@@ -315,9 +327,10 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
   }
 }
 
-const permissionText =
-    'Allow Otakase to install updates in Android settings, then return here.';
-const installerText = 'Confirm the update in the Android installer.';
+String get permissionText => tr(
+  'Allow Otakase to install updates in Android settings, then return here.',
+);
+String get installerText => tr('Confirm the update in the Android installer.');
 
 /// The button for a waiting update, beside the tabs on a TV and a computer.
 class UpdateSign extends StatelessWidget {

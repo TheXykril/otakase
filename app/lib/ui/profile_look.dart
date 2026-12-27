@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/profiles.dart';
 import 'components.dart';
 import 'profiles_page.dart';
+import '../words/words.dart';
 
 /// The colour and the kanji of a profile's book, to pick from.
 class ProfileLook extends StatelessWidget {
@@ -55,7 +56,7 @@ class ProfileLook extends StatelessWidget {
                 onPressed: () => onColor(value),
                 radius: KageRadius.full,
                 selected: color == value,
-                semanticLabel: 'Profile colour ${i + 1}',
+                semanticLabel: tr('Profile colour {number}', {'number': i + 1}),
                 child: Container(
                   width: 44,
                   height: 44,
@@ -78,8 +79,8 @@ class ProfileLook extends StatelessWidget {
         Text(
           note ??
               (kanjiChosen
-                  ? 'Kanji: ${profileMarks[mark] ?? ''}'
-                  : 'Your account picture'),
+                  ? tr('Kanji: {word}', {'word': tr(profileMarks[mark] ?? '')})
+                  : tr('Your account picture')),
           textAlign: alignment == WrapAlignment.center
               ? TextAlign.center
               : TextAlign.start,
@@ -92,7 +93,7 @@ class ProfileLook extends StatelessWidget {
             if (offered)
               _tile(
                 key: const Key('account-picture'),
-                label: 'Your account picture',
+                label: tr('Your account picture'),
                 chosen: pictured,
                 onPressed: onPicture,
                 child: Container(
@@ -110,7 +111,7 @@ class ProfileLook extends StatelessWidget {
                 in profileMarks.entries)
               _tile(
                 key: ValueKey('mark-$kanji'),
-                label: meaning,
+                label: tr(meaning),
                 chosen: kanjiChosen && kanji == mark,
                 onPressed: () => onMark(kanji),
                 child: Container(

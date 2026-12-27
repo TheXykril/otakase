@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import 'components.dart';
 import 'gold.dart';
+import '../words/words.dart';
 
 /// One card of a [NotePile].
 class PileNote {
@@ -452,18 +453,21 @@ class _NotePileState extends State<NotePile> with TickerProviderStateMixin {
                   container: true,
                   explicitChildNodes: true,
                   label: many
-                      ? 'Card ${this.front + 1} of ${cards.length}'
+                      ? tr('Card {front} of {cards}', {
+                          'front': this.front + 1,
+                          'cards': cards.length,
+                        })
                       : null,
                   onDismiss: note.onClear == null ? null : clear,
                   customSemanticsActions: {
                     if (many) ...{
-                      const CustomSemanticsAction(label: 'Next card'): () =>
+                      CustomSemanticsAction(label: tr('Next card')): () =>
                           go(1),
-                      const CustomSemanticsAction(label: 'Previous card'): () =>
+                      CustomSemanticsAction(label: tr('Previous card')): () =>
                           go(-1),
                     },
                     if (note.onClear != null)
-                      const CustomSemanticsAction(label: 'Clear'): clear,
+                      CustomSemanticsAction(label: tr('Clear')): clear,
                   },
                   child: RepaintBoundary(child: _Rise(rise, child: note.child)),
                 ),
@@ -694,8 +698,9 @@ bool largeText(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(1) > 1.3;
 
 /// "episode 7" for [PileCard.tail], shorter where there is little room.
-String episodeTail(BuildContext context, int episode) =>
-    '${tightActions(context) ? 'ep' : 'episode'} $episode';
+String episodeTail(BuildContext context, int episode) => tightActions(context)
+    ? tr('ep {n}', {'n': episode})
+    : tr('episode {n}', {'n': episode});
 
 /// A wide picture for [PileCard.band]. While the card comes up it reaches on
 /// under the words and fades there.

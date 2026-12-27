@@ -27,6 +27,7 @@ import 'summon_side.dart';
 import 'vote_watch.dart';
 import 'world_windows.dart';
 import 'year_page.dart';
+import '../words/words.dart';
 
 double _part(double v, double from, double to) =>
     ((v - from) / (to - from)).clamp(0.0, 1.0);
@@ -122,8 +123,10 @@ enum Power {
   festival('祭', 'Festival', 'Open a night market'),
   fireworks('花', 'Fireworks', 'Light every sky');
 
-  const Power(this.kanji, this.label, this.what);
-  final String kanji, label, what;
+  const Power(this.kanji, this._label, this._what);
+  final String kanji, _label, _what;
+  String get label => tr(_label);
+  String get what => tr(_what);
 }
 
 class ThroneRoom extends StatefulWidget {
@@ -345,7 +348,7 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
         builder: (context, left) => WindowShade(
           way: const AlwaysStoppedAnimation(.5),
           child: left > 0
-              ? number('$left', 'until every sky lights up', wide: wide)
+              ? number('$left', tr('until every sky lights up'), wide: wide)
               : open(wide: wide),
         ),
       ),
@@ -377,7 +380,7 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
         return Semantics(
           liveRegion: true,
           child: Text(
-            reign.failure ?? 'Counting open apps…',
+            reign.failure ?? tr('Counting open apps…'),
             textAlign: TextAlign.center,
             style: uiStyle(
               context,
@@ -387,7 +390,8 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
         );
       }
       final words =
-          decree?.onApps(apps) ?? (apps == 1 ? 'app is open' : 'apps are open');
+          decree?.onApps(apps) ??
+          (apps == 1 ? tr('app is open') : tr('apps are open'));
       // Nothing moves where animations are off.
       final reached =
           decree == null || (strike.value == 1 && windows.value == 0)
@@ -411,7 +415,7 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
       borderRadius: BorderRadius.circular(KageRadius.tile),
       borderSide: BorderSide(color: color, width: width),
     );
-    final hint = hears ? 'Say or type a command' : 'Type a command';
+    final hint = hears ? tr('Say or type a command') : tr('Type a command');
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -440,7 +444,7 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
                 suffixIcon: command.text.isNotEmpty
                     ? IconButton(
                         key: const Key('throne-go'),
-                        tooltip: 'Do it',
+                        tooltip: tr('Do it'),
                         icon: const Icon(LucideIcons.arrowRight),
                         color: sealGold,
                         onPressed: () => obey(command.text),
@@ -448,7 +452,7 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
                     : hears
                     ? IconButton(
                         key: const Key('throne-listen'),
-                        tooltip: 'Say a command',
+                        tooltip: tr('Say a command'),
                         icon: const Icon(LucideIcons.mic),
                         onPressed: () => unawaited(listen()),
                       )
@@ -468,7 +472,7 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
           Semantics(
             liveRegion: true,
             child: Text(
-              'No such power. Try "summon Frieren" or "say Hello".',
+              tr('No such power. Try "summon Frieren" or "say Hello".'),
               textAlign: TextAlign.center,
               style: uiStyle(context, color: warn),
             ),
@@ -483,7 +487,7 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
     builder: (context, _) {
       final world = reign.world, now = DateTime.now();
       String? until(int? time) =>
-          time == null ? null : 'Until ${untilLabel(time)}';
+          time == null ? null : tr('Until {time}', {'time': untilLabel(time)});
       final stands = switch (power) {
         Power.message => until(world?.message?.until),
         Power.summon => until(world?.summoned?.until),
@@ -492,13 +496,13 @@ class _ThroneRoomState extends State<ThroneRoom> with TickerProviderStateMixin {
           final question =>
             question.until > now.millisecondsSinceEpoch
                 ? until(question.until)
-                : 'The vote is over',
+                : tr('The vote is over'),
         },
         // The next of the year, or the one that is on.
         Power.theme => AppLook.named(world?.looks.firstOrNull?.name)?.label,
         Power.sky => switch (reign.ruled) {
           null => null,
-          final sky => until(sky.until) ?? 'Until you let go',
+          final sky => until(sky.until) ?? tr('Until you let go'),
         },
         Power.festival => until(
           world?.market.streetAt(now.millisecondsSinceEpoch)?.until,

@@ -4,6 +4,7 @@ import 'package:otakase/data/continuation.dart';
 import 'package:otakase/data/home_widgets.dart';
 import 'package:otakase/data/models.dart';
 import 'package:otakase/data/trakt.dart';
+import 'package:otakase/words/words.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const channel = MethodChannel('otakase/device');
@@ -105,6 +106,12 @@ void main() {
     offer(next: const [UpcomingEpisode(show, 7, 1798500000)]);
     await settle(t);
     expect(sent, hasLength(1));
+    // Another language changes the words of the widgets themselves.
+    addTearDown(() => appLanguage.value = AppLanguage.english);
+    appLanguage.value = AppLanguage.lithuanian;
+    offer(next: const [UpcomingEpisode(show, 7, 1798500000)]);
+    await settle(t);
+    expect(sent, hasLength(2));
   });
 
   testWidgets('a press finds its show again, in its own profile', (t) async {

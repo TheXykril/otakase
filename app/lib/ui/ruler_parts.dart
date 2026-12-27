@@ -11,7 +11,7 @@ import '../data/festival.dart';
 import '../data/question.dart';
 import '../data/search.dart' show SearchHit;
 import '../data/sky.dart' show RuledSky;
-import '../data/watch_party.dart' show monthNames, partyStartLabel;
+import '../data/watch_party.dart' show partyStartLabel;
 import '../data/world.dart';
 import '../desktop/window_frame.dart';
 import 'components.dart';
@@ -20,6 +20,8 @@ import 'gold.dart';
 import 'gold_fire.dart';
 import 'gold_ink.dart' show RulerSeal;
 import 'profile_books.dart' show BooksHeader;
+import '../words/words.dart';
+import '../words/dates.dart';
 
 /// What the ruler's pages know of the world, and what they do to it.
 class Reign extends ChangeNotifier {
@@ -297,11 +299,14 @@ String untilLabel(int until) =>
 
 /// When the fireworks of [from] are lit: "At 22:50" or "Tomorrow 00:00".
 String skyLabel(int from) {
-  final when = untilLabel(from).replaceFirst('today', 'at');
+  final at = DateTime.fromMillisecondsSinceEpoch(from);
+  final when = DateUtils.isSameDay(at, DateTime.now())
+      ? tr('at {time}', {'time': clockTime(at)})
+      : untilLabel(from);
   return '${when[0].toUpperCase()}${when.substring(1)}';
 }
 
-String dayLabel(DateTime date) => '${date.day} ${monthNames[date.month - 1]}';
+String dayLabel(DateTime date) => shortDayAndMonth(date);
 
 /// What the ruler just sent to every app.
 class Decree {
@@ -325,38 +330,44 @@ class Decree {
 
   /// What [apps] of them have now, to go under the number.
   String onApps(int apps) {
-    final one = apps == 1;
     if (message != null) {
-      return one ? 'app has your message' : 'apps have your message';
+      return trn(apps, 'app has your message', 'apps have your message');
     }
     if (summoned != null) {
-      return one ? 'app has it on Home' : 'apps have it on Home';
+      return trn(apps, 'app has it on Home', 'apps have it on Home');
     }
     if (asked != null) {
-      return one ? 'app has your question' : 'apps have your question';
+      return trn(apps, 'app has your question', 'apps have your question');
     }
     if (stalls != null) {
-      return one ? 'Home is your night market' : 'Homes are your night market';
+      return trn(
+        apps,
+        'Home is your night market',
+        'Homes are your night market',
+      );
     }
     if (fireworks case final fireworks?) {
       final now = DateTime.now().millisecondsSinceEpoch;
       if (now > fireworks.until) {
-        return one ? 'app saw your fireworks' : 'apps saw your fireworks';
+        return trn(apps, 'app saw your fireworks', 'apps saw your fireworks');
       }
       if (now > fireworks.from - countdown.inMilliseconds) {
-        return one ? 'app sees your fireworks' : 'apps see your fireworks';
+        return trn(apps, 'app sees your fireworks', 'apps see your fireworks');
       }
-      return '${one ? 'app lights' : 'apps light'} up '
-          '${untilLabel(fireworks.from)}';
+      return trn(apps, 'app lights up {time}', 'apps light up {time}', {
+        'time': untilLabel(fireworks.from),
+      });
     }
     if (sky != null) {
-      return one ? 'app is under your sky' : 'apps are under your sky';
+      return trn(apps, 'app is under your sky', 'apps are under your sky');
     }
     final from = DateTime.fromMillisecondsSinceEpoch(dressed!.from);
     if (from.isAfter(AppLook.clock())) {
-      return '${one ? 'app wears' : 'apps wear'} it from ${dayLabel(from)}';
+      return trn(apps, 'app wears it from {day}', 'apps wear it from {day}', {
+        'day': dayLabel(from),
+      });
     }
-    return one ? 'app has your theme' : 'apps have your theme';
+    return trn(apps, 'app has your theme', 'apps have your theme');
   }
 }
 
@@ -511,7 +522,7 @@ class StandsNow extends StatelessWidget {
         ),
         AppButton(
           key: const Key('ruler-take-back'),
-          label: 'Take it back',
+          label: tr('Take it back'),
           variant: ButtonVariant.text,
           size: ButtonSize.sm,
           isTV: isTV,
@@ -553,7 +564,7 @@ class HoldButton extends StatelessWidget {
               busy
                   ? busyLabel
                   : filled > 0
-                  ? 'Keep holding'
+                  ? tr('Keep holding')
                   : label,
               textAlign: TextAlign.center,
               style: uiStyle(context, weight: FontWeight.w600, color: color),
@@ -698,11 +709,11 @@ class StaysFor extends StatelessWidget {
       Text(label, style: uiStyle(context, color: muted)),
       const SizedBox(height: KageSpace.s2),
       AppSegmented<int>(
-        options: const [
-          (1, '1 hour'),
-          (24, '1 day'),
-          (72, '3 days'),
-          (168, '1 week'),
+        options: [
+          (1, tr('1 hour')),
+          (24, tr('1 day')),
+          (72, tr('3 days')),
+          (168, tr('1 week')),
         ],
         selected: hours,
         isTV: isTV,

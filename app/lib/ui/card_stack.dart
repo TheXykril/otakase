@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'components.dart';
 import 'gold.dart' show GoldStamp;
+import '../words/words.dart';
 
 /// One of a [CardStack].
 class StackedCard {
@@ -185,7 +186,7 @@ class _CardStackState extends State<CardStack>
                   isTV: AppLayout.tvOf(context),
                   radius: KageRadius.poster,
                   outsideFrame: true,
-                  semanticLabel: 'About ${top.name}',
+                  semanticLabel: tr('About {name}', {'name': top.name}),
                   onPressed: widget.onOpen,
                   child: _Card(top, size: widget.size),
                 ),

@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import '../desktop/desktop_core.dart';
 import 'components.dart';
 import 'gold_fire.dart';
+import '../words/words.dart';
 
 /// Says what something on the page is: the page goes dark but for that
 /// thing, a big kanji cracks, and the fire in the crack runs to the thing
@@ -117,7 +118,7 @@ class _BurningNoteState extends State<BurningNote>
     final wide = AppLayout.tvOf(context), onStop = widget.onStop;
     if (wide && !isDesktop) {
       return [
-        if (onStop != null) KeyHint('Back', 'Stop', onTap: onStop),
+        if (onStop != null) KeyHint(tr('Back'), tr('Stop'), onTap: onStop),
         KeyHint('OK', widget.go, onTap: widget.onGo),
       ];
     }
@@ -135,7 +136,7 @@ class _BurningNoteState extends State<BurningNote>
       if (onStop != null)
         AppButton(
           key: widget.stopKey,
-          label: 'Stop',
+          label: tr('Stop'),
           variant: ButtonVariant.text,
           isTV: wide,
           onPressed: onStop,

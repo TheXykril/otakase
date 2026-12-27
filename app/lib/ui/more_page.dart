@@ -21,6 +21,7 @@ import 'evening_page.dart' show openEvening;
 import 'lit_windows_page.dart' show openLitWindows;
 import 'season_page.dart' show openSeason;
 import '../data/movies.dart';
+import '../words/words.dart';
 import 'movies_pages.dart' show openTitle, titleCardsOf, traktSignIn;
 import 'show_page.dart';
 import 'profiles_page.dart';
@@ -122,7 +123,7 @@ class MorePage extends StatelessWidget {
         key: const PageStorageKey('more-scroll'),
         padding: EdgeInsets.fromLTRB(20, 12, 20, contentBottom(context)),
         children: [
-          const PageHeading('More', '設'),
+          PageHeading(tr('More'), '設'),
           const SizedBox(height: 16),
           FrameOutdent(
             child: FocusBox(
@@ -155,7 +156,7 @@ class MorePage extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            identity.isEmpty ? 'Your accounts' : identity,
+                            identity.isEmpty ? tr('Your accounts') : identity,
                             style: uiStyle(context, weight: FontWeight.w600),
                           ),
                           AccountSyncStatus(services: services),
@@ -166,7 +167,7 @@ class MorePage extends StatelessWidget {
                     if (MediaQuery.textScalerOf(context).scale(1) <= 1.5) ...[
                       const SizedBox(width: 12),
                       Text(
-                        'Accounts',
+                        tr('Accounts'),
                         style: uiStyle(
                           context,
                           size: 15,
@@ -183,7 +184,7 @@ class MorePage extends StatelessWidget {
           if (services.store.adultAllowed) ...[
             const SizedBox(height: 12),
             Text(
-              '18+ follows your AniList setting',
+              tr('18+ follows your AniList setting'),
               style: uiStyle(context, size: 15, color: muted),
             ),
           ],
@@ -225,6 +226,9 @@ class MoreDestination {
     this.section,
     this.open,
   }) : assert((section == null) != (open == null));
+
+  /// In English, as its own name in the code; the book shows it in the
+  /// viewer's language.
   final String title;
   final String subtitle;
   final IconData icon;
@@ -279,7 +283,7 @@ class MoreBook extends StatelessWidget {
             size: isDesktop ? 20 : 26,
             color: chosen ? bgDeep : fg,
           ),
-          title: to.title,
+          title: tr(to.title),
           caption: caption,
           trailing: KanjiMark(to.kanji, size: isDesktop ? 20 : 26),
         ),
@@ -316,25 +320,25 @@ List<(String, List<MoreDestination>)> moreDestinations(
   return [
     if (updates.available)
       (
-        'New version',
+        tr('New version'),
         [
           MoreDestination(
             'Update Otakase',
             LucideIcons.circleArrowUp,
             '版',
-            subtitle: '${updates.update!.name} is out',
+            subtitle: tr('{name} is out', {'name': updates.update!.name}),
             open: () => unawaited(openUpdate(context, services, isTV)),
           ),
         ],
       ),
     (
-      'Watching',
+      trAs('settings', 'Watching'),
       [
-        const MoreDestination(
+        MoreDestination(
           'Playback',
           LucideIcons.circlePlay,
           '再',
-          subtitle: 'Resume, skips & quality',
+          subtitle: tr('Resume, skips & quality'),
           section: 'Playback',
         ),
         MoreDestination(
@@ -352,21 +356,21 @@ List<(String, List<MoreDestination>)> moreDestinations(
             'Downloads',
             LucideIcons.download,
             '蔵',
-            subtitle: 'Watch offline',
+            subtitle: tr('Watch offline'),
             open: () => openDownloads(context, services, isTV),
           ),
         MoreDestination(
           "Tonight's menu",
           LucideIcons.utensils,
           '献',
-          subtitle: 'An evening that ends at bedtime',
+          subtitle: tr('An evening that ends at bedtime'),
           open: () => unawaited(openEvening(context, services, isTV)),
         ),
         MoreDestination(
           'Pick together',
           LucideIcons.spool,
           '縁',
-          subtitle: 'Two phones, one title',
+          subtitle: tr('Two phones, one title'),
           open: () => detail(
             isTV
                 ? ThreadTVPage(services: services)
@@ -378,9 +382,11 @@ List<(String, List<MoreDestination>)> moreDestinations(
           LucideIcons.lampDesk,
           '灯',
           subtitle: switch (services.litWindows.asking) {
-            0 => 'See what friends watch, join them',
-            1 => 'Someone wants to be your friend',
-            final asks => '$asks people want to be your friends',
+            0 => tr('See what friends watch, join them'),
+            1 => tr('Someone wants to be your friend'),
+            final asks => tr('{asks} people want to be your friends', {
+              'asks': asks,
+            }),
           },
           open: () => unawaited(openLitWindows(context, services, isTV)),
         ),
@@ -389,7 +395,9 @@ List<(String, List<MoreDestination>)> moreDestinations(
             'In season',
             LucideIcons.leaf,
             '旬',
-            subtitle: 'The new anime of ${Season.due(seasonClock()).name}',
+            subtitle: tr('The new anime of {name}', {
+              'name': Season.due(seasonClock()).name,
+            }),
             open: () => unawaited(openSeason(context, services, isTV)),
           ),
         if (scheduleShown(services))
@@ -397,13 +405,13 @@ List<(String, List<MoreDestination>)> moreDestinations(
             'Schedule',
             LucideIcons.calendarDays,
             '暦',
-            subtitle: 'This week · ${Host.timeZoneName}',
+            subtitle: tr('This week · {zone}', {'zone': Host.timeZoneName}),
             open: () => openSchedule(context, services, isTV),
           ),
       ],
     ),
     (
-      'Your profile',
+      tr('Your profile'),
       [
         if (services.profiles case final manager?)
           MoreDestination(
@@ -417,7 +425,7 @@ List<(String, List<MoreDestination>)> moreDestinations(
           'Your year',
           LucideIcons.bookOpen,
           '年',
-          subtitle: 'A book of what you watched',
+          subtitle: tr('A book of what you watched'),
           open: () => unawaited(openYourYear(context, services, isTV)),
         ),
         MoreDestination(
@@ -428,29 +436,29 @@ List<(String, List<MoreDestination>)> moreDestinations(
           section: 'Display',
         ),
         if (notificationSettingsShown(isTV))
-          const MoreDestination(
+          MoreDestination(
             'Notifications',
             LucideIcons.bell,
             '鈴',
-            subtitle: 'New episodes, news & versions',
+            subtitle: tr('New episodes, news & versions'),
             section: 'Notifications',
           ),
       ],
     ),
     (
-      'Devices',
+      tr('Devices'),
       [
         MoreDestination(
           isTV ? 'Phone remote' : 'Control TV',
           LucideIcons.tv,
           '繋',
-          subtitle: 'Pair on your local network',
+          subtitle: tr('Pair on your local network'),
           open: () => detail(TVRemotePage(services: services, isTV: isTV)),
         ),
       ],
     ),
     (
-      'Community',
+      tr('Community'),
       [
         MoreDestination(
           'Discord',
@@ -458,7 +466,7 @@ List<(String, List<MoreDestination>)> moreDestinations(
           '話',
           subtitle: services.discord.linked
               ? services.discord.name
-              : 'Link this profile',
+              : tr('Link this profile'),
           open: () => detail(DiscordPage(services: services, isTV: isTV)),
         ),
         MoreDestination(
@@ -466,8 +474,8 @@ List<(String, List<MoreDestination>)> moreDestinations(
           LucideIcons.partyPopper,
           '宴',
           subtitle: services.party.active
-              ? 'In ${services.party.show}'
-              : 'Planned in the Discord · watch in sync',
+              ? tr('In {show}', {'show': services.party.show})
+              : tr('Planned in the Discord · watch in sync'),
           open: () => detail(WatchPartiesPage(services: services, isTV: isTV)),
         ),
         if (services.extras.club case final club?)
@@ -481,28 +489,28 @@ List<(String, List<MoreDestination>)> moreDestinations(
       ],
     ),
     (
-      'Help & app',
+      tr('Help & app'),
       [
         if (services.startTour case final start?)
           MoreDestination(
             'Show me around',
             LucideIcons.signpost,
             '道',
-            subtitle: 'A short tour of Home',
+            subtitle: tr('A short tour of Home'),
             open: start,
           ),
         MoreDestination(
           'Diagnostics',
           LucideIcons.activity,
           '診',
-          subtitle: 'Playback checks',
+          subtitle: tr('Playback checks'),
           open: () => push(DiagnosticsHub(services: services, isTV: isTV)),
         ),
         MoreDestination(
           'Report a problem',
           LucideIcons.lifeBuoy,
           '報',
-          subtitle: 'Tell the team what broke',
+          subtitle: tr('Tell the team what broke'),
           open: () => detail(ReportPage(services: services, isTV: isTV)),
         ),
         MoreDestination(
@@ -510,8 +518,10 @@ List<(String, List<MoreDestination>)> moreDestinations(
           LucideIcons.info,
           '版',
           subtitle: updates.available
-              ? 'Update available · ${updates.update!.label}'
-              : 'Otakase · Android phone and TV',
+              ? tr('Update available · {label}', {
+                  'label': updates.update!.label,
+                })
+              : tr('Otakase · Android phone and TV'),
           section: 'About & updates',
         ),
       ],
@@ -566,9 +576,9 @@ class _DesktopMoreState extends State<DesktopMore> {
     isTV: true,
     chosen: to.section == section,
     focusNode: to.open == null
-        ? rows.putIfAbsent(to.title, () => FocusNode(debugLabel: to.title))
+        ? rows.putIfAbsent(to.section!, () => FocusNode(debugLabel: to.section))
         : null,
-    onOpen: to.open ?? () => choose(to.title),
+    onOpen: to.open ?? () => choose(to.section!),
   );
 
   @override
@@ -587,7 +597,7 @@ class _DesktopMoreState extends State<DesktopMore> {
       key: const PageStorageKey('more-scroll'),
       padding: EdgeInsets.fromLTRB(48, 16, 0, contentBottom(context)),
       children: [
-        const PageHeading('More', '設'),
+        PageHeading(tr('More'), '設'),
         const SizedBox(height: 16),
         FrameOutdent(
           child: FocusBox(
@@ -618,7 +628,7 @@ class _DesktopMoreState extends State<DesktopMore> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          identity.isEmpty ? 'Your accounts' : identity,
+                          identity.isEmpty ? tr('Your accounts') : identity,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: uiStyle(context, weight: FontWeight.w600),
@@ -634,9 +644,9 @@ class _DesktopMoreState extends State<DesktopMore> {
         ),
         // The settings shown beside the list first, then the rows that open
         // a page of their own, so the two kinds never mix.
-        const _GroupName('Settings'),
+        _GroupName(tr('Settings')),
         for (final d in destinations.where((d) => d.open == null)) item(d),
-        const _GroupName('Go to'),
+        _GroupName(tr('Go to')),
         for (final d in destinations.where((d) => d.open != null)) item(d),
       ],
     );
@@ -839,14 +849,18 @@ class _AccountsPageState extends State<AccountsPage> {
               if (trakt.username.isNotEmpty) trakt.username,
               traktSyncStatus(widget.services),
             ].join(' · ')
-          : 'Not connected. Keeps your movie and show watchlist, what you '
-                'watched and where you stopped in sync.',
+          : tr(
+              'Not connected. Keeps your movie and show watchlist, what you '
+              'watched and where you stopped in sync.',
+            ),
       alert: trakt.signedIn && failing,
       detail: trakt.lastError,
       buttons: [
         AppButton(
           key: const Key('accounts-trakt'),
-          label: trakt.signedIn ? 'Log out of Trakt' : 'Sign in to Trakt',
+          label: trakt.signedIn
+              ? tr('Log out of Trakt')
+              : tr('Sign in to Trakt'),
           focusNode: serviceFocus['Trakt'],
           size: ButtonSize.sm,
           isTV: widget.isTV,
@@ -876,12 +890,12 @@ class _AccountsPageState extends State<AccountsPage> {
         builder: (context, _) => ListView(
           padding: pagePadding(context),
           children: [
-            const PageHeading('Accounts', '帳'),
+            PageHeading(tr('Accounts'), '帳'),
             const SizedBox(height: KageSpace.s3),
             OtakaseAccountSection(services: widget.services, isTV: widget.isTV),
-            const GroupHeading(
-              'Trackers',
-              padding: EdgeInsets.only(top: 24, bottom: 12),
+            GroupHeading(
+              tr('Trackers'),
+              padding: const EdgeInsets.only(top: 24, bottom: 12),
             ),
             if (error != null)
               Text(error!, style: uiStyle(context, color: warn)),
@@ -899,8 +913,10 @@ class _AccountsPageState extends State<AccountsPage> {
                   colour: marks[service]!.$2,
                   connected: true,
                   status: account.expired
-                      ? '${account.username} · Login expired. Sign in again '
-                            'to sync.'
+                      ? tr(
+                          '{username} · Login expired. Sign in again to sync.',
+                          {'username': account.username},
+                        )
                       : '${account.username} · '
                             '${widget.services.tracking.progressStatus(service)}',
                   alert:
@@ -909,7 +925,7 @@ class _AccountsPageState extends State<AccountsPage> {
                   buttons: [
                     if (account.expired)
                       AppButton(
-                        label: 'Sign in again',
+                        label: tr('Sign in again'),
                         focusNode: serviceFocus[service],
                         autofocus: service == 'AniList',
                         size: ButtonSize.sm,
@@ -918,7 +934,7 @@ class _AccountsPageState extends State<AccountsPage> {
                         isTV: widget.isTV,
                       ),
                     AppButton(
-                      label: 'Log out of $service',
+                      label: tr('Log out of {service}', {'service': service}),
                       focusNode: account.expired ? null : serviceFocus[service],
                       autofocus: !account.expired && service == 'AniList',
                       size: ButtonSize.sm,
@@ -933,12 +949,13 @@ class _AccountsPageState extends State<AccountsPage> {
                   mark: marks[service]!.$1,
                   colour: marks[service]!.$2,
                   connected: false,
-                  status:
-                      'Not connected. Keeps your anime list, episode '
-                      'progress and scores in sync with $service.',
+                  status: tr(
+                    'Not connected. Keeps your anime list, episode progress and scores in sync with {service}.',
+                    {'service': service},
+                  ),
                   buttons: [
                     AppButton(
-                      label: 'Sign in to $service',
+                      label: tr('Sign in to {service}', {'service': service}),
                       focusNode: serviceFocus[service],
                       isTV: widget.isTV,
                       autofocus: service == 'AniList',
@@ -952,7 +969,7 @@ class _AccountsPageState extends State<AccountsPage> {
             if (widget.services.auth.signedIn('AniList') &&
                 widget.services.auth.signedIn('MAL'))
               AppRow(
-                title: 'Sync AniList and MAL',
+                title: tr('Sync AniList and MAL'),
                 subtitle: widget.services.listSync.status,
                 toggle: widget.services.store.flag('SyncAniListMAL'),
                 isTV: widget.isTV,
@@ -964,7 +981,7 @@ class _AccountsPageState extends State<AccountsPage> {
               ),
             if (widget.services.listSync.ready)
               AppRow(
-                title: 'Sync now',
+                title: tr('Sync now'),
                 icon: LucideIcons.refreshCw,
                 isTV: widget.isTV,
                 enabled: !widget.services.listSync.running,

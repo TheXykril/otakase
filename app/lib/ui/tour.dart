@@ -8,6 +8,7 @@ import '../desktop/desktop_core.dart';
 import '../services.dart';
 import 'burning_note.dart';
 import 'components.dart';
+import '../words/words.dart';
 
 class Note {
   const Note(this.id, this.kanji, this.title, this.text, {String? spot})
@@ -32,24 +33,26 @@ extension Notes on AppStore {
   }
 }
 
-const continueNote = Note(
+Note get continueNote => Note(
   'continue',
   '続',
-  'Continue watching',
-  'What you started waits here and goes on where you stopped.',
+  tr('Continue watching'),
+  tr('What you started waits here and goes on where you stopped.'),
 );
-const listsNote = Note(
+Note get listsNote => Note(
   'lists',
   '棚',
-  'Your lists',
-  'Each list stands behind a spine. Press one to go from Planning to '
-      'Watching, Completed and so on.',
+  tr('Your lists'),
+  tr(
+    'Each list stands behind a spine. Press one to go from Planning to '
+    'Watching, Completed and so on.',
+  ),
 );
-const titleListNote = Note(
+Note get titleListNote => Note(
   'title-list',
   '録',
-  'Save it for later',
-  'Put it on a list here, and it waits for you on Home.',
+  tr('Save it for later'),
+  tr('Put it on a list here, and it waits for you on Home.'),
 );
 
 /// The notes of the tour, as far as [home] has what they are about.
@@ -61,39 +64,46 @@ List<Note> tourNotes(
 ) {
   bool there(BuildContext page, Note note) =>
       NoteSpot.find(page, note.spot) != null;
-  const start = Note(
+  final start = Note(
     'covers',
     '選',
-    'Start with any cover',
-    'Open one to read about it and play it. What you start waits at the top '
-        'of Home.',
+    tr('Start with any cover'),
+    tr(
+      'Open one to read about it and play it. What you start waits at the top '
+      'of Home.',
+    ),
   );
   final finds = switch (contentModeOf(services.store)) {
-    ContentMode.anime => 'Search finds any anime.',
-    ContentMode.movies => 'Search finds movies and shows.',
-    ContentMode.both => 'Search finds anime, movies and shows together.',
+    ContentMode.anime => tr('Search finds any anime.'),
+    ContentMode.movies => tr('Search finds movies and shows.'),
+    ContentMode.both => tr('Search finds anime, movies and shows together.'),
   };
   final tabs = Note(
     'tabs',
     '道',
-    isTV && !isDesktop ? 'Up brings you here' : 'Search and More',
-    '$finds More holds settings, schedule and profiles.',
+    isTV && !isDesktop ? tr('Up brings you here') : tr('Search and More'),
+    tr('{finds} More holds settings, schedule and profiles.', {'finds': finds}),
   );
   final remote = isTV
       ? Note(
           'remote',
           '操',
-          'Your phone is a remote',
-          'Pair it in More, Phone remote, and it controls this '
-              '${isDesktop ? 'computer' : 'TV'}.',
+          tr('Your phone is a remote'),
+          isDesktop
+              ? tr(
+                  'Pair it in More, Phone remote, and it controls this computer.',
+                )
+              : tr('Pair it in More, Phone remote, and it controls this TV.'),
           spot: 'more',
         )
-      : const Note(
+      : Note(
           'remote',
           '操',
-          'This phone is a TV remote',
-          'Press here to find your TV. Then play, pause and pick titles from '
-              'the sofa.',
+          tr('This phone is a TV remote'),
+          tr(
+            'Press here to find your TV. Then play, pause and pick titles from '
+            'the sofa.',
+          ),
         );
   return [
     if (there(home, continueNote))
@@ -269,12 +279,14 @@ class _NoteLayerState extends State<_NoteLayer> {
       title: note.title,
       text: note.text,
       spot: target,
-      count: many ? '${at + 1} of ${widget.notes.length}' : null,
+      count: many
+          ? tr('{at} of {notes}', {'at': at + 1, 'notes': widget.notes.length})
+          : null,
       go: !many
-          ? 'Got it'
+          ? tr('Got it')
           : last
-          ? 'Done'
-          : 'Next',
+          ? tr('Done')
+          : tr('Next'),
       // Focus moves to the new one, which a screen reader reads.
       goKey: const Key('note-next'),
       stopKey: const Key('note-stop'),
@@ -296,12 +308,14 @@ class JumpNote extends StatelessWidget {
     if (isTV || isDesktop) {
       return note(
         title: isDesktop
-            ? 'Arrow keys jump 10 seconds'
-            : 'Left and right jump 10 seconds',
+            ? tr('Arrow keys jump 10 seconds')
+            : tr('Left and right jump 10 seconds'),
         text: isDesktop
-            ? 'Space pauses and F fills the screen. Press ? for every key.'
-            : 'OK pauses, and held down it plays at double speed. Up or down '
-                  'shows everything else.',
+            ? tr('Space pauses and F fills the screen. Press ? for every key.')
+            : tr(
+                'OK pauses, and held down it plays at double speed. Up or down '
+                'shows everything else.',
+              ),
       );
     }
     final safe = MediaQuery.viewPaddingOf(context);
@@ -318,10 +332,11 @@ class JumpNote extends StatelessWidget {
           children: [
             Positioned.fill(
               child: note(
-                title: 'Double tap here',
-                text:
-                    'Jumps 10 seconds ahead. Left side goes back. Hold the '
-                    'picture for double speed.',
+                title: tr('Double tap here'),
+                text: tr(
+                  'Jumps 10 seconds ahead. Left side goes back. Hold the '
+                  'picture for double speed.',
+                ),
                 spot: spot,
               ),
             ),
@@ -366,7 +381,7 @@ class JumpNote extends StatelessWidget {
         spot: spot,
         round: KageRadius.full,
         overVideo: true,
-        go: 'Got it',
+        go: tr('Got it'),
         goKey: const Key('jump-note-done'),
         onGo: onDone,
       );

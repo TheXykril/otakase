@@ -17,6 +17,7 @@ import 'models.dart';
 import 'question.dart';
 import 'search.dart' show SearchHit;
 import 'sky.dart';
+import '../words/words.dart';
 
 // What the owner of Otakase does to every open app at once. Each app on
 // screen keeps one connection to the account server for it
@@ -373,7 +374,7 @@ class World extends ChangeNotifier {
   /// Votes, or changes the vote. The gates tell how many did.
   Future<void> vote(int answer, {String wish = ''}) async {
     final asked = this.asked;
-    if (asked == null) throw StateError('This vote is over.');
+    if (asked == null) throw StateError(tr('This vote is over.'));
     final voter = _voter(asked.id);
     final said = await cast!({
       'question': asked.id,

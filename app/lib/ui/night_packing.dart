@@ -17,6 +17,7 @@ import '../desktop/desktop_core.dart' show isDesktop;
 import '../host.dart';
 import '../services.dart';
 import 'evening_dishes.dart';
+import '../words/words.dart';
 
 /// Android's side is NightPacking.kt.
 const _channel = MethodChannel('otakase/night');
@@ -83,6 +84,10 @@ Future<void> packWhileClosed() async {
       core: core,
       auth: auth,
       profileId: id,
+    );
+    appLanguage.value = languageFor(
+      preferences,
+      services.store.text('Language'),
     );
     try {
       await auth.initialize(platformCallbacks: false);

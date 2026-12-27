@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../data/app_updates.dart';
 import 'window_frame.dart';
 import '../host.dart';
+import '../words/words.dart';
 
 /// Which desktop build this is. Each has its own release file.
 enum DesktopTarget {
@@ -70,17 +71,18 @@ class DesktopUpdatePlatform extends UpdatePlatform {
   @override
   String get fileName => target.fileName;
   @override
-  String get idleText => 'Check for a new Otakase version.';
+  String get idleText => tr('Check for a new Otakase version.');
   @override
-  String get readyText => 'Update verified. Otakase restarts to finish.';
+  String get readyText => tr('Update verified. Otakase restarts to finish.');
   @override
-  String get installLabel => 'Restart and update';
+  String get installLabel => tr('Restart and update');
   @override
   String get installingText =>
-      'Installing the update. Otakase restarts to finish.';
+      tr('Installing the update. Otakase restarts to finish.');
   @override
-  String get footnote =>
-      'Your profiles, accounts and watch progress are kept. Otakase closes for a moment and opens again on the new version.';
+  String get footnote => tr(
+    'Your profiles, accounts and watch progress are kept. Otakase closes for a moment and opens again on the new version.',
+  );
 
   /// The download page on the Otakase site, for copies that update by hand.
   static final downloadPage = Uri.parse('https://$updateSite/#download');
@@ -88,7 +90,7 @@ class DesktopUpdatePlatform extends UpdatePlatform {
   @override
   Future<InstalledApp> installed() async =>
       version.isEmpty || versionCode(version) == 0
-      ? const InstalledApp('development build', 0)
+      ? InstalledApp(tr('development build'), 0)
       : InstalledApp(version, versionCode(version));
 
   /// The installed Otakase.app on macOS.
@@ -111,22 +113,32 @@ class DesktopUpdatePlatform extends UpdatePlatform {
         );
         return await uninstaller.exists()
             ? null
-            : 'This copy was not installed with the Otakase installer. Download the new version from the Otakase website.';
+            : tr(
+                'This copy was not installed with the Otakase installer. Download the new version from the Otakase website.',
+              );
       case DesktopTarget.macos:
         if (!bundle.path.endsWith('.app')) {
-          return 'Download the new version from the Otakase website.';
+          return tr('Download the new version from the Otakase website.');
         }
         return await _writable(bundle.parent)
             ? null
-            : 'Otakase cannot replace itself in ${bundle.parent.path}. Move it to Applications, or download the new version from the Otakase website.';
+            : tr(
+                'Otakase cannot replace itself in {path}. Move it to Applications, or download the new version from the Otakase website.',
+                {'path': bundle.parent.path},
+              );
       case DesktopTarget.linux:
         final image = appImage;
         if (image == null) {
-          return 'Otakase was installed by a package or by hand. Update it the same way, or use the AppImage from the Otakase website to get updates here.';
+          return tr(
+            'Otakase was installed by a package or by hand. Update it the same way, or use the AppImage from the Otakase website to get updates here.',
+          );
         }
         return await _writable(File(image).parent)
             ? null
-            : 'Otakase cannot replace $image. Download the new version from the Otakase website.';
+            : tr(
+                'Otakase cannot replace {image}. Download the new version from the Otakase website.',
+                {'image': image},
+              );
     }
   }
 
@@ -185,7 +197,7 @@ class DesktopUpdatePlatform extends UpdatePlatform {
     switch (target) {
       case DesktopTarget.windows:
         if (head.length < 2 || head[0] != 0x4d || head[1] != 0x5a) {
-          throw _invalid('The download is not a Windows installer.');
+          throw _invalid(tr('The download is not a Windows installer.'));
         }
       case DesktopTarget.linux:
         if (head.length < 4 ||
@@ -193,15 +205,15 @@ class DesktopUpdatePlatform extends UpdatePlatform {
             head[1] != 0x45 ||
             head[2] != 0x4c ||
             head[3] != 0x46) {
-          throw _invalid('The download is not an AppImage.');
+          throw _invalid(tr('The download is not an AppImage.'));
         }
         final chmod = await Process.run('chmod', ['755', file.path]);
         if (chmod.exitCode != 0) {
-          throw _invalid('Unable to make the update runnable.');
+          throw _invalid(tr('Unable to make the update runnable.'));
         }
       case DesktopTarget.macos:
         if (head.length < 4 || head[0] != 0x50 || head[1] != 0x4b) {
-          throw _invalid('The download is not a macOS app.');
+          throw _invalid(tr('The download is not a macOS app.'));
         }
         final staged = _staged;
         if (await staged.exists()) await staged.delete(recursive: true);
@@ -215,7 +227,7 @@ class DesktopUpdatePlatform extends UpdatePlatform {
         final app = File('${staged.path}/Otakase.app/Contents/MacOS/Otakase');
         if (unpack.exitCode != 0 || !await app.exists()) {
           if (await staged.exists()) await staged.delete(recursive: true);
-          throw _invalid('The download could not be unpacked.');
+          throw _invalid(tr('The download could not be unpacked.'));
         }
     }
   }
@@ -245,7 +257,7 @@ class DesktopUpdatePlatform extends UpdatePlatform {
         try {
           await file.rename(image);
         } on FileSystemException {
-          throw _invalid('Unable to replace $image.');
+          throw _invalid(tr('Unable to replace {image}.', {'image': image}));
         }
         await _relaunch(image, null);
     }
@@ -260,14 +272,14 @@ class DesktopUpdatePlatform extends UpdatePlatform {
     try {
       await current.rename(old.path);
     } on FileSystemException {
-      throw _invalid('Unable to replace ${current.path}.');
+      throw _invalid(tr('Unable to replace {path}.', {'path': current.path}));
     }
     try {
       await Directory('${_staged.path}/Otakase.app').rename(current.path);
     } on FileSystemException {
       // Put the running version back so nothing is lost.
       await old.rename(current.path);
-      throw _invalid('Unable to replace ${current.path}.');
+      throw _invalid(tr('Unable to replace {path}.', {'path': current.path}));
     }
     for (final leftover in [old, _staged]) {
       try {

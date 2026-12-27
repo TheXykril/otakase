@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import '../data/app_log.dart';
 import '../data/in_season.dart';
 import '../data/models.dart';
-import '../data/movies.dart' show ContentMode, contentModeOf;
+import '../data/movies.dart' show ContentMode, contentModeOf, genreTitle;
 import '../desktop/desktop_core.dart' show isDesktop;
 import '../desktop/desktop_home.dart' show desktopSide;
 import '../services.dart';
@@ -20,6 +20,8 @@ import 'profile_books.dart' show BooksHeader;
 import 'season_week.dart';
 import 'show_page.dart';
 import 'whole_story_page.dart' show seenOf;
+import '../words/words.dart';
+import '../words/dates.dart';
 
 Future<void> openSeason(
   BuildContext context,
@@ -52,11 +54,11 @@ SeasonStack stackOf(
 
 /// "Action, 12 episodes".
 String cardFacts(Anime anime, {int genres = 2}) => [
-  ...anime.genres.take(genres),
+  ...anime.genres.take(genres).map(genreTitle),
   if (anime.episodes > 1)
-    '${anime.episodes} episodes'
+    tr('{episodes} episodes', {'episodes': anime.episodes})
   else if (anime.format == 'TV_SHORT' && anime.duration > 0)
-    '${lengthText(anime.duration)} each',
+    tr('{length} each', {'length': lengthText(anime.duration)}),
 ].indexed.map((w) => w.$1 == 0 ? w.$2 : w.$2.toLowerCase()).join(', ');
 
 /// "From Wednesday 6 January, 17:45", or since when it is on.
@@ -64,12 +66,12 @@ String cardStart(SeasonShow show, DateTime now) {
   final at = show.starts;
   if (at == null) {
     final (year, month, _) = show.released;
-    return month > 0 ? 'From ${fullMonths[month - 1]}' : 'No date yet';
+    return month > 0 ? fromMonth(month) : tr('No date yet');
   }
-  final day =
-      '${weekdays[at.weekday - 1].$2} ${at.day} ${fullMonths[at.month - 1]}';
-  if (at.isBefore(now)) return 'On since $day';
-  return 'From $day${show.anime.nextEpisode == 1 ? ', ${clockTime(at)}' : ''}';
+  final day = fromDay(at);
+  if (at.isBefore(now)) return tr('On since {day}', {'day': day});
+  final from = tr('From {day}', {'day': day});
+  return show.anime.nextEpisode == 1 ? '$from, ${clockTime(at)}' : from;
 }
 
 class SeasonPage extends StatefulWidget {
@@ -204,7 +206,9 @@ class _SeasonPageState extends State<SeasonPage> {
       messenger?.showSnackBar(
         SnackBar(
           content: Text(
-            '${anime.title} is kept here. Your list gets it next time.',
+            tr('{title} is kept here. Your list gets it next time.', {
+              'title': anime.title,
+            }),
           ),
         ),
       );
@@ -246,20 +250,35 @@ class _SeasonPageState extends State<SeasonPage> {
   );
 
   String counted(SeasonStack stack) => wide
-      ? '${stack.answered} of ${shows!.length} new anime seen, '
-            '${stack.kept.length} kept'
-      : '${stack.answered} of ${shows!.length}, ${stack.kept.length} kept';
+      ? tr('{answered} of {shows} new anime seen, {kept} kept', {
+          'answered': stack.answered,
+          'shows': shows!.length,
+          'kept': stack.kept.length,
+        })
+      : tr('{answered} of {shows}, {kept} kept', {
+          'answered': stack.answered,
+          'shows': shows!.length,
+          'kept': stack.kept.length,
+        });
 
   /// What the viewer knows of the show before this one.
   (String, bool)? follows(SeasonShow show) {
     final before = show.follows;
     if (before == null) return null;
     final seen = seenOf(services, before);
-    if (seen.done) return ('You finished ${before.title}', true);
-    if (seen.episodes > 0) {
-      return ('You are at episode ${seen.episodes} of ${before.title}', true);
+    if (seen.done) {
+      return (tr('You finished {title}', {'title': before.title}), true);
     }
-    return ('Goes on from ${before.title}', false);
+    if (seen.episodes > 0) {
+      return (
+        tr('You are at episode {episodes} of {title}', {
+          'episodes': seen.episodes,
+          'title': before.title,
+        }),
+        true,
+      );
+    }
+    return (tr('Goes on from {title}', {'title': before.title}), false);
   }
 
   Widget heading(SeasonStack? stack) => Row(
@@ -277,7 +296,9 @@ class _SeasonPageState extends State<SeasonPage> {
       if (last case final last?)
         AppButton(
           key: const Key('season-back'),
-          label: wide ? 'Take back' : 'Take back ${last.show.anime.title}',
+          label: wide
+              ? tr('Take back')
+              : tr('Take back {title}', {'title': last.show.anime.title}),
           icon: LucideIcons.undo2,
           iconOnly: !wide,
           variant: ButtonVariant.secondary,
@@ -338,7 +359,7 @@ class _SeasonPageState extends State<SeasonPage> {
 
   Widget button(SeasonShow show, bool keep) => AppButton(
     key: Key(keep ? 'season-keep' : 'season-skip'),
-    label: keep ? 'Keep' : 'Skip',
+    label: keep ? tr('Keep') : tr('Skip'),
     icon: keep ? LucideIcons.check : LucideIcons.x,
     filled: keep,
     variant: keep ? null : ButtonVariant.secondary,
@@ -352,15 +373,17 @@ class _SeasonPageState extends State<SeasonPage> {
     mainAxisSize: MainAxisSize.min,
     children: [
       Text(
-        'That was all of ${season.name}',
+        tr('That was all of {name}', {'name': season.name}),
         style: roleStyle(context, TextRole.title),
       ),
       const SizedBox(height: 8),
       Text(
         stack.kept.isEmpty
-            ? 'You kept nothing this time.'
-            : 'You kept ${stack.kept.length} of ${shows!.length}. '
-                  'They are on your Planning list.',
+            ? tr('You kept nothing this time.')
+            : tr(
+                'You kept {kept} of {shows}. They are on your Planning list.',
+                {'kept': stack.kept.length, 'shows': shows!.length},
+              ),
         style: roleStyle(context, TextRole.body),
       ),
       const SizedBox(height: KageSpace.s4),
@@ -370,7 +393,7 @@ class _SeasonPageState extends State<SeasonPage> {
             if (stack.kept.isNotEmpty)
               AppButton(
                 key: const Key('season-week-button'),
-                label: 'Your ${season.word} week',
+                label: tr('Your {word} week', {'word': season.word}),
                 filled: true,
                 isTV: widget.isTV,
                 autofocus: widget.isTV,
@@ -379,7 +402,7 @@ class _SeasonPageState extends State<SeasonPage> {
             if (picks.skipped.isNotEmpty)
               AppButton(
                 key: const Key('season-again'),
-                label: 'See the skipped ones again',
+                label: tr('See the skipped ones again'),
                 variant: ButtonVariant.secondary,
                 isTV: widget.isTV,
                 autofocus: widget.isTV && stack.kept.isEmpty,
@@ -530,7 +553,7 @@ class _SeasonPageState extends State<SeasonPage> {
         if (stack.kept.isNotEmpty)
           AppButton(
             key: const Key('season-week'),
-            label: 'Your ${season.word} week',
+            label: tr('Your {word} week', {'word': season.word}),
             variant: ButtonVariant.text,
             onPressed: openWeek,
           )
@@ -549,9 +572,10 @@ class _SeasonPageState extends State<SeasonPage> {
         Expanded(
           child: failed
               ? FailureView(
-                  message:
-                      'The new anime could not be loaded. Check your '
-                      'connection and retry.',
+                  message: tr(
+                    'The new anime could not be loaded. Check your '
+                    'connection and retry.',
+                  ),
                   onRetry: () => unawaited(load()),
                   isTV: widget.isTV,
                 )
@@ -611,7 +635,7 @@ class LastKept extends StatelessWidget {
         const SizedBox(height: 12),
         Text.rich(
           TextSpan(
-            text: 'Last kept: ',
+            text: tr('Last kept: '),
             children: [
               TextSpan(
                 text: show.anime.title,
@@ -663,8 +687,8 @@ class SeasonStrip extends StatelessWidget {
       mark: (wide) => KanjiMark('旬', size: wide ? 50 : 40),
       title: season.name,
       words: picks.count == 0
-          ? 'Pick what to watch from the new anime'
-          : '${picks.left} new anime left to look at',
+          ? tr('Pick what to watch from the new anime')
+          : tr('{left} new anime left to look at', {'left': picks.left}),
       onOpen: onOpen,
     );
   }

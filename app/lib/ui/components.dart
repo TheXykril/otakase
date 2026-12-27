@@ -29,6 +29,8 @@ import 'looks.dart';
 import 'pick_builder.dart';
 import 'slow_ticker.dart';
 import 'tokens.dart';
+import '../words/dates.dart';
+import '../words/words.dart';
 
 export 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -1911,7 +1913,7 @@ class KeyHint extends StatelessWidget {
         ),
       ),
       const SizedBox(width: 12),
-      Text(does, style: uiStyle(context, size: 20)),
+      Flexible(child: Text(does, style: uiStyle(context, size: 20))),
     ],
   );
 }
@@ -2024,8 +2026,11 @@ class _AppStepperState extends State<AppStepper> {
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: InputDecoration(
                   hintText: top == null
-                      ? 'From ${widget.min}'
-                      : 'From ${widget.min} to $top',
+                      ? tr('From {from}', {'from': widget.min})
+                      : tr('From {from} to {to}', {
+                          'from': widget.min,
+                          'to': top,
+                        }),
                 ),
                 onSubmitted: (_) => done(),
               ),
@@ -2033,13 +2038,13 @@ class _AppStepperState extends State<AppStepper> {
           ),
           actions: [
             AppButton(
-              label: 'Cancel',
+              label: tr('Cancel'),
               variant: ButtonVariant.text,
               isTV: widget.isTV,
               onPressed: () => Navigator.pop(context),
             ),
             AppButton(
-              label: 'Set',
+              label: tr('Set'),
               variant: ButtonVariant.primary,
               isTV: widget.isTV,
               onPressed: done,
@@ -2056,7 +2061,7 @@ class _AppStepperState extends State<AppStepper> {
 
   Widget button(int delta) {
     final name =
-        '${delta < 0 ? 'Decrease' : 'Increase'} '
+        '${delta < 0 ? tr('Decrease') : tr('Increase')} '
         '${widget.label.toLowerCase()}';
     final live = can(delta);
     return Listener(
@@ -2093,9 +2098,9 @@ class _AppStepperState extends State<AppStepper> {
           radius: KageRadius.input,
           onPressed: widget.enabled ? type : null,
           semanticLabel: '${widget.label}, ${widget.text}',
-          semanticHint: 'Type a number',
+          semanticHint: tr('Type a number'),
           child: Tooltip(
-            message: 'Type a number',
+            message: tr('Type a number'),
             child: Container(
               height: AppButton.heightOf(ButtonSize.md, widget.isTV),
               alignment: Alignment.center,
@@ -2195,9 +2200,16 @@ class AppSegmented<T> extends StatelessWidget {
               ),
           ],
         ),
-        null => Row(
-          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+        null when expand => Row(
           children: [for (final (v, l) in options) segment(v, l)],
+        ),
+        // Longer words than there is room for get smaller.
+        null => FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [for (final (v, l) in options) segment(v, l)],
+          ),
         ),
       },
     );
@@ -2554,7 +2566,10 @@ class EmptyState extends StatelessWidget {
             if (action != null)
               action!
             else
-              Text('Leave it to us.', style: uiStyle(context, color: muted)),
+              Text(
+                tr('Leave it to us.'),
+                style: uiStyle(context, color: muted),
+              ),
           ],
         ),
       ),
@@ -2568,7 +2583,7 @@ class SkeletonBlock extends StatelessWidget {
   final double height;
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Loading',
+    label: tr('Loading'),
     child: Container(
       width: width,
       height: height,
@@ -2617,7 +2632,7 @@ class _SkeletonShimmerState extends State<SkeletonShimmer>
   @override
   Widget build(BuildContext context) => Semantics(
     // Said once, however many blocks stand in for the content.
-    label: 'Loading',
+    label: tr('Loading'),
     excludeSemantics: true,
     child: RepaintBoundary(
       child: ValueListenableBuilder(
@@ -2662,11 +2677,11 @@ class SkeletonList extends StatelessWidget {
 /// The animated thread: a thin Shu line that runs while an action works.
 /// Content that is loading shows a skeleton instead.
 class WorkingLine extends StatelessWidget {
-  const WorkingLine({super.key, this.label = 'Working'});
-  final String label;
+  const WorkingLine({super.key, this.label});
+  final String? label;
   @override
   Widget build(BuildContext context) => Semantics(
-    label: label,
+    label: label ?? trAs('busy', 'Working'),
     child: ClipRRect(
       borderRadius: const BorderRadius.all(Radius.circular(KageRadius.mark)),
       child: LinearProgressIndicator(
@@ -3073,7 +3088,7 @@ Future<T?> openSubPage<T>(
   BuildContext context,
   Widget page, {
   required bool isTV,
-  String label = 'Close',
+  String? label,
 }) {
   if (!isTV) {
     return Navigator.push<T>(context, OtakaseRoute<T>(builder: (_) => page));
@@ -3081,7 +3096,7 @@ Future<T?> openSubPage<T>(
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: label,
+    barrierLabel: label ?? tr('Close'),
     barrierColor: bgDeep.withValues(alpha: .6),
     transitionDuration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
@@ -3229,7 +3244,7 @@ class _SynopsisState extends State<Synopsis> {
                       alignment: Alignment.centerLeft,
                       widthFactor: 1,
                       child: Text(
-                        open ? 'Less' : 'More',
+                        open ? tr('Less') : tr('More'),
                         style: uiStyle(
                           context,
                           size: 15,
@@ -3251,14 +3266,14 @@ class _SynopsisState extends State<Synopsis> {
 /// The watched mark on episode art: a 済 stamp in gold, the same on every
 /// screen.
 class WatchedStamp extends StatelessWidget {
-  const WatchedStamp({super.key, this.size = 26, this.label = 'Watched'});
+  const WatchedStamp({super.key, this.size = 26, this.label});
   final double size;
 
   /// What it says to a screen reader, where it marks something else as done.
-  final String label;
+  final String? label;
   @override
   Widget build(BuildContext context) => Semantics(
-    label: label,
+    label: label ?? tr('Watched'),
     excludeSemantics: true,
     child: Container(
       width: size,
@@ -3459,8 +3474,8 @@ class _PosterCardState extends State<PosterCard> {
     final name = widget.name ?? a.title;
     final caption = unplayable
         ? (a.status == 'NOT_YET_RELEASED'
-              ? 'Not out yet'
-              : 'No source has this')
+              ? tr('Not out yet')
+              : tr('No source has this'))
         : widget.caption ??
               '${a.formatLabel}${a.year > 0 ? ' · ${a.year}' : ''}';
     return RevealArea(
@@ -3794,7 +3809,7 @@ class _PosterRowState extends State<PosterRow> {
   Widget _firstCover(int i, Widget card) => i > 0
       ? card
       : NoteSpot(
-          widget.title == 'Continue watching' ? 'continue' : 'covers',
+          widget.title == tr('Continue watching') ? 'continue' : 'covers',
           child: card,
         );
 }
@@ -3845,31 +3860,14 @@ class FailureView extends StatelessWidget {
   Widget build(BuildContext context) => EmptyState(
     error: true,
     message: message,
-    action: AppButton(label: 'Retry', onPressed: onRetry, isTV: isTV),
+    action: AppButton(label: tr('Retry'), onPressed: onRetry, isTV: isTV),
   );
 }
 
 /// The days of the week, Monday first, each with its kanji.
-const weekdays = [
-  ('月', 'Monday'),
-  ('火', 'Tuesday'),
-  ('水', 'Wednesday'),
-  ('木', 'Thursday'),
-  ('金', 'Friday'),
-  ('土', 'Saturday'),
-  ('日', 'Sunday'),
+List<(String, String)> get weekdays => [
+  for (final (i, kanji) in '月火水木金土日'.split('').indexed) (kanji, dayName(i + 1)),
 ];
-
-const fullMonths = [
-  'January', 'February', 'March', 'April', 'May', 'June', 'July', //
-  'August', 'September', 'October', 'November', 'December',
-];
-
-/// "6 January".
-String dayAndMonth(DateTime day) => '${day.day} ${fullMonths[day.month - 1]}';
-
-String clockTime(DateTime at) =>
-    '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
 
 /// The one list row: Settings, More, Accounts, pickers. An optional icon,
 /// a title with an optional line under it, then a value, a switch, a custom
@@ -4656,7 +4654,7 @@ Future<String?> _chooseDialog(
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(tr('Cancel')),
       ),
     ],
   ),

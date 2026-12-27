@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'models.dart';
 import 'trakt.dart' show MediaTitle, TitleEpisode;
+import '../words/words.dart';
 
 /// What time it is for an evening; tests and pictures set it.
 DateTime Function() eveningClock = DateTime.now;
@@ -164,19 +165,29 @@ class Dish {
   String get label {
     final first = servings.first, last = servings.last;
     final what = film
-        ? 'Film'
+        ? tr('Film')
         : servings.length == 1
         ? _episode(first)
-        : first.season == 0
-        ? 'Episodes ${first.episode} ${servings.length == 2 ? 'and' : 'to'} '
-              '${last.episode}'
-        : '${_episode(first)} to ${_episode(last)}';
-    return '$what, ${runningTime(seconds)}'
-        '${servings.length == 1 && begun ? ' left' : ''}';
+        : first.season != 0
+        ? tr('{from} to {to}', {'from': _episode(first), 'to': _episode(last)})
+        : servings.length == 2
+        ? tr('Episodes {from} and {to}', {
+            'from': first.episode,
+            'to': last.episode,
+          })
+        : tr('Episodes {from} to {to}', {
+            'from': first.episode,
+            'to': last.episode,
+          });
+    final time = runningTime(seconds);
+    return servings.length == 1 && begun
+        ? tr('{what}, {time} left', {'what': what, 'time': time})
+        : '$what, $time';
   }
 
-  static String _episode(Serving s) =>
-      s.season == 0 ? 'Episode ${s.episode}' : 'S${s.season}E${s.episode}';
+  static String _episode(Serving s) => s.season == 0
+      ? tr('Episode {n}', {'n': s.episode})
+      : 'S${s.season}E${s.episode}';
 }
 
 /// "2 h 12 min", never less than a minute.
@@ -184,10 +195,10 @@ String runningTime(int seconds) {
   final minutes = max(1, (seconds / 60).round());
   final hours = minutes ~/ 60, rest = minutes % 60;
   return hours == 0
-      ? '$minutes min'
+      ? tr('{minutes} min', {'minutes': minutes})
       : rest == 0
-      ? '$hours h'
-      : '$hours h $rest min';
+      ? tr('{hours} h', {'hours': hours})
+      : tr('{hours} h {minutes} min', {'hours': hours, 'minutes': rest});
 }
 
 /// The courses of a menu, by the kanji and the name they go by.
@@ -197,8 +208,9 @@ enum Course {
   last('締', 'To finish'),
   extra('続', 'One more');
 
-  const Course(this.kanji, this.label);
-  final String kanji, label;
+  const Course(this.kanji, this._label);
+  final String kanji, _label;
+  String get label => tr(_label);
 }
 
 /// What an evening serves until [bed].

@@ -83,11 +83,11 @@ class SmallWindow(private val activity: Activity, messenger: BinaryMessenger) {
             builder.setSourceRectHint(now.picture)
             builder.setActions(
                 listOf(
-                    button("back", R.drawable.player_back, "Back 10 seconds"),
-                    if (now.playing) button("pause", R.drawable.player_pause, "Pause")
-                    else button("play", R.drawable.player_play, "Play"),
-                    if (now.next) button("next", R.drawable.player_next, "Play next")
-                    else button("forward", R.drawable.player_forward, "Forward 10 seconds"),
+                    button("back", R.drawable.player_back, activity.say(R.string.player_back)),
+                    if (now.playing) button("pause", R.drawable.player_pause, activity.say(R.string.player_pause))
+                    else button("play", R.drawable.player_play, activity.say(R.string.player_play)),
+                    if (now.next) button("next", R.drawable.player_next, activity.say(R.string.player_next))
+                    else button("forward", R.drawable.player_forward, activity.say(R.string.player_forward)),
                 )
             )
         }

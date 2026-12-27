@@ -11,6 +11,7 @@ import 'forgot_code.dart';
 import 'gold.dart';
 import 'paper_seal.dart';
 import 'profile_books.dart';
+import '../words/words.dart';
 
 /// Asks for the code of a profile before it is changed.
 Future<ProfileUnlock?> requestProfileUnlock(
@@ -49,10 +50,12 @@ Future<T?> pushOverAll<T>(BuildContext context, Widget page) => Navigator.of(
 /// What people call the device they hold, as in "on this phone".
 String deviceWord(BuildContext context) =>
     switch (AppLayout.screenOf(context)) {
-      TypeScreen.tv => 'TV',
-      TypeScreen.desktop => 'computer',
+      TypeScreen.tv => trAs('on this', 'TV'),
+      TypeScreen.desktop => trAs('on this', 'computer'),
       TypeScreen.phone =>
-        MediaQuery.sizeOf(context).shortestSide < 600 ? 'phone' : 'tablet',
+        MediaQuery.sizeOf(context).shortestSide < 600
+            ? trAs('on this', 'phone')
+            : trAs('on this', 'tablet'),
     };
 
 /// A locked profile's book under its paper seal. Every arrow tears the paper
@@ -75,7 +78,12 @@ class ProfileLockPage extends StatefulWidget {
 }
 
 class _ProfileLockPageState extends State<ProfileLockPage> {
-  static const arrows = {'U': 'Up', 'L': 'Left', 'R': 'Right', 'D': 'Down'};
+  static Map<String, String> get arrows => {
+    'U': tr('Up'),
+    'L': tr('Left'),
+    'R': tr('Right'),
+    'D': tr('Down'),
+  };
 
   final keys = FocusNode(debugLabel: 'profile code');
   late Profile profile = manager.profile(widget.id);
@@ -175,7 +183,7 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
       return;
     }
     setState(() {
-      message = first.isEmpty ? '' : 'Those were different. Start again.';
+      message = first.isEmpty ? '' : tr('Those were different. Start again.');
       first = first.isEmpty ? code : '';
       code = '';
       sealed++;
@@ -187,7 +195,7 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
     if (!ready || code.length < 4) return;
     setState(() => busy = true);
     ProfileUnlock? result;
-    var problem = 'Wrong code. Try again.';
+    var problem = tr('Wrong code. Try again.');
     try {
       result = await manager.unlock(profile.id, code);
       if (result != null && trust) {
@@ -319,28 +327,33 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
 
   String get title => widget.fresh
       ? first.isEmpty
-            ? 'New code for ${profile.name}'
-            : 'Same arrows again'
+            ? tr('New code for {name}', {'name': profile.name})
+            : tr('Same arrows again')
       : widget.opening
-      ? '${profile.name} is locked'
-      : "${profile.name}'s code";
+      ? tr('{name} is locked', {'name': profile.name})
+      : tr("{name}'s code", {'name': profile.name});
 
   String get hint {
     if (widget.fresh) {
-      return first.isEmpty ? '4 to 8 arrows. You enter it twice.' : '';
+      return first.isEmpty ? tr('4 to 8 arrows. You enter it twice.') : '';
     }
     return switch (screen) {
-      TypeScreen.tv => 'Press your arrows on the remote. It opens by itself.',
-      TypeScreen.desktop => 'Press your arrow keys. It opens by itself.',
-      TypeScreen.phone => 'Swipe or tap your arrows. It opens by itself.',
+      TypeScreen.tv => tr(
+        'Press your arrows on the remote. It opens by itself.',
+      ),
+      TypeScreen.desktop => tr('Press your arrow keys. It opens by itself.'),
+      TypeScreen.phone => tr('Swipe or tap your arrows. It opens by itself.'),
     };
   }
 
   Widget line(BuildContext context, {double size = 16}) {
     final seconds = wait;
     final problem = seconds > 0
-        ? 'Too many wrong codes. Wait $seconds '
-              '${seconds == 1 ? 'second' : 'seconds'}.'
+        ? trn(
+            seconds,
+            'Too many wrong codes. Wait {n} second.',
+            'Too many wrong codes. Wait {n} seconds.',
+          )
         : message;
     final style = uiStyle(
       context,
@@ -350,7 +363,7 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
     return Semantics(
       liveRegion: true,
       // Not every second out loud.
-      label: seconds > 0 ? 'Too many wrong codes. Wait a moment.' : null,
+      label: seconds > 0 ? tr('Too many wrong codes. Wait a moment.') : null,
       excludeSemantics: seconds > 0,
       child: Text(problem.isEmpty ? hint : problem, style: style),
     );
@@ -360,8 +373,10 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
   Widget? warning(BuildContext context, {double size = 16}) =>
       widget.fresh && first.isEmpty && profile.account.isEmpty
       ? Text(
-          'Remember it. ${profile.name} is in no Otakase account, so a '
-          'forgotten code cannot be reset.',
+          tr(
+            'Remember it. {name} is in no Otakase account, so a forgotten code cannot be reset.',
+            {'name': profile.name},
+          ),
           style: uiStyle(context, size: size, color: muted),
         )
       : null;
@@ -369,13 +384,13 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
   List<Widget> get controls => widget.fresh
       ? [
           AppButton(
-            label: 'Clear',
+            label: tr('Clear'),
             isTV: manager.isTV,
             onPressed: code.isEmpty ? null : clear,
           ),
           AppButton(
             key: const Key('code-continue'),
-            label: first.isEmpty ? 'Next' : 'Save code',
+            label: first.isEmpty ? tr('Next') : tr('Save code'),
             filled: true,
             isTV: manager.isTV,
             onPressed: code.length < 4 ? null : submit,
@@ -385,21 +400,23 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
           if (assisted)
             AppButton(
               key: const Key('code-continue'),
-              label: widget.opening ? 'Open' : 'Next',
+              label: widget.opening ? tr('Open') : tr('Next'),
               filled: true,
               isTV: manager.isTV,
               onPressed: code.length < 4 || !ready ? null : submit,
             ),
           if (widget.opening && !remote)
             _Tick(
-              label: "Don't ask on this ${deviceWord(context)}",
+              label: tr("Don't ask on this {device}", {
+                'device': deviceWord(context),
+              }),
               value: trust,
               isTV: manager.isTV,
               onChanged: (value) => setState(() => trust = value),
             ),
           AppButton(
             key: const Key('forgot-code'),
-            label: 'Forgot code?',
+            label: tr('Forgot code?'),
             variant: ButtonVariant.text,
             isTV: manager.isTV,
             onPressed: forgot,
@@ -412,10 +429,10 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
     runSpacing: 12,
     children: [
       if (widget.fresh)
-        KeyHint('OK', first.isEmpty ? 'Next' : 'Save code')
+        KeyHint('OK', first.isEmpty ? tr('Next') : tr('Save code'))
       else
-        const KeyHint('OK', 'Forgot code?'),
-      KeyHint('Back', code.isEmpty ? 'Leave' : 'Start over'),
+        KeyHint('OK', tr('Forgot code?')),
+      KeyHint(tr('Back'), code.isEmpty ? tr('Leave') : tr('Start over')),
     ],
   );
 
@@ -537,7 +554,7 @@ class _ProfileLockPageState extends State<ProfileLockPage> {
   Widget sealedBook(double width, double height, double band) => Semantics(
     container: true,
     liveRegion: true,
-    label: '${code.length} ${code.length == 1 ? 'arrow' : 'arrows'} in',
+    label: trn(code.length, '{n} arrow in', '{n} arrows in'),
     child: ExcludeSemantics(
       child: BoundInGold(
         manager.golden(profile),

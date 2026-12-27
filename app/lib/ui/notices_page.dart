@@ -14,6 +14,7 @@ import 'components.dart';
 import 'device_status.dart';
 import 'show_page.dart';
 import 'update_page.dart';
+import '../words/words.dart';
 
 Future<void> openNotices(
   BuildContext context,
@@ -23,7 +24,7 @@ Future<void> openNotices(
   context,
   NoticesPage(services: services, isTV: isTV),
   isTV: isTV,
-  label: 'Notifications',
+  label: tr('Notifications'),
 );
 
 /// The bell with a dot while something in the inbox is unread.
@@ -45,8 +46,8 @@ class NoticeBell extends StatelessWidget {
             size: size,
             color: color,
             semanticLabel: unread == 0
-                ? 'Notifications'
-                : 'Notifications, $unread new',
+                ? tr('Notifications')
+                : tr('Notifications, {unread} new', {'unread': unread}),
           ),
           if (unread > 0)
             Positioned(
@@ -181,13 +182,14 @@ class _NoticesPageState extends State<NoticesPage> {
         return ListView(
           padding: pagePadding(context),
           children: [
-            const PageHeading('Notifications', '鈴'),
+            PageHeading(tr('Notifications'), '鈴'),
             const SizedBox(height: 8),
             if (items.isEmpty)
-              const EmptyState(
-                message:
-                    'New episodes, news about Otakase and new versions '
-                    'appear here.',
+              EmptyState(
+                message: tr(
+                  'New episodes, news about Otakase and new versions '
+                  'appear here.',
+                ),
               ),
             for (final (i, (_, tile)) in items.indexed) tile(i == 0),
           ],
@@ -213,7 +215,7 @@ class _NoticesPageState extends State<NoticesPage> {
     e.id,
     band: (_) => CoverImage(e.anime.cover, width: 64, height: 91),
     title: e.anime.title,
-    text: 'Episode ${e.episode} is out',
+    text: tr('Episode {episode} is out', {'episode': e.episode}),
     at: e.aired,
     first: first,
     onPressed: () => unawaited(
@@ -255,7 +257,7 @@ class _NoticesPageState extends State<NoticesPage> {
               const SizedBox(height: 6),
               Text(
                 [
-                  if (isNew) 'New',
+                  if (isNew) tr('New'),
                   MaterialLocalizations.of(context).formatMediumDate(at),
                   if (label.isNotEmpty) label,
                 ].join(' · '),
@@ -277,7 +279,7 @@ class _NoticesPageState extends State<NoticesPage> {
 Future<void> showLinkCode(BuildContext context, Uri uri) => showDialog<void>(
   context: context,
   builder: (c) => AlertDialog(
-    title: const Text('Open on your phone'),
+    title: Text(tr('Open on your phone')),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -295,7 +297,7 @@ Future<void> showLinkCode(BuildContext context, Uri uri) => showDialog<void>(
       TextButton(
         autofocus: true,
         onPressed: () => Navigator.pop(c),
-        child: const Text('Close'),
+        child: Text(tr('Close')),
       ),
     ],
   ),

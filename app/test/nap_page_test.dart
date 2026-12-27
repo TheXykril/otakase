@@ -12,6 +12,7 @@ import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/nap_page.dart';
 import 'package:otakase/ui/still_awake.dart';
 import 'package:otakase/ui/theme.dart';
+import 'package:otakase/words/dates.dart';
 
 import 'search_test.dart' show codePoints;
 import 'site_fixture.dart';

@@ -12,6 +12,7 @@ import '../desktop/desktop_core.dart';
 import '../services.dart';
 import 'components.dart';
 import 'tv_remote_page.dart';
+import '../words/words.dart';
 
 /// Whether the TV this phone controls plays something and keeps a queue
 /// (older TVs have none).
@@ -36,10 +37,10 @@ Future<void> queueOnTV(
     final link = services.controlTV(tv);
     await link.ready();
     await link.send('queue', args: {...args, 'label': label});
-    text = 'Added to the queue on ${tv.name}';
+    text = tr('Added to the queue on {name}', {'name': tv.name});
   } on StateError catch (e) {
-    text = e.message == 'Unknown control.'
-        ? 'Update Otakase on ${tv.name} to use the queue.'
+    text = e is TVRefusal && e.unknown
+        ? tr('Update Otakase on {name} to use the queue.', {'name': tv.name})
         : e.message;
   } catch (e) {
     text = errorMessage(e);
@@ -191,7 +192,7 @@ class _PlayOnSheetState extends State<_PlayOnSheet> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Text(
-                'Play on',
+                tr('Play on'),
                 style: uiStyle(
                   context,
                   size: 20,
@@ -201,7 +202,7 @@ class _PlayOnSheetState extends State<_PlayOnSheet> {
               ),
             ),
             if (widget.otakase) ...[
-              heading('Otakase · full remote'),
+              heading(tr('Otakase · full remote')),
               for (final tv in tvs)
                 row(
                   key: Key('play-on-tv-${tv.id}'),
@@ -209,19 +210,21 @@ class _PlayOnSheetState extends State<_PlayOnSheet> {
                   linked: tv.id == linked,
                   title: tv.name,
                   subtitle: tv.id == linked
-                      ? 'Connected'
+                      ? tr('Connected')
                       : widget.services.tvRemote.isPaired(tv.id)
-                      ? 'Paired'
+                      ? tr('Paired')
                       : mine.contains(tv.id)
-                      ? 'Your Otakase account'
-                      : 'Paired',
+                      ? tr('Your Otakase account')
+                      : tr('Paired'),
                   onTap: () => Navigator.pop(context, PlayOnTV(tv)),
                 ),
               row(
                 key: const Key('play-on-pair'),
                 icon: LucideIcons.plus,
-                title: tvs.isEmpty ? 'Pair a TV or computer' : 'Pair another',
-                subtitle: 'Otakase on the same Wi-Fi',
+                title: tvs.isEmpty
+                    ? tr('Pair a TV or computer')
+                    : tr('Pair another'),
+                subtitle: tr('Otakase on the same Wi-Fi'),
                 onTap: () {
                   final navigator = Navigator.of(context);
                   navigator.pop();
@@ -239,15 +242,15 @@ class _PlayOnSheetState extends State<_PlayOnSheet> {
               ),
             ],
             if (widget.here) ...[
-              heading('This device'),
+              heading(tr('This device')),
               row(
                 key: const Key('play-on-here'),
                 icon: isDesktop ? LucideIcons.monitor : LucideIcons.smartphone,
-                title: isDesktop ? 'This computer' : 'This phone',
+                title: isDesktop ? tr('This computer') : tr('This phone'),
                 onTap: () => Navigator.pop(context, const PlayHere()),
               ),
             ],
-            if (widget.cast) heading('Cast · basic controls'),
+            if (widget.cast) heading(tr('Cast · basic controls')),
             if (!widget.cast)
               const SizedBox.shrink()
             else if (searching)
@@ -259,12 +262,12 @@ class _PlayOnSheetState extends State<_PlayOnSheet> {
                     // The line below says it to screen readers.
                     ExcludeSemantics(
                       child: Text(
-                        'Looking for cast devices',
+                        tr('Looking for cast devices'),
                         style: uiStyle(context, color: muted),
                       ),
                     ),
                     const SizedBox(height: 10),
-                    const WorkingLine(label: 'Looking for cast devices'),
+                    WorkingLine(label: tr('Looking for cast devices')),
                   ],
                 ),
               )
@@ -272,7 +275,7 @@ class _PlayOnSheetState extends State<_PlayOnSheet> {
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(
-                  'No cast devices on this network.',
+                  tr('No cast devices on this network.'),
                   style: uiStyle(context, color: muted),
                 ),
               ),

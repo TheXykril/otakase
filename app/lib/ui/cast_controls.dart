@@ -11,6 +11,7 @@ import '../data/models.dart';
 import '../desktop/desktop_core.dart';
 import '../player/cast_session.dart';
 import '../services.dart';
+import '../words/words.dart';
 import 'components.dart';
 import 'gold.dart';
 import 'note_pile.dart' show largeText;
@@ -115,10 +116,10 @@ class _CastScreenNameState extends State<CastScreenName> {
     final cast = widget.cast, viewers = cast.castStatus?.viewers ?? 0;
     final seconds = (cast.duration - position).inSeconds;
     return [
-      if (viewers > 1) '$viewers screens',
+      if (viewers > 1) trn(viewers, '{n} screen', '{n} screens'),
       // The time line of a computer stands right under it and says so.
       if (!isDesktop && !cast.busy && seconds > 0)
-        '${math.max(1, seconds ~/ 60)} min left',
+        tr('{minutes} min left', {'minutes': math.max(1, seconds ~/ 60)}),
     ].join(', ');
   }
 
@@ -132,7 +133,7 @@ class _CastScreenNameState extends State<CastScreenName> {
           key: const Key('cast-screen'),
           isTV: widget.isTV,
           radius: KageRadius.button,
-          semanticHint: 'Move it to another screen',
+          semanticHint: tr('Move it to another screen'),
           onPressed: () => unawaited(choose()),
           child: ConstrainedBox(
             key: place,
@@ -189,7 +190,9 @@ class CastEpisode extends StatelessWidget {
   Widget build(BuildContext context) => Text.rich(
     TextSpan(
       children: name.isEmpty
-          ? [TextSpan(text: 'Episode $number')]
+          ? [
+              TextSpan(text: tr('Episode {number}', {'number': number})),
+            ]
           : [
               TextSpan(
                 text: '$number',
@@ -245,7 +248,7 @@ class CastControls extends StatelessWidget {
 
   Widget stop({bool tight = false}) => AppButton(
     key: const Key('cast-stop'),
-    label: 'Stop',
+    label: tr('Stop'),
     icon: tight ? null : LucideIcons.square,
     size: ButtonSize.sm,
     isTV: isTV,
@@ -292,7 +295,7 @@ class CastControls extends StatelessWidget {
           if (allow)
             AppButton(
               key: const Key('cast-allow'),
-              label: 'Allow casting',
+              label: tr('Allow casting'),
               icon: LucideIcons.shieldCheck,
               filled: true,
               size: ButtonSize.sm,
@@ -301,7 +304,7 @@ class CastControls extends StatelessWidget {
             ),
           AppButton(
             key: const Key('cast-again'),
-            label: 'Try again',
+            label: tr('Try again'),
             icon: LucideIcons.rotateCw,
             filled: !allow,
             size: ButtonSize.sm,
@@ -311,7 +314,7 @@ class CastControls extends StatelessWidget {
           if (cast.hasOtherCopy)
             AppButton(
               key: const Key('cast-other-copy'),
-              label: 'Another copy',
+              label: tr('Another copy'),
               icon: LucideIcons.refreshCw,
               size: ButtonSize.sm,
               isTV: isTV,
@@ -346,8 +349,10 @@ class CastControls extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Scan the code or open this link on the other screen. It '
-                  'has to be on the same network.',
+                  tr(
+                    'Scan the code or open this link on the other screen. It '
+                    'has to be on the same network.',
+                  ),
                   style: uiStyle(context, size: 15),
                 ),
                 const SizedBox(height: 8),
@@ -388,8 +393,8 @@ class CastControls extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           cast.asksBeforeNext
-              ? 'Continue the story?'
-              : 'Plays in $seconds ${seconds == 1 ? 'second' : 'seconds'}',
+              ? tr('Continue the story?')
+              : trn(seconds, 'Plays in {n} second', 'Plays in {n} seconds'),
           style: uiStyle(context, color: muted),
         ),
         const SizedBox(height: 12),
@@ -398,7 +403,7 @@ class CastControls extends StatelessWidget {
         choices([
           AppButton(
             key: const Key('cast-play-next'),
-            label: 'Play now',
+            label: tr('Play now'),
             icon: LucideIcons.play,
             filled: true,
             size: ButtonSize.sm,
@@ -407,7 +412,7 @@ class CastControls extends StatelessWidget {
           ),
           AppButton(
             key: const Key('cast-cancel-next'),
-            label: 'Stop here',
+            label: tr('Stop here'),
             size: ButtonSize.sm,
             isTV: isTV,
             onPressed: () => unawaited(cast.cancelNext()),
@@ -500,7 +505,7 @@ class CastControls extends StatelessWidget {
     if (cast.leftOut != null) {
       return AppButton(
         key: const Key('cast-opening'),
-        label: 'Play the opening',
+        label: tr('Play the opening'),
         size: ButtonSize.sm,
         variant: ButtonVariant.text,
         isTV: isTV,
@@ -518,7 +523,7 @@ class CastControls extends StatelessWidget {
       );
     }
     if (cast.castStatus?.state != 'buffering') return null;
-    return Text('Loading', style: uiStyle(context, size: 15, color: muted));
+    return Text(tr('Loading'), style: uiStyle(context, size: 15, color: muted));
   }
 
   List<Widget> tracks(
@@ -526,9 +531,9 @@ class CastControls extends StatelessWidget {
     Json status, {
     bool tight = false,
   }) => [
-    for (final (key, action, label, icon, least) in const [
-      ('subtitles', 'subtitle', 'Subtitles', LucideIcons.captions, 1),
-      ('audio', 'audio', 'Audio', LucideIcons.audioLines, 2),
+    for (final (key, action, label, icon, least) in [
+      ('subtitles', 'subtitle', tr('Subtitles'), LucideIcons.captions, 1),
+      ('audio', 'audio', tr('Audio'), LucideIcons.audioLines, 2),
     ])
       if (tracksOf(status, key) case final choices when choices.length >= least)
         AppButton(
@@ -561,12 +566,8 @@ class CastControls extends StatelessWidget {
             children: [
               for (final button in buttons)
                 Expanded(
-                  // As the words are long.
-                  flex: switch ((button as AppButton).label) {
-                    'Subtitles' => 12,
-                    'Audio' => 10,
-                    _ => 9,
-                  },
+                  // A longer word takes more of the row.
+                  flex: 7 + ((button as AppButton).label.length * .55).round(),
                   child: button,
                 ),
             ],

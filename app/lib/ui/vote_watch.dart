@@ -14,6 +14,7 @@ import 'gold_fire.dart';
 import 'ruler_parts.dart';
 import 'vote_page.dart' show GateName, GateStand;
 import 'wishes_page.dart';
+import '../words/words.dart';
 
 class VoteWatch extends StatefulWidget {
   const VoteWatch(this.reign, {super.key});
@@ -86,16 +87,16 @@ class _VoteWatchState extends State<VoteWatch>
   Future<void> open(int i) => reign.ask(() => reign.throne.openGate(i));
 
   Future<void> takeBack() async {
-    const back = 'Take it back';
+    final back = tr('Take it back');
     final voters = question.voters;
     final choice = await chooseValue(
       context,
-      'Take the question back?',
-      [back, 'Keep it'],
-      selected: 'Keep it',
+      tr('Take the question back?'),
+      [back, tr('Keep it')],
+      selected: tr('Keep it'),
       note: voters == 0
-          ? 'It leaves every app.'
-          : 'It leaves every app and all answers are deleted.',
+          ? tr('It leaves every app.')
+          : tr('It leaves every app and all answers are deleted.'),
     );
     if (choice == back && mounted) await reign.ask(reign.throne.unask);
   }
@@ -109,7 +110,7 @@ class _VoteWatchState extends State<VoteWatch>
           ? Column(
               children: [
                 Text(
-                  'Next up: ${question.answers[gate].name}',
+                  tr('Next up: {name}', {'name': question.answers[gate].name}),
                   textAlign: TextAlign.center,
                   style: display.copyWith(
                     fontSize: wide ? 36 : 28,
@@ -118,7 +119,7 @@ class _VoteWatchState extends State<VoteWatch>
                 ),
                 const SizedBox(height: KageSpace.s1),
                 Text(
-                  'Everybody sees this gate open.',
+                  tr('Everybody sees this gate open.'),
                   textAlign: TextAlign.center,
                   style: uiStyle(context, color: fgBright),
                 ),
@@ -133,7 +134,7 @@ class _VoteWatchState extends State<VoteWatch>
                 ),
                 const SizedBox(height: KageSpace.s1),
                 Text(
-                  voters == 1 ? 'person answered' : 'people answered',
+                  voters == 1 ? tr('person answered') : tr('people answered'),
                   style: uiStyle(
                     context,
                     weight: FontWeight.w600,
@@ -142,8 +143,10 @@ class _VoteWatchState extends State<VoteWatch>
                 ),
                 Text(
                   over
-                      ? 'The vote is over'
-                      : 'Until ${untilLabel(question.until)}',
+                      ? tr('The vote is over')
+                      : tr('Until {time}', {
+                          'time': untilLabel(question.until),
+                        }),
                   style: uiStyle(context, size: 14, color: muted),
                 ),
               ],
@@ -168,8 +171,8 @@ class _VoteWatchState extends State<VoteWatch>
         Semantics(
           button: true,
           enabled: waits,
-          label: '${answer.name}, ${votes == 1 ? '1 vote' : '$votes votes'}',
-          hint: waits ? 'Hold to open it for everybody' : null,
+          label: '${answer.name}, ${trn(votes, '1 vote', '{n} votes')}',
+          hint: waits ? tr('Hold to open it for everybody') : null,
           onLongPress: waits ? () => unawaited(open(i)) : null,
           child: HoldToFill(
             key: Key('watch-gate-$i'),
@@ -301,10 +304,10 @@ class _VoteWatchState extends State<VoteWatch>
           child: Text(
             reign.failure ??
                 (question.opened != null
-                    ? 'Once it is in the app, say so under Ask.'
+                    ? tr('Once it is in the app, say so under Ask.')
                     : question.voters == 0
-                    ? 'Answers show here as they come in.'
-                    : 'Hold a gate to open it for everybody'),
+                    ? tr('Answers show here as they come in.')
+                    : tr('Hold a gate to open it for everybody')),
             textAlign: TextAlign.center,
             style: uiStyle(
               context,
@@ -321,7 +324,7 @@ class _VoteWatchState extends State<VoteWatch>
             if (wishes > 0)
               AppButton(
                 key: const Key('read-wishes'),
-                label: wishes == 1 ? 'Read 1 wish' : 'Read $wishes wishes',
+                label: trn(wishes, 'Read 1 wish', 'Read {n} wishes'),
                 isTV: isTV,
                 onPressed: () => unawaited(
                   Navigator.push(
@@ -335,14 +338,14 @@ class _VoteWatchState extends State<VoteWatch>
             question.opened == null
                 ? AppButton(
                     key: const Key('take-back-question'),
-                    label: 'Take it back',
+                    label: tr('Take it back'),
                     variant: ButtonVariant.text,
                     isTV: isTV,
                     onPressed: reign.busy ? null : () => unawaited(takeBack()),
                   )
                 : AppButton(
                     key: const Key('watch-done'),
-                    label: 'Done',
+                    label: tr('Done'),
                     filled: true,
                     isTV: isTV,
                     onPressed: () => Navigator.pop(context),

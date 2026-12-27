@@ -7,6 +7,7 @@ import '../ui/components.dart';
 import '../ui/progress_thread.dart';
 import '../ui/seal.dart';
 import 'window_frame.dart';
+import '../words/words.dart';
 
 /// The desktop player controls: a title line at the top and one compact
 /// floating bar at the bottom with times, a seek rail with opening and ending
@@ -120,7 +121,7 @@ class DesktopPlayerBar extends StatelessWidget {
                   _BarIcon(
                     key: const Key('player-back'),
                     icon: LucideIcons.arrowLeft,
-                    tooltip: 'Back',
+                    tooltip: tr('Back'),
                     onPressed: onBack,
                   ),
                   const SizedBox(width: 8),
@@ -174,7 +175,10 @@ class DesktopPlayerBar extends StatelessWidget {
                     children: [
                       Text(time(position), style: small),
                       const Spacer(),
-                      Text(buffering ? 'Buffering' : centerLabel, style: small),
+                      Text(
+                        buffering ? tr('Buffering') : centerLabel,
+                        style: small,
+                      ),
                       const Spacer(),
                       Text('-${time(duration - position)}', style: small),
                     ],
@@ -232,25 +236,27 @@ class DesktopPlayerBar extends StatelessWidget {
                     children: [
                       _BarIcon(
                         icon: LucideIcons.rewind,
-                        tooltip: 'Back 10 seconds',
+                        tooltip: tr('Back 10 seconds'),
                         onPressed: () => onSeekBy(-10),
                       ),
                       _BarIcon(
                         key: const Key('player-play'),
                         icon: playing ? LucideIcons.pause : LucideIcons.play,
-                        tooltip: playing ? 'Pause' : 'Play',
+                        tooltip: playing
+                            ? tr('Pause')
+                            : trAs('control', 'Play'),
                         focusNode: playFocus,
                         onPressed: onPlayPause,
                       ),
                       _BarIcon(
                         icon: LucideIcons.fastForward,
-                        tooltip: 'Forward 10 seconds',
+                        tooltip: tr('Forward 10 seconds'),
                         onPressed: () => onSeekBy(10),
                       ),
                       _BarIcon(
                         key: const Key('player-next'),
                         icon: LucideIcons.skipForward,
-                        tooltip: 'Next episode',
+                        tooltip: tr('Next episode'),
                         onPressed: onNext,
                       ),
                       _BarIcon(
@@ -258,7 +264,7 @@ class DesktopPlayerBar extends StatelessWidget {
                         icon: silent
                             ? LucideIcons.volumeX
                             : LucideIcons.volume2,
-                        tooltip: silent ? 'Unmute' : 'Mute',
+                        tooltip: silent ? tr('Unmute') : tr('Mute'),
                         onPressed: onMute,
                       ),
                       const Spacer(),
@@ -267,28 +273,28 @@ class DesktopPlayerBar extends StatelessWidget {
                       _BarIcon(
                         key: const Key('player-tracks'),
                         icon: LucideIcons.captions,
-                        tooltip: 'Audio and subtitles',
+                        tooltip: tr('Audio and subtitles'),
                         onPressed: onTracks,
                       ),
                       if (onQuality != null)
                         _BarIcon(
                           key: const Key('player-quality'),
                           icon: LucideIcons.settings2,
-                          tooltip: 'Quality',
+                          tooltip: tr('Quality'),
                           onPressed: onQuality,
                         ),
                       if (onSkipTimes != null)
                         _BarIcon(
                           key: const Key('player-skip-times'),
                           icon: LucideIcons.flag,
-                          tooltip: 'Skip times',
+                          tooltip: tr('Skip times'),
                           onPressed: onSkipTimes!,
                         ),
                       if (onCast != null)
                         _BarIcon(
                           key: const Key('player-cast'),
                           icon: LucideIcons.cast,
-                          tooltip: 'Cast to a TV',
+                          tooltip: tr('Cast to a TV'),
                           onPressed: onCast!,
                         ),
                       for (final e in extras)
@@ -304,8 +310,8 @@ class DesktopPlayerBar extends StatelessWidget {
                             ? LucideIcons.minimize
                             : LucideIcons.maximize,
                         tooltip: fullscreen
-                            ? 'Leave full screen'
-                            : 'Full screen',
+                            ? tr('Leave full screen')
+                            : tr('Full screen'),
                         onPressed: onFullscreen,
                       ),
                     ],

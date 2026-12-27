@@ -27,6 +27,7 @@ import 'home_strip.dart';
 import 'movies_pages.dart' show openTitle;
 import 'profile_books.dart' show BooksHeader;
 import 'show_page.dart';
+import '../words/words.dart';
 
 Future<void> openBento(
   BuildContext context,
@@ -75,11 +76,16 @@ class BentoStrip extends StatelessWidget {
       final here = kitchen.left
           .where((b) => kitchen.stateOf(b) == Packing.ready)
           .length;
-      return 'Packing, $here of ${kitchen.left.length} ready';
+      return tr('Packing, {here} of {left} ready', {
+        'here': here,
+        'left': kitchen.left.length,
+      });
     }
-    final left = '${runningTime(kitchen.secondsLeft)} left inside';
+    final left = tr('{time} left inside', {
+      'time': runningTime(kitchen.secondsLeft),
+    });
     if (kitchen.next == null) return null;
-    if (kitchen.offline) return 'No internet. $left.';
+    if (kitchen.offline) return tr('No internet. {left}.', {'left': left});
     return box.trip && DateTime.now().difference(box.packed) < _forTrip
         ? left
         : null;
@@ -95,22 +101,27 @@ class BentoStrip extends StatelessWidget {
       final String title, words;
       if (sent != null) {
         title = sent.from.isEmpty
-            ? 'A bento for this phone'
-            : '${sent.from} packed a bento';
-        words = '${runningTime(sent.seconds)} for a trip of ${sent.hours} h';
+            ? tr('A bento for this phone')
+            : tr('{from} packed a bento', {'from': sent.from});
+        words = tr('{time} for a trip of {hours} h', {
+          'time': runningTime(sent.seconds),
+          'hours': sent.hours,
+        });
       } else if (reason != null) {
-        title = 'Your bento';
+        title = tr('Your bento');
         words = reason;
       } else if (!always) {
         return const SizedBox();
       } else if (kitchen.bento != null) {
-        title = 'Your bento';
+        title = tr('Your bento');
         words = kitchen.left.isEmpty
-            ? 'All of it is seen'
-            : '${runningTime(kitchen.secondsLeft)} left inside';
+            ? tr('All of it is seen')
+            : tr('{time} left inside', {
+                'time': runningTime(kitchen.secondsLeft),
+              });
       } else {
-        title = 'Pack a bento';
-        words = 'Downloads that fill a trip';
+        title = tr('Pack a bento');
+        words = tr('Downloads that fill a trip');
       }
       return Padding(
         padding: padding,
@@ -340,20 +351,24 @@ class _BentoPageState extends State<BentoPage> {
     var go =
         old.isEmpty ||
         await sure(
-          'Pack this one instead?',
-          '${old.length == 1 ? '1 thing' : '${old.length} things'} you have '
-              'not seen in your old bento will be thrown out.',
-          'Keep the old one',
-          'Pack it',
+          tr('Pack this one instead?'),
+          trn(
+            old.length,
+            '{n} thing you have not seen in your old bento will be thrown out.',
+            '{n} things you have not seen in your old bento will be thrown '
+                'out.',
+          ),
+          tr('Keep the old one'),
+          tr('Pack it'),
         );
     if (go && mounted && await services.core.metered()) {
       go =
           mounted &&
           await sure(
-            'Pack on mobile data?',
-            'It takes about ${fileSize(bytes)}.',
-            'Not now',
-            'Pack it',
+            tr('Pack on mobile data?'),
+            tr('It takes about {size}.', {'size': fileSize(bytes)}),
+            tr('Not now'),
+            tr('Pack it'),
           );
     }
     if (!mounted) return;
@@ -389,17 +404,17 @@ class _BentoPageState extends State<BentoPage> {
       sending = false;
       sent = true;
     });
-    note('Sent. Open Otakase on your phone to pack it there.');
+    note(tr('Sent. Open Otakase on your phone to pack it there.'));
   }
 
   Future<void> change(BuildContext at, Bite bite) async {
-    const other = 'Something else instead',
-        out = 'Leave it out',
-        about = 'About it';
-    final picked = await chooseValue(at, bite.name, const [other, out, about]);
+    final other = tr('Something else instead'),
+        out = tr('Leave it out'),
+        about = tr('About it');
+    final picked = await chooseValue(at, bite.name, [other, out, about]);
     if (!mounted) return;
     switch (picked) {
-      case other:
+      case _ when picked == other:
         turnedDown.add(bite.show);
         var next = exchange(
           bites,
@@ -414,18 +429,18 @@ class _BentoPageState extends State<BentoPage> {
             ..add(bite.show);
           next = exchange(bites, bite, dishes!, seconds: seconds);
         }
-        if (next == null) return note('Nothing else from your lists fits.');
+        if (next == null) return note(tr('Nothing else from your lists fits.'));
         setState(() {
           bites = next!;
           sent = false;
         });
         unawaited(findStills());
-      case out:
+      case _ when picked == out:
         setState(() {
           bites = leaveOut(bites, bite);
           sent = false;
         });
-      case about:
+      case _ when picked == about:
         open(bite);
     }
   }
@@ -436,7 +451,7 @@ class _BentoPageState extends State<BentoPage> {
         '${b.name}${b.film ? '' : ', ${b.label}'}, ${runningTime(b.seconds)}':
             b,
     };
-    final picked = names[await chooseValue(at, 'Add one', [...names.keys])];
+    final picked = names[await chooseValue(at, tr('Add one'), [...names.keys])];
     if (picked == null || !mounted) return;
     setState(() {
       bites = addTo(bites, picked);
@@ -463,7 +478,7 @@ class _BentoPageState extends State<BentoPage> {
 
   Widget step(int by) => AppButton(
     key: Key(by < 0 ? 'trip-shorter' : 'trip-longer'),
-    label: by < 0 ? 'Shorter' : 'Longer',
+    label: by < 0 ? tr('Shorter') : tr('Longer'),
     icon: by < 0 ? LucideIcons.minus : LucideIcons.plus,
     iconOnly: true,
     isTV: wide,
@@ -473,34 +488,43 @@ class _BentoPageState extends State<BentoPage> {
   );
 
   Widget tripTime(double size) => Semantics(
-    label: 'The trip takes $hours ${hours == 1 ? 'hour' : 'hours'}',
+    label: trn(hours, 'The trip takes {n} hour', 'The trip takes {n} hours'),
     liveRegion: true,
     excludeSemantics: true,
     child: FittedBox(
       fit: BoxFit.scaleDown,
       child: MoltenMark(
-        '$hours h',
+        tr('{hours} h', {'hours': hours}),
         style: display.copyWith(fontSize: size, height: 1),
       ),
     ),
   );
 
-  Widget question() =>
-      Text('How long is the trip?', style: roleStyle(context, TextRole.meta));
+  Widget question() => Text(
+    tr('How long is the trip?'),
+    style: roleStyle(context, TextRole.meta),
+  );
 
   Widget amount() {
     if (bites.isEmpty) return const SizedBox();
     final style = roleStyle(context, TextRole.meta);
     if (!fits) {
       return Text(
-        'This takes about ${fileSize(bytes)}, and only ${fileSize(free!)} is '
-        'free. A shorter trip needs less.',
+        tr(
+          'This takes about {size}, and only {free} is free. A shorter trip needs less.',
+          {'size': fileSize(bytes), 'free': fileSize(free!)},
+        ),
         style: style.copyWith(color: warn),
       );
     }
+    final facts = {'time': runningTime(filled), 'size': fileSize(bytes)};
     return Text(
-      '${runningTime(filled)}, about ${fileSize(bytes)}'
-      '${free == null ? '' : ' of ${fileSize(free!)} free'}',
+      free == null
+          ? tr('{time}, about {size}', facts)
+          : tr('{time}, about {size} of {free} free', {
+              ...facts,
+              'free': fileSize(free!),
+            }),
       style: style,
     );
   }
@@ -531,8 +555,8 @@ class _BentoPageState extends State<BentoPage> {
                 words: size.width < 150
                     ? runningTime(left)
                     : more.isEmpty
-                    ? '${runningTime(left)} free'
-                    : '${runningTime(left)} free, add one',
+                    ? tr('{time} free', {'time': runningTime(left)})
+                    : tr('{time} free, add one', {'time': runningTime(left)}),
                 onPressed: more.isEmpty || busy
                     ? null
                     : () => unawaited(addOne(at, more)),
@@ -544,16 +568,21 @@ class _BentoPageState extends State<BentoPage> {
   /// In place of the box while there is none.
   Widget empty() {
     final text = kitchen.offline
-        ? 'No internet. Packing needs Wi-Fi or mobile data.'
+        ? tr('No internet. Packing needs Wi-Fi or mobile data.')
         : dishes!.isEmpty
-        ? 'There is nothing to pack yet. Start a show or save a film, then '
-              'come back.'
-        : 'Nothing from your lists fits in $hours h. A longer trip helps.';
+        ? tr(
+            'There is nothing to pack yet. Start a show or save a film, then '
+            'come back.',
+          )
+        : tr(
+            'Nothing from your lists fits in {hours} h. A longer trip helps.',
+            {'hours': hours},
+          );
     return Text(text, style: roleStyle(context, TextRole.body));
   }
 
   Widget planned() => dishes == null
-      ? const WorkingLine(label: 'Looking through your lists')
+      ? WorkingLine(label: tr('Looking through your lists'))
       : bites.isEmpty || kitchen.offline
       ? empty()
       : plannedBox();
@@ -563,7 +592,7 @@ class _BentoPageState extends State<BentoPage> {
     return [
       AppButton(
         key: const Key('pack'),
-        label: 'Pack it',
+        label: tr('Pack it'),
         icon: LucideIcons.download,
         filled: true,
         isTV: wide,
@@ -572,14 +601,14 @@ class _BentoPageState extends State<BentoPage> {
       if (canSend)
         AppButton(
           key: const Key('send-bento'),
-          label: sent ? 'Sent to your phone' : 'Send to my phone',
+          label: sent ? tr('Sent to your phone') : tr('Send to my phone'),
           icon: LucideIcons.smartphone,
           isTV: wide,
           onPressed: off || sent || sending ? null : () => unawaited(send()),
         ),
       AppButton(
         key: const Key('something-else'),
-        label: 'Something else',
+        label: tr('Something else'),
         icon: LucideIcons.rotateCcw,
         isTV: wide,
         onPressed: off ? null : somethingElse,
@@ -609,10 +638,10 @@ class _BentoPageState extends State<BentoPage> {
     final state = kitchen.stateOf(bite);
     if (kitchen.saved(bite)?.done ?? false) return play(bite);
     if (state == Packing.eaten) return open(bite);
-    const again = 'Try again',
-        other = 'Something else instead',
-        out = 'Leave it out',
-        about = 'About it';
+    final again = tr('Try again'),
+        other = tr('Something else instead'),
+        out = tr('Leave it out'),
+        about = tr('About it');
     final failed = state == Packing.failed;
     final picked = await chooseValue(at, bite.name, [
       if (!kitchen.offline) ...[if (failed) again, other],
@@ -621,9 +650,9 @@ class _BentoPageState extends State<BentoPage> {
     ], note: failed ? kitchen.problem(bite) : null);
     if (!mounted) return;
     switch (picked) {
-      case again:
+      case _ when picked == again:
         kitchen.retry(bite);
-      case other:
+      case _ when picked == other:
         final box = kitchen.bento!;
         turnedDown.add(bite.show);
         final found = dishes ??= await eveningDishes(services);
@@ -637,21 +666,21 @@ class _BentoPageState extends State<BentoPage> {
           ),
           turnedDown: {...turnedDown, for (final b in box.bites) b.show},
         );
-        if (next == null) return note('Nothing else from your lists fits.');
+        if (next == null) return note(tr('Nothing else from your lists fits.'));
         await kitchen.swap(bite, next);
-      case out:
+      case _ when picked == out:
         await kitchen.swap(bite, const []);
-      case about:
+      case _ when picked == about:
         open(bite);
     }
   }
 
   Future<void> throwOut() async {
     final yes = await sure(
-      'Throw it out?',
-      'Everything in this bento is deleted from the device.',
-      'Keep it',
-      'Throw it out',
+      tr('Throw it out?'),
+      tr('Everything in this bento is deleted from the device.'),
+      tr('Keep it'),
+      tr('Throw it out'),
     );
     if (!yes || !mounted) return;
     unawaited(kitchen.clear());
@@ -692,17 +721,20 @@ class _BentoPageState extends State<BentoPage> {
   /// How the box is getting on, under its heading.
   String get standing {
     final left = kitchen.left;
-    if (left.isEmpty) return 'All of it is seen.';
+    if (left.isEmpty) return tr('All of it is seen.');
     final here = left.where((b) => kitchen.stateOf(b) == Packing.ready).length;
     if (kitchen.packing) {
-      return 'Packing, $here of ${left.length} ready. '
-          'It goes on when you leave this page.';
+      return tr(
+        'Packing, {here} of {left} ready. It goes on when you leave this page.',
+        {'here': here, 'left': left.length},
+      );
     }
     final missing = left.length - here;
     return [
-      if (kitchen.offline) 'No internet.',
-      if (missing > 0) '$missing could not be saved.',
-      '${runningTime(kitchen.secondsLeft)} left inside.',
+      if (kitchen.offline) tr('No internet.'),
+      if (missing > 0)
+        tr('{missing} could not be saved.', {'missing': missing}),
+      tr('{time} left inside.', {'time': runningTime(kitchen.secondsLeft)}),
     ].join(' ');
   }
 
@@ -713,10 +745,12 @@ class _BentoPageState extends State<BentoPage> {
     final spot = kitchen.spot(next);
     final words = [
       if (!next.film) '${next.label}.',
-      spot > 0 ? '${runningTime(spot)} in.' : '${runningTime(next.length)}.',
+      spot > 0
+          ? tr('{time} in.', {'time': runningTime(spot)})
+          : '${runningTime(next.length)}.',
       if (kitchen.left.length < kitchen.bento!.bites.length)
-        'Empty boxes are what you finished.',
-      if (kitchen.offline) 'Your lists catch up when you are online again.',
+        tr('Empty boxes are what you finished.'),
+      if (kitchen.offline) tr('Your lists catch up when you are online again.'),
     ].join(' ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -737,7 +771,7 @@ class _BentoPageState extends State<BentoPage> {
     final next = kitchen.next;
     Widget throwIt({bool small = false}) => AppButton(
       key: const Key('throw-out'),
-      label: 'Throw it out',
+      label: tr('Throw it out'),
       icon: LucideIcons.trash2,
       iconOnly: small,
       isTV: wide,
@@ -745,7 +779,7 @@ class _BentoPageState extends State<BentoPage> {
     );
     final another = AppButton(
       key: const Key('pack-another'),
-      label: 'Pack another',
+      label: tr('Pack another'),
       icon: LucideIcons.download,
       filled: next == null && !kitchen.packing,
       isTV: wide,
@@ -756,7 +790,7 @@ class _BentoPageState extends State<BentoPage> {
       if (next != null)
         AppButton(
           key: const Key('keep-watching'),
-          label: kitchen.spot(next) > 0 ? 'Keep watching' : 'Watch',
+          label: kitchen.spot(next) > 0 ? tr('Keep watching') : tr('Watch'),
           icon: LucideIcons.play,
           filled: true,
           isTV: wide,
@@ -782,22 +816,22 @@ class _BentoPageState extends State<BentoPage> {
   Widget night() => PageSwitch(
     key: const Key('night-packing'),
     title: Host.android
-        ? 'Pack my next episodes every night'
-        : 'Pack my next episodes every day',
+        ? tr('Pack my next episodes every night')
+        : tr('Pack my next episodes every day'),
     subtitle: Host.android
-        ? 'On Wi-Fi, while it charges. What you have seen is thrown out.'
-        : 'While Otakase is open. What you have seen is thrown out.',
+        ? tr('On Wi-Fi, while it charges. What you have seen is thrown out.')
+        : tr('While Otakase is open. What you have seen is thrown out.'),
     value: services.store.flag(nightPackingKey),
     isTV: wide,
     onChanged: (on) => unawaited(services.store.set(nightPackingKey, on)),
   );
 
   Widget heading() {
-    if (planning) return const PageHeading('Pack a bento', '弁');
+    if (planning) return PageHeading(tr('Pack a bento'), '弁');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const PageHeading('Your bento', '弁'),
+        PageHeading(tr('Your bento'), '弁'),
         Text(standing, style: roleStyle(context, TextRole.meta)),
       ],
     );

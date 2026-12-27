@@ -8,6 +8,7 @@ import 'components.dart';
 import 'device_status.dart';
 import 'progress_thread.dart';
 import 'seal.dart';
+import '../words/words.dart';
 
 /// One icon button on the player's time row.
 class PlayerButton {
@@ -121,19 +122,19 @@ class PhonePlayerControls extends StatelessWidget {
 
   List<Widget> transport() => [
     TransportButton(
-      label: 'Rewind 10 seconds',
+      label: tr('Rewind 10 seconds'),
       icon: LucideIcons.rewind,
       onPressed: () => onSeekBy(-10),
     ),
     TransportButton(
-      label: playing ? 'Pause' : 'Play',
+      label: playing ? tr('Pause') : trAs('control', 'Play'),
       icon: playing ? LucideIcons.pause : LucideIcons.play,
       primary: true,
       focusNode: playFocus,
       onPressed: onPlayPause,
     ),
     TransportButton(
-      label: 'Forward 10 seconds',
+      label: tr('Forward 10 seconds'),
       icon: LucideIcons.fastForward,
       onPressed: () => onSeekBy(10),
     ),
@@ -223,7 +224,7 @@ class PhonePlayerControls extends StatelessWidget {
                   if (buffering) ...[
                     const SizedBox(width: 16),
                     Text(
-                      'Buffering',
+                      tr('Buffering'),
                       style: uiStyle(context, size: 15, color: muted),
                     ),
                   ],
@@ -271,7 +272,7 @@ class PhonePlayerControls extends StatelessWidget {
               child: Row(
                 children: [
                   IconButton(
-                    tooltip: 'Back',
+                    tooltip: tr('Back'),
                     onPressed: onBack,
                     icon: const Icon(LucideIcons.arrowLeft, color: fgBright),
                   ),
@@ -357,7 +358,7 @@ class PhonePlayerControls extends StatelessWidget {
                       if (buffering) ...[
                         const SizedBox(width: 16),
                         Text(
-                          'Buffering',
+                          tr('Buffering'),
                           style: uiStyle(context, size: 15, color: muted),
                         ),
                       ],

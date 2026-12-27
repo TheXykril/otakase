@@ -4,6 +4,7 @@ import 'episode_metadata.dart' show episodeNumber;
 import 'evening.dart';
 import 'models.dart';
 import 'trakt.dart' show MediaTitle, TitleEpisode;
+import '../words/words.dart';
 
 /// The most that goes in one box.
 const fullBox = 30;
@@ -92,7 +93,7 @@ class Bite {
   String get label => film
       ? runningTime(length)
       : season == 0
-      ? 'Episode $episode'
+      ? tr('Episode {episode}', {'episode': episode})
       : 'S${season}E$episode';
 
   /// Whether the download called [id] is this film or episode, in any

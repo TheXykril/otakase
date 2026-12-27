@@ -21,6 +21,7 @@ import 'more_page.dart' show openAccounts;
 import 'profile_books.dart' show BooksHeader;
 import 'turning_book.dart';
 import 'year_leaves.dart';
+import '../words/words.dart';
 
 /// The newest book this person has opened.
 const yearSeen = 'YearSeen';
@@ -143,19 +144,19 @@ class _YourYearPageState extends State<YourYearPage> {
     try {
       final png = await picture();
       if (isDesktop) {
-        await savePicture('My $year', png);
+        await savePicture(tr('My {year}', {'year': year}), png);
       } else if (await _device.invokeMethod<bool>('savePicture', {
             'png': png,
             'name': 'otakase-$year.png',
           }) !=
           true) {
-        if (mounted) say('This Android can only share it');
+        if (mounted) say(tr('This Android can only share it'));
         return;
       }
-      if (mounted) say('Saved in Pictures/Otakase');
+      if (mounted) say(tr('Saved in Pictures/Otakase'));
     } catch (caught) {
       logCaught('your_year', caught);
-      if (mounted) say('The picture could not be saved');
+      if (mounted) say(tr('The picture could not be saved'));
     }
   }
 
@@ -167,7 +168,7 @@ class _YourYearPageState extends State<YourYearPage> {
       });
     } catch (caught) {
       logCaught('your_year', caught);
-      if (mounted) say('The picture could not be shared');
+      if (mounted) say(tr('The picture could not be shared'));
     }
   }
 
@@ -327,11 +328,11 @@ class _YourYearPageState extends State<YourYearPage> {
         : book.empty
         ? book.missing.isEmpty
               ? (
-                  'Accounts',
+                  tr('Accounts'),
                   () => unawaited(openAccounts(context, services, widget.isTV)),
                 )
-              : ('Try again', () => unawaited(read()))
-        : ('Open the book', () => go(1));
+              : (tr('Try again'), () => unawaited(read()))
+        : (tr('Open the book'), () => go(1));
     if (action == null) return null;
     return AppButton(
       key: const Key('open-year'),
@@ -349,7 +350,7 @@ class _YourYearPageState extends State<YourYearPage> {
     final isTV = AppLayout.tvOf(context);
     final end = place == last;
     final back = AppButton(
-      label: 'Page before',
+      label: tr('Page before'),
       icon: LucideIcons.arrowLeft,
       iconOnly: !wide,
       isTV: isTV,
@@ -366,19 +367,19 @@ class _YourYearPageState extends State<YourYearPage> {
           onPressed: press,
         );
     final rest = !end
-        ? [main('Next page', () => go(place + 1))]
+        ? [main(tr('Next page'), () => go(place + 1))]
         : [
             if (isDesktop)
-              main('Save picture', save, icon: LucideIcons.download)
+              main(tr('Save picture'), save, icon: LucideIcons.download)
             else if (widget.isTV)
-              main('Close the book', () => Navigator.maybePop(context))
+              main(tr('Close the book'), () => Navigator.maybePop(context))
             else ...[
               AppButton(
-                label: 'Save',
+                label: tr('Save'),
                 icon: LucideIcons.download,
                 onPressed: save,
               ),
-              main('Share', share),
+              main(tr('Share'), share),
             ],
           ];
     return [
@@ -405,37 +406,46 @@ class _Words extends StatelessWidget {
   final int pages;
   final Widget? button;
 
-  static const _numbers = {
-    3: 'Three',
-    4: 'Four',
-    5: 'Five',
-    6: 'Six',
-    7: 'Seven',
+  String get _pages => switch (pages) {
+    3 => tr('Three pages'),
+    4 => tr('Four pages'),
+    5 => tr('Five pages'),
+    6 => tr('Six pages'),
+    7 => tr('Seven pages'),
+    _ => trn(pages, '{n} page', '{n} pages'),
   };
 
   @override
   Widget build(BuildContext context) {
     final book = this.book;
     final (title, text) = switch (book) {
-      null => ('Writing your year', 'This takes a moment.'),
+      null => (tr('Writing your year'), tr('This takes a moment.')),
       YearBook(empty: true, missing: []) => (
-        'Nothing to write yet',
-        'This book is written from AniList, MyAnimeList, Trakt and what you '
-            'watch on this device.',
+        tr('Nothing to write yet'),
+        tr(
+          'This book is written from AniList, MyAnimeList, Trakt and what you '
+          'watch on this device.',
+        ),
       ),
       YearBook(empty: true, :final missing) => (
-        'Your year could not be read',
-        '${missing.join(' and ')} did not answer.',
+        tr('Your year could not be read'),
+        tr('{services} did not answer.', {
+          'services': missing.join(tr(' and ')),
+        }),
       ),
       _ => (
-        'Your year is written',
-        '${_numbers[pages] ?? '$pages'} pages from what you watched. They '
-            'stay on your device until you share one.',
+        tr('Your year is written'),
+        tr(
+          '{pages} from what you watched. They stay on your device until you '
+          'share one.',
+          {'pages': _pages},
+        ),
       ),
     };
     final late = book != null && !book.empty && book.missing.isNotEmpty
-        ? '${book.missing.join(' and ')} did not answer, so its part is not '
-              'in it.'
+        ? tr('{services} did not answer, so its part is not in it.', {
+            'services': book.missing.join(tr(' and ')),
+          })
         : null;
     final align = wide ? TextAlign.start : TextAlign.center;
     return Padding(
@@ -475,9 +485,9 @@ class _Words extends StatelessWidget {
               ),
             ),
           if (reading && (book == null || book.empty))
-            const Padding(
-              padding: EdgeInsets.only(top: KageSpace.s5),
-              child: WorkingLine(label: 'Writing your year'),
+            Padding(
+              padding: const EdgeInsets.only(top: KageSpace.s5),
+              child: WorkingLine(label: tr('Writing your year')),
             ),
           if (button case final button?) ...[
             const SizedBox(height: KageSpace.s6),
@@ -531,8 +541,8 @@ class _HowToShareState extends State<_HowToShare> {
   Future<void> open() async {
     try {
       final link = await phone.open(
-        title: 'Your year',
-        message: 'Hold the picture to save or share it.',
+        title: tr('Your year'),
+        message: tr('Hold the picture to save or share it.'),
         picture: widget.picture,
         lifetime: const Duration(minutes: 30),
       );
@@ -543,7 +553,7 @@ class _HowToShareState extends State<_HowToShare> {
         setState(
           () => failure = caught is StateError
               ? caught.message
-              : 'This TV can’t reach your phone.',
+              : tr('This TV can’t reach your phone.'),
         );
       }
     }
@@ -555,7 +565,7 @@ class _HowToShareState extends State<_HowToShare> {
     children: [
       Heading(
         child: Text(
-          byPhone ? 'Get it on your phone' : 'Show it to others',
+          byPhone ? tr('Get it on your phone') : tr('Show it to others'),
           textAlign: TextAlign.center,
           style: roleStyle(context, TextRole.title),
         ),
@@ -580,14 +590,14 @@ class _HowToShareState extends State<_HowToShare> {
       Text(
         failure ??
             (byPhone
-                ? 'Point its camera here. Phone and TV need the same Wi-Fi.'
-                : 'Save the page as a picture and send it anywhere.'),
+                ? tr('Point its camera here. Phone and TV need the same Wi-Fi.')
+                : tr('Save the page as a picture and send it anywhere.')),
         textAlign: TextAlign.center,
         style: roleStyle(context, TextRole.body, color: muted),
       ),
       const SizedBox(height: KageSpace.s3),
       Text(
-        'The book stays under More.',
+        tr('The book stays under More.'),
         textAlign: TextAlign.center,
         style: roleStyle(context, TextRole.body, color: muted),
       ),
@@ -612,8 +622,8 @@ class YearStrip extends StatelessWidget {
     key: const Key('your-year'),
     mark: (wide) =>
         ExcludeSemantics(child: MoltenMark.kanji('年', size: wide ? 58 : 46)),
-    title: 'Your ${bookYear(yearClock())} is written',
-    words: 'A book of what you watched',
+    title: tr('Your {year} is written', {'year': bookYear(yearClock())}),
+    words: tr('A book of what you watched'),
     edge: sealGold,
     onOpen: onOpen,
   );

@@ -10,6 +10,8 @@ import 'components.dart';
 import 'gold.dart';
 import 'open_book.dart';
 import 'rate_prompt.dart';
+import '../words/words.dart';
+import '../words/dates.dart';
 
 /// What the player shows once a film, a show's last episode or the newest
 /// episode out has been watched.
@@ -533,7 +535,7 @@ class _Stats extends StatelessWidget {
           ),
         if (info.canScore && scoreShown) ...[
           SizedBox(height: 8 * s),
-          line('Your score', switch (scoreNote) {
+          line(tr('Your score'), switch (scoreNote) {
             final note? => EndScoreNote(note, scale: s),
             null => EndScoreRow(
               score: score,
@@ -624,7 +626,7 @@ class EndScoreRow extends StatelessWidget {
             // Starts where the frames of the buttons do.
             padding: const EdgeInsets.symmetric(horizontal: 7),
             child: Text(
-              score == 0 ? 'Not scored yet' : scoreWords[score - 1],
+              score == 0 ? tr('Not scored yet') : scoreWords[score - 1],
               style: _words(
                 context,
                 24 * scale,
@@ -737,14 +739,14 @@ class EndCreditsPanel extends StatelessWidget {
               children: [
                 AppButton(
                   key: const Key('end-skip-credits'),
-                  label: 'Skip credits',
+                  label: tr('Skip credits'),
                   variant: ButtonVariant.primary,
                   autofocus: true,
                   onPressed: onSkip,
                   isTV: isTV,
                 ),
                 AppButton(
-                  label: 'Full screen',
+                  label: tr('Full screen'),
                   icon: LucideIcons.maximize,
                   variant: ButtonVariant.secondary,
                   onPressed: onFullScreen,
@@ -831,7 +833,7 @@ class EndStatsView extends StatelessWidget {
           if (onNext != null)
             AppButton(
               key: const Key('end-where-next'),
-              label: 'Where to next',
+              label: tr('Where to next'),
               variant: ButtonVariant.primary,
               autofocus: true,
               onPressed: onNext,
@@ -839,7 +841,7 @@ class EndStatsView extends StatelessWidget {
             ),
           AppButton(
             key: const Key('end-back'),
-            label: 'Back',
+            label: tr('Back'),
             variant: onNext == null
                 ? ButtonVariant.primary
                 : ButtonVariant.secondary,
@@ -889,7 +891,7 @@ class EndPicksView extends StatelessWidget {
         kanji: '次',
         note: info.why.isNotEmpty
             ? info.why
-            : '${info.caughtUp ? 'All caught up with' : 'You finished'} '
+            : '${info.caughtUp ? tr('All caught up with') : tr('You finished')} '
                   '${info.title}',
         scale: s,
       );
@@ -908,7 +910,7 @@ class EndPicksView extends StatelessWidget {
           if (info.whole case final whole?)
             AppButton(
               key: const Key('end-whole'),
-              label: 'The whole story',
+              label: tr('The whole story'),
               variant: ButtonVariant.secondary,
               onPressed: whole,
               isTV: isTV,
@@ -917,7 +919,7 @@ class EndPicksView extends StatelessWidget {
           // of the show can do this too.
           if (onAgain != null && (info.play == null || !_low(s)))
             AppButton(
-              label: 'Watch again',
+              label: tr('Watch again'),
               icon: LucideIcons.rotateCcw,
               variant: ButtonVariant.secondary,
               onPressed: onAgain,
@@ -925,7 +927,7 @@ class EndPicksView extends StatelessWidget {
             ),
           AppButton(
             key: const Key('end-back'),
-            label: 'Back',
+            label: tr('Back'),
             variant: ButtonVariant.secondary,
             onPressed: onBack,
             isTV: isTV,
@@ -1053,8 +1055,10 @@ class _EndCaughtUpViewState extends State<EndCaughtUpView> {
       return [
         Text(
           at == null
-              ? 'The next episode has no date yet.'
-              : 'Episode ${info.nextEpisode} should be out now.',
+              ? tr('The next episode has no date yet.')
+              : tr('Episode {episode} should be out now.', {
+                  'episode': info.nextEpisode,
+                }),
           style: _words(context, 24 * s),
         ),
       ];
@@ -1062,7 +1066,7 @@ class _EndCaughtUpViewState extends State<EndCaughtUpView> {
     final (short, spoken) = timeLeft(left);
     return [
       Text(
-        'Episode ${info.nextEpisode} comes in',
+        tr('Episode {episode} comes in', {'episode': info.nextEpisode}),
         style: _words(context, 24 * s),
       ),
       SizedBox(height: 4 * s),
@@ -1103,8 +1107,11 @@ class _EndCaughtUpViewState extends State<EndCaughtUpView> {
           info.title,
           kanji: '次',
           note: info.total > 0
-              ? 'All caught up, ${info.aired} of ${info.total} episodes are out'
-              : 'All caught up',
+              ? tr('All caught up, {aired} of {total} episodes are out', {
+                  'aired': info.aired,
+                  'total': info.total,
+                })
+              : tr('All caught up'),
           scale: s,
         ),
         SizedBox(height: 26 * s),
@@ -1121,7 +1128,7 @@ class _EndCaughtUpViewState extends State<EndCaughtUpView> {
         if (widget.alertsOn) ...[
           SizedBox(height: 18 * s),
           Text(
-            'You get an alert when it is out.',
+            tr('You get an alert when it is out.'),
             style: _words(context, 20 * s),
           ),
         ],
@@ -1131,7 +1138,7 @@ class _EndCaughtUpViewState extends State<EndCaughtUpView> {
             if (widget.onWait != null)
               AppButton(
                 key: const Key('end-wait'),
-                label: 'While you wait',
+                label: tr('While you wait'),
                 variant: ButtonVariant.primary,
                 autofocus: true,
                 onPressed: widget.onWait,
@@ -1140,7 +1147,7 @@ class _EndCaughtUpViewState extends State<EndCaughtUpView> {
             if (!widget.alertsOn && widget.onAlerts != null)
               AppButton(
                 key: const Key('end-alerts'),
-                label: 'Alert me',
+                label: tr('Alert me'),
                 icon: LucideIcons.bell,
                 variant: ButtonVariant.secondary,
                 autofocus: widget.onWait == null,
@@ -1149,7 +1156,7 @@ class _EndCaughtUpViewState extends State<EndCaughtUpView> {
               ),
             AppButton(
               key: const Key('end-back'),
-              label: 'Back',
+              label: tr('Back'),
               variant: ButtonVariant.secondary,
               autofocus:
                   widget.onWait == null &&
@@ -1167,40 +1174,38 @@ class _EndCaughtUpViewState extends State<EndCaughtUpView> {
 /// How long until the next episode in its two largest units, to show and to
 /// read out: "3d 4h" and "3 days 4 hours".
 (String, String) timeLeft(Duration left) {
+  final days = left.inDays, hours = left.inHours % 24;
+  final minutes = left.inMinutes % 60, seconds = left.inSeconds % 60;
   final units = [
-    (left.inDays, 'day'),
-    (left.inHours % 24, 'hour'),
-    (left.inMinutes % 60, 'minute'),
-    (left.inSeconds % 60, 'second'),
+    (days, tr('{n}d', {'n': days}), trn(days, '{n} day', '{n} days')),
+    (hours, tr('{n}h', {'n': hours}), trn(hours, '{n} hour', '{n} hours')),
+    (
+      minutes,
+      tr('{n}m', {'n': minutes}),
+      trn(minutes, '{n} minute', '{n} minutes'),
+    ),
+    (
+      seconds,
+      tr('{n}s', {'n': seconds}),
+      trn(seconds, '{n} second', '{n} seconds'),
+    ),
   ];
   final from = units.indexWhere((unit) => unit.$1 > 0).clamp(0, 2);
   final two = units.sublist(from, from + 2);
   return (
-    [for (final (n, unit) in two) '$n${unit[0]}'].join(' '),
-    [for (final (n, unit) in two) '$n $unit${n == 1 ? '' : 's'}'].join(' '),
+    [for (final (_, short, _) in two) short].join(' '),
+    [for (final (_, _, long) in two) long].join(' '),
   );
 }
 
 /// "Thu 2 Dec at 18:00" in the viewer's own time.
 String airingLine(DateTime at) {
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
   final l = at.toLocal();
-  return '${days[l.weekday - 1]} ${l.day} ${months[l.month - 1]} at '
-      '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+  return tr('{weekday} {day} at {time}', {
+    'weekday': shortDayName(l.weekday),
+    'day': shortDayAndMonth(l),
+    'time': clockTime(l),
+  });
 }
 
 /// Nothing to offer: the title, a thin line running out, then back to the
@@ -1292,7 +1297,7 @@ class _EndQuietViewState extends State<EndQuietView>
                           ),
                           SizedBox(height: 12 * s),
                           Text(
-                            'Back to the page in $left',
+                            tr('Back to the page in {left}', {'left': left}),
                             style: _words(context, 20 * s),
                           ),
                         ],
@@ -1304,7 +1309,7 @@ class _EndQuietViewState extends State<EndQuietView>
                   children: [
                     AppButton(
                       key: const Key('end-back'),
-                      label: 'Back',
+                      label: tr('Back'),
                       variant: ButtonVariant.primary,
                       autofocus: true,
                       onPressed: widget.onDone,
@@ -1313,7 +1318,7 @@ class _EndQuietViewState extends State<EndQuietView>
                     if (!stayed)
                       AppButton(
                         key: const Key('end-stay'),
-                        label: 'Stay',
+                        label: tr('Stay'),
                         variant: ButtonVariant.secondary,
                         onPressed: () {
                           run.stop();

@@ -6,12 +6,13 @@ import 'package:http/http.dart' as http;
 
 import '../core.dart';
 import 'models.dart';
+import '../words/words.dart';
 
 Iterable<Json> externalSubtitleTracks(ResolvedStream stream) sync* {
   yield* stream.subtitles;
   final url = stream.subtitle;
   if (url.isNotEmpty && !stream.subtitles.any((track) => track['url'] == url)) {
-    yield {'url': url, 'label': 'Subtitles'};
+    yield {'url': url, 'label': tr('Subtitles')};
   }
 }
 
@@ -47,7 +48,7 @@ String subtitleExtension(List<int> bytes, Uri uri) {
       .replaceFirst('\uFEFF', '')
       .trimLeft();
   if (prefix.isEmpty || prefix.startsWith('<')) {
-    throw const FormatException('Expected a subtitle file');
+    throw FormatException(tr('Expected a subtitle file'));
   }
   if (prefix.startsWith('WEBVTT')) return 'vtt';
   if (prefix.toLowerCase().startsWith('[script info]')) return 'ass';
@@ -123,7 +124,7 @@ Future<({List<int> bytes, String extension})> downloadSubtitle(
   if (uri == null ||
       !{'http', 'https'}.contains(uri.scheme) ||
       uri.host.isEmpty) {
-    throw const SubtitleFailure('The subtitle link is invalid.');
+    throw SubtitleFailure(tr('The subtitle link is invalid.'));
   }
 
   final headers = Map<String, String>.of(stream.headers);
@@ -149,7 +150,7 @@ Future<({List<int> bytes, String extension})> downloadSubtitle(
       bytes = base64Decode(data['body'] as String? ?? '');
     } on CoreFailure catch (e) {
       throw SubtitleFailure(
-        e.message,
+        errorMessage(e),
         host:
             e.code.startsWith('subtitle_tls') ||
                 const {
@@ -171,9 +172,7 @@ Future<({List<int> bytes, String extension})> downloadSubtitle(
       extension: extension,
     );
   } on FormatException {
-    throw const SubtitleFailure(
-      'The subtitle server returned an invalid file.',
-    );
+    throw SubtitleFailure(tr('The subtitle server returned an invalid file.'));
   }
 }
 
@@ -187,16 +186,21 @@ Future<List<int>> downloadSubtitleWithHttp(
   try {
     response = await client.get(uri, headers: headers).timeout(timeout);
   } on TimeoutException {
-    throw SubtitleFailure('The subtitle download timed out.', host: uri.host);
+    throw SubtitleFailure(
+      tr('The subtitle download timed out.'),
+      host: uri.host,
+    );
   } on Exception {
     throw SubtitleFailure(
-      'The subtitle server could not be reached.',
+      tr('The subtitle server could not be reached.'),
       host: uri.host,
     );
   }
   if (response.statusCode != 200) {
     throw SubtitleFailure(
-      'Subtitle download failed (HTTP ${response.statusCode}).',
+      tr('Subtitle download failed (HTTP {status}).', {
+        'status': response.statusCode,
+      }),
       host: uri.host,
     );
   }

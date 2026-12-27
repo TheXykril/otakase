@@ -10,6 +10,7 @@ import '../data/models.dart';
 import 'components.dart';
 import 'gold.dart';
 import 'skip_marker.dart';
+import '../words/words.dart';
 
 typedef SendControl = Future<void> Function(String action, {Json args});
 
@@ -177,8 +178,10 @@ class _TimeLineState extends State<TimeLine> {
                   ),
                   child: Slider(
                     key: const Key('remote-scrubber'),
-                    semanticFormatterCallback: (v) =>
-                        'Position ${clock(v)} of ${clock(length)}',
+                    semanticFormatterCallback: (v) => tr(
+                      'Position {clock} of {total}',
+                      {'clock': clock(v), 'total': clock(length)},
+                    ),
                     value: at,
                     max: known ? length : 1,
                     onChangeStart: (_) => hold?.cancel(),
@@ -273,7 +276,8 @@ class _VolumeLineState extends State<VolumeLine> {
             ),
             child: Slider(
               key: const Key('remote-volume'),
-              semanticFormatterCallback: (v) => 'Volume ${v.round()}',
+              semanticFormatterCallback: (v) =>
+                  tr('Volume {volume}', {'volume': v.round()}),
               value: level,
               max: 100,
               onChangeStart: (_) => hold?.cancel(),
@@ -324,7 +328,7 @@ class TransportRow extends StatelessWidget {
         RoundButton(
           key: const Key('remote-previous'),
           icon: LucideIcons.skipBack,
-          label: 'Previous episode',
+          label: tr('Previous episode'),
           size: small,
           iconSize: icon - 2,
           isTV: isTV,
@@ -336,7 +340,7 @@ class TransportRow extends StatelessWidget {
         RoundButton(
           key: const Key('remote-back'),
           icon: LucideIcons.rewind,
-          label: 'Back 10 seconds',
+          label: tr('Back 10 seconds'),
           size: small,
           iconSize: icon,
           isTV: isTV,
@@ -348,7 +352,7 @@ class TransportRow extends StatelessWidget {
           child: RoundButton(
             key: const Key('remote-play'),
             icon: playing ? LucideIcons.pause : LucideIcons.play,
-            label: playing ? 'Pause' : 'Play',
+            label: playing ? tr('Pause') : trAs('control', 'Play'),
             size: tight ? 56 : 72,
             iconSize: tight ? 24 : 30,
             fill: context.accent,
@@ -361,7 +365,7 @@ class TransportRow extends StatelessWidget {
         RoundButton(
           key: const Key('remote-forward'),
           icon: LucideIcons.fastForward,
-          label: 'Forward 10 seconds',
+          label: tr('Forward 10 seconds'),
           size: small,
           iconSize: icon,
           isTV: isTV,
@@ -371,7 +375,7 @@ class TransportRow extends StatelessWidget {
         RoundButton(
           key: const Key('remote-next'),
           icon: LucideIcons.skipForward,
-          label: 'Next episode',
+          label: tr('Next episode'),
           size: small,
           iconSize: icon - 2,
           isTV: isTV,

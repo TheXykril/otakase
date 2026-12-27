@@ -9,6 +9,7 @@ import 'components.dart';
 import 'gold.dart';
 import 'phone_player.dart';
 import 'seal.dart';
+import '../words/words.dart';
 
 /// What lies over the video in its small window: how far it is, in gold, and
 /// on a computer the [controls]. On a phone Android draws its own buttons.
@@ -161,13 +162,13 @@ class SmallControls extends StatelessWidget {
                 _Button(
                   key: const Key('small-window-big'),
                   icon: LucideIcons.maximize2,
-                  tooltip: 'Big window',
+                  tooltip: tr('Big window'),
                   onPressed: onBig,
                 ),
                 _Button(
                   key: const Key('small-window-close'),
                   icon: LucideIcons.x,
-                  tooltip: 'Close the video',
+                  tooltip: tr('Close the video'),
                   onPressed: onClose,
                 ),
               ],
@@ -182,19 +183,19 @@ class SmallControls extends StatelessWidget {
               children: [
                 _Button(
                   icon: LucideIcons.rotateCcw,
-                  tooltip: 'Back 10 seconds',
+                  tooltip: tr('Back 10 seconds'),
                   onPressed: onSeekBy == null ? null : () => onSeekBy!(-10),
                 ),
                 _Button(
                   key: const Key('small-window-play'),
                   icon: playing ? LucideIcons.pause : LucideIcons.play,
-                  tooltip: playing ? 'Pause' : 'Play',
+                  tooltip: playing ? tr('Pause') : trAs('control', 'Play'),
                   size: 40,
                   onPressed: onPlayPause,
                 ),
                 _Button(
                   icon: LucideIcons.rotateCw,
-                  tooltip: 'Forward 10 seconds',
+                  tooltip: tr('Forward 10 seconds'),
                   onPressed: onSeekBy == null ? null : () => onSeekBy!(10),
                 ),
               ],

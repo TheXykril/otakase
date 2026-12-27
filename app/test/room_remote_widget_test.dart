@@ -93,7 +93,7 @@ class FakeLan extends LanTransport {
     if (path == '/command') {
       commands.add('${body['action']}:${jsonEncode(body['args'])}');
       if (oldTV && body['action'] == 'start') {
-        throw StateError('Choose an episode.');
+        throw TVRefusal('Choose an episode.');
       }
     }
     if (idle) return {'has_player': false};

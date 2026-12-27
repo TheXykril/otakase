@@ -11,6 +11,7 @@ import 'episode_metadata.dart';
 import 'in_season.dart';
 import 'search_filters.dart';
 import 'whole_story.dart';
+import '../words/words.dart';
 
 class CatalogFailure implements Exception {
   const CatalogFailure(this.message, {this.statusCode, this.detail});
@@ -84,19 +85,21 @@ class Catalog {
           .timeout(const Duration(seconds: 20));
     } catch (e) {
       throw CatalogFailure(
-        'Unable to reach AniList. Check your connection and retry.',
+        tr('Unable to reach AniList. Check your connection and retry.'),
         detail: e.toString(),
       );
     }
     if (response.statusCode == 429) {
-      throw const CatalogFailure(
-        'AniList is rate limiting requests. Try again shortly.',
+      throw CatalogFailure(
+        tr('AniList is rate limiting requests. Try again shortly.'),
         statusCode: 429,
       );
     }
     if (response.statusCode != 200) {
       throw CatalogFailure(
-        'AniList is unavailable (${response.statusCode}). Retry in a moment.',
+        tr('AniList is unavailable ({status}). Retry in a moment.', {
+          'status': response.statusCode,
+        }),
         statusCode: response.statusCode,
       );
     }
@@ -106,7 +109,7 @@ class Catalog {
           .cast<String, dynamic>();
     } catch (e) {
       throw CatalogFailure(
-        'AniList returned an unreadable response.',
+        tr('AniList returned an unreadable response.'),
         statusCode: response.statusCode,
         detail: e.toString(),
       );
@@ -114,7 +117,7 @@ class Catalog {
     final errors = (body['errors'] as List? ?? []).whereType<Map>().toList();
     if (errors.isNotEmpty || body['data'] == null) {
       throw CatalogFailure(
-        'This AniList data is unavailable or private.',
+        tr('This AniList data is unavailable or private.'),
         statusCode: errors.isEmpty ? null : number(errors.first['status']),
         detail: errors.map((e) => e['message']).whereType<String>().join('; '),
       );
@@ -333,10 +336,8 @@ class Catalog {
     return story;
   }
 
-  static const _unavailable = CatalogFailure(
-    'This title is unavailable.',
-    statusCode: 403,
-  );
+  static CatalogFailure get _unavailable =>
+      CatalogFailure(tr('This title is unavailable.'), statusCode: 403);
 
   Future<List<Airing>> schedule(
     DateTime day, {

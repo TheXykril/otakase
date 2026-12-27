@@ -5,6 +5,7 @@ import '../data/bento_kitchen.dart';
 import '../data/evening.dart' show runningTime;
 import 'components.dart';
 import 'gold.dart';
+import '../words/words.dart';
 
 /// Where [count] compartments go in a tray that is [width] wide, and how tall
 /// it gets. A [film] at the front gets a row of its own on a phone, and the
@@ -187,11 +188,13 @@ class BiteTile extends StatelessWidget {
 
   String get _said {
     final what = switch (state) {
-      Packing.eaten => 'Seen',
-      Packing.ready => 'Saved',
-      Packing.saving => 'Downloading, ${(progress * 100).round()}%',
-      Packing.finding || Packing.waiting => 'Waiting',
-      Packing.failed => 'Not saved',
+      Packing.eaten => tr('Seen'),
+      Packing.ready => tr('Saved'),
+      Packing.saving => tr('Downloading, {progress}%', {
+        'progress': (progress * 100).round(),
+      }),
+      Packing.finding || Packing.waiting => tr('Waiting'),
+      Packing.failed => tr('Not saved'),
       null => runningTime(bite.seconds),
     };
     return '${bite.name}. ${bite.label}. $what';

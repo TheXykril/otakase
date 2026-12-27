@@ -307,7 +307,11 @@ void main() {
       );
     }
 
-    for (final step in [SetupStep.signIn, SetupStep.taste]) {
+    for (final step in [
+      SetupStep.language,
+      SetupStep.signIn,
+      SetupStep.taste,
+    ]) {
       final name = 'setup-${step.name.toLowerCase()}';
       testWidgets('${device.name} $name', skip: skip, (tester) async {
         view(tester);

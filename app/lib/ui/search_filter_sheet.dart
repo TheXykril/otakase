@@ -6,11 +6,14 @@ import '../data/movies.dart' show ContentMode;
 import '../data/search_filters.dart';
 import '../desktop/desktop_core.dart';
 import 'components.dart';
+import '../words/words.dart';
 
 /// Decades for the filters, newest first, keyed by their first year.
 Map<String, String> _decades() {
   final now = DateTime.now().year ~/ 10 * 10;
-  return {for (var d = now; d >= 1950; d -= 10) '$d': '${d}s'};
+  return {
+    for (var d = now; d >= 1950; d -= 10) '$d': tr('{year}s', {'year': d}),
+  };
 }
 
 /// Opens the Search filters: a menu under the Filters button on desktop, a
@@ -34,7 +37,7 @@ Future<SearchFilters?> showSearchFilters(
     return showGeneralDialog<SearchFilters>(
       context: context,
       barrierDismissible: true,
-      barrierLabel: 'Close filters',
+      barrierLabel: tr('Close filters'),
       barrierColor: Colors.black38,
       transitionDuration: KageMotion.base,
       transitionBuilder: (context, animation, _, child) =>
@@ -74,7 +77,7 @@ Future<SearchFilters?> showSearchFilters(
     return showGeneralDialog<SearchFilters>(
       context: context,
       barrierDismissible: true,
-      barrierLabel: 'Close filters',
+      barrierLabel: tr('Close filters'),
       barrierColor: Colors.black54,
       // A plate at the right edge, like the TV pickers, sized to its rows.
       pageBuilder: (context, _, _) => Align(
@@ -140,7 +143,7 @@ class FilterButton extends StatelessWidget {
         children: [
           Icon(LucideIcons.slidersHorizontal, size: isTV ? 22 : 20),
           const SizedBox(width: 8),
-          Text('Filters', style: uiStyle(context, weight: FontWeight.w600)),
+          Text(tr('Filters'), style: uiStyle(context, weight: FontWeight.w600)),
           if (count > 0) ...[
             const SizedBox(width: 8),
             Container(
@@ -188,7 +191,7 @@ class CategoryChip extends StatelessWidget {
     final out = filters.without.contains(category.name);
     return AppChip(
       key: ValueKey('category-${category.name}'),
-      label: out ? 'No ${category.name}' : category.name,
+      label: out ? tr('No {name}', {'name': category.label}) : category.label,
       icon: out ? LucideIcons.minus : LucideIcons.check,
       selected: out || filters.categories.contains(category.name),
       isTV: isTV,
@@ -275,21 +278,21 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
               Expanded(
                 child: Heading(
                   child: Text(
-                    'Filters',
+                    tr('Filters'),
                     style: uiStyle(context, size: 24, weight: FontWeight.w700),
                   ),
                 ),
               ),
               AppButton(
                 key: const Key('filters-reset'),
-                label: 'Reset',
+                label: tr('Reset'),
                 variant: ButtonVariant.text,
                 isTV: widget.isTV,
                 onPressed: () =>
                     change(SearchFilters(sort: f.sort, hideSeen: f.hideSeen)),
               ),
               AppButton(
-                label: 'Close',
+                label: tr('Close'),
                 icon: LucideIcons.x,
                 iconOnly: true,
                 variant: ButtonVariant.text,
@@ -308,7 +311,7 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
                   child: Text(
-                    'Pick any categories. Press one again to leave it out.',
+                    tr('Pick any categories. Press one again to leave it out.'),
                     style: uiStyle(context, size: 15, color: muted),
                   ),
                 ),
@@ -335,7 +338,7 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: AppSegmented<String?>(
                     options: [
-                      (null, 'All'),
+                      (null, tr('All')),
                       for (final MapEntry(:key, :value) in searchKinds.entries)
                         // Anime is a kind of its own only beside the others.
                         if (key != 'ANIME' || widget.mode == ContentMode.both)
@@ -350,80 +353,84 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
                 ),
                 const SizedBox(height: 10),
                 valueRow(
-                  'Rating',
+                  tr('Rating'),
                   searchScores,
                   f.minScore?.toString(),
-                  'Any rating',
+                  tr('Any rating'),
                   (v) => f.copyWith(minScore: () => int.tryParse(v ?? '')),
                 ),
                 // A year is narrower than a decade; one of them is kept.
                 valueRow(
-                  'Year',
+                  tr('Year'),
                   years,
                   f.year?.toString(),
-                  'Any year',
+                  tr('Any year'),
                   (v) => f.copyWith(
                     year: () => int.tryParse(v ?? ''),
                     decade: v == null ? null : () => null,
                   ),
                 ),
                 valueRow(
-                  'Decade',
+                  tr('Decade'),
                   _decades(),
                   f.decade?.toString(),
-                  'Any decade',
+                  tr('Any decade'),
                   (v) => f.copyWith(
                     decade: () => int.tryParse(v ?? ''),
                     year: v == null ? null : () => null,
                   ),
                 ),
                 valueRow(
-                  'Season',
+                  tr('Season'),
                   searchSeasons,
                   f.season,
-                  'Any season',
+                  tr('Any season'),
                   (v) => f.copyWith(season: () => v),
                 ),
                 valueRow(
-                  'Length',
+                  tr('Length'),
                   searchLengths,
                   f.length,
-                  'Any length',
+                  tr('Any length'),
                   (v) => f.copyWith(length: () => v),
-                  note: 'Short is a movie under 90 minutes or episodes under 30. Long is a movie over 2 hours or episodes over 1 hour.',
+                  note: tr(
+                    'Short is a movie under 90 minutes or episodes under 30. Long is a movie over 2 hours or episodes over 1 hour.',
+                  ),
                 ),
                 valueRow(
-                  'Language',
+                  tr('Language'),
                   searchLanguages,
                   f.language,
-                  'Any language',
+                  tr('Any language'),
                   (v) => f.copyWith(language: () => v),
-                  note: 'The language it was made in.',
+                  note: tr('The language it was made in.'),
                 ),
                 // Anime has no age rating in its catalog.
                 if (widget.mode != ContentMode.anime)
                   valueRow(
-                    'Age rating',
+                    tr('Age rating'),
                     searchAges,
                     f.age,
-                    'Any age',
+                    tr('Any age'),
                     (v) => f.copyWith(age: () => v),
                     note: widget.mode == ContentMode.both
-                        ? 'Anime has no age rating, so this shows movies and series only.'
+                        ? tr(
+                            'Anime has no age rating, so this shows movies and series only.',
+                          )
                         : null,
                   ),
                 valueRow(
-                  'Status',
+                  tr('Status'),
                   searchStatuses,
                   f.status,
-                  'Any status',
+                  tr('Any status'),
                   (v) => f.copyWith(status: () => v),
                 ),
                 AppRow(
                   key: const Key('filter-hide-seen'),
                   isTV: widget.isTV,
-                  title: "Hide what I've seen",
-                  subtitle: 'Typing a title still finds it.',
+                  title: tr("Hide what I've seen"),
+                  subtitle: tr('Typing a title still finds it.'),
                   toggle: f.hideSeen,
                   onTap: () => change(f.copyWith(hideSeen: !f.hideSeen)),
                 ),
@@ -439,7 +446,7 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
             padding: EdgeInsets.fromLTRB(side - 7, 8, side - 7, 20),
             child: AppButton(
               key: const Key('filters-apply'),
-              label: 'Show results',
+              label: tr('Show results'),
               variant: ButtonVariant.primary,
               isTV: widget.isTV,
               onPressed: () => Navigator.pop(context, filters),

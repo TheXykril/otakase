@@ -18,6 +18,7 @@ import 'login_page.dart';
 import 'models.dart';
 import 'oauth_config.dart';
 import '../host.dart';
+import '../words/words.dart';
 
 abstract class TokenStore {
   Future<String?> read(String key);
@@ -146,14 +147,14 @@ class Account {
 Future<void> openWebPage(Uri uri) async {
   if (isDesktop) {
     if (!await openInBrowser(uri)) {
-      throw const LoginFailure("Couldn't open your browser.");
+      throw LoginFailure(tr("Couldn't open your browser."));
     }
     return;
   }
   try {
     await AuthService.platform.invokeMethod<void>('launchUri', uri.toString());
   } on PlatformException {
-    throw const LoginFailure("Couldn't open your browser.");
+    throw LoginFailure(tr("Couldn't open your browser."));
   }
 }
 
@@ -335,7 +336,7 @@ class AuthService extends ChangeNotifier {
   }) async {
     await cancelLogin();
     if (!['AniList', 'MAL'].contains(service)) {
-      throw const LoginFailure('Unknown account.');
+      throw LoginFailure(tr('Unknown account.'));
     }
     String? host;
     if (desktop) {
@@ -345,16 +346,16 @@ class AuthService extends ChangeNotifier {
           desktopLoginPort,
         );
       } on SocketException {
-        throw const LoginFailure(
-          'Another sign-in is still open. Close it and try again.',
+        throw LoginFailure(
+          tr('Another sign-in is still open. Close it and try again.'),
         );
       }
       _server!.listen(_receive, onError: (_) {});
     } else if (tv) {
       host = await (findLanAddress?.call() ?? _findLanAddress());
       if (host == null || !privateIPv4(host)) {
-        throw const LoginFailure(
-          'Connect your TV to the same home network as your phone.',
+        throw LoginFailure(
+          tr('Connect your TV to the same home network as your phone.'),
         );
       }
       _server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
@@ -429,7 +430,9 @@ class AuthService extends ChangeNotifier {
     request.response.headers.contentType = ContentType.html;
     var success = false;
     final service = _pending?['service'] as String?;
-    final device = _server?.address.isLoopback == true ? 'Otakase' : 'your TV';
+    final device = _server?.address.isLoopback == true
+        ? 'Otakase'
+        : tr('your TV');
     try {
       if (request.method != 'GET' || request.uri.path != '/login') {
         request.response.statusCode = HttpStatus.notFound;
@@ -446,10 +449,10 @@ class AuthService extends ChangeNotifier {
         request.response.write(
           loginResultPage(
             ok: true,
-            title: "You're signed in",
+            title: tr("You're signed in"),
             message: device == 'Otakase'
-                ? 'You can close this tab and go back to Otakase.'
-                : 'You can close this tab. Your TV is signed in.',
+                ? tr('You can close this tab and go back to Otakase.')
+                : tr('You can close this tab. Your TV is signed in.'),
           ),
         );
       }
@@ -459,8 +462,11 @@ class AuthService extends ChangeNotifier {
       request.response.write(
         loginResultPage(
           ok: false,
-          title: "Sign-in didn't finish",
-          message: 'It expired or was turned down. Start again in $device.',
+          title: tr("Sign-in didn't finish"),
+          message: tr(
+            'It expired or was turned down. Start again in {device}.',
+            {'device': device},
+          ),
         ),
       );
     } finally {
@@ -483,12 +489,10 @@ class AuthService extends ChangeNotifier {
         q['state'] != p['state'] ||
         _accepting ||
         number(p['expires']) <= DateTime.now().millisecondsSinceEpoch) {
-      throw const LoginFailure('Login expired. Start again from Accounts.');
+      throw LoginFailure(tr('Login expired. Start again from Accounts.'));
     }
     if (q.containsKey('error')) {
-      throw const LoginFailure(
-        'Login was declined. Start again from Accounts.',
-      );
+      throw LoginFailure(tr('Login was declined. Start again from Accounts.'));
     }
     _accepting = true;
     try {
@@ -496,7 +500,7 @@ class AuthService extends ChangeNotifier {
       late Json tokens;
       if (service == 'MAL') {
         if ((q['code'] ?? '').isEmpty) {
-          throw const LoginFailure('Login code is missing.');
+          throw LoginFailure(tr('Login code is missing.'));
         }
         tokens = await _token({
           'grant_type': 'authorization_code',
@@ -506,7 +510,7 @@ class AuthService extends ChangeNotifier {
         });
       } else {
         if ((q['access_token'] ?? '').isEmpty) {
-          throw const LoginFailure('Login token is missing.');
+          throw LoginFailure(tr('Login token is missing.'));
         }
         tokens = {
           'access_token': q['access_token'],
@@ -546,11 +550,11 @@ class AuthService extends ChangeNotifier {
             : (user['avatar'] as Map?)?['medium'] as String? ?? '',
       );
       if (_pending != p) {
-        throw const LoginFailure('Login cancelled. Start again from Accounts.');
+        throw LoginFailure(tr('Login cancelled. Start again from Accounts.'));
       }
       await _storeAccount(service, account);
       if (_pending != p) {
-        throw const LoginFailure('Login cancelled. Start again from Accounts.');
+        throw LoginFailure(tr('Login cancelled. Start again from Accounts.'));
       }
       accounts[service] = account;
       _pending = null;
@@ -569,8 +573,10 @@ class AuthService extends ChangeNotifier {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw LoginFailure(
         response.statusCode == 401
-            ? 'Login expired. Sign in again from Accounts.'
-            : 'Account request failed (${response.statusCode}). Retry shortly.',
+            ? tr('Login expired. Sign in again from Accounts.')
+            : tr('Account request failed ({status}). Retry shortly.', {
+                'status': response.statusCode,
+              }),
         statusCode: response.statusCode,
       );
     }
@@ -578,7 +584,7 @@ class AuthService extends ChangeNotifier {
         .cast<String, dynamic>();
     if ((j['errors'] as List? ?? []).isNotEmpty) {
       throw LoginFailure(
-        'Account request failed. Check your login and retry.',
+        tr('Account request failed. Check your login and retry.'),
         statusCode: number((j['errors'] as List).first['status']),
       );
     }
@@ -596,7 +602,7 @@ class AuthService extends ChangeNotifier {
 
   Future<String> token(String service, {bool forceRefresh = false}) async {
     final a = accounts[service];
-    if (a == null) throw const LoginFailure('Sign in from Accounts first.');
+    if (a == null) throw LoginFailure(tr('Sign in from Accounts first.'));
     if (!forceRefresh &&
         a.expires.isAfter(DateTime.now().add(const Duration(seconds: 30)))) {
       return a.token;
@@ -605,7 +611,7 @@ class AuthService extends ChangeNotifier {
       // Callers may ask during a build; tell listeners after it.
       await Future<void>.value();
       notifyListeners();
-      throw const LoginFailure('Login expired. Sign in again from Accounts.');
+      throw LoginFailure(tr('Login expired. Sign in again from Accounts.'));
     }
     return _refreshing[service] ??= _refresh(a).whenComplete(() {
       _refreshing.remove(service);
@@ -618,7 +624,7 @@ class AuthService extends ChangeNotifier {
       'refresh_token': a.refresh,
     });
     if (accounts[a.service] != a) {
-      throw const LoginFailure('Account signed out.');
+      throw LoginFailure(tr('Account signed out.'));
     }
     final fresh = Account(
       service: a.service,
@@ -631,7 +637,7 @@ class AuthService extends ChangeNotifier {
     );
     await _storeAccount(a.service, fresh);
     if (accounts[a.service] != a) {
-      throw const LoginFailure('Account signed out.');
+      throw LoginFailure(tr('Account signed out.'));
     }
     accounts[a.service] = fresh;
     notifyListeners();

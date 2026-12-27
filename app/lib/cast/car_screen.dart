@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../core.dart';
 import '../data/models.dart';
 import '../host.dart';
+import '../words/words.dart';
 import 'cast.dart';
 
 /// The Android Auto screen, as one more place to cast to.
@@ -26,9 +27,9 @@ class CarScreen {
   static bool get _phone => debugPhone ?? (Host.android && !Host.tv);
 
   /// What the cast menu lists while the car screen is open.
-  static final device = CastDevice.fromJson(const {
+  static CastDevice get device => CastDevice.fromJson({
     'id': 'car',
-    'name': 'Car screen',
+    'name': tr('Car screen'),
     'kind': 'car',
   });
 

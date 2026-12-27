@@ -9,6 +9,7 @@ import '../data/models.dart';
 import '../desktop/desktop_core.dart';
 import '../ui/components.dart';
 import 'car_screen.dart';
+import '../words/words.dart';
 
 /// A TV, speaker box or browser the core found to cast to.
 class CastDevice {
@@ -23,15 +24,15 @@ class CastDevice {
 
   /// What it is called where one screen is picked. The browser entry stands
   /// for whichever one opens its link.
-  String get screenName => isBrowser ? 'Any browser' : name;
+  String get screenName => isBrowser ? tr('Any browser') : name;
 
   bool get isBrowser => kind.toLowerCase() == 'browser';
 
   /// What it is, under [screenName].
   String get screenKind => switch (kind.toLowerCase()) {
-    'browser' => 'Opens with a link or a code',
-    'car' => 'Android Auto, plays while parked',
-    'dlna' => 'Smart TV',
+    'browser' => tr('Opens with a link or a code'),
+    'car' => tr('Android Auto, plays while parked'),
+    'dlna' => tr('Smart TV'),
     'kodi' => 'Kodi',
     _ => 'Chromecast',
   };
@@ -46,14 +47,14 @@ class CastDevice {
 
   /// What the episode that plays there says under its name.
   String get playsNow => switch (kind.toLowerCase()) {
-    'browser' || 'car' => 'Playing now',
-    _ => 'On the TV now',
+    'browser' || 'car' => tr('Playing now'),
+    _ => tr('On the TV now'),
   };
 
   String get description => switch (kind.toLowerCase()) {
-    'browser' => 'Any phone, TV or console on this network',
-    'car' => 'Android Auto · plays while parked',
-    'dlna' => 'Smart TV (DLNA)${address.isEmpty ? '' : ' · $address'}',
+    'browser' => tr('Any phone, TV or console on this network'),
+    'car' => tr('Android Auto · plays while parked'),
+    'dlna' => '${tr('Smart TV (DLNA)')}${address.isEmpty ? '' : ' · $address'}',
     'kodi' => 'Kodi${address.isEmpty ? '' : ' · $address'}',
     _ => 'Chromecast${address.isEmpty ? '' : ' · $address'}',
   };
@@ -71,8 +72,8 @@ class CastStatus {
       volume = (json['volume'] as num?)?.toDouble(),
       paused = json['paused'] == true,
       load = (json['load'] as num?)?.toInt() ?? 0,
-      note = json['note'] as String? ?? '',
-      error = json['error'] as String? ?? '',
+      note = trHeard(json['note'] as String? ?? ''),
+      error = trHeard(json['error'] as String? ?? ''),
       link = json['link'] as String? ?? '',
       viewers = (json['viewers'] as num?)?.toInt() ?? 0,
       blocked = json['blocked'] == true,
@@ -90,14 +91,14 @@ class CastStatus {
   bool get playing => state == 'playing' || state == 'buffering';
 
   String get label => switch (state) {
-    'connecting' => 'Connecting to $device',
-    'loading' => 'Starting on $device',
-    'buffering' => 'Buffering on $device',
-    'paused' => 'Paused on $device',
-    'playing' => 'Playing on $device',
-    'ended' => 'Finished on $device',
-    'error' => 'Casting stopped',
-    _ => 'Casting to $device',
+    'connecting' => tr('Connecting to {device}', {'device': device}),
+    'loading' => tr('Starting on {device}', {'device': device}),
+    'buffering' => tr('Buffering on {device}', {'device': device}),
+    'paused' => tr('Paused on {device}', {'device': device}),
+    'playing' => tr('Playing on {device}', {'device': device}),
+    'ended' => tr('Finished on {device}', {'device': device}),
+    'error' => tr('Casting stopped'),
+    _ => tr('Casting to {device}', {'device': device}),
   };
 }
 

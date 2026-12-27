@@ -7,11 +7,12 @@ import '../data/app_log.dart';
 import '../data/models.dart';
 import '../data/skip_times.dart';
 import 'components.dart';
+import '../words/words.dart';
 
 String skipKindName(String type) => switch (type) {
-  'op' => 'Opening',
-  'ed' => 'Ending',
-  _ => 'Recap',
+  'op' => tr('Opening'),
+  'ed' => tr('Ending'),
+  _ => tr('Recap'),
 };
 
 String clock(double seconds) {
@@ -76,7 +77,7 @@ class _SkipTimesPanelState extends State<_SkipTimesPanel> {
       if (mounted) setState(() => thanked.add(span.id));
     } catch (caught) {
       logCaught('skip_marker', caught);
-      if (mounted) setState(() => error = 'AniSkip could not be reached.');
+      if (mounted) setState(() => error = tr('AniSkip could not be reached.'));
     }
   }
 
@@ -85,7 +86,7 @@ class _SkipTimesPanelState extends State<_SkipTimesPanel> {
     final kinds = widget.spans.map((s) => s.type).toSet();
     return AlertDialog(
       backgroundColor: panel,
-      title: const Text('Skip times'),
+      title: Text(tr('Skip times')),
       content: SizedBox(
         width: 560,
         child: SingleChildScrollView(
@@ -95,7 +96,7 @@ class _SkipTimesPanelState extends State<_SkipTimesPanel> {
             children: [
               if (widget.spans.isEmpty)
                 Text(
-                  'Nothing is on file for this episode yet.',
+                  tr('Nothing is on file for this episode yet.'),
                   style: uiStyle(context, color: muted),
                 ),
               for (final span in widget.spans) ...[
@@ -105,7 +106,7 @@ class _SkipTimesPanelState extends State<_SkipTimesPanel> {
                     '${skipKindName(span.type)}  ${clock(span.start)} – ${clock(span.end)}',
                   ),
                   trailing: Text(
-                    SkipTimes.sourceNames[span.source] ?? 'This source',
+                    SkipTimes.sourceNames[span.source] ?? tr('This source'),
                     style: uiStyle(context, size: 14, color: muted),
                   ),
                   onTap: () => Navigator.pop(context, WatchSpan(span)),
@@ -117,7 +118,7 @@ class _SkipTimesPanelState extends State<_SkipTimesPanel> {
                         thanked.contains(span.id) ||
                             widget.skipTimes.voted(span)
                         ? Text(
-                            'Thanks, your vote is in.',
+                            tr('Thanks, your vote is in.'),
                             style: uiStyle(context, size: 14, color: ok),
                           )
                         : Wrap(
@@ -126,17 +127,17 @@ class _SkipTimesPanelState extends State<_SkipTimesPanel> {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
-                                'Right times?',
+                                tr('Right times?'),
                                 style: uiStyle(context, size: 14, color: muted),
                               ),
                               AppButton(
-                                label: 'Yes',
+                                label: tr('Yes'),
                                 icon: LucideIcons.thumbsUp,
                                 isTV: widget.isTV,
                                 onPressed: () => unawaited(vote(span, true)),
                               ),
                               AppButton(
-                                label: 'No',
+                                label: tr('No'),
                                 icon: LucideIcons.thumbsDown,
                                 isTV: widget.isTV,
                                 onPressed: () => unawaited(vote(span, false)),
@@ -150,8 +151,10 @@ class _SkipTimesPanelState extends State<_SkipTimesPanel> {
               const SizedBox(height: 8),
               if (widget.canSubmit) ...[
                 Text(
-                  'Missing or wrong? Mark it while you watch and it goes to '
-                  'AniSkip, for everyone.',
+                  tr(
+                    'Missing or wrong? Mark it while you watch and it goes to '
+                    'AniSkip, for everyone.',
+                  ),
                   style: uiStyle(context, size: 14, color: muted),
                 ),
                 const SizedBox(height: 12),
@@ -161,8 +164,13 @@ class _SkipTimesPanelState extends State<_SkipTimesPanel> {
                   children: [
                     for (final type in ['op', 'ed', 'recap'])
                       AppButton(
-                        label:
-                            '${kinds.contains(type) ? 'Fix' : 'Mark'} ${skipKindName(type).toLowerCase()}',
+                        label: kinds.contains(type)
+                            ? tr('Fix {part}', {
+                                'part': skipKindName(type).toLowerCase(),
+                              })
+                            : tr('Mark {part}', {
+                                'part': skipKindName(type).toLowerCase(),
+                              }),
                         autofocus: widget.spans.isEmpty && type == 'op',
                         isTV: widget.isTV,
                         onPressed: () => Navigator.pop(context, MarkSpan(type)),
@@ -171,8 +179,10 @@ class _SkipTimesPanelState extends State<_SkipTimesPanel> {
                 ),
               ] else
                 Text(
-                  'This show has no MyAnimeList id, which AniSkip files '
-                  'times under, so times cannot be sent for it.',
+                  tr(
+                    'This show has no MyAnimeList id, which AniSkip files '
+                    'times under, so times cannot be sent for it.',
+                  ),
                   style: uiStyle(context, size: 14, color: muted),
                 ),
               if (error.isNotEmpty) ...[
@@ -186,7 +196,7 @@ class _SkipTimesPanelState extends State<_SkipTimesPanel> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
+          child: Text(tr('Close')),
         ),
       ],
     );
@@ -272,7 +282,7 @@ class SkipMarkerCardState extends State<SkipMarkerCard> {
     setState(() {
       sending = false;
       if (problem == null) {
-        note = 'Sent to AniSkip. Thank you!';
+        note = tr('Sent to AniSkip. Thank you!');
       } else {
         error = problem;
       }
@@ -313,7 +323,7 @@ class SkipMarkerCardState extends State<SkipMarkerCard> {
             onPressed: () => change(value + 1),
           ),
           AppButton(
-            label: 'Now',
+            label: tr('Now'),
             icon: LucideIcons.mapPin,
             isTV: widget.isTV,
             onPressed: () => change(widget.position()),
@@ -326,6 +336,7 @@ class SkipMarkerCardState extends State<SkipMarkerCard> {
   @override
   Widget build(BuildContext context) {
     final name = skipKindName(widget.type).toLowerCase();
+    final usual = {'time': clock(typicalSpan[widget.type]!)};
     return Container(
       width: widget.isTV ? 640 : 520,
       padding: const EdgeInsets.all(16),
@@ -344,7 +355,10 @@ class SkipMarkerCardState extends State<SkipMarkerCard> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Marking the $name · ${clock(end - start)} long',
+                  tr('Marking the {name} · {clock} long', {
+                    'name': name,
+                    'clock': clock(end - start),
+                  }),
                   style: uiStyle(context, weight: FontWeight.w600),
                 ),
               ),
@@ -352,22 +366,25 @@ class SkipMarkerCardState extends State<SkipMarkerCard> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Press Now where it starts and where it ends, or nudge by a second. '
-            '${widget.type == 'recap' ? 'Recaps' : '${skipKindName(widget.type)}s'} '
-            'usually run ${clock(typicalSpan[widget.type]!)}.',
+            '${tr('Press Now where it starts and where it ends, or nudge by a second.')} '
+            '${switch (widget.type) {
+              'recap' => tr('Recaps usually run {time}.', usual),
+              'ed' => tr('Endings usually run {time}.', usual),
+              _ => tr('Openings usually run {time}.', usual),
+            }}',
             style: uiStyle(context, size: 14, color: muted),
           ),
           const SizedBox(height: 12),
-          point('Start', start, setStart),
+          point(tr('Start'), start, setStart),
           const SizedBox(height: 8),
-          point('End', end, setEnd),
+          point(tr('End'), end, setEnd),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
               AppButton(
-                label: 'Watch start',
+                label: tr('Watch start'),
                 icon: LucideIcons.play,
                 isTV: widget.isTV,
                 autofocus: true,
@@ -376,20 +393,20 @@ class SkipMarkerCardState extends State<SkipMarkerCard> {
                     unawaited(widget.seekTo(math.max(0, start - 2))),
               ),
               AppButton(
-                label: 'Watch end',
+                label: tr('Watch end'),
                 icon: LucideIcons.play,
                 isTV: widget.isTV,
                 onPressed: () => unawaited(widget.seekTo(math.max(0, end - 3))),
               ),
               AppButton(
-                label: sending ? 'Sending' : 'Send',
+                label: sending ? tr('Sending') : tr('Send'),
                 icon: LucideIcons.send,
                 filled: true,
                 isTV: widget.isTV,
                 onPressed: sending || note.isNotEmpty ? null : submit,
               ),
               AppButton(
-                label: 'Cancel',
+                label: tr('Cancel'),
                 isTV: widget.isTV,
                 onPressed: widget.onClose,
               ),

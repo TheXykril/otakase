@@ -8,6 +8,7 @@ import 'package:otakase/main.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/first_start.dart';
 import 'package:otakase/ui/tour.dart';
+import 'package:otakase/words/words.dart';
 
 import 'account_test.dart' show FakeServer;
 import 'household.dart';
@@ -151,6 +152,67 @@ void main() {
     await close(tester, m);
   });
 
+  testWidgets('the first page asks for a language in every language', (
+    tester,
+  ) async {
+    final m = await open(tester, step: SetupStep.language);
+    tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+    await tester.pump();
+    expect(find.text('Hello!'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
+    expect(find.text('Lietuvių'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Sveiki!'), findsOneWidget);
+    expect(find.text('Pasirink kalbą.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Hello!'), findsOneWidget);
+    await close(tester, m);
+  });
+
+  testWidgets('the picked language is the one everything goes on in', (
+    tester,
+  ) async {
+    addTearDown(() => appLanguage.value = AppLanguage.english);
+    final m = await open(tester, step: SetupStep.language);
+    await tap(tester, const Key('setup-language-lt'));
+    expect(stepOf(m), SetupStep.signIn);
+    expect(find.text('Tęsti per Google'), findsOneWidget);
+    expect(m.session!.store.text('Language'), 'lt');
+    expect(m.profile('1').name, 'Profilis 1');
+    await tap(tester, const Key('setup-guest'));
+    // A name nobody gave is not one to keep.
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '',
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tap(tester, const Key('setup-language-en'));
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(m.profile('1').name, 'Profile 1');
+    await close(tester, m);
+  });
+
+  testWidgets('the page speaks the language a remote stands on', (
+    tester,
+  ) async {
+    speak(AppLanguage.lithuanian);
+    final m = await open(tester, tv: true, step: SetupStep.language);
+    expect(find.text('Sveiki!'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(find.text('Hello!'), findsOneWidget);
+    await press(tester, const Key('setup-language-lt'), [
+      LogicalKeyboardKey.arrowUp,
+    ]);
+    expect(find.text('Nuskenuok telefonu'), findsOneWidget);
+    await close(tester, m);
+  });
+
   testWidgets('Back goes one question back, and closes the app on the first '
       'page only', (tester) async {
     final m = await open(tester, step: SetupStep.lists);
@@ -162,6 +224,9 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(stepOf(m), SetupStep.signIn);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(stepOf(m), SetupStep.language);
     final page = find.descendant(
       of: find.byType(SetupPage),
       matching: find.byWidgetPredicate((w) => w is PopScope),
@@ -171,10 +236,11 @@ void main() {
   });
 
   testWidgets('a TV gets through with the remote alone', (tester) async {
-    final m = await open(tester, tv: true);
+    final m = await open(tester, tv: true, step: SetupStep.language);
+    const down = LogicalKeyboardKey.arrowDown;
+    await press(tester, const Key('setup-language-en'), []);
     expect(find.text('Scan with your phone'), findsOneWidget);
     expect(find.text('Continue with Discord'), findsNothing);
-    const down = LogicalKeyboardKey.arrowDown;
     await press(tester, const Key('setup-guest'), [down, down]);
     expect(stepOf(m), SetupStep.who);
     await press(tester, const Key('setup-next'), List.filled(5, down));
@@ -262,9 +328,13 @@ void main() {
   testWidgets('Add profile asks the same, and backing out leaves nothing', (
     tester,
   ) async {
-    final m = await open(tester, adding: true);
+    final m = await open(tester, adding: true, step: SetupStep.language);
+    await tap(tester, const Key('setup-language-en'));
     expect(find.text('Who is it for?'), findsOneWidget);
     expect(find.text('Only on this phone'), findsOneWidget);
+    await tester.tap(find.byType(AppBackButton));
+    await tester.pumpAndSettle();
+    expect(stepOf(m), SetupStep.language);
     await tester.tap(find.byType(AppBackButton));
     await tester.pumpAndSettle();
     expect(m.profiles.map((p) => p.name), ['Mika']);

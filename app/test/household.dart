@@ -13,6 +13,7 @@ import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/first_start.dart';
 import 'package:otakase/ui/first_start_sign_in.dart';
+import 'package:otakase/words/words.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'account_test.dart' show FakeServer, device;
@@ -31,6 +32,16 @@ const householdNames = [
   'Kids',
 ];
 
+AppLanguage _deviceLanguage = AppLanguage.english;
+
+/// Sets the device of this test to [language], and what shows on it too.
+void speak(AppLanguage language) {
+  void set(AppLanguage language) =>
+      _deviceLanguage = appLanguage.value = language;
+  set(language);
+  addTearDown(() => set(AppLanguage.english));
+}
+
 /// [people] profiles with ids from 1, waiting for one to be chosen. The
 /// second has a tracker picture, the third is locked, the seventh is new.
 /// [code] is the third one's code and [account] the account it is in. With
@@ -46,6 +57,7 @@ Future<ProfileManager> household({
 }) async {
   final hash = await fastLock('salt', code);
   SharedPreferences.setMockInitialValues({
+    deviceLanguageKey: _deviceLanguage.code,
     'profiles.askOnStart': true,
     'profiles.v1': jsonEncode({
       'active': '1',
@@ -114,7 +126,9 @@ Future<ProfileManager> newcomer({
   bool adding = false,
   FakeServer? server,
 }) async {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues({
+    deviceLanguageKey: _deviceLanguage.code,
+  });
   final m = ProfileManager(
     preferences: await SharedPreferences.getInstance(),
     tokens: MemoryTokens(),

@@ -7,6 +7,7 @@ import '../data/models.dart';
 import '../player/track_labels.dart';
 import 'components.dart';
 import 'play_controls.dart';
+import '../words/words.dart';
 
 /// The episode number worth naming for what the TV plays, 0 for none: a
 /// film, an anime film of one episode, or a series episode whose title
@@ -71,7 +72,7 @@ class _NowPlayingState extends State<NowPlaying> {
     if (values.isEmpty) return;
     final chosen = await chooseQuality(
       (labels, selected) =>
-          chooseValue(context, 'Quality', labels, selected: selected),
+          chooseValue(context, tr('Quality'), labels, selected: selected),
       values,
       '${status['quality'] ?? ''}',
     );
@@ -81,7 +82,7 @@ class _NowPlayingState extends State<NowPlaying> {
   Future<void> episodes(Json status) async {
     final ep = await chooseValue(
       context,
-      'Episode',
+      tr('Episode'),
       List.generate(
         number(status['episodes']).clamp(1, 10000),
         (i) => '${i + 1}',
@@ -127,7 +128,9 @@ class _NowPlayingState extends State<NowPlaying> {
                         Text(
                           visible
                               ? '${status['title'] ?? ''}'
-                              : 'Playing on ${widget.device}',
+                              : tr('Playing on {device}', {
+                                  'device': widget.device,
+                                }),
                           key: const Key('remote-title'),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -142,7 +145,9 @@ class _NowPlayingState extends State<NowPlaying> {
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
                             child: Text(
-                              'EPISODE ${remoteEpisode(status)}',
+                              tr('EPISODE {episode}', {
+                                'episode': remoteEpisode(status),
+                              }),
                               style: mono.copyWith(letterSpacing: 1.2),
                             ),
                           ),
@@ -307,9 +312,9 @@ class _NowPlayingState extends State<NowPlaying> {
         key: const Key('remote-queue'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const GroupHeading(
-            'Up next on TV',
-            padding: EdgeInsets.only(bottom: 6),
+          GroupHeading(
+            tr('Up next on TV'),
+            padding: const EdgeInsets.only(bottom: 6),
           ),
           for (final (i, q) in queue.indexed)
             Row(
@@ -328,7 +333,7 @@ class _NowPlayingState extends State<NowPlaying> {
                 ),
                 IconButton(
                   key: Key('remote-unqueue-$i'),
-                  tooltip: 'Remove from queue',
+                  tooltip: tr('Remove from queue'),
                   icon: const Icon(LucideIcons.x, size: 18, color: muted),
                   onPressed: () => send('unqueue', args: {'id': q['id']}),
                 ),
@@ -386,42 +391,42 @@ class _NowPlayingState extends State<NowPlaying> {
       children: [
         if (episodic)
           tool(
-            'Episodes',
+            tr('Episodes'),
             LucideIcons.list,
             canEpisodes ? () => episodes(status) : null,
           ),
         tool(
-          'Subtitles',
+          tr('Subtitles'),
           LucideIcons.captions,
           subtitles.isEmpty
               ? null
               : () => pickTrack(
                   context,
-                  title: 'Subtitles',
+                  title: tr('Subtitles'),
                   choices: subtitles,
                   action: 'subtitle',
                   send: send,
                 ),
         ),
         tool(
-          'Audio',
+          tr('Audio'),
           LucideIcons.audioLines,
           audio.length < 2
               ? null
               : () => pickTrack(
                   context,
-                  title: 'Audio',
+                  title: tr('Audio'),
                   choices: audio,
                   action: 'audio',
                   send: send,
                 ),
         ),
         tool(
-          'Quality',
+          tr('Quality'),
           LucideIcons.gauge,
           qualities.length < 2 ? null : () => quality(status),
         ),
-        tool('Stop', LucideIcons.square, () => send('stop')),
+        tool(tr('Stop'), LucideIcons.square, () => send('stop')),
       ],
     );
   }
@@ -493,7 +498,7 @@ class NowPlayingBar extends StatelessWidget {
       ),
       IconButton(
         key: const Key('remote-menu'),
-        tooltip: 'More',
+        tooltip: tr('More'),
         icon: const Icon(LucideIcons.ellipsis, color: fgBright),
         onPressed: onMore,
       ),

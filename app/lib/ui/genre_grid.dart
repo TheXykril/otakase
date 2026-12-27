@@ -8,6 +8,7 @@ import '../services.dart';
 import 'components.dart';
 import 'device_status.dart';
 import 'taste.dart';
+import '../words/words.dart';
 
 /// Genres to pick from, each behind a cover people know it by.
 class GenreGrid extends StatelessWidget {
@@ -93,7 +94,7 @@ class _GenreTile extends StatelessWidget {
     frameGap: 2,
     onPressed: onPressed,
     toggled: picked,
-    semanticLabel: genre,
+    semanticLabel: genreTitle(genre),
     child: Container(
       width: width,
       height: height,
@@ -137,7 +138,7 @@ class _GenreTile extends StatelessWidget {
               fit: BoxFit.scaleDown,
               alignment: Alignment.bottomLeft,
               child: Text(
-                genre,
+                genreTitle(genre),
                 style: roleStyle(context, TextRole.label, color: fgBright),
               ),
             ),
@@ -204,9 +205,9 @@ class _GenresPageState extends State<GenresPage> {
     body: ListView(
       padding: pagePadding(context),
       children: [
-        const PageHeading('Genres you like', '好'),
+        PageHeading(tr('Genres you like'), '好'),
         Text(
-          'Home has a row picked from these.',
+          tr('Home has a row picked from these.'),
           style: roleStyle(context, TextRole.body, color: muted),
         ),
         const SizedBox(height: KageSpace.s4),

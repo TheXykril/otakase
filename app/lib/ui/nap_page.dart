@@ -21,6 +21,8 @@ import 'components.dart';
 import 'gold.dart';
 import 'movies_pages.dart' show titlePlay;
 import 'profile_books.dart' show BooksHeader;
+import '../words/words.dart';
+import '../words/dates.dart';
 
 Future<void> openNap(
   BuildContext context,
@@ -100,8 +102,8 @@ String nightName(DateTime at, DateTime now) {
   // A day with a clock change is an hour short or long.
   return switch ((days.inHours / 24).round()) {
     0 => 'tonight',
-    1 => 'last night',
-    _ => 'on ${weekdays[evening.weekday - 1].$2} night',
+    1 => tr('last night'),
+    _ => onNight(evening.weekday),
   };
 }
 
@@ -248,30 +250,43 @@ class _NapPageState extends State<NapPage> {
   bool goesOn(int index) => index == nap.spots.length - 1 && !nap.ended;
 
   String get goLabel {
-    final name = nap.label(nap.spots[picked]);
-    final episode = name.startsWith('Episode')
-        ? name.replaceFirst('E', 'e')
-        : name;
-    return goesOn(picked) ? 'Go on with $episode' : 'Go back to $episode';
+    final episode = nap.label(nap.spots[picked], inLine: true);
+    return goesOn(picked)
+        ? tr('Go on with {episode}', {'episode': episode})
+        : tr('Go back to {episode}', {'episode': episode});
   }
 
   /// What going back changes, or nothing.
   String get note {
     final undone = nap.undone(picked);
     if (undone.isEmpty) return '';
-    final first = nap.label(undone.first), last = nap.label(undone.last);
-    final to = undone.length == 2 ? 'and' : 'to';
-    final what = undone.length == 1
-        ? '$first becomes'
-        : first.startsWith('Episode')
-        ? 'Episodes ${undone.first.episode} $to ${undone.last.episode} become'
-        : '$first $to $last become';
+    final from = undone.first, to = undone.last;
+    final names = nap.spots.any((s) => s.season != from.season)
+        ? {'from': nap.label(from), 'to': nap.label(to)}
+        : {'from': from.episode, 'to': to.episode};
+    final what = switch ((undone.length, names['from'])) {
+      (1, _) => nap.label(from),
+      (2, int()) => tr('Episodes {from} and {to}', names),
+      (2, _) => tr('{from} and {to}', names),
+      (_, int()) => tr('Episodes {from} to {to}', names),
+      _ => tr('{from} to {to}', names),
+    };
     final lists = nap.title != null
         ? [if (services.trakt.signedIn) 'Trakt']
         : services.auth.accounts.keys.toList();
     return lists.isEmpty
-        ? '$what unwatched again.'
-        : '$what unwatched again, on ${lists.join(' and ')} too.';
+        ? trn(
+            undone.length,
+            '{episodes} becomes unwatched again.',
+            '{episodes} become unwatched again.',
+            {'episodes': what},
+          )
+        : trn(
+            undone.length,
+            '{episodes} becomes unwatched again, on {lists} too.',
+            '{episodes} become unwatched again, on {lists} too.',
+            {'episodes': what, 'lists': lists.join(tr(' and '))},
+          );
   }
 
   String title(int index) {
@@ -281,10 +296,10 @@ class _NapPageState extends State<NapPage> {
   }
 
   String caption(int index) => index == 0
-      ? 'You were awake here'
+      ? tr('You were awake here')
       : goesOn(index)
-      ? 'Stopped here'
-      : 'Nothing pressed';
+      ? tr('Stopped here')
+      : tr('Nothing pressed');
 
   bool hidden(int index) =>
       index > 0 &&
@@ -306,7 +321,9 @@ class _NapPageState extends State<NapPage> {
       frameGap: 0,
       showFocusBorder: false,
       semanticLabel: '${title(index)}. ${caption(index)}',
-      semanticHint: goesOn(index) ? 'Goes on from here' : 'Goes back here',
+      semanticHint: goesOn(index)
+          ? tr('Goes on from here')
+          : tr('Goes back here'),
       selected: on,
       onFocusChanged: (value) {
         if (!widget.isTV || isDesktop && !FocusRings.show) return;
@@ -389,11 +406,12 @@ class _NapPageState extends State<NapPage> {
     ),
   );
 
-  String get lastTouch =>
-      '${clockTime(nap.awake.time)} last ${nap.screen == 'tv' ? 'button' : 'touch'}';
+  String get lastTouch => nap.screen == 'tv'
+      ? tr('{time} last button', {'time': clockTime(nap.awake.time)})
+      : tr('{time} last touch', {'time': clockTime(nap.awake.time)});
   String get stoppedAt => nap.ended
-      ? '${clockTime(nap.stopped.time)} the end'
-      : '${clockTime(nap.stopped.time)} stopped by itself';
+      ? tr('{time} the end', {'time': clockTime(nap.stopped.time)})
+      : tr('{time} stopped by itself', {'time': clockTime(nap.stopped.time)});
 
   Widget time(String text, {bool gold = false}) => Text(
     text,
@@ -416,7 +434,7 @@ class _NapPageState extends State<NapPage> {
 
   Widget all() => AppButton(
     key: const Key('nap-all'),
-    label: 'I saw it all',
+    label: tr('I saw it all'),
     variant: ButtonVariant.secondary,
     isTV: widget.isTV,
     onPressed: leaving ? null : () => unawaited(sawItAll()),
@@ -424,10 +442,9 @@ class _NapPageState extends State<NapPage> {
 
   Widget heading() {
     final wide = widget.isTV;
-    final device = switch (nap.screen) {
-      'tv' => 'the remote',
-      'computer' => 'the computer',
-      _ => 'the phone',
+    final played = {
+      'show': nap.name,
+      'night': nightName(nap.stopped.time, DateTime.now()),
     };
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -443,7 +460,7 @@ class _NapPageState extends State<NapPage> {
                 header: true,
                 namesRoute: true,
                 child: Text(
-                  'Did you fall asleep?',
+                  tr('Did you fall asleep?'),
                   style: uiStyle(
                     context,
                     size: wide ? 30 : 25,
@@ -453,12 +470,21 @@ class _NapPageState extends State<NapPage> {
                 ),
               ),
               const SizedBox(height: KageSpace.s1),
-              Text(
-                '${nap.name} played on '
-                '${nightName(nap.stopped.time, DateTime.now())}, '
-                'and nobody touched $device.',
-                style: roleStyle(context, TextRole.meta),
-              ),
+              Text(switch (nap.screen) {
+                'tv' => tr(
+                  '{show} played on {night}, and nobody touched the remote.',
+                  played,
+                ),
+                'computer' => tr(
+                  '{show} played on {night}, and nobody touched the '
+                  'computer.',
+                  played,
+                ),
+                _ => tr(
+                  '{show} played on {night}, and nobody touched the phone.',
+                  played,
+                ),
+              }, style: roleStyle(context, TextRole.meta)),
             ],
           ),
         ),
@@ -679,10 +705,10 @@ class NapCard extends StatelessWidget {
   final bool isTV;
 
   String get where {
-    final name = nap.label(nap.awake);
-    return 'You were last awake in '
-        '${name.startsWith('Episode') ? name.replaceFirst('E', 'e') : name}, '
-        'at ${_spotTime(nap.awake)}.';
+    return tr('You were last awake in {episode}, at {time}.', {
+      'episode': nap.label(nap.awake, inLine: true),
+      'time': _spotTime(nap.awake),
+    });
   }
 
   void open(BuildContext context) =>
@@ -717,7 +743,7 @@ class NapCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Did you fall asleep to ${nap.name}?',
+                    tr('Did you fall asleep to {name}?', {'name': nap.name}),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: roleStyle(
@@ -753,7 +779,7 @@ class NapCard extends StatelessWidget {
         children: [
           Semantics(
             button: true,
-            label: 'What played while you slept',
+            label: tr('What played while you slept'),
             excludeSemantics: true,
             onTap: () => open(context),
             child: GestureDetector(
@@ -821,7 +847,7 @@ class NapCard extends StatelessWidget {
                       flex: 6,
                       child: AppButton(
                         key: const Key('nap-back'),
-                        label: 'Go back there',
+                        label: tr('Go back there'),
                         filled: true,
                         onPressed: () => go(context, 0),
                       ),
@@ -832,7 +858,7 @@ class NapCard extends StatelessWidget {
                       child: AppButton(
                         key: const Key('nap-on'),
                         label: nap.ended
-                            ? 'I saw it all'
+                            ? tr('I saw it all')
                             : nap.label(nap.stopped),
                         variant: ButtonVariant.secondary,
                         onPressed: nap.ended

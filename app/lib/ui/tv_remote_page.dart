@@ -14,6 +14,7 @@ import 'device_status.dart';
 import 'remote_now_playing.dart';
 import 'screen_orientation.dart';
 import '../host.dart';
+import '../words/words.dart';
 
 class TVRemotePage extends StatefulWidget {
   const TVRemotePage({
@@ -101,8 +102,8 @@ class _TVRemotePageState extends State<TVRemotePage> {
     setState(() {
       allowing = false;
       firewallNote = opened
-          ? 'Phones can reach this computer now. Pair again on the phone.'
-          : 'The firewall was not opened.';
+          ? tr('Phones can reach this computer now. Pair again on the phone.')
+          : tr('The firewall was not opened.');
     });
   }
 
@@ -152,15 +153,21 @@ class _TVRemotePageState extends State<TVRemotePage> {
   String awayLine() {
     final services = widget.services;
     if (!services.store.flag('RemoteAnywhere')) {
-      return 'Phone remote from anywhere is off in Settings, so only phones '
-          'on the same Wi-Fi control this device.';
+      return tr(
+        'Phone remote from anywhere is off in Settings, so only phones '
+        'on the same Wi-Fi control this device.',
+      );
     }
     if (services.accountRoute?.call() != null) {
-      return 'Phones signed in to your Otakase account control this device '
-          'from any network too. Keep Otakase open here.';
+      return tr(
+        'Phones signed in to your Otakase account control this device '
+        'from any network too. Keep Otakase open here.',
+      );
     }
-    return 'Sign in to your Otakase account here and on the phone to '
-        'control this device from another network.';
+    return tr(
+      'Sign in to your Otakase account here and on the phone to '
+      'control this device from another network.',
+    );
   }
 
   /// TVs and computers online on this profile's Otakase account.
@@ -275,14 +282,14 @@ class _TVRemotePageState extends State<TVRemotePage> {
             Text(
               remoteVisible(widget.services, current.status)
                   ? '${current.status['title'] ?? ''}'
-                  : 'Playing on TV',
+                  : tr('Playing on TV'),
               style: uiStyle(context, size: 15, color: muted),
             ),
           const SizedBox(height: KageSpace.s2),
           FrameOutdent(
             child: AppButton(
               key: const Key('tv-open-remote'),
-              label: widget.pick ? 'Use this one' : 'Open remote',
+              label: widget.pick ? tr('Use this one') : tr('Open remote'),
               filled: true,
               isTV: false,
               onPressed: () =>
@@ -312,10 +319,10 @@ class _TVRemotePageState extends State<TVRemotePage> {
             ),
             title: tv.name,
             caption: paired
-                ? 'Paired'
+                ? tr('Paired')
                 : own
-                ? 'Your account'
-                : 'Tap to pair',
+                ? tr('Your account')
+                : tr('Tap to pair'),
             trailing: const Icon(
               LucideIcons.chevronRight,
               size: 20,
@@ -349,10 +356,13 @@ class _TVRemotePageState extends State<TVRemotePage> {
         body: ListView(
           padding: pagePadding(context),
           children: [
-            PageHeading(widget.isTV ? 'Phone remote' : 'Control TV', '繋'),
+            PageHeading(
+              widget.isTV ? tr('Phone remote') : tr('Control TV'),
+              '繋',
+            ),
             const SizedBox(height: 20),
             Text(
-              'Keep both devices on the same local network.',
+              tr('Keep both devices on the same local network.'),
               style: uiStyle(context, color: muted),
             ),
             const SizedBox(height: 20),
@@ -372,14 +382,21 @@ class _TVRemotePageState extends State<TVRemotePage> {
                 ),
                 if (code.device.host.isNotEmpty)
                   Text(
-                    'Address ${code.device.port == tvDiscoveryPort ? code.device.host : '${code.device.host}:${code.device.port}'}',
+                    tr('Address {address}', {
+                      'address': code.device.port == tvDiscoveryPort
+                          ? code.device.host
+                          : '${code.device.host}:${code.device.port}',
+                    }),
                     key: const Key('tv-pair-address'),
                     textAlign: TextAlign.center,
                     style: mono.copyWith(fontSize: 22, color: muted),
                   ),
                 const SizedBox(height: 8),
                 Text(
-                  'On the phone open More > Control TV and tap this TV, then pick Allow here. Or scan with the phone camera, or tap Enter code.\nCode expires in ${left ~/ 60} min ${left % 60} s.',
+                  tr(
+                    'On the phone open More > Control TV and tap this TV, then pick Allow here. Or scan with the phone camera, or tap Enter code.\nCode expires in {minutes} min {seconds} s.',
+                    {'minutes': left ~/ 60, 'seconds': left % 60},
+                  ),
                   textAlign: TextAlign.center,
                   style: uiStyle(context),
                 ),
@@ -387,7 +404,10 @@ class _TVRemotePageState extends State<TVRemotePage> {
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
                     child: Text(
-                      'Phone cannot find this computer? Allow port $tvDiscoveryPort (TCP and UDP) in its firewall, or type the address on the phone.',
+                      tr(
+                        'Phone cannot find this computer? Allow port {port} (TCP and UDP) in its firewall, or type the address on the phone.',
+                        {'port': tvDiscoveryPort},
+                      ),
                       textAlign: TextAlign.center,
                       style: uiStyle(context, color: muted),
                     ),
@@ -396,7 +416,9 @@ class _TVRemotePageState extends State<TVRemotePage> {
               ],
               if (canAllow) ...[
                 Text(
-                  'Phone cannot reach this computer? Its firewall is on. Allow the phone remote through it once.',
+                  tr(
+                    'Phone cannot reach this computer? Its firewall is on. Allow the phone remote through it once.',
+                  ),
                   textAlign: TextAlign.center,
                   style: uiStyle(context, color: muted),
                 ),
@@ -404,8 +426,8 @@ class _TVRemotePageState extends State<TVRemotePage> {
                 AppButton(
                   key: const Key('tv-remote-allow'),
                   label: allowing
-                      ? 'Waiting for password…'
-                      : 'Allow phone remote',
+                      ? tr('Waiting for password…')
+                      : tr('Allow phone remote'),
                   isTV: true,
                   onPressed: allowing ? null : allowFirewall,
                 ),
@@ -430,30 +452,30 @@ class _TVRemotePageState extends State<TVRemotePage> {
               ),
               AppButton(
                 label: code != null && left > 0
-                    ? 'New pairing code'
-                    : 'Show pairing code',
+                    ? tr('New pairing code')
+                    : tr('Show pairing code'),
                 autofocus: true,
                 isTV: true,
                 onPressed: busy ? null : newCode,
               ),
               const SizedBox(height: 12),
               AppButton(
-                label: 'Forget paired phones',
+                label: tr('Forget paired phones'),
                 isTV: true,
                 onPressed: () async {
                   final yes = await showDialog<bool>(
                     context: context,
                     builder: (c) => AlertDialog(
-                      title: const Text('Forget paired phones?'),
+                      title: Text(tr('Forget paired phones?')),
                       actions: [
                         TextButton(
                           autofocus: true,
                           onPressed: () => Navigator.pop(c, false),
-                          child: const Text('Keep phones'),
+                          child: Text(tr('Keep phones')),
                         ),
                         TextButton(
                           onPressed: () => Navigator.pop(c, true),
-                          child: const Text('Forget'),
+                          child: Text(tr('Forget')),
                         ),
                       ],
                     ),
@@ -471,7 +493,9 @@ class _TVRemotePageState extends State<TVRemotePage> {
                 if (tv.id != link?.tv.id) device(tv),
               if (!busy && devices.isEmpty && link == null)
                 Text(
-                  'Open More > Phone remote on the TV or computer. Scan its QR code with the phone camera, tap Enter code, or find TVs again.',
+                  tr(
+                    'Open More > Phone remote on the TV or computer. Scan its QR code with the phone camera, tap Enter code, or find TVs again.',
+                  ),
                   style: uiStyle(context),
                 ),
               const SizedBox(height: 12),
@@ -482,7 +506,7 @@ class _TVRemotePageState extends State<TVRemotePage> {
                   runSpacing: 8,
                   children: [
                     AppButton(
-                      label: busy ? 'Looking for TVs…' : 'Find TVs',
+                      label: busy ? tr('Looking for TVs…') : tr('Find TVs'),
                       filled: devices.isEmpty && link == null,
                       autofocus: true,
                       isTV: false,
@@ -490,7 +514,7 @@ class _TVRemotePageState extends State<TVRemotePage> {
                     ),
                     AppButton(
                       key: const Key('tv-enter-code'),
-                      label: 'Enter code',
+                      label: tr('Enter code'),
                       isTV: false,
                       onPressed: busy ? null : enterCode,
                     ),
@@ -536,7 +560,7 @@ class _PairDialogState extends State<_PairDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text('Pair with ${widget.name}'),
+    title: Text(tr('Pair with {name}', {'name': widget.name})),
     content: RemoteTextInput(
       isTV: AppLayout.tvOf(context),
       builder: (focus) => TextField(
@@ -547,7 +571,7 @@ class _PairDialogState extends State<_PairDialog> {
         maxLength: 6,
         keyboardType: TextInputType.number,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: const InputDecoration(labelText: 'Code shown on TV'),
+        decoration: InputDecoration(labelText: tr('Code shown on TV')),
         onChanged: (_) => setState(() {}),
         onSubmitted: (v) {
           if (v.length == 6) Navigator.pop(context, v);
@@ -557,13 +581,13 @@ class _PairDialogState extends State<_PairDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(tr('Cancel')),
       ),
       TextButton(
         onPressed: text.text.length == 6
             ? () => Navigator.pop(context, text.text)
             : null,
-        child: const Text('Pair'),
+        child: Text(tr('Pair')),
       ),
     ],
   );
@@ -594,7 +618,7 @@ class _CodeDialogState extends State<_CodeDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Enter the TV code'),
+    title: Text(tr('Enter the TV code')),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -605,7 +629,7 @@ class _CodeDialogState extends State<_CodeDialog> {
           maxLength: 6,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: const InputDecoration(labelText: 'Code shown on TV'),
+          decoration: InputDecoration(labelText: tr('Code shown on TV')),
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) => submit(),
         ),
@@ -617,13 +641,13 @@ class _CodeDialogState extends State<_CodeDialog> {
             FilteringTextInputFormatter.allow(RegExp(r'[0-9.:]')),
           ],
           decoration: InputDecoration(
-            labelText: 'Address shown on TV (optional)',
+            labelText: tr('Address shown on TV (optional)'),
             hintText: '192.168.1.20',
             errorText:
                 address.text.trim().isEmpty ||
                     parseTVAddress(address.text) != null
                 ? null
-                : 'Use the numbers shown under the code',
+                : tr('Use the numbers shown under the code'),
           ),
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) => submit(),
@@ -633,9 +657,9 @@ class _CodeDialogState extends State<_CodeDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(tr('Cancel')),
       ),
-      TextButton(onPressed: ready ? submit : null, child: const Text('Pair')),
+      TextButton(onPressed: ready ? submit : null, child: Text(tr('Pair'))),
     ],
   );
 }
@@ -698,8 +722,10 @@ class _AskDialogState extends State<_AskDialog> {
         Text(
           error ??
               (digits.isEmpty
-                  ? 'Asking the TV…'
-                  : 'Pick Allow on the TV. It shows these numbers too, so you know it is this phone.'),
+                  ? tr('Asking the TV…')
+                  : tr(
+                      'Pick Allow on the TV. It shows these numbers too, so you know it is this phone.',
+                    )),
           style: uiStyle(context, color: error == null ? fg : warn),
         ),
         if (error == null && digits.isNotEmpty)
@@ -721,7 +747,7 @@ class _AskDialogState extends State<_AskDialog> {
           cancelled = true;
           Navigator.pop(context, false);
         },
-        child: Text(error == null ? 'Cancel' : 'Close'),
+        child: Text(error == null ? tr('Cancel') : tr('Close')),
       ),
     ],
   );
@@ -776,12 +802,14 @@ class _RemoteAskDialogState extends State<RemoteAskDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     icon: Icon(LucideIcons.smartphone, color: context.accent),
-    title: Text('${widget.ask.phone} wants to control this device'),
+    title: Text(
+      tr('{phone} wants to control this device', {'phone': widget.ask.phone}),
+    ),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          'Check that the phone shows these numbers:',
+          tr('Check that the phone shows these numbers:'),
           textAlign: TextAlign.center,
           style: uiStyle(context, color: muted),
         ),
@@ -797,13 +825,13 @@ class _RemoteAskDialogState extends State<RemoteAskDialog> {
       TextButton(
         key: const Key('tv-ask-deny'),
         onPressed: () => close(false),
-        child: const Text('Not now'),
+        child: Text(tr('Not now')),
       ),
       TextButton(
         key: const Key('tv-ask-allow'),
         autofocus: true,
         onPressed: () => close(true),
-        child: const Text('Allow'),
+        child: Text(tr('Allow')),
       ),
     ],
   );

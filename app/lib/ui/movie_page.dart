@@ -9,6 +9,7 @@ import '../data/heritage.dart';
 import '../data/models.dart';
 import '../services.dart';
 import 'components.dart';
+import '../words/words.dart';
 
 /// The film is switched off until it plays reliably; searching "otakase" and
 /// the milestone showing are both behind this.
@@ -103,12 +104,12 @@ class _OtakaseMovieState extends State<OtakaseMovie> {
         widget.services.auth.account('MAL')?.username ??
         widget.services.profiles?.active.name ??
         'you';
-    const titles = [
-      'Counting the Stars',
-      'The Voices',
-      'Memories That Never Fade',
-      'Legendary Conquests',
-      'The Journey Continues',
+    final titles = [
+      tr('Counting the Stars'),
+      tr('The Voices'),
+      tr('Memories That Never Fade'),
+      tr('Legendary Conquests'),
+      tr('The Journey Continues'),
     ];
     return Scaffold(
       backgroundColor: bgDeep,
@@ -155,12 +156,12 @@ class _OtakaseMovieState extends State<OtakaseMovie> {
                       children: [
                         Expanded(
                           child: Text(
-                            'OTAKASE: THE MOVIE',
+                            tr('OTAKASE: THE MOVIE'),
                             style: mono.copyWith(color: muted, fontSize: 15),
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Close film',
+                          tooltip: tr('Close film'),
                           onPressed: () => Navigator.pop(context),
                           icon: const Icon(LucideIcons.x),
                         ),
@@ -198,8 +199,15 @@ class _OtakaseMovieState extends State<OtakaseMovie> {
                                 if (chapter == 0)
                                   Text(
                                     stats == null
-                                        ? 'Every episode, one at a time.'
-                                        : '${stats!.episodes} episodes\n${stats!.completed} stories completed\n${stats!.minutes} minutes in other worlds',
+                                        ? tr('Every episode, one at a time.')
+                                        : tr(
+                                            '{episodes} episodes\n{completed} stories completed\n{minutes} minutes in other worlds',
+                                            {
+                                              'episodes': stats!.episodes,
+                                              'completed': stats!.completed,
+                                              'minutes': stats!.minutes,
+                                            },
+                                          ),
                                     textAlign: TextAlign.center,
                                     style: uiStyle(
                                       context,
@@ -209,7 +217,21 @@ class _OtakaseMovieState extends State<OtakaseMovie> {
                                   ),
                                 if (chapter == 1)
                                   Text(
-                                    '“There. The one still watching.”\n“$name?”\n“Yes. ${stats != null && stats!.episodes > 0 ? '${stats!.episodes} episodes, and still going.' : 'Every episode, one at a time.'}”\n“Can they hear us?”\n“Sometimes. In the quiet between episodes, they almost do.”',
+                                    tr(
+                                      '“There. The one still watching.”\n“{name}?”\n“Yes. {value}”\n“Can they hear us?”\n“Sometimes. In the quiet between episodes, they almost do.”',
+                                      {
+                                        'name': name,
+                                        'value':
+                                            stats != null && stats!.episodes > 0
+                                            ? tr(
+                                                '{episodes} episodes, and still going.',
+                                                {'episodes': stats!.episodes},
+                                              )
+                                            : tr(
+                                                'Every episode, one at a time.',
+                                              ),
+                                      },
+                                    ),
                                     textAlign: TextAlign.center,
                                     style: uiStyle(
                                       context,
@@ -220,7 +242,7 @@ class _OtakaseMovieState extends State<OtakaseMovie> {
                                 if (chapter == 2) ...[
                                   if (favourites.isEmpty)
                                     Text(
-                                      'The stories stay with you.',
+                                      tr('The stories stay with you.'),
                                       style: uiStyle(context, size: 22),
                                     )
                                   else
@@ -273,11 +295,20 @@ class _OtakaseMovieState extends State<OtakaseMovie> {
                                 ],
                                 if (chapter == 3)
                                   Text(
-                                    '${widget.milestone > 0
-                                        ? '${widget.milestone} episodes. A milestone worth keeping.\n'
-                                        : stats != null && stats!.completed > 0
-                                        ? '${stats!.completed} endings, and still curious.\n'
-                                        : ''}The one who stayed for the credits.',
+                                    [
+                                      if (widget.milestone > 0)
+                                        tr(
+                                          '{milestone} episodes. A milestone worth keeping.',
+                                          {'milestone': widget.milestone},
+                                        )
+                                      else if (stats != null &&
+                                          stats!.completed > 0)
+                                        tr(
+                                          '{completed} endings, and still curious.',
+                                          {'completed': stats!.completed},
+                                        ),
+                                      tr('The one who stayed for the credits.'),
+                                    ].join('\n'),
                                     textAlign: TextAlign.center,
                                     style: uiStyle(
                                       context,
@@ -287,7 +318,7 @@ class _OtakaseMovieState extends State<OtakaseMovie> {
                                   ),
                                 if (chapter == 4)
                                   Text(
-                                    'Mata ne, $name.',
+                                    tr('Mata ne, {name}.', {'name': name}),
                                     textAlign: TextAlign.center,
                                     style: uiStyle(context, size: 24),
                                   ),
@@ -310,15 +341,17 @@ class _OtakaseMovieState extends State<OtakaseMovie> {
                       children: [
                         TextButton(
                           onPressed: () => jump(-1),
-                          child: const Text('Previous'),
+                          child: Text(tr('Previous')),
                         ),
                         TextButton(
                           onPressed: () => setState(() => paused = !paused),
-                          child: Text(paused ? 'Play' : 'Pause'),
+                          child: Text(
+                            paused ? trAs('control', 'Play') : tr('Pause'),
+                          ),
                         ),
                         TextButton(
                           onPressed: () => jump(1),
-                          child: const Text('Next chapter'),
+                          child: Text(tr('Next chapter')),
                         ),
                       ],
                     ),

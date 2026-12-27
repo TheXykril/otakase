@@ -16,9 +16,11 @@ import 'next_up.dart';
 import 'other_audio.dart';
 import 'progress.dart';
 import 'skips.dart';
+import '../words/words.dart';
 
 /// Shown when every copy of a film or series episode failed to play.
-const noOtherTitleCopy = 'No copy of this title would play. Try again later.';
+String get noOtherTitleCopy =>
+    tr('No copy of this title would play. Try again later.');
 
 /// How long a copy plays before other copies are looked for.
 const _otherAudioDelay = Duration(seconds: 4);
@@ -126,7 +128,10 @@ mixin Watching {
           request!.title,
           request!.subtitle,
         ].where((s) => s.isNotEmpty).join(' · ')
-      : '${anime.title} · Episode $episode';
+      : tr('{title} · Episode {episode}', {
+          'title': anime.title,
+          'episode': episode,
+        });
 
   bool get canNext => afterThis != null || hasNext;
 
@@ -149,7 +154,9 @@ mixin Watching {
   /// What the up-next card leads to.
   String get nextName =>
       nextCourse?.dish.name ??
-      (isTitle ? upNext?.subtitle ?? '' : 'Episode $episodeAfter');
+      (isTitle
+          ? upNext?.subtitle ?? ''
+          : tr('Episode {episode}', {'episode': episodeAfter}));
 
   double get percent => duration.inMilliseconds <= 0
       ? 0
@@ -231,7 +238,9 @@ mixin Watching {
       services.tracking.remember(anime);
     } catch (caught) {
       logCaught('player', caught);
-      services.tracking.lastError = 'Unable to link this title to both trackers. Retry from Show details.';
+      services.tracking.lastError = tr(
+        'Unable to link this title to both trackers. Retry from Show details.',
+      );
     }
   }
 

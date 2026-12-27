@@ -8,6 +8,7 @@ import '../data/trakt.dart';
 import '../services.dart';
 import 'components.dart';
 import 'movies_pages.dart';
+import '../words/words.dart';
 
 /// Genres a new profile picks from. AniList and Trakt both know them, but
 /// for Slice of Life.
@@ -135,7 +136,7 @@ class PickedRow extends StatelessWidget {
   final Set<String> known;
   @override
   Widget build(BuildContext context) => PosterRow(
-    title: 'Picked for you',
+    title: tr('Picked for you'),
     kanji: '選',
     items: items
         .where(

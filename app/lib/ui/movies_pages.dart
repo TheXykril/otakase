@@ -32,6 +32,7 @@ import 'screen_menu.dart';
 import 'show_page.dart' show episodeName;
 import 'story_page.dart';
 import 'tour.dart';
+import '../words/words.dart';
 
 /// Poster rows and cards are drawn for anime; a film or series is shown in
 /// them under an id no AniList entry can have, and mapped back on open.
@@ -53,7 +54,7 @@ class TitleCards {
       status: upcomingTitle(t) ? 'NOT_YET_RELEASED' : '',
       year: t.year,
       duration: t.runtime,
-      genres: t.genres.map(languageTitle).toList(),
+      genres: t.genres.map(capitalized).toList(),
     );
   }
 
@@ -70,12 +71,14 @@ TitleCards titleCardsOf(AppServices services) =>
 /// What a film or series card in a Continue watching row says under it.
 String titleCaption(MovieEntry e) {
   final left = e.duration > 0 && e.position > 0
-      ? '${((e.duration - e.position) / 60).ceil()} min left'
+      ? tr('{minutes} min left', {
+          'minutes': ((e.duration - e.position) / 60).ceil(),
+        })
       : '';
   if (e.title.isShow && e.episode > 0) {
     return left.isEmpty ? e.code : '${e.code} · $left';
   }
-  return left.isEmpty ? 'Movie' : 'Movie · $left';
+  return left.isEmpty ? tr('Movie') : tr('Movie · {left}', {'left': left});
 }
 
 /// The episode of a series to carry on with: the one stopped in, else the
@@ -184,7 +187,7 @@ class MovieShelves {
       final out = Map.fromIterables(rows.keys, results.map((r) => r.$1));
       if (out.values.every((r) => r.isEmpty) && results.any((r) => r.$2)) {
         _loading = null;
-        throw const TraktFailure('Trakt could not be reached.');
+        throw TraktFailure(tr('Trakt could not be reached.'));
       }
       return out;
     }();
@@ -466,7 +469,7 @@ class _TitlePageState extends State<TitlePage> {
     } catch (caught) {
       logCaught('movies_pages', caught);
       if (mounted) {
-        setState(() => episodeError = 'Episodes could not be loaded.');
+        setState(() => episodeError = tr('Episodes could not be loaded.'));
       }
     } finally {
       if (mounted) setState(() => loadingEpisodes = false);
@@ -546,11 +549,11 @@ class _TitlePageState extends State<TitlePage> {
       title: title.title,
       last: before.last.code,
       unfinished: resumed ? next.code : '',
-      play: '${resumed ? 'Resume' : 'Play'} ${next.code}',
+      play: '${resumed ? tr('Resume') : tr('Play')} ${next.code}',
       onPlay: () => leaveFor(next),
       again: resumed
-          ? '${next.code} from its start'
-          : 'From ${episodes.first.code}',
+          ? tr('{code} from its start', {'code': next.code})
+          : tr('From {code}', {'code': episodes.first.code}),
       onAgain: () => resumed ? leaveFor(next, 1) : leaveFor(episodes.first, 1),
       onScene: (scene) => unawaited(
         episodeInfo(
@@ -592,11 +595,13 @@ class _TitlePageState extends State<TitlePage> {
   /// Where a film stands, once it was started.
   String get filmState {
     if (title.isShow) return '';
-    if (movies.watched(title)) return 'Watched';
+    if (movies.watched(title)) return tr('Watched');
     final entry = movies.entry(title);
     if (entry == null || !entry.started) return '';
     final left = entry.duration - entry.position;
-    return left > 0 ? '${lengthText(max(1, left ~/ 60))} left' : 'Started';
+    return left > 0
+        ? tr('{length} left', {'length': lengthText(max(1, left ~/ 60))})
+        : tr('Started');
   }
 
   TitleAbout get about => TitleAbout(
@@ -604,12 +609,14 @@ class _TitlePageState extends State<TitlePage> {
     tagline: title.tagline,
     lines: wide ? null : 3,
     facts: {
-      'Genres': title.genres.map(languageTitle).join(', '),
-      'Network': title.network,
-      'Rated': title.certification,
-      'Length': title.runtime > 0
-          ? '${lengthText(title.runtime)}${title.isShow ? ' per episode' : ''}'
-          : '',
+      tr('Genres'): title.genres.map(genreTitle).join(', '),
+      tr('Network'): title.network,
+      tr('Rated'): title.certification,
+      tr('Length'): title.runtime == 0
+          ? ''
+          : title.isShow
+          ? tr('{length} per episode', {'length': lengthText(title.runtime)})
+          : lengthText(title.runtime),
     },
   );
 
@@ -627,20 +634,20 @@ class _TitlePageState extends State<TitlePage> {
     final unavailable = !title.isShow || next != null
         ? null
         : loadingEpisodes
-        ? 'Episode information is loading.'
+        ? tr('Episode information is loading.')
         : episodeError.isNotEmpty
-        ? 'Episode information is unavailable. Retry below.'
-        : 'No aired episodes are available.';
-    final verb = resume ? 'Resume' : 'Play';
+        ? tr('Episode information is unavailable. Retry below.')
+        : tr('No aired episodes are available.');
+    final verb = resume ? tr('Resume') : tr('Play');
     final playLabel = title.isShow && next == null
         ? loadingEpisodes
-              ? 'Loading episodes'
+              ? tr('Loading episodes')
               : episodeError.isNotEmpty
-              ? 'Episodes unavailable'
-              : 'No episodes yet'
+              ? tr('Episodes unavailable')
+              : tr('No episodes yet')
         : playLabelOn(
             widget.services,
-            verb: verb,
+            resume: resume,
             here: next == null ? verb : '$verb ${next.code}',
           );
     final controls = FrameOutdent(
@@ -676,8 +683,8 @@ class _TitlePageState extends State<TitlePage> {
                     child: AppButton(
                       key: const Key('title-watchlist'),
                       label: movies.onWatchlist(title)
-                          ? 'On watchlist'
-                          : 'Watchlist',
+                          ? tr('On watchlist')
+                          : tr('Watchlist'),
                       icon: movies.onWatchlist(title)
                           ? LucideIcons.bookmarkCheck
                           : LucideIcons.bookmarkPlus,
@@ -691,8 +698,8 @@ class _TitlePageState extends State<TitlePage> {
                   AppButton(
                     key: const Key('title-rate'),
                     label: movies.score(title) > 0
-                        ? 'Rated ${movies.score(title)}/10'
-                        : 'Rate',
+                        ? tr('Rated {score}/10', {'score': movies.score(title)})
+                        : tr('Rate'),
                     icon: LucideIcons.star,
                     isTV: widget.isTV,
                     onPressed: () => unawaited(
@@ -708,7 +715,7 @@ class _TitlePageState extends State<TitlePage> {
                   if (!title.isShow) ...[
                     AppButton(
                       key: const Key('title-watched'),
-                      label: watched ? 'Watched' : 'Mark watched',
+                      label: watched ? tr('Watched') : tr('Mark watched'),
                       icon: watched
                           ? LucideIcons.circleCheck
                           : LucideIcons.circle,
@@ -719,7 +726,7 @@ class _TitlePageState extends State<TitlePage> {
                     if (isDesktop)
                       AppButton(
                         key: const Key('title-download'),
-                        label: 'Download',
+                        label: tr('Download'),
                         icon: LucideIcons.download,
                         isTV: widget.isTV,
                         onPressed: () => download(),
@@ -729,7 +736,7 @@ class _TitlePageState extends State<TitlePage> {
                   if (!about.isEmpty)
                     AppButton(
                       key: const Key('title-about'),
-                      label: 'About',
+                      label: tr('About'),
                       icon: LucideIcons.info,
                       isTV: widget.isTV,
                       onPressed: () =>
@@ -769,12 +776,14 @@ class _TitlePageState extends State<TitlePage> {
     final listed = movies.onWatchlist(title);
     final rated = movies.score(title);
     Future<void> more() async {
-      final rate = rated > 0 ? 'Rated $rated/10 · change' : 'Rate';
-      final mark = watched ? 'Mark unwatched' : 'Mark watched';
-      const save = 'Download';
+      final rate = rated > 0
+          ? tr('Rated {rated}/10 · change', {'rated': rated})
+          : tr('Rate');
+      final mark = watched ? tr('Mark unwatched') : tr('Mark watched');
+      final save = tr('Download');
       final link = widget.services.remoteLink.value;
       final queue = !noEpisode && remoteQueues(link)
-          ? 'Add to queue on ${link!.tv.name}'
+          ? tr('Add to queue on {name}', {'name': link!.tv.name})
           : '';
       final choice = await chooseValue(context, title.title, [
         rate,
@@ -830,7 +839,7 @@ class _TitlePageState extends State<TitlePage> {
             'title-list',
             child: AppButton(
               key: const Key('title-watchlist'),
-              label: listed ? 'On watchlist' : 'Watchlist',
+              label: listed ? tr('On watchlist') : tr('Watchlist'),
               icon: tightActions(context)
                   ? null
                   : listed
@@ -843,7 +852,7 @@ class _TitlePageState extends State<TitlePage> {
           ),
           more: AppButton(
             key: const Key('title-more'),
-            label: 'More actions',
+            label: tr('More actions'),
             icon: LucideIcons.ellipsis,
             iconOnly: true,
             size: ButtonSize.sm,
@@ -908,7 +917,9 @@ class _TitlePageState extends State<TitlePage> {
           builder: (context, update) => EpisodeInfo(
             episode: e.number,
             heading: e.code,
-            title: e.title.isEmpty ? 'Episode ${e.number}' : e.title,
+            title: e.title.isEmpty
+                ? tr('Episode {number}', {'number': e.number})
+                : e.title,
             airdate: airdate(e),
             description: e.overview,
             duration: e.runtime > 0 ? e.runtime : title.runtime,
@@ -947,7 +958,7 @@ class _TitlePageState extends State<TitlePage> {
   Widget jumpButton({bool iconOnly = false}) => AppButton(
     key: const Key('title-episode-jump'),
     focusNode: jumpFocus,
-    label: 'Go to episode',
+    label: tr('Go to episode'),
     icon: LucideIcons.hash,
     iconOnly: iconOnly,
     size: iconOnly ? ButtonSize.sm : ButtonSize.md,
@@ -980,22 +991,26 @@ class _TitlePageState extends State<TitlePage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: const Text('Mark season watched?'),
+        title: Text(tr('Mark season watched?')),
         content: Text(
           movies.trakt.signedIn
-              ? 'Every episode of season $of is marked watched here and on '
-                    'Trakt.'
-              : 'Every episode of season $of is marked watched.',
+              ? tr(
+                  'Every episode of season {of} is marked watched here and on Trakt.',
+                  {'of': of},
+                )
+              : tr('Every episode of season {of} is marked watched.', {
+                  'of': of,
+                }),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           TextButton(
             autofocus: true,
             onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Mark watched'),
+            child: Text(tr('Mark watched')),
           ),
         ],
       ),
@@ -1017,11 +1032,13 @@ class _TitlePageState extends State<TitlePage> {
       state: playing
           ? cast.device.playsNow
           : watched
-          ? 'Watched'
+          ? tr('Watched')
           : length > seconds
-          ? '${max(1, (length - seconds) ~/ 60)} min left'
+          ? tr('{minutes} min left', {
+              'minutes': max(1, (length - seconds) ~/ 60),
+            })
           : seconds > 0
-          ? 'Started'
+          ? tr('Started')
           : minutes > 0
           ? lengthText(minutes)
           : airdate(e),
@@ -1060,7 +1077,7 @@ class _TitlePageState extends State<TitlePage> {
       spine: (height) => SeasonSpine(
         isTV: widget.isTV,
         kanji: '$season',
-        name: 'Season',
+        name: tr('Season'),
         height: height,
         seasons: {
           for (final s in seasons.keys.toList()..sort()) s: seasons[s]!,
@@ -1096,7 +1113,9 @@ class _TitlePageState extends State<TitlePage> {
             facts: [
               if (title.year > 0) '${title.year}',
               if (title.isShow)
-                episodes.isEmpty ? 'Series' : '${episodes.length} episodes'
+                episodes.isEmpty
+                    ? tr('Series')
+                    : trn(episodes.length, '{n} episode', '{n} episodes')
               else if (title.runtime > 0)
                 lengthText(title.runtime),
               if (title.certification.isNotEmpty) title.certification,
@@ -1140,7 +1159,10 @@ class _TitlePageState extends State<TitlePage> {
                   isTV: widget.isTV,
                   count: all.isEmpty
                       ? ''
-                      : '${all.where(seen).length} of ${all.length} watched',
+                      : tr('{where} of {all} watched', {
+                          'where': all.where(seen).length,
+                          'all': all.length,
+                        }),
                   tools: [
                     if (!wide && all.length > 12) jumpButton(iconOnly: true),
                   ],
@@ -1157,9 +1179,9 @@ class _TitlePageState extends State<TitlePage> {
                     isTV: widget.isTV,
                   )
                 else if (all.isEmpty)
-                  const EmptyState(
-                    message: 'No episodes to display yet.',
-                    action: Text('Check back after an episode airs.'),
+                  EmptyState(
+                    message: tr('No episodes to display yet.'),
+                    action: Text(tr('Check back after an episode airs.')),
                   )
                 else
                   episodeShelf(),
@@ -1167,7 +1189,7 @@ class _TitlePageState extends State<TitlePage> {
               if (!wide && !about.isEmpty) AboutSection(about),
               // Films or shows like this one, from Trakt.
               PosterRow(
-                title: 'More like this',
+                title: tr('More like this'),
                 items: [
                   for (final t in widget.services.availability.visibleTitles(
                     related,
@@ -1223,8 +1245,10 @@ void _traktSignInEnded(BuildContext context, AppServices services, bool ok) {
       SnackBar(
         content: Text(
           ok
-              ? 'Signed in to Trakt${name.isEmpty ? '' : ' as $name'}.'
-              : 'Trakt did not sign you in. Try again.',
+              ? name.isEmpty
+                    ? tr('Signed in to Trakt.')
+                    : tr('Signed in to Trakt as {name}.', {'name': name})
+              : tr('Trakt did not sign you in. Try again.'),
         ),
       ),
     ),
@@ -1251,9 +1275,7 @@ Future<void> traktSignIn(
       ScaffoldMessenger.of(context).showSnackBar(
         placeNote(
           context,
-          const SnackBar(
-            content: Text('Trakt could not be reached. Try again.'),
-          ),
+          SnackBar(content: Text(tr('Trakt could not be reached. Try again.'))),
         ),
       );
     }
@@ -1266,19 +1288,25 @@ Future<void> traktSignIn(
     context,
     done,
     (dialog) => AlertDialog(
-      title: const Text('Sign in to Trakt'),
+      title: Text(tr('Sign in to Trakt')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             isTV
-                ? 'Scan with your phone, the code is filled in. Or go to ${code.verificationUrl} and enter'
-                : 'Open Trakt fills in the code for you. Or go to ${code.verificationUrl} and enter',
+                ? tr(
+                    'Scan with your phone, the code is filled in. Or go to {address} and enter',
+                    {'address': code.verificationUrl},
+                  )
+                : tr(
+                    'Open Trakt fills in the code for you. Or go to {address} and enter',
+                    {'address': code.verificationUrl},
+                  ),
             style: uiStyle(dialog, color: muted),
           ),
           const SizedBox(height: 12),
           Tooltip(
-            message: 'Copy code',
+            message: tr('Copy code'),
             child: Semantics(
               container: true,
               button: true,
@@ -1290,7 +1318,7 @@ Future<void> traktSignIn(
                     ScaffoldMessenger.of(dialog).showSnackBar(
                       placeNote(
                         dialog,
-                        const SnackBar(content: Text('Code copied.')),
+                        SnackBar(content: Text(tr('Code copied.'))),
                       ),
                     );
                   }
@@ -1320,7 +1348,7 @@ Future<void> traktSignIn(
           ],
           const SizedBox(height: 12),
           Text(
-            'Waiting for Trakt…',
+            tr('Waiting for Trakt…'),
             style: uiStyle(dialog, size: 15, color: muted),
           ),
         ],
@@ -1341,20 +1369,20 @@ Future<void> traktSignIn(
                       ScaffoldMessenger.of(dialog).showSnackBar(
                         placeNote(
                           dialog,
-                          const SnackBar(
-                            content: Text('No browser could open Trakt.'),
+                          SnackBar(
+                            content: Text(tr('No browser could open Trakt.')),
                           ),
                         ),
                       );
                     }
                   }),
             ),
-            child: const Text('Open Trakt'),
+            child: Text(tr('Open Trakt')),
           ),
         TextButton(
           autofocus: true,
           onPressed: () => Navigator.pop(dialog),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
       ],
     ),
@@ -1380,7 +1408,7 @@ Future<void> _traktBrowserSignIn(
           context,
           SnackBar(
             content: Text(
-              e is TraktFailure ? e.message : 'Trakt could not be opened.',
+              e is TraktFailure ? e.message : tr('Trakt could not be opened.'),
             ),
           ),
         ),
@@ -1396,7 +1424,7 @@ Future<void> _traktBrowserSignIn(
     context,
     trakt.browserSignIn,
     (dialog) => AlertDialog(
-      title: const Text('Sign in to Trakt'),
+      title: Text(tr('Sign in to Trakt')),
       content: SizedBox(
         width: 360,
         child: Column(
@@ -1404,13 +1432,13 @@ Future<void> _traktBrowserSignIn(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Finish sign in in your browser. Return here after approval.',
+              tr('Finish sign in in your browser. Return here after approval.'),
               style: uiStyle(dialog),
             ),
             TextButton(
               onPressed: () =>
                   unawaited(services.auth.launch(url).catchError((_) {})),
-              child: const Text('Open browser'),
+              child: Text(tr('Open browser')),
             ),
           ],
         ),
@@ -1419,7 +1447,7 @@ Future<void> _traktBrowserSignIn(
         TextButton(
           autofocus: true,
           onPressed: () => Navigator.pop(dialog),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
       ],
     ),
@@ -1454,7 +1482,7 @@ PlayRequest filePlay(
         },
   open: (failed, scope, status) async {
     if (failed.isNotEmpty) {
-      throw const CoreFailure('no_stream', 'This file could not be played.');
+      throw CoreFailure('no_stream', tr('This file could not be played.'));
     }
     return PlayableMedia(
       url: path,
@@ -1462,7 +1490,7 @@ PlayRequest filePlay(
         for (final s in subtitles)
           {'url': s['path'], 'label': s['label'], 'language': s['language']},
       ],
-      label: 'Downloaded',
+      label: tr('Downloaded'),
     );
   },
 );

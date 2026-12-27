@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../desktop/desktop_core.dart';
 import 'components.dart';
 import 'player_notes.dart';
+import '../words/words.dart';
 
 /// One still picture of what plays, half as it came and half with sharper
 /// lines, with a gold line between them to drag. Pops with true to keep the
@@ -168,8 +169,8 @@ class _SharperCompareState extends State<SharperCompare>
                 Semantics(
                   slider: picture != null,
                   label: picture == null
-                      ? 'The sharper picture'
-                      : 'Line between before and sharper',
+                      ? tr('The sharper picture')
+                      : tr('Line between before and sharper'),
                   value: picture == null ? null : percent(line),
                   increasedValue: picture == null ? null : percent(line + .1),
                   decreasedValue: picture == null ? null : percent(line - .1),
@@ -240,12 +241,12 @@ class _SharperCompareState extends State<SharperCompare>
                         if (picture != null && x > 140 || held)
                           Align(
                             alignment: Alignment.topLeft,
-                            child: name('Before', fgBright),
+                            child: name(tr('Before'), fgBright),
                           ),
                         if (x < box.maxWidth - 200 && !held)
                           Align(
                             alignment: Alignment.topRight,
-                            child: name('Sharper picture', subtitleGold),
+                            child: name(tr('Sharper picture'), subtitleGold),
                           ),
                         Align(
                           alignment: Alignment.bottomCenter,
@@ -281,19 +282,21 @@ class _SharperCompareState extends State<SharperCompare>
       children: [
         Text(
           line
-              ? '${isDesktop ? 'Click' : 'Tap'} the picture to look closer'
-              : 'Hold the picture to see it as it was',
+              ? isDesktop
+                    ? tr('Click the picture to look closer')
+                    : tr('Tap the picture to look closer')
+              : tr('Hold the picture to see it as it was'),
           style: uiStyle(context, color: fgBright),
         ),
         AppButton(
-          label: widget.on ? 'Turn it off' : 'Leave it',
+          label: widget.on ? tr('Turn it off') : tr('Leave it'),
           variant: ButtonVariant.secondary,
           size: ButtonSize.sm,
           isTV: widget.isTV,
           onPressed: () => Navigator.pop(context, false),
         ),
         AppButton(
-          label: widget.on ? 'Keep it' : 'Use it',
+          label: widget.on ? tr('Keep it') : tr('Use it'),
           filled: true,
           autofocus: true,
           size: ButtonSize.sm,
@@ -347,8 +350,10 @@ class SharperNote extends StatelessWidget {
   Widget build(BuildContext context) => PlayerSideNote(
     key: const Key('sharper-note'),
     kanji: '鮮',
-    text: 'This copy is ${quality}p. Its lines can be sharper.',
-    button: 'Show me',
+    text: tr('This copy is {quality}p. Its lines can be sharper.', {
+      'quality': quality,
+    }),
+    button: tr('Show me'),
     onPressed: onShow,
     isTV: isTV,
   );

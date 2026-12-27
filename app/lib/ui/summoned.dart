@@ -7,6 +7,7 @@ import 'components.dart';
 import 'gold.dart';
 import 'gold_fire.dart';
 import 'gold_ink.dart';
+import '../words/words.dart';
 
 /// Who put it there.
 class SummonedLine extends StatelessWidget {
@@ -21,7 +22,7 @@ class SummonedLine extends StatelessWidget {
       SizedBox(width: size * .6),
       Flexible(
         child: Text(
-          'The Shihaisha put this here',
+          tr('The Shihaisha put this here'),
           style: uiStyle(
             context,
             size: size,

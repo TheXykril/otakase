@@ -6,6 +6,7 @@ import '../data/lit_windows.dart';
 import '../player/openings.dart';
 import 'components.dart';
 import 'gold.dart';
+import '../words/words.dart';
 
 /// Says that a show's opening was left out and why, with a way to hear it
 /// after all.
@@ -27,9 +28,13 @@ class OpeningNote extends StatelessWidget {
     key: const Key('opening-note'),
     kanji: '歌',
     text: known.heard
-        ? 'Opening skipped, you heard it in episode ${known.episode}'
-        : 'Opening skipped, like in episode ${known.episode}',
-    button: 'Play it',
+        ? tr('Opening skipped, you heard it in episode {episode}', {
+            'episode': known.episode,
+          })
+        : tr('Opening skipped, like in episode {episode}', {
+            'episode': known.episode,
+          }),
+    button: tr('Play it'),
     onPressed: onPlay,
     focusNode: focusNode,
     isTV: isTV,
@@ -58,7 +63,7 @@ class WindowNoteCard extends StatelessWidget {
       kanji: '灯',
       text: note.text,
       isTV: isTV,
-      button: knocks ? 'Wave back' : null,
+      button: knocks ? tr('Wave back') : null,
       focusNode: focusNode,
       onPressed: onWave,
     );
@@ -163,7 +168,7 @@ class HeldSpeed extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Text(
-                'while you hold',
+                tr('while you hold'),
                 style: uiStyle(
                   context,
                   weight: FontWeight.w600,

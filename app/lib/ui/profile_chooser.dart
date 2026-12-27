@@ -10,6 +10,7 @@ import 'gold.dart';
 import 'profile_books.dart';
 import 'profile_lock.dart';
 import 'profiles_page.dart';
+import '../words/words.dart';
 
 /// "Who's watching?" as books: standing on a shelf on a TV and a computer,
 /// lying in a stack on a phone.
@@ -99,8 +100,9 @@ class _ProfilesChooserState extends State<ProfilesChooser> {
         selected: p.id == manager.activeId,
         semanticLabel: [
           p.name,
-          if (manager.asks(p)) 'locked',
-          if (watched != null) 'last watched ${watched.title}',
+          if (manager.asks(p)) tr('locked'),
+          if (watched != null)
+            tr('last watched {title}', {'title': watched.title}),
           if (watched != null && watched.progress.isNotEmpty) watched.progress,
         ].join(', '),
         onFocused: opens ? () => setState(() => open = p.id) : null,
@@ -122,7 +124,7 @@ class _ProfilesChooserState extends State<ProfilesChooser> {
   Widget editButton() => FrameOutdent(
     child: AppButton(
       key: const Key('edit-profiles'),
-      label: 'Edit profiles',
+      label: tr('Edit profiles'),
       icon: LucideIcons.pencil,
       isTV: manager.isTV,
       onPressed: edit,
@@ -172,7 +174,7 @@ class _ProfilesChooserState extends State<ProfilesChooser> {
     final people = manager.profiles;
     final opened = people.any((p) => p.id == open) ? open : manager.activeId;
     final question = Heading(
-      child: Text("Who's watching?", style: shelfQuestion(context)),
+      child: Text(tr("Who's watching?"), style: shelfQuestion(context)),
     );
     final problem = errorLine(context);
     return BookShelf(
@@ -275,10 +277,10 @@ class _ProfilesChooserState extends State<ProfilesChooser> {
                           child: Heading(
                             child: LayoutBuilder(
                               builder: (context, box) => Text(
-                                "Who's watching?",
+                                tr("Who's watching?"),
                                 style: wholeWords(
                                   context,
-                                  "Who's watching?",
+                                  tr("Who's watching?"),
                                   roleStyle(context, TextRole.display),
                                   box.maxWidth,
                                 ),

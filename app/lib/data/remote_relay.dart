@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'app_log.dart';
 import 'tv_remote.dart';
+import '../words/words.dart';
 
 // The phone remote away from home goes through the Otakase account
 // (account_live.dart): TVs and computers signed in to it stay connected
@@ -87,12 +88,16 @@ class AwayRoutes implements AwayRoute {
   /// network, or null when it can.
   String? get setupHint {
     if (!enabled) {
-      return 'Phone remote from anywhere is off in Settings, so TVs are '
-          'only reached on the same Wi-Fi.';
+      return tr(
+        'Phone remote from anywhere is off in Settings, so TVs are '
+        'only reached on the same Wi-Fi.',
+      );
     }
     if (available) return null;
-    return 'To control your TVs from another network, sign in to the same '
-        'Otakase account on this phone and on the TV.';
+    return tr(
+      'To control your TVs from another network, sign in to the same '
+      'Otakase account on this phone and on the TV.',
+    );
   }
 
   @override
@@ -128,19 +133,23 @@ class AwayRoutes implements AwayRoute {
   @override
   Future<String> why(TVDevice tv) async {
     if (!enabled) {
-      return 'Phone remote from anywhere is off in Settings, so '
-          '${tv.name} is only reached on the same Wi-Fi.';
+      return tr(
+        'Phone remote from anywhere is off in Settings, so {name} is only reached on the same Wi-Fi.',
+        {'name': tv.name},
+      );
     }
     final usable = _usable.toList();
     if (usable.isEmpty) {
-      return 'To control ${tv.name} from another network, sign in to the '
-          'same Otakase account on this phone and on ${tv.name}.';
+      return tr(
+        'To control {name} from another network, sign in to the same Otakase account on this phone and on {name}.',
+        {'name': tv.name},
+      );
     }
     try {
       return await usable.first.why(tv);
     } catch (caught) {
       logCaught('remote_relay', caught);
-      return '${tv.name} is not online.';
+      return tr('{name} is not online.', {'name': tv.name});
     }
   }
 }

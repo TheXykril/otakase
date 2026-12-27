@@ -7,6 +7,7 @@ import 'models.dart';
 import 'movies.dart' show ContentMode;
 import 'search_filters.dart';
 import 'trakt.dart';
+import '../words/words.dart';
 
 /// Something Search found: an anime, or a film or series.
 class SearchHit {
@@ -24,10 +25,10 @@ class SearchHit {
   String get poster => anime?.cover ?? title!.poster;
   int get year => anime?.year ?? title!.year;
   String get label => anime != null
-      ? 'Anime'
+      ? tr('Anime')
       : title!.isShow
-      ? 'Series'
-      : 'Movie';
+      ? tr('Series')
+      : tr('Movie');
 
   /// The name it goes by, and its others.
   List<String> get names => switch (anime) {

@@ -7,13 +7,14 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../data/festival.dart';
-import '../data/watch_party.dart' show monthNames;
 import '../data/world.dart';
 import '../desktop/desktop_core.dart' show isDesktop;
 import 'components.dart';
 import 'fireworks.dart';
 import 'floating_world.dart' show NightSky;
 import 'ruler_parts.dart';
+import '../words/dates.dart';
+import '../words/words.dart';
 
 class LightPage extends StatefulWidget {
   const LightPage(this.reign, {super.key});
@@ -109,7 +110,7 @@ class _LightPageState extends State<LightPage>
     final today = DateTime.now();
     final picked = await showDatePicker(
       context: context,
-      helpText: 'Fireworks on',
+      helpText: tr('Fireworks on'),
       initialDate: at.isBefore(today) ? today : at,
       firstDate: today,
       lastDate: today.add(const Duration(days: 364)),
@@ -121,7 +122,7 @@ class _LightPageState extends State<LightPage>
   Future<void> pickTime() async {
     final picked = await showTimePicker(
       context: context,
-      helpText: 'Fireworks at',
+      helpText: tr('Fireworks at'),
       initialTime: TimeOfDay.fromDateTime(at),
       // A clock face needs a finger.
       initialEntryMode: AppLayout.tvOf(context)
@@ -147,9 +148,8 @@ class _LightPageState extends State<LightPage>
     final standing = this.standing;
     final over = later && at.isBefore(DateTime.now().add(countdown));
     final still = MediaQuery.disableAnimationsOf(context);
-    String two(int n) => '$n'.padLeft(2, '0');
     return RulerFrame(
-      name: 'Fireworks',
+      name: tr('Fireworks'),
       ground: Stack(
         fit: StackFit.expand,
         children: [
@@ -164,7 +164,7 @@ class _LightPageState extends State<LightPage>
           key: const Key('light-one'),
           isTV: isTV,
           radius: KageRadius.panel,
-          semanticLabel: 'Try one, only on this page',
+          semanticLabel: tr('Try one, only on this page'),
           onPressed: tryOne,
           child: Center(
             child: AnimatedOpacity(
@@ -172,10 +172,10 @@ class _LightPageState extends State<LightPage>
               opacity: shells.isEmpty ? 1 : 0,
               child: Text(
                 isDesktop
-                    ? 'Click the sky to try one.\nOnly you see it.'
+                    ? tr('Click the sky to try one.\nOnly you see it.')
                     : isTV
-                    ? 'Press OK to try one.\nOnly you see it.'
-                    : 'Touch the sky to try one.\nOnly you see it.',
+                    ? tr('Press OK to try one.\nOnly you see it.')
+                    : tr('Touch the sky to try one.\nOnly you see it.'),
                 textAlign: TextAlign.center,
                 style: uiStyle(context, color: muted),
               ),
@@ -185,7 +185,7 @@ class _LightPageState extends State<LightPage>
       ),
       below: [
         AppSegmented<bool>(
-          options: const [(false, 'Now'), (true, 'Later')],
+          options: [(false, tr('Now')), (true, tr('Later'))],
           keyOf: (later) => Key(later ? 'light-later' : 'light-now'),
           selected: later,
           isTV: isTV,
@@ -201,8 +201,8 @@ class _LightPageState extends State<LightPage>
                 Expanded(
                   child: PickBox(
                     key: const Key('light-day'),
-                    label: 'Day',
-                    value: '${at.day} ${monthNames[at.month - 1]} ${at.year}',
+                    label: tr('Day'),
+                    value: shortDate(at),
                     isTV: isTV,
                     onPressed: () => unawaited(pickDay()),
                   ),
@@ -211,8 +211,8 @@ class _LightPageState extends State<LightPage>
                 Expanded(
                   child: PickBox(
                     key: const Key('light-time'),
-                    label: 'Time',
-                    value: '${two(at.hour)}:${two(at.minute)}',
+                    label: tr('Time'),
+                    value: clockTime(at),
                     isTV: isTV,
                     onPressed: () => unawaited(pickTime()),
                   ),
@@ -224,18 +224,22 @@ class _LightPageState extends State<LightPage>
         ],
         Text(
           over
-              ? 'That moment is over. Pick a later one.'
+              ? tr('That moment is over. Pick a later one.')
               : later
-              ? 'Every app that is open then counts down from ten, and lights '
-                    'up on the same second.'
-              : 'Every open app counts down from ten, and lights up on the '
-                    'same second.',
+              ? tr(
+                  'Every app that is open then counts down from ten, and lights '
+                  'up on the same second.',
+                )
+              : tr(
+                  'Every open app counts down from ten, and lights up on the '
+                  'same second.',
+                ),
           style: uiStyle(context, color: over ? warn : fg),
         ),
         if (standing != null) ...[
           const SizedBox(height: KageSpace.s2),
           Text(
-            'They take the place of the ones that are set.',
+            tr('They take the place of the ones that are set.'),
             style: uiStyle(context, color: muted),
           ),
         ],
@@ -249,7 +253,7 @@ class _LightPageState extends State<LightPage>
         ],
         if (standing != null) ...[
           StandsNow(
-            'Set for everybody',
+            tr('Set for everybody'),
             detail: skyLabel(standing.from),
             isTV: isTV,
             onTakeBack: busy
@@ -262,8 +266,8 @@ class _LightPageState extends State<LightPage>
         ],
         HoldButton(
           key: const Key('light-hold'),
-          label: later ? 'Hold to set them' : 'Hold to light every sky',
-          busyLabel: later ? 'Setting them…' : 'Lighting them…',
+          label: later ? tr('Hold to set them') : tr('Hold to light every sky'),
+          busyLabel: later ? tr('Setting them…') : tr('Lighting them…'),
           isTV: isTV,
           busy: busy,
           onHeld: busy || over ? null : () => unawaited(send()),

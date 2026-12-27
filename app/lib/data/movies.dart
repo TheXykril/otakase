@@ -8,6 +8,7 @@ import '../core.dart';
 import 'models.dart';
 import 'store.dart';
 import 'trakt.dart';
+import '../words/words.dart';
 
 /// What a profile shows: anime, films and series, or both.
 enum ContentMode { anime, movies, both }
@@ -18,10 +19,10 @@ ContentMode contentModeOf(AppStore store) => switch (store.text('Content')) {
   _ => ContentMode.anime,
 };
 
-const contentLabels = {
-  'both': 'Anime, movies & shows',
-  'anime': 'Anime only',
-  'movies': 'Movies & shows only',
+Map<String, String> get contentLabels => {
+  'both': tr('Anime, movies & shows'),
+  'anime': tr('Anime only'),
+  'movies': tr('Movies & shows only'),
 };
 
 /// Why no copy of a film or episode played: no source for the chosen
@@ -39,19 +40,27 @@ String noCopyMessage(
 
 String _noCopyMessage(int sources, int unreachable) {
   if (sources == 0) {
-    return 'No source covers your movie & show languages. Add one in More, '
-        'Subtitles & languages.';
+    return tr(
+      'No source covers your movie & show languages. Add one in More, '
+      'Subtitles & languages.',
+    );
   }
   if (unreachable == sources) {
-    return "Couldn't reach any source. Check your connection and try again "
-        'in a minute.';
+    return tr(
+      "Couldn't reach any source. Check your connection and try again "
+      'in a minute.',
+    );
   }
   if (unreachable > 0) {
-    return "No source we reached has this yet, and some didn't answer. "
-        'Try again in a minute.';
+    return tr(
+      "No source we reached has this yet, and some didn't answer. "
+      'Try again in a minute.',
+    );
   }
-  return 'No source has this yet. Try another language in More, '
-      'Subtitles & languages.';
+  return tr(
+    'No source has this yet. Try another language in More, '
+    'Subtitles & languages.',
+  );
 }
 
 /// Why one source gave no copy, in a few words: the core's reason when it
@@ -80,11 +89,22 @@ String languageListLabel(String value) {
     for (final n in value.split(','))
       if (n.trim().isNotEmpty) languageTitle(n.trim()),
   ];
-  return names.isEmpty ? 'Off' : names.join(', ');
+  if (names.isEmpty) return tr('Off');
+  final list = names.join(', ');
+  // English alone writes every language with a capital.
+  return appLanguage.value == AppLanguage.english
+      ? list
+      : capitalized(list.toLowerCase());
 }
 
-String languageTitle(String name) =>
+String capitalized(String name) =>
     name.isEmpty ? name : name[0].toUpperCase() + name.substring(1);
+
+/// "japanese" as "Japanese".
+String languageTitle(String name) => trKnown(capitalized(name));
+
+/// "Action" from AniList and "science-fiction" from Trakt, to read.
+String genreTitle(String name) => trKnown(capitalized(name));
 
 class MovieSource {
   MovieSource.fromJson(Json json)
@@ -550,7 +570,9 @@ class MovieService extends ChangeNotifier {
       await _removeStale(merged.stale);
     } catch (e) {
       logCaught('movies', e);
-      lastError = 'Trakt sync failed. ${errorMessage(e)}';
+      lastError = tr('Trakt sync failed. {reason}', {
+        'reason': errorMessage(e),
+      });
     } finally {
       syncing = false;
       _notify();
@@ -985,10 +1007,12 @@ class MovieService extends ChangeNotifier {
         _watchlistEdits.remove(title.key);
         await _persist();
       }
-      lastError = 'Trakt was not updated. $e';
+      lastError = tr('Trakt was not updated. {reason}', {'reason': e});
       _notify();
     } catch (e) {
-      lastError = 'Trakt was not updated. It is sent again on the next sync.';
+      lastError = tr(
+        'Trakt was not updated. It is sent again on the next sync.',
+      );
       _notify();
     }
   }
@@ -1045,7 +1069,9 @@ class MovieService extends ChangeNotifier {
         }
         _queueWatch(mark);
         await _persist();
-        lastError = 'Trakt was not updated. It is sent again on the next sync.';
+        lastError = tr(
+          'Trakt was not updated. It is sent again on the next sync.',
+        );
         _notify();
       }
     }
@@ -1092,7 +1118,9 @@ class MovieService extends ChangeNotifier {
     } catch (caught) {
       logCaught('movies', caught);
       marks.forEach(_queueWatch);
-      lastError = 'Trakt was not updated. It is sent again on the next sync.';
+      lastError = tr(
+        'Trakt was not updated. It is sent again on the next sync.',
+      );
       _notify();
     }
     if (relist != null) await _relist(relist);
@@ -1490,7 +1518,7 @@ class MovieService extends ChangeNotifier {
 
     for (final source in order) {
       scope.check();
-      status('Finding a copy');
+      status(tr('Finding a copy'));
       try {
         final matchKey =
             '${source.name}:${title.key}:${title.isShow ? season : 0}';

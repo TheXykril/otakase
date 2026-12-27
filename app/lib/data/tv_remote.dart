@@ -15,6 +15,7 @@ import 'lan_page.dart';
 import 'models.dart';
 import 'red_thread.dart';
 import 'remote_relay.dart';
+import '../words/words.dart';
 
 const tvDiscoveryPort = 8654;
 
@@ -25,6 +26,15 @@ const remoteVersion = 2;
 /// What a TV answers a start it cannot read as an anime episode. TVs from
 /// before films could be started from a phone answer a film with it too.
 const oldTVStartError = 'Choose an episode.';
+
+/// What the TV answers instead of doing what it was asked, in its own words.
+class TVRefusal extends StateError {
+  TVRefusal(this.answer) : super(trKnown(answer));
+
+  /// As it came, to tell one answer from another.
+  final String answer;
+  bool get unknown => answer == 'Unknown control.';
+}
 
 class TVDevice {
   const TVDevice({
@@ -94,7 +104,7 @@ class RemotePairCode {
         port < 1 ||
         port > 65535 ||
         (q['id'] ?? '').isEmpty) {
-      throw const FormatException('Invalid TV pairing code.');
+      throw FormatException(tr('Invalid TV pairing code.'));
     }
     return RemotePairCode(
       TVDevice(id: q['id']!, name: 'Otakase TV', host: q['host']!, port: port),
@@ -106,10 +116,10 @@ class RemotePairCode {
 
 /// What the phone shows when the TV or computer at [host] never answered:
 /// almost always a firewall on a computer, or the two on different networks.
-String unreachableTVMessage(String host, int port) =>
-    'Could not reach $host. If it is a computer, open More > Phone remote '
-    'there and tap Allow phone remote, or allow port $port (TCP and UDP) in '
-    'its firewall. Check that both are on the same Wi-Fi.';
+String unreachableTVMessage(String host, int port) => tr(
+  'Could not reach {host}. If it is a computer, open More > Phone remote there and tap Allow phone remote, or allow port {port} (TCP and UDP) in its firewall. Check that both are on the same Wi-Fi.',
+  {'host': host, 'port': port},
+);
 
 class LanTransport {
   const LanTransport({this.allowLoopback = false});
@@ -127,7 +137,7 @@ class LanTransport {
     Duration connectTimeout = const Duration(seconds: 3),
   }) async {
     if (!allowed(tv.host) || tv.port < 1 || tv.port > 65535) {
-      throw StateError('Choose a TV on your local network.');
+      throw StateError(tr('Choose a TV on your local network.'));
     }
     // LAN requests use a direct socket, with neither proxies nor redirects.
     final Socket socket;
@@ -148,12 +158,12 @@ class LanTransport {
       final bytes = <int>[];
       await for (final chunk in socket.timeout(const Duration(seconds: 5))) {
         if (bytes.length + chunk.length > 65536) {
-          throw const FormatException('TV response too large');
+          throw FormatException(tr('TV response too large'));
         }
         bytes.addAll(chunk);
       }
       final raw = utf8.decode(bytes), split = raw.indexOf('\r\n\r\n');
-      if (split < 0) throw const FormatException('Unreadable TV response');
+      if (split < 0) throw FormatException(tr('Unreadable TV response'));
       final status =
           int.tryParse(
             raw.split('\r\n').first.split(' ').elementAtOrNull(1) ?? '',
@@ -162,8 +172,9 @@ class LanTransport {
       final result = (jsonDecode(raw.substring(split + 4)) as Map)
           .cast<String, dynamic>();
       if (status < 200 || status >= 300) {
-        throw StateError(
-          result['error'] as String? ?? 'TV request failed ($status)',
+        throw TVRefusal(
+          result['error'] as String? ??
+              tr('TV request failed ({status})', {'status': status}),
         );
       }
       return result;
@@ -616,7 +627,7 @@ class TVRemote extends ChangeNotifier {
       final ip = await findAddress();
       if (ip == null || !transport.allowed(ip)) {
         throw StateError(
-          'Connect this device to your home network to use a phone remote.',
+          tr('Connect this device to your home network to use a phone remote.'),
         );
       }
       address = ip;
@@ -681,7 +692,7 @@ class TVRemote extends ChangeNotifier {
         }
       } catch (caught) {
         logCaught('tv_remote', caught);
-        error = 'Use the TV QR code if the phone does not find this TV.';
+        error = tr('Use the TV QR code if the phone does not find this TV.');
       }
     } catch (e) {
       serverStarted = false;
@@ -692,7 +703,7 @@ class TVRemote extends ChangeNotifier {
 
   Future<RemotePairCode> beginPair() async {
     if (_server == null) await startTV();
-    if (_server == null) throw StateError(error ?? 'TV is unavailable.');
+    if (_server == null) throw StateError(error ?? tr('TV is unavailable.'));
     code = RemotePairCode(
       TVDevice(id: id, name: name, host: address, port: _server!.port),
       Random.secure().nextInt(1000000).toString().padLeft(6, '0'),
@@ -841,7 +852,7 @@ class TVRemote extends ChangeNotifier {
   void _seen(String key, Map saved) {
     final seen = _connected[key];
     if (seen == null || now().difference(seen) > const Duration(seconds: 30)) {
-      _events.add('${saved['name']} connected');
+      _events.add(tr('{name} connected', {'name': saved['name']}));
     }
     _connected[key] = now();
   }
@@ -930,7 +941,7 @@ class TVRemote extends ChangeNotifier {
     a.state = 'allowed';
     _ask = null;
     _denied = 0;
-    _events.add('${a.phone} can control this TV');
+    _events.add(tr('{phone} can control this TV', {'phone': a.phone}));
     notifyListeners();
   }
 
@@ -1009,7 +1020,7 @@ class TVRemote extends ChangeNotifier {
     }
     return _queueRun(
       () async => command?.call(action, args),
-      'TV control failed. Try again.',
+      tr('TV control failed. Try again.'),
     );
   }
 
@@ -1085,7 +1096,7 @@ class TVRemote extends ChangeNotifier {
     }
     return _queueRun(
       () => begin(show, episode, position, mode as String),
-      'Could not start what the phone sent.',
+      tr('Could not start what the phone sent.'),
     );
   }
 
@@ -1101,7 +1112,7 @@ class TVRemote extends ChangeNotifier {
     }
     return _queueRun(
       () => begin(title, season, episode, position),
-      'Could not start what the phone sent.',
+      tr('Could not start what the phone sent.'),
     );
   }
 
@@ -1126,7 +1137,10 @@ class TVRemote extends ChangeNotifier {
     if (begin == null) {
       return (409, {'error': 'Open Otakase on the TV first.'});
     }
-    return _queueRun(() => begin(args), 'Could not serve what the phone sent.');
+    return _queueRun(
+      () => begin(args),
+      tr('Could not serve what the phone sent.'),
+    );
   }
 
   /// One of two phones picking a title together.
@@ -1148,7 +1162,7 @@ class TVRemote extends ChangeNotifier {
         thread = beginThread();
         _queueRun(
           () async => openThread?.call(),
-          'Could not open Pick together.',
+          tr('Could not open Pick together.'),
         );
       }
       if (!thread.join(
@@ -1353,9 +1367,9 @@ class TVRemote extends ChangeNotifier {
   /// Opens the live connection to a paired [tv].
   Future<WebSocket> openLive(TVDevice tv) async {
     final saved = _paired[tv.id] as Map?;
-    if (saved == null) throw StateError('Pair this TV first.');
+    if (saved == null) throw StateError(tr('Pair this TV first.'));
     if (!transport.allowed(tv.host) || tv.port < 1 || tv.port > 65535) {
-      throw StateError('Choose a TV on your local network.');
+      throw StateError(tr('Choose a TV on your local network.'));
     }
     try {
       final socket = await transport.live(tv, {
@@ -1387,7 +1401,7 @@ class TVRemote extends ChangeNotifier {
     });
     final request = asked['request'];
     if (request is! String) {
-      throw const FormatException('Invalid TV answer.');
+      throw FormatException(tr('Invalid TV answer.'));
     }
     digits?.call('${asked['digits'] ?? ''}');
     while (!closed && !(cancelled?.call() ?? false)) {
@@ -1396,7 +1410,7 @@ class TVRemote extends ChangeNotifier {
       final j = await transport.post(tv, '/ask/wait', {'request': request});
       if (j['state'] != 'allowed') continue;
       if (j['id'] != tv.id || j['token'] is! String || j['client'] is! String) {
-        throw const FormatException('Invalid TV pairing response.');
+        throw FormatException(tr('Invalid TV pairing response.'));
       }
       _paired[tv.id] = {
         ...tv.toJson(),
@@ -1426,7 +1440,7 @@ class TVRemote extends ChangeNotifier {
     if (result['id'] != tv.id ||
         result['token'] is! String ||
         result['client'] is! String) {
-      throw const FormatException('Invalid TV pairing response.');
+      throw FormatException(tr('Invalid TV pairing response.'));
     }
     _paired[tv.id] = {
       ...tv.toJson(),
@@ -1451,7 +1465,7 @@ class TVRemote extends ChangeNotifier {
       final parsed = parseTVAddress(address);
       if (parsed == null) {
         throw StateError(
-          'Type the address shown on the TV, like 192.168.1.20.',
+          tr('Type the address shown on the TV, like 192.168.1.20.'),
         );
       }
       final tv = await helloTV(
@@ -1461,8 +1475,10 @@ class TVRemote extends ChangeNotifier {
       );
       if (tv == null) {
         throw StateError(
-          'No Otakase TV answered at ${address.trim()}. Check that both '
-          'are on the same Wi-Fi and the TV shows its pairing code.',
+          tr(
+            'No Otakase TV answered at {address}. Check that both are on the same Wi-Fi and the TV shows its pairing code.',
+            {'address': address.trim()},
+          ),
         );
       }
       candidates = [tv];
@@ -1470,7 +1486,7 @@ class TVRemote extends ChangeNotifier {
       candidates = await findTVs();
       if (candidates.isEmpty) {
         throw StateError(
-          'No TV found. Type the address shown under the code on the TV.',
+          tr('No TV found. Type the address shown under the code on the TV.'),
         );
       }
     }
@@ -1483,7 +1499,7 @@ class TVRemote extends ChangeNotifier {
         last = e;
       }
     }
-    throw last ?? StateError('The code does not match.');
+    throw last ?? StateError(tr('The code does not match.'));
   }
 
   /// Keeps a paired TV's name as the TV now tells it.
@@ -1507,7 +1523,7 @@ class TVRemote extends ChangeNotifier {
 
   Future<Json> send(TVDevice tv, {String? action, Json args = const {}}) async {
     final saved = _paired[tv.id] as Map?;
-    if (saved == null) throw StateError('Pair this TV first.');
+    if (saved == null) throw StateError(tr('Pair this TV first.'));
     return transport.post(tv, action == null ? '/status' : '/command', {
       'client': saved['client'],
       'action': ?action,
@@ -1709,7 +1725,10 @@ class RemoteLink extends ChangeNotifier {
     if (relay?.available != true && local is StateError) {
       return '${local.message} $away';
     }
-    return 'Could not reach ${tv.name} on this Wi-Fi. $away';
+    return tr('Could not reach {name} on this Wi-Fi. {away}', {
+      'name': tv.name,
+      'away': away,
+    });
   }
 
   void _attach(RemoteChannel socket, LinkState as) {
@@ -1730,7 +1749,7 @@ class RemoteLink extends ChangeNotifier {
         _home?.cancel();
         _lost(
           socket.closeCode == 4401
-              ? StateError(socket.closeReason ?? 'Pair this TV again.')
+              ? StateError(trKnown(socket.closeReason ?? 'Pair this TV again.'))
               : null,
         );
       },
@@ -1821,7 +1840,7 @@ class RemoteLink extends ChangeNotifier {
         final done = _acks.remove(number(j['seq']));
         final problem = j['error'];
         if (problem is String) {
-          done?.completeError(StateError(problem));
+          done?.completeError(TVRefusal(problem));
         } else {
           done?.complete();
         }
@@ -1834,7 +1853,7 @@ class RemoteLink extends ChangeNotifier {
 
   void _lost(Object? e) {
     for (final done in _acks.values) {
-      done.completeError(StateError('Lost the TV. Reconnecting…'));
+      done.completeError(StateError(tr('Lost the TV. Reconnecting…')));
     }
     _acks.clear();
     if (_closed) return;
@@ -1883,8 +1902,9 @@ class RemoteLink extends ChangeNotifier {
     try {
       await done.future.timeout(
         timeout,
-        onTimeout: () =>
-            throw StateError(error ?? 'Could not reach ${tv.name}.'),
+        onTimeout: () => throw StateError(
+          error ?? tr('Could not reach {name}.', {'name': tv.name}),
+        ),
       );
     } finally {
       if (!_closed) removeListener(check);
@@ -1895,13 +1915,17 @@ class RemoteLink extends ChangeNotifier {
   Future<void> send(String action, {Json args = const {}}) async {
     try {
       await _send(action, args);
-    } on StateError catch (e) {
+    } on TVRefusal catch (e) {
       // A TV from before films could be started from a phone reads the
       // film as an anime episode without a number.
       if (action == 'start' &&
           args['title'] is Map &&
-          e.message == oldTVStartError) {
-        throw StateError('Update Otakase on ${tv.name} to play films there.');
+          e.answer == oldTVStartError) {
+        throw StateError(
+          tr('Update Otakase on {name} to play films there.', {
+            'name': tv.name,
+          }),
+        );
       }
       rethrow;
     }
@@ -1915,7 +1939,7 @@ class RemoteLink extends ChangeNotifier {
         unawaited(_refresh());
         return;
       }
-      throw StateError('Reconnecting to ${tv.name}…');
+      throw StateError(tr('Reconnecting to {name}…', {'name': tv.name}));
     }
     final seq = ++_seq, done = Completer<void>();
     _acks[seq] = done;
@@ -1924,7 +1948,9 @@ class RemoteLink extends ChangeNotifier {
       _answerIn,
       onTimeout: () {
         _acks.remove(seq);
-        throw StateError('${tv.name} did not answer. Try again.');
+        throw StateError(
+          tr('{name} did not answer. Try again.', {'name': tv.name}),
+        );
       },
     );
   }
@@ -1936,7 +1962,7 @@ class RemoteLink extends ChangeNotifier {
     _poll?.cancel();
     _home?.cancel();
     for (final done in _acks.values) {
-      done.completeError(StateError('Closed.'));
+      done.completeError(StateError(tr('Closed.')));
     }
     _acks.clear();
     await _socket?.close();

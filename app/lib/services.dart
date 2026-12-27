@@ -39,6 +39,7 @@ import 'data/skip_times.dart';
 import 'desktop/desktop_core.dart';
 import 'desktop/desktop_updates.dart';
 import 'player/cast_session.dart';
+import 'words/words.dart';
 
 class AppServices {
   AppServices({
@@ -123,7 +124,7 @@ class AppServices {
   void _updateAwake() => awake.busy(
     'update',
     updates.phase == UpdatePhase.downloading
-        ? 'Downloading the Otakase update'
+        ? tr('Downloading the Otakase update')
         : null,
   );
   void _downloadsAwake() {
@@ -132,7 +133,7 @@ class AppServices {
       'downloads',
       running == 0
           ? null
-          : 'Saving $running ${running == 1 ? 'download' : 'downloads'}',
+          : trn(running, 'Saving {n} download', 'Saving {n} downloads'),
     );
   }
 

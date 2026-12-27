@@ -3,9 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../data/movies.dart' show genreTitle;
 import '../ui/components.dart';
 import '../ui/gold.dart';
 import '../ui/summoned.dart';
+import '../words/words.dart';
 
 /// Side margin of desktop pages, lined up with the logo in the top bar.
 const desktopSide = 48.0;
@@ -119,7 +121,7 @@ class DesktopHero extends StatelessWidget {
     final pick = picks[at - asks], a = pick.anime;
     final facts = [
       if (a.score > 0) '★ ${a.score.toStringAsFixed(1)}',
-      ...a.genres.take(3),
+      ...a.genres.take(3).map(genreTitle),
       a.studio,
     ];
     return CardMenu(
@@ -234,7 +236,7 @@ class DesktopHero extends StatelessWidget {
                                       ),
                                     AppButton(
                                       key: const Key('desktop-hero-details'),
-                                      label: 'Details',
+                                      label: tr('Details'),
                                       icon: LucideIcons.info,
                                       filled: pick.onPlay == null,
                                       isTV: true,
@@ -247,7 +249,7 @@ class DesktopHero extends StatelessWidget {
                                     if (onSummoned != null)
                                       AppButton(
                                         key: const Key('desktop-hero-summoned'),
-                                        label: 'From the Shihaisha',
+                                        label: tr('From the Shihaisha'),
                                         isTV: true,
                                         onPressed: onSummoned,
                                       ),
@@ -294,7 +296,10 @@ class _Dots extends StatelessWidget {
           key: ValueKey('desktop-hero-dot-$i'),
           isTV: true,
           radius: KageRadius.full,
-          semanticLabel: 'Pick ${i + 1} of $count',
+          semanticLabel: tr('Pick {number} of {count}', {
+            'number': i + 1,
+            'count': count,
+          }),
           selected: i == at,
           onPressed: () => onPick(i),
           child: Padding(
@@ -386,9 +391,9 @@ class _DesktopContinueRowState extends State<DesktopContinueRow> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: desktopSide),
-            child: SectionLabel('Continue watching', kanji: '続'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: desktopSide),
+            child: SectionLabel(tr('Continue watching'), kanji: '続'),
           ),
           const SizedBox(height: 16),
           LayoutBuilder(

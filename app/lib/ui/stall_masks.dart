@@ -11,6 +11,7 @@ import 'festival_art.dart';
 import 'gold.dart' show GoldFrame;
 import 'profile_books.dart';
 import 'stalls.dart';
+import '../words/words.dart';
 
 /// Masks to try on. The one that is worn stays on the person's book after
 /// the street is gone.
@@ -38,14 +39,18 @@ class _MasksPageState extends State<MasksPage> {
     return StallPage(
       stall: Stall.masks,
       words: StallWords(
-        on ? 'You wear the ${tried.label.toLowerCase()}' : tried.label,
         on
-            ? 'It stays on your book when the street is gone.'
-            : 'Try one on. It goes on your book, wherever your profile shows.',
+            ? tr('You wear the {label}', {'label': tried.label.toLowerCase()})
+            : tried.label,
+        on
+            ? tr('It stays on your book when the street is gone.')
+            : tr(
+                'Try one on. It goes on your book, wherever your profile shows.',
+              ),
         buttons: [
           AppButton(
             key: const Key('stall-wear'),
-            label: on ? 'Take it off' : 'Wear it',
+            label: on ? tr('Take it off') : tr('Wear it'),
             filled: !on,
             isTV: wide,
             onPressed: () => wear(on ? null : tried),
@@ -53,7 +58,7 @@ class _MasksPageState extends State<MasksPage> {
           if (on)
             AppButton(
               key: const Key('stall-leave'),
-              label: 'Back to the street',
+              label: tr('Back to the street'),
               isTV: wide,
               onPressed: () => Navigator.maybePop(context),
             ),

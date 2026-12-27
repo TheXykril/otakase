@@ -13,6 +13,7 @@ import '../desktop/desktop_core.dart';
 import 'account_page.dart';
 import 'components.dart';
 import 'profile_books.dart';
+import '../words/words.dart';
 
 /// Signing in to a profile's Otakase account again gives the permit to set a
 /// new code. A profile in no account can only be deleted.
@@ -68,9 +69,10 @@ class _ForgotCodePageState extends State<ForgotCodePage> {
     }
     setState(() {
       waiting = null;
-      error =
-          'That login opens another Otakase account. Use the one '
-          '${profile.name} is in.';
+      error = tr(
+        'That login opens another Otakase account. Use the one {name} is in.',
+        {'name': profile.name},
+      );
     });
     pairing?.renew();
     return false;
@@ -114,19 +116,21 @@ class _ForgotCodePageState extends State<ForgotCodePage> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Delete ${profile.name}?'),
-        content: const Text(
-          'This removes the profile’s accounts, history and settings from this device.',
+        title: Text(tr('Delete {name}?', {'name': profile.name})),
+        content: Text(
+          tr(
+            'This removes the profile’s accounts, history and settings from this device.',
+          ),
         ),
         actions: [
           TextButton(
             autofocus: true,
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete profile'),
+            child: Text(tr('Delete profile')),
           ),
         ],
       ),
@@ -144,7 +148,7 @@ class _ForgotCodePageState extends State<ForgotCodePage> {
   @override
   Widget build(BuildContext context) {
     final isTV = widget.manager.isTV;
-    final title = "Forgot ${profile.name}'s code?";
+    final title = tr("Forgot {name}'s code?", {'name': profile.name});
     TextStyle style({Color color = fg}) =>
         uiStyle(context, size: isTV ? 22 : 17, color: color);
     Widget heading(double width) => Heading(
@@ -184,9 +188,11 @@ class _ForgotCodePageState extends State<ForgotCodePage> {
                     heading(math.min(640, box.maxWidth)),
                     const SizedBox(height: 24),
                     for (final (i, step) in [
-                      'Scan with your phone.',
-                      'Sign in to the Otakase account ${profile.name} is in.',
-                      'Set a new code here with the remote.',
+                      tr('Scan with your phone.'),
+                      tr('Sign in to the Otakase account {name} is in.', {
+                        'name': profile.name,
+                      }),
+                      tr('Set a new code here with the remote.'),
                     ].indexed)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
@@ -210,14 +216,14 @@ class _ForgotCodePageState extends State<ForgotCodePage> {
                     if (pairing.error != null)
                       FrameOutdent(
                         child: AppButton(
-                          label: 'New code',
+                          label: tr('New code'),
                           isTV: true,
                           autofocus: true,
                           onPressed: pairing.renew,
                         ),
                       )
                     else
-                      const KeyHint('Back', 'Leave'),
+                      KeyHint(tr('Back'), tr('Leave')),
                   ],
                 ),
               ),
@@ -257,7 +263,7 @@ class _ForgotCodePageState extends State<ForgotCodePage> {
           ? [
               AppButton(
                 key: const Key('delete-forgotten'),
-                label: 'Delete profile',
+                label: tr('Delete profile'),
                 variant: ButtonVariant.danger,
                 isTV: isTV,
                 autofocus: true,
@@ -267,7 +273,7 @@ class _ForgotCodePageState extends State<ForgotCodePage> {
           : waiting != null
           ? [
               AppButton(
-                label: copied ? 'Link copied' : 'Copy link',
+                label: copied ? tr('Link copied') : tr('Copy link'),
                 isTV: isTV,
                 autofocus: true,
                 onPressed: () async {
@@ -275,12 +281,12 @@ class _ForgotCodePageState extends State<ForgotCodePage> {
                   if (mounted) setState(() => copied = true);
                 },
               ),
-              AppButton(label: 'Cancel', isTV: isTV, onPressed: stop),
+              AppButton(label: tr('Cancel'), isTV: isTV, onPressed: stop),
             ]
           : [
               AppButton(
                 key: const Key('forgot-sign-in'),
-                label: 'Sign in again',
+                label: tr('Sign in again'),
                 filled: true,
                 isTV: isTV,
                 autofocus: true,
@@ -298,14 +304,19 @@ class _ForgotCodePageState extends State<ForgotCodePage> {
               const SizedBox(height: 16),
               Text(
                 lost
-                    ? '${profile.name} is in no Otakase account, so the code '
-                          'cannot be reset. You can delete the profile from '
-                          'this device and make a new one.'
+                    ? tr(
+                        '{name} is in no Otakase account, so the code cannot be reset. You can delete the profile from this device and make a new one.',
+                        {'name': profile.name},
+                      )
                     : waiting != null
-                    ? 'Finish signing in in your browser, then come back '
-                          'here.'
-                    : 'Sign in to the Otakase account ${profile.name} is in. '
-                          'Then set a new code.',
+                    ? tr(
+                        'Finish signing in in your browser, then come back '
+                        'here.',
+                      )
+                    : tr(
+                        'Sign in to the Otakase account {name} is in. Then set a new code.',
+                        {'name': profile.name},
+                      ),
                 style: style(),
               ),
               if (problem != null) ...[const SizedBox(height: 16), problem],
@@ -316,7 +327,7 @@ class _ForgotCodePageState extends State<ForgotCodePage> {
               if (!lost) ...[
                 const SizedBox(height: 24),
                 Text(
-                  'After this, every device asks for the new code once.',
+                  tr('After this, every device asks for the new code once.'),
                   style: style(color: muted),
                 ),
               ],

@@ -18,6 +18,8 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.xyverion.otakase.MainActivity
+import com.xyverion.otakase.R
+import com.xyverion.otakase.say
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
@@ -64,6 +66,7 @@ object CarPlayer {
     fun watch(f: () -> Unit) { watchers.add(f) }
     fun unwatch(f: () -> Unit) { watchers.remove(f) }
     private fun changed() = watchers.toList().forEach { it() }
+    private fun say(text: Int, vararg names: Any) = appContext?.say(text, *names) ?: ""
 
     // ---- The phone app's side ----------------------------------------
 
@@ -114,9 +117,9 @@ object CarPlayer {
     }
 
     private fun start(args: Map<String, Any?>): String? {
-        if (!carOpen) return "Open Otakase on the car screen first."
+        if (!carOpen) return say(R.string.car_closed)
         val url = args["url"] as? String
-        if (url.isNullOrBlank()) return "Nothing to play."
+        if (url.isNullOrBlank()) return say(R.string.car_no_video)
         val context = appContext ?: return "Otakase is not ready."
         @Suppress("UNCHECKED_CAST")
         val headers = (args["headers"] as? Map<String, Any?>)
@@ -158,7 +161,7 @@ object CarPlayer {
             .build()
         p.addListener(object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) {
-                error = "The car could not play this copy (${e.errorCodeName})."
+                error = say(R.string.car_failed_copy, e.errorCodeName)
                 changed()
             }
             override fun onPlaybackStateChanged(state: Int) = changed()
@@ -177,7 +180,7 @@ object CarPlayer {
         p.setMediaItem(item.build(), (start * 1000).toLong().coerceAtLeast(0))
         p.prepare()
         p.playWhenReady = !driving
-        if (driving) note = "Video plays only while the car is parked."
+        if (driving) note = say(R.string.car_parked_only)
         output?.invoke(p)
         changed()
         return null
@@ -212,7 +215,7 @@ object CarPlayer {
         val duration = p?.duration?.takeIf { it != C.TIME_UNSET && it > 0 }?.div(1000.0) ?: durationHint
         return mapOf(
             "active" to active,
-            "device" to "Car screen",
+            "device" to say(R.string.car_screen),
             "kind" to "car",
             "state" to state,
             "position" to ((p?.currentPosition ?: 0L) / 1000.0),
@@ -226,12 +229,12 @@ object CarPlayer {
     }
 
     private fun control(action: String, value: Double): String? {
-        val p = player ?: return "Nothing is playing on the car screen."
+        val p = player ?: return say(R.string.car_idle)
         when (action) {
             "stop" -> stop()
             "pause" -> p.pause()
             "play" -> {
-                if (driving) return "Video plays only while the car is parked."
+                if (driving) return say(R.string.car_parked_only)
                 p.play()
             }
             "seek" -> p.seekTo((value * 1000).toLong().coerceAtLeast(0))
@@ -304,7 +307,7 @@ object CarPlayer {
         driving = moving
         if (moving) {
             player?.pause()
-            if (active) note = "Video plays only while the car is parked."
+            if (active) note = say(R.string.car_parked_only)
         } else {
             note = ""
         }

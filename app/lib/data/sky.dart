@@ -3,6 +3,7 @@
 import 'dart:math' as math;
 
 import 'models.dart';
+import '../words/words.dart';
 
 enum SkyKind {
   clear('晴', 'Clear'),
@@ -12,8 +13,9 @@ enum SkyKind {
   snow('雪', 'Snow'),
   fog('霧', 'Fog');
 
-  const SkyKind(this.kanji, this.label);
-  final String kanji, label;
+  const SkyKind(this.kanji, this._label);
+  final String kanji, _label;
+  String get label => trAs('weather', _label);
 
   /// Whether something comes down.
   bool get falls => this == rain || this == thunder || this == snow;
@@ -107,12 +109,12 @@ const skyDawn = 6.2, skyNoon = 12.4, skyDusk = 18.3;
 
 /// What an hour of the sky is called.
 String skyHourLabel(double hour) => switch (hour) {
-  < 4.8 || >= 20 => 'Night',
-  < 7.4 => 'Sunrise',
-  < 11 => 'Morning',
-  < 14 => 'Noon',
-  < 17 => 'Afternoon',
-  _ => 'Sunset',
+  < 4.8 || >= 20 => tr('Night'),
+  < 7.4 => tr('Sunrise'),
+  < 11 => tr('Morning'),
+  < 14 => tr('Noon'),
+  < 17 => tr('Afternoon'),
+  _ => tr('Sunset'),
 };
 
 /// The hour of the sky over a place, from 0 to 24. Whatever the season, the

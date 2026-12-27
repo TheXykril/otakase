@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import '../host.dart';
+import '../words/words.dart';
 
 /// True when the app runs as a Windows, macOS or Linux desktop app.
 /// `flutter test` also runs on a desktop host but tests the Android paths,
@@ -72,7 +73,9 @@ class DesktopCore {
     } on ProcessException catch (e) {
       throw PlatformException(
         code: 'core_missing',
-        message: 'Could not start otakase-core: ${e.message}',
+        message: tr('Could not start otakase-core: {message}', {
+          'message': e.message,
+        }),
       );
     }
     _process = process;

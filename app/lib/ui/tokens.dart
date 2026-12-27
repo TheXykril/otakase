@@ -383,6 +383,18 @@ const discordFill = Color(0xff5865f2),
     googleFill = Color(0xffffffff),
     googleInk = Color(0xff1f1f1f);
 
+/// The flags beside the languages, in the colours their countries set.
+const flagOfLithuania = [
+  Color(0xfffdb913),
+  Color(0xff006a44),
+  Color(0xffc1272d),
+];
+const flagOfBritain = (
+  blue: Color(0xff012169),
+  white: Color(0xffffffff),
+  red: Color(0xffc8102e),
+);
+
 /// The badges of the trackers, and the letters on them.
 const aniListFill = Color(0xff1b6fb3),
     malFill = Color(0xff2e51a2),

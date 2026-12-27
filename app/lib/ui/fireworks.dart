@@ -14,6 +14,7 @@ import 'components.dart';
 import 'gold_ink.dart' show RulerSeal;
 import 'ruler_message.dart' show overEverything;
 import 'slow_ticker.dart';
+import '../words/words.dart';
 
 double _part(double v, double from, double to) =>
     ((v - from) / (to - from)).clamp(0.0, 1.0);
@@ -464,8 +465,10 @@ class _FireworksPageState extends State<FireworksPage> {
           liveRegion: true,
           button: true,
           label: counts
-              ? 'Fireworks in every app in a few seconds. Close'
-              : 'Fireworks in every app, lit by the $rulerName. Close',
+              ? tr('Fireworks in every app in a few seconds. Close')
+              : tr('Fireworks in every app, lit by the {ruler}. Close', {
+                  'ruler': rulerName,
+                }),
           excludeSemantics: true,
           onTap: close,
           child: GestureDetector(
@@ -521,7 +524,9 @@ class _FireworksPageState extends State<FireworksPage> {
                                 const SizedBox(width: KageSpace.s3),
                                 Flexible(
                                   child: Text(
-                                    'Lit by the $rulerName',
+                                    tr('Lit by the {ruler}', {
+                                      'ruler': rulerName,
+                                    }),
                                     style: uiStyle(
                                       context,
                                       size: wide ? 20 : 16,
@@ -543,10 +548,14 @@ class _FireworksPageState extends State<FireworksPage> {
                             const SizedBox(height: KageSpace.s2),
                             Text(
                               counts
-                                  ? 'Look up. Every open Otakase counts '
-                                        'with you.'
-                                  : 'Everyone with Otakase open sees these '
-                                        'right now.',
+                                  ? tr(
+                                      'Look up. Every open Otakase counts '
+                                      'with you.',
+                                    )
+                                  : tr(
+                                      'Everyone with Otakase open sees these '
+                                      'right now.',
+                                    ),
                               style: uiStyle(
                                 context,
                                 size: wide ? 22 : 17,

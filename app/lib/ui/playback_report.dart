@@ -4,6 +4,7 @@ import '../data/community_extras.dart';
 import '../services.dart';
 import 'community_extras_page.dart';
 import 'components.dart';
+import '../words/words.dart';
 
 /// Takes a snapshot when the viewer opens the report. No stream URLs or
 /// authorization headers are collected.
@@ -29,7 +30,7 @@ class PlaybackReportButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppButton(
-    label: 'Report playback problem',
+    label: tr('Report playback problem'),
     variant: variant,
     isTV: isTV,
     onPressed: () => Navigator.push(
@@ -38,7 +39,7 @@ class PlaybackReportButton extends StatelessWidget {
         builder: (_) => ReportPage(
           services: services,
           isTV: isTV,
-          initialTitle: 'Playback problem: $title',
+          initialTitle: tr('Playback problem: {title}', {'title': title}),
           initialBody: [title, if (episode.isNotEmpty) episode].join(' · '),
           playbackDetails: playbackReportDetails(
             provider: provider,

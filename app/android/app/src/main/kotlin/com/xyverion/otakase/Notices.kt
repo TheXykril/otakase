@@ -130,8 +130,8 @@ class Notices : JobService() {
             val builder = if (Build.VERSION.SDK_INT >= 26) {
                 // High, so it drops down over what is on the screen.
                 manager.createNotificationChannel(
-                    NotificationChannel(channelId, "News and new versions", NotificationManager.IMPORTANCE_HIGH).apply {
-                        description = "News about Otakase and new versions of the app"
+                    NotificationChannel(channelId, context.say(R.string.news_channel), NotificationManager.IMPORTANCE_HIGH).apply {
+                        description = context.say(R.string.news_channel_about)
                     }
                 )
                 Notification.Builder(context, channelId)

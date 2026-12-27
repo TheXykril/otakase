@@ -10,6 +10,7 @@ import '../data/app_log.dart';
 import '../ui/components.dart';
 import 'desktop_core.dart';
 import '../host.dart';
+import '../words/words.dart';
 
 const fullAppSize = Size(1440, 900);
 const fullAppMinimumSize = Size(960, 600);
@@ -238,7 +239,7 @@ class _WindowButtonsState extends State<WindowButtons> with WindowListener {
             key: const Key('window-minimize'),
             style: style,
             icon: kde ? LucideIcons.chevronDown : LucideIcons.minus,
-            tooltip: 'Minimize',
+            tooltip: tr('Minimize'),
             onPressed: () => unawaited(windowManager.minimize()),
           ),
         if (!tiling)
@@ -252,14 +253,14 @@ class _WindowButtonsState extends State<WindowButtons> with WindowListener {
                 : maximized
                 ? LucideIcons.copy
                 : LucideIcons.square,
-            tooltip: maximized ? 'Restore' : 'Maximize',
+            tooltip: maximized ? tr('Restore') : tr('Maximize'),
             onPressed: () => unawaited(toggleMaximized()),
           ),
         _WindowButton(
           key: const Key('window-close'),
           style: tiling ? WindowButtonStyle.tiling : style,
           icon: LucideIcons.x,
-          tooltip: 'Close',
+          tooltip: tr('Close'),
           danger: true,
           onPressed: () => unawaited(
             widget.onClose != null ? widget.onClose!() : quitDesktopApp(),

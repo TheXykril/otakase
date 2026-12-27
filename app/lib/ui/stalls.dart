@@ -19,6 +19,7 @@ import 'stall_fortune.dart';
 import 'stall_goldfish.dart';
 import 'stall_masks.dart';
 import 'stall_shooting.dart';
+import '../words/words.dart';
 
 /// Somebody on the street, and what the stalls have for them.
 class Visit {
@@ -47,8 +48,8 @@ class Visit {
 
   /// What to say when tonight's tries are over.
   String get later => nights > 1
-      ? 'Come back tomorrow night.'
-      : 'This is the last night of the street.';
+      ? tr('Come back tomorrow night.')
+      : tr('This is the last night of the street.');
 }
 
 Future<void> openStall(BuildContext context, Stall stall, Visit visit) =>
@@ -65,13 +66,23 @@ Future<void> openStall(BuildContext context, Stall stall, Visit visit) =>
     );
 
 /// "One more scoop tonight."
-String triesLeft(int left, String one, String many) => switch (left) {
-  0 => 'That was your last $one tonight.',
-  1 => 'One more $one tonight.',
-  _ =>
-    '${const ['', '', 'Two', 'Three', 'Four', 'Five'][left]} '
-        'more $many tonight.',
-};
+String triesLeft(Stall stall, int left) => stall == Stall.goldfish
+    ? switch (left) {
+        0 => tr('That was your last scoop tonight.'),
+        1 => tr('One more scoop tonight.'),
+        2 => tr('Two more scoops tonight.'),
+        3 => tr('Three more scoops tonight.'),
+        _ => trn(left, '{n} more scoop tonight.', '{n} more scoops tonight.'),
+      }
+    : switch (left) {
+        0 => tr('That was your last cork tonight.'),
+        1 => tr('One more cork tonight.'),
+        2 => tr('Two more corks tonight.'),
+        3 => tr('Three more corks tonight.'),
+        4 => tr('Four more corks tonight.'),
+        5 => tr('Five more corks tonight.'),
+        _ => trn(left, '{n} more cork tonight.', '{n} more corks tonight.'),
+      };
 
 /// What a stall says, over the foot of its page.
 class StallWords extends StatelessWidget {
@@ -452,7 +463,7 @@ abstract class AimState<T extends StatefulWidget> extends State<T>
     return [
       AppButton(
         key: const Key('stall-watch'),
-        label: 'Watch',
+        label: tr('Watch'),
         icon: LucideIcons.play,
         filled: true,
         isTV: wide,
@@ -461,7 +472,7 @@ abstract class AimState<T extends StatefulWidget> extends State<T>
       ),
       AppButton(
         key: const Key('stall-back'),
-        label: 'Put it back',
+        label: tr('Put it back'),
         isTV: wide,
         onPressed: back,
       ),
@@ -472,7 +483,7 @@ abstract class AimState<T extends StatefulWidget> extends State<T>
   List<Widget> get leave => [
     AppButton(
       key: const Key('stall-leave'),
-      label: 'Back to the street',
+      label: tr('Back to the street'),
       isTV: AppLayout.tvOf(context),
       focusNode: button,
       onPressed: () => Navigator.maybePop(context),

@@ -9,6 +9,7 @@ import '../data/app_log.dart';
 import '../ui/components.dart';
 import '../ui/device_status.dart';
 import '../host.dart';
+import '../words/words.dart';
 
 // A key that opens the launcher from anywhere. On Hyprland the app writes
 // the binding into the viewer's config (backed up first, safe to run twice,
@@ -106,7 +107,12 @@ String withLauncherBinding(String body, HyprlandConfig c, String command) {
   }
   final owner = conflictingBinding(body, c);
   if (owner.isNotEmpty) {
-    throw StateError('$launcherCombo is already bound:\n$owner');
+    throw StateError(
+      tr('{keys} is already bound:\n{owner}', {
+        'keys': launcherCombo,
+        'owner': owner,
+      }),
+    );
   }
   final sep = body.isEmpty || body.endsWith('\n') ? '' : '\n';
   return '$body$sep\n${c.block(command)}\n';
@@ -165,7 +171,7 @@ class _LauncherShortcutPageState extends State<LauncherShortcutPage> {
       final next = add
           ? withLauncherBinding(body, c, command)
           : withoutLauncherBinding(body, c);
-      if (next == body) return say('Nothing to change.');
+      if (next == body) return say(tr('Nothing to change.'));
       final backup = await writeWithBackup(c.path, next);
       try {
         await Process.run('hyprctl', ['reload']);
@@ -174,32 +180,53 @@ class _LauncherShortcutPageState extends State<LauncherShortcutPage> {
       }
       say(
         add
-            ? 'Super+Shift+A now opens the launcher. Backup: $backup'
-            : 'Removed the binding. Backup: $backup',
+            ? tr('Super+Shift+A now opens the launcher. Backup: {backup}', {
+                'backup': backup,
+              })
+            : tr('Removed the binding. Backup: {backup}', {'backup': backup}),
       );
     } on StateError catch (e) {
-      say('${e.message}\nChange that line yourself to use it for Otakase.');
+      say(
+        tr('{message}\nChange that line yourself to use it for Otakase.', {
+          'message': e.message,
+        }),
+      );
     } catch (e) {
-      say('Could not change ${c.path}: ${errorMessage(e)}');
+      say(
+        tr('Could not change {path}: {reason}', {
+          'path': c.path,
+          'reason': errorMessage(e),
+        }),
+      );
     }
   }
 
   String get help {
     if (Host.windows) {
-      return 'Right-click the Otakase shortcut in the Start menu, open its file location, then Properties: put the command below in Target and pick a Shortcut key.';
+      return tr(
+        'Right-click the Otakase shortcut in the Start menu, open its file location, then Properties: put the command below in Target and pick a Shortcut key.',
+      );
     }
     if (Host.macOS) {
-      return 'In Shortcuts, make a shortcut that runs the command below as a shell script, then give it a keyboard shortcut.';
+      return tr(
+        'In Shortcuts, make a shortcut that runs the command below as a shell script, then give it a keyboard shortcut.',
+      );
     }
     final desktop = (Host.environment['XDG_CURRENT_DESKTOP'] ?? '')
         .toLowerCase();
     if (desktop.contains('kde')) {
-      return 'System Settings, Shortcuts, Add New, Command or Script: paste the command below and press the keys you want.';
+      return tr(
+        'System Settings, Shortcuts, Add New, Command or Script: paste the command below and press the keys you want.',
+      );
     }
     if (desktop.contains('gnome')) {
-      return 'Settings, Keyboard, View and Customise Shortcuts, Custom Shortcuts: add one with the command below.';
+      return tr(
+        'Settings, Keyboard, View and Customise Shortcuts, Custom Shortcuts: add one with the command below.',
+      );
     }
-    return 'Bind the command below to a key in your desktop’s keyboard settings.';
+    return tr(
+      'Bind the command below to a key in your desktop’s keyboard settings.',
+    );
   }
 
   @override
@@ -208,18 +235,24 @@ class _LauncherShortcutPageState extends State<LauncherShortcutPage> {
     body: ListView(
       padding: const EdgeInsets.all(32),
       children: [
-        const PageHeading('Launcher shortcut', '鍵'),
+        PageHeading(tr('Launcher shortcut'), '鍵'),
         const SizedBox(height: 12),
         Text(
-          'The launcher is a small window like the old rofi menu: type, pick, watch.',
+          tr(
+            'The launcher is a small window like the old rofi menu: type, pick, watch.',
+          ),
           style: uiStyle(context, color: muted),
         ),
         const SizedBox(height: 24),
         if (onHyprland && config != null) ...[
           Text(
             bound
-                ? 'Super+Shift+A opens the launcher (in ${config!.path}).'
-                : 'Bind Super+Shift+A in ${config!.path}. It is backed up first.',
+                ? tr('Super+Shift+A opens the launcher (in {path}).', {
+                    'path': config!.path,
+                  })
+                : tr('Bind Super+Shift+A in {path}. It is backed up first.', {
+                    'path': config!.path,
+                  }),
             style: uiStyle(context),
           ),
           const SizedBox(height: 12),
@@ -227,7 +260,7 @@ class _LauncherShortcutPageState extends State<LauncherShortcutPage> {
             spacing: 12,
             children: [
               AppButton(
-                label: bound ? 'Update binding' : 'Add Super+Shift+A',
+                label: bound ? tr('Update binding') : tr('Add Super+Shift+A'),
                 filled: true,
                 isTV: true,
                 autofocus: true,
@@ -235,7 +268,7 @@ class _LauncherShortcutPageState extends State<LauncherShortcutPage> {
               ),
               if (bound)
                 AppButton(
-                  label: 'Remove binding',
+                  label: tr('Remove binding'),
                   isTV: true,
                   onPressed: () => change(false),
                 ),
@@ -249,12 +282,12 @@ class _LauncherShortcutPageState extends State<LauncherShortcutPage> {
         Align(
           alignment: Alignment.centerLeft,
           child: AppButton(
-            label: 'Copy command',
+            label: tr('Copy command'),
             isTV: true,
             autofocus: !onHyprland,
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: command));
-              say('Copied.');
+              say(tr('Copied.'));
             },
           ),
         ),

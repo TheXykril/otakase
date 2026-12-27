@@ -1,6 +1,7 @@
 import 'evening.dart';
 import 'models.dart';
 import 'play_request.dart';
+import '../words/words.dart';
 
 /// Something to play, on this screen or another: an anime episode, or a
 /// film, series episode or download through its [request].
@@ -41,7 +42,10 @@ class ToPlay {
     }
     return anime!.airedEpisodes == 1
         ? anime!.title
-        : '${anime!.title} · Episode $episode';
+        : tr('{title} · Episode {episode}', {
+            'title': anime!.title,
+            'episode': episode,
+          });
   }
 
   /// What an Otakase TV is sent to start it, null for a file only this

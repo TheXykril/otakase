@@ -164,13 +164,11 @@ class EpisodeAlerts : JobService() {
         private fun notify(context: Context, id: Int, title: String, episode: Int) {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             val builder = if (Build.VERSION.SDK_INT >= 26) {
-                if (manager.getNotificationChannel(channelId) == null) {
-                    manager.createNotificationChannel(
-                        NotificationChannel(channelId, "New episodes", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                            description = "A new episode of a show you watch is out"
-                        }
-                    )
-                }
+                manager.createNotificationChannel(
+                    NotificationChannel(channelId, context.say(R.string.episodes_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                        description = context.say(R.string.episodes_channel_about)
+                    }
+                )
                 Notification.Builder(context, channelId)
             } else {
                 @Suppress("DEPRECATION")
@@ -186,8 +184,8 @@ class EpisodeAlerts : JobService() {
                     "episode", id,
                     builder
                         .setSmallIcon(R.drawable.ic_launcher_monochrome)
-                        .setContentTitle(title.ifEmpty { "New episode" })
-                        .setContentText("Episode $episode is out")
+                        .setContentTitle(title.ifEmpty { context.say(R.string.episode_new) })
+                        .setContentText(context.say(R.string.episode_out, episode))
                         .setContentIntent(open)
                         .setAutoCancel(true)
                         .build()

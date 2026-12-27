@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../desktop/desktop_core.dart';
 import 'book_spine.dart';
 import 'components.dart';
+import '../words/words.dart';
 
 /// One title on a list.
 class ShelfTitle {
@@ -34,8 +35,9 @@ class ShelfList {
   };
 
   /// The letters of the longest name.
-  static final longest = names.values.map((n) => n.$1.length).reduce(math.max);
-  String get name => names[status]!.$1;
+  static int get longest =>
+      names.values.map((n) => tr(n.$1).length).reduce(math.max);
+  String get name => tr(names[status]!.$1);
   String get kanji => names[status]!.$2;
 }
 
@@ -268,9 +270,12 @@ class _ListShelfState extends State<ListShelf> {
                               isTV: widget.isTV,
                               outsideFrame: true,
                               radius: KageRadius.poster,
-                              semanticLabel:
-                                  '${l.name}, ${l.titles.length} '
-                                  '${l.titles.length == 1 ? 'title' : 'titles'}',
+                              semanticLabel: trn(
+                                l.titles.length,
+                                '{name}, {n} title',
+                                '{name}, {n} titles',
+                                {'name': l.name},
+                              ),
                               autofocus: widget.autofocus && i == 0,
                               onFocused: () {
                                 final x = spinesAt()[i];
@@ -279,7 +284,7 @@ class _ListShelfState extends State<ListShelf> {
                                 }
                               },
                               semanticHint: widget.lists.length > 1
-                                  ? 'Choose a list'
+                                  ? tr('Choose a list')
                                   : null,
                               onPressed: () => unawaited(openMenu(i)),
                               child: BookSpine(
@@ -374,7 +379,10 @@ class _ListShelfState extends State<ListShelf> {
     isTV: widget.isTV,
     outsideFrame: true,
     radius: KageRadius.poster,
-    semanticLabel: 'Show all ${l.titles.length} in ${l.name}',
+    semanticLabel: tr('Show all {titles} in {name}', {
+      'titles': l.titles.length,
+      'name': l.name,
+    }),
     onPressed: () {
       setState(() => whole.add(l.status));
       // The cover that takes the tile's place takes its focus too.
@@ -397,7 +405,7 @@ class _ListShelfState extends State<ListShelf> {
             style: mono.copyWith(fontSize: 26, color: fgBright),
           ),
           const SizedBox(height: 6),
-          Text('Show all', style: uiStyle(context, size: 15, color: muted)),
+          Text(tr('Show all'), style: uiStyle(context, size: 15, color: muted)),
         ],
       ),
     ),

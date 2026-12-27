@@ -17,6 +17,7 @@ import 'lit_windows.dart';
 import 'live_socket.dart';
 import 'models.dart';
 import 'profiles.dart';
+import '../words/words.dart';
 
 // Ties the Otakase accounts on this device to its profiles: starts sync,
 // the vault and the live connection for each account, follows the app to
@@ -337,7 +338,9 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
       if (n == null) return;
       await preferences.setBool(done, true);
       if (n > 0) {
-        notify?.call('Your old settings backup moved to your Otakase account');
+        notify?.call(
+          tr('Your old settings backup moved to your Otakase account'),
+        );
       }
     } catch (caught) {
       logCaught('account_center', caught);
@@ -373,7 +376,7 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
     final services = profiles.session;
     if (services == null || !identical(activeRun, run)) {
       // Delivered again when a profile of this account is open.
-      throw StateError('No profile of this account is open.');
+      throw StateError(tr('No profile of this account is open.'));
     }
     await services.discord.handleInbox(items);
   }
@@ -393,7 +396,7 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
     if (services == null || services.profileId != profile) return;
     await services.auth.reloadAccounts();
     await services.trakt.reload();
-    notify?.call('Signed in to your trackers from your Otakase account');
+    notify?.call(tr('Signed in to your trackers from your Otakase account'));
   }
 
   // ---- Background and back -------------------------------------------------
@@ -440,9 +443,13 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
 /// How the Otakase account's sync stands, in a few words. Accounts and the
 /// account card both say this, so they never disagree.
 String accountSyncLine(AccountRun run) {
-  if (run.sync.lastError != null) return 'Sync waits: ${run.sync.lastError}';
-  if (run.vault.lastError != null) return 'Logins wait: ${run.vault.lastError}';
-  if (!run.live.connected) return 'Saved on this device · connecting…';
-  if (run.sync.lastSynced == null) return 'Syncing…';
-  return 'In sync on every device';
+  if (run.sync.lastError != null) {
+    return tr('Sync waits: {reason}', {'reason': run.sync.lastError});
+  }
+  if (run.vault.lastError != null) {
+    return tr('Logins wait: {reason}', {'reason': run.vault.lastError});
+  }
+  if (!run.live.connected) return tr('Saved on this device · connecting…');
+  if (run.sync.lastSynced == null) return tr('Syncing…');
+  return tr('In sync on every device');
 }

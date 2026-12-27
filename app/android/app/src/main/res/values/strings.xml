@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android shows outside the app's window. The app's own texts are in lib/words. -->
+<resources>
+    <string name="widget_continue">Continue watching</string>
+    <string name="widget_continue_about">Your episodes and films, one tap to play</string>
+    <string name="widget_continue_empty">What you start in Otakase waits here</string>
+    <string name="widget_continue_play">Play %1$s, %2$s</string>
+    <string name="widget_next">Next episode</string>
+    <string name="widget_next_about">Counts down to the next one you are waiting for</string>
+    <string name="widget_next_none">No episode is on its way</string>
+    <string name="widget_next_none_about">Shows you watch count down here</string>
+    <string name="widget_next_in">Episode %1$d in</string>
+    <string name="widget_next_date">d MMM</string>
+
+    <string name="episode">Episode</string>
+    <string name="episode_number">Episode %1$d</string>
+    <string name="episode_out">Episode %1$d is out</string>
+    <string name="episode_new">New episode</string>
+    <string name="episodes_channel">New episodes</string>
+    <string name="episodes_channel_about">A new episode of a show you watch is out</string>
+
+    <string name="news_channel">News and new versions</string>
+    <string name="news_channel_about">News about Otakase and new versions of the app</string>
+
+    <string name="downloads_channel">Downloads</string>
+    <string name="downloads_channel_about">Shown while Otakase downloads in the background</string>
+    <string name="downloading">Downloading</string>
+
+    <string name="updates_channel">App updates</string>
+    <string name="updates_channel_about">Otakase finished updating</string>
+    <string name="updated">Otakase updated to %1$s</string>
+    <string name="updated_open">Tap to open it again.</string>
+
+    <string name="player_back">Back 10 seconds</string>
+    <string name="player_forward">Forward 10 seconds</string>
+    <string name="player_next">Play next</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_play">Play</string>
+
+    <string name="car_closed">Open Otakase on the car screen first.</string>
+    <string name="car_driving">Paused while driving</string>
+    <string name="car_empty">Pick an episode with the list button, or play one on your phone and choose Car screen from the cast button.</string>
+    <string name="car_failed">Could not play</string>
+    <string name="car_failed_copy">The car could not play this copy (%1$s).</string>
+    <string name="car_idle">Nothing is playing on the car screen.</string>
+    <string name="car_list_empty">Open Otakase on your phone once to fill this list.</string>
+    <string name="car_list_none">Nothing to resume.</string>
+    <string name="car_no_video">Nothing to play.</string>
+    <string name="car_parked_only">Video plays only while the car is parked.</string>
+    <string name="car_screen">Car screen</string>
+</resources>

@@ -12,6 +12,7 @@ import 'gold.dart';
 import 'ruler_parts.dart' show untilLabel;
 import 'summoned.dart' show GoldHorizon;
 import 'vote_page.dart';
+import '../words/words.dart';
 
 /// The gates of [question] side by side, closed with light behind them.
 class GateRow extends StatelessWidget {
@@ -59,7 +60,7 @@ class _AnswerButton extends StatelessWidget {
         children: [
           AppButton(
             key: const Key('answer-question'),
-            label: 'Answer',
+            label: tr('Answer'),
             filled: true,
             isTV: wide,
             autofocus: focusNode != null,
@@ -67,7 +68,7 @@ class _AnswerButton extends StatelessWidget {
             onPressed: onAnswer,
           ),
           Text(
-            'Until ${untilLabel(question.until)}',
+            tr('Until {time}', {'time': untilLabel(question.until)}),
             style: roleStyle(context, TextRole.body, color: muted),
           ),
         ],
@@ -248,7 +249,7 @@ class AnsweredStrip extends StatelessWidget {
         key: const Key('answered-question'),
         isTV: wide,
         radius: KageRadius.panel,
-        semanticHint: 'See the gates or change your answer',
+        semanticHint: tr('See the gates or change your answer'),
         onPressed: onOpen,
         child: Container(
           decoration: BoxDecoration(
@@ -273,7 +274,7 @@ class AnsweredStrip extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'You picked ${answer.name}',
+                      tr('You picked {name}', {'name': answer.name}),
                       style: roleStyle(
                         context,
                         TextRole.body,
@@ -282,7 +283,7 @@ class AnsweredStrip extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Vote ends ${untilLabel(until)}',
+                      tr('Vote ends {time}', {'time': untilLabel(until)}),
                       style: roleStyle(context, TextRole.meta),
                     ),
                   ],

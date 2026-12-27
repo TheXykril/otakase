@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/data/models.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/ui/first_start.dart';
+import 'package:otakase/words/words.dart';
 
 import 'goldens/screens_golden_test.dart' show Device, reach, screens, settle;
 import 'household.dart';
@@ -42,6 +43,26 @@ void main() {
   readShows();
   final main = shows.first;
   setUpAll(loadArt);
+
+  // Lithuanian words are longer than the English ones.
+  for (final language in AppLanguage.values) {
+    group(language.title, () => fits(main, language));
+  }
+
+  testWidgets('a narrow phone shows the show page words whole', (tester) async {
+    // Past 12 episodes the heading shares its row with one more button.
+    final long = shows.firstWhere((a) => a.airedEpisodes > 12);
+    await show(tester, long, Device.phone, 'show', const Size(360, 740), 1);
+    expect(find.byKey(const Key('episode-jump')), findsOneWidget);
+    expect(whole(tester, 'Add to list'), isTrue);
+    expect(whole(tester, 'Episodes'), isTrue);
+    expect(find.byTooltip('This phone'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+}
+
+void fits(Anime main, AppLanguage language) {
+  setUp(() => speak(language));
 
   for (final screen in screens) {
     testWidgets('phone $screen fits at the largest text', (tester) async {
@@ -88,15 +109,4 @@ void main() {
       });
     }
   }
-
-  testWidgets('a narrow phone shows the show page words whole', (tester) async {
-    // Past 12 episodes the heading shares its row with one more button.
-    final long = shows.firstWhere((a) => a.airedEpisodes > 12);
-    await show(tester, long, Device.phone, 'show', const Size(360, 740), 1);
-    expect(find.byKey(const Key('episode-jump')), findsOneWidget);
-    expect(whole(tester, 'Add to list'), isTrue);
-    expect(whole(tester, 'Episodes'), isTrue);
-    expect(find.byTooltip('This phone'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-  });
 }

@@ -18,6 +18,7 @@ import 'festival.dart';
 import 'models.dart';
 import 'movies.dart';
 import 'store.dart';
+import '../words/words.dart';
 
 /// The most profiles on a device, and in an account: the account Worker has
 /// the same limit in sync.js.
@@ -93,6 +94,11 @@ bool _sameHash(String a, String b) {
 bool validDirectionCode(String code) => RegExp(r'^[UDLR]{4,8}$').hasMatch(code);
 
 class Profile {
+  /// The name of a new profile, until somebody gives it one.
+  static final _newName = RegExp(r'^(Profile|Profilis) \d+$');
+  static String newName(int n) => tr('Profile {n}', {'n': n});
+  bool get named => !_newName.hasMatch(name);
+
   const Profile({
     required this.id,
     required this.name,
@@ -211,7 +217,9 @@ class LastWatched {
   String get progress => [
     if (place.isNotEmpty) place,
     if (position > 0 && duration > position)
-      '${((duration - position) / 60).ceil()} min left',
+      tr('{minutes} min left', {
+        'minutes': ((duration - position) / 60).ceil(),
+      }),
   ].join(' · ');
 }
 
@@ -224,7 +232,7 @@ class ProfileUnlock {
 class ProfileLocked implements Exception {
   const ProfileLocked();
   @override
-  String toString() => 'Enter this profile’s direction code.';
+  String toString() => tr('Enter this profile’s direction code.');
 }
 
 class ProfileTokens implements TokenStore {
@@ -358,13 +366,14 @@ class ProfileManager extends ChangeNotifier {
       activeId = data['active'] as String? ?? '1';
     }
     if (_profiles.isEmpty) {
-      if (raw != null) throw StateError('The saved profile list is empty.');
+      if (raw != null) throw StateError(tr('The saved profile list is empty.'));
       _profiles.add(const Profile(id: '1', name: 'Profile 1'));
       activeId = '1';
       final used = await _migrate();
       if (setsUp && !used) await setSetupStep('1', 0);
     }
     if (!_profiles.any((p) => p.id == activeId)) activeId = _profiles.first.id;
+    _speak();
     if (_profiles.any((p) => p.mark.isEmpty)) {
       for (final p in _profiles.where((p) => p.mark.isEmpty).toList()) {
         _replace(p.copyWith(mark: nextMark));
@@ -373,7 +382,7 @@ class ProfileManager extends ChangeNotifier {
     }
     if (playbackProfile != null) {
       if (!_profiles.any((p) => p.id == playbackProfile)) {
-        throw StateError('The selected playback profile was removed.');
+        throw StateError(tr('The selected playback profile was removed.'));
       }
       activeId = playbackProfile;
     }
@@ -395,7 +404,7 @@ class ProfileManager extends ChangeNotifier {
       used |= value != null;
       if (value != null && !preferences.containsKey('profile.1.$key')) {
         if (!await preferences.setString('profile.1.$key', value)) {
-          throw StateError('Unable to migrate profile settings.');
+          throw StateError(tr('Unable to migrate profile settings.'));
         }
       }
     }
@@ -434,7 +443,7 @@ class ProfileManager extends ChangeNotifier {
         'profiles': _profiles.map((p) => p.toJson()).toList(),
       }),
     );
-    if (!saved) throw StateError('Unable to save profiles.');
+    if (!saved) throw StateError(tr('Unable to save profiles.'));
   }
 
   void _replace(Profile p) {
@@ -448,7 +457,9 @@ class ProfileManager extends ChangeNotifier {
 
   Future<Profile> add(String name, {int? color, String? mark}) async {
     if (_profiles.length >= maxProfiles) {
-      throw StateError('You have $maxProfiles profiles already.');
+      throw StateError(
+        tr('You have {most} profiles already.', {'most': maxProfiles}),
+      );
     }
     final p = Profile(
       id: _randomHex(8),
@@ -481,13 +492,39 @@ class ProfileManager extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---- Language ----------------------------------------------------------
+
+  void _speak() {
+    final language = languageFor(
+      preferences,
+      storeOf(activeId)?.text('Language') ?? _settings(activeId)['Language'],
+    );
+    appLanguage.value = language;
+    if (preferences.getString(spokenLanguageKey) != language.code) {
+      unawaited(preferences.setString(spokenLanguageKey, language.code));
+    }
+  }
+
+  /// The first answer of a new profile, which it gets its name in too.
+  Future<void> pickLanguage(AppLanguage language) async {
+    if (_profiles.length == 1) {
+      await preferences.setString(deviceLanguageKey, language.code);
+    }
+    await session!.store.set('Language', language.code);
+    final p = active;
+    if (p.named) return;
+    _replace(p.copyWith(name: Profile.newName(_profiles.length)));
+    await _save();
+    notifyListeners();
+  }
+
   /// Who to go back to when a new profile is given up.
   String? _beforeSetup;
 
   /// Adds a profile and opens it at its first setup question.
   Future<void> addForSetup() async {
     final before = session == null ? null : activeId;
-    final p = await add('Profile ${_profiles.length + 1}');
+    final p = await add(Profile.newName(_profiles.length + 1));
     await setSetupStep(p.id, 0);
     await switchTo(p.id);
     _beforeSetup = before;
@@ -522,7 +559,7 @@ class ProfileManager extends ChangeNotifier {
   String _name(String name) {
     final trimmed = name.trim();
     if (trimmed.isEmpty || trimmed.runes.length > 32) {
-      throw ArgumentError('Use a profile name with 1–32 characters.');
+      throw ArgumentError(tr('Use a profile name with 1–32 characters.'));
     }
     return trimmed;
   }
@@ -649,7 +686,9 @@ class ProfileManager extends ChangeNotifier {
   }
 
   Future<void> setLock(String id, String code, {ProfileUnlock? unlock}) async {
-    if (!validDirectionCode(code)) throw ArgumentError('Use 4–8 directions.');
+    if (!validDirectionCode(code)) {
+      throw ArgumentError(tr('Use 4–8 directions.'));
+    }
     final p = profile(id);
     _authorize(p, unlock);
     final salt = _randomHex(24);
@@ -712,6 +751,8 @@ class ProfileManager extends ChangeNotifier {
       }
       session = services;
       generation++;
+      _speak();
+      services.store.addListener(_speak);
       auth.addListener(_avatarChanged);
       _avatarChanged();
       await _save();
@@ -729,6 +770,7 @@ class ProfileManager extends ChangeNotifier {
     final open = session;
     if (open != null) {
       open.auth.removeListener(_avatarChanged);
+      open.store.removeListener(_speak);
       await open.close();
     }
     session = null;
@@ -778,7 +820,9 @@ class ProfileManager extends ChangeNotifier {
   }
 
   Future<void> delete(String id, {ProfileUnlock? unlock}) async {
-    if (_profiles.length == 1) throw StateError('Keep at least one profile.');
+    if (_profiles.length == 1) {
+      throw StateError(tr('Keep at least one profile.'));
+    }
     final p = profile(id);
     _authorize(p, unlock);
     if (activeId == id) await _closeSession();
@@ -809,7 +853,7 @@ class ProfileManager extends ChangeNotifier {
   /// account gets a new code by signing in instead.
   Future<void> deleteForgotten(String id) async {
     if (profile(id).account.isNotEmpty) throw const ProfileLocked();
-    if (_profiles.length == 1) await add('Profile 1');
+    if (_profiles.length == 1) await add(Profile.newName(1));
     await delete(id, unlock: _permit(id));
   }
 
@@ -978,10 +1022,7 @@ class ProfileManager extends ChangeNotifier {
         (row as Map).cast<String, dynamic>(),
     ]..sort((a, b) => number(b['updated']).compareTo(number(a['updated'])));
     try {
-      final settings = jsonDecode(
-        preferences.getString('profile.$id.settings.v1') ?? '{}',
-      ) as Map;
-      final hidden = settings['HiddenContinue'];
+      final hidden = _settings(id)['HiddenContinue'];
       final anime =
           newestFirst(
                 jsonDecode(
@@ -1015,7 +1056,7 @@ class ProfileManager extends ChangeNotifier {
           art: anime.anime.coverLarge.isNotEmpty
               ? anime.anime.coverLarge
               : anime.anime.cover,
-          place: 'Ep ${'${anime.episode}'.padLeft(2, '0')}',
+          place: tr('Ep {n}', {'n': '${anime.episode}'.padLeft(2, '0')}),
           position: anime.position,
           duration: anime.duration,
         );
@@ -1034,19 +1075,23 @@ class ProfileManager extends ChangeNotifier {
     }
   }
 
-  /// Settings from the account for a profile, open or not.
-  Future<void> applySettings(String id, Json values) async {
-    final store = storeOf(id);
-    if (store != null) return store.applyRemote(values);
-    Json saved;
+  /// What profile [id] has saved of its settings; a damaged file is empty.
+  Json _settings(String id) {
     try {
-      saved = (jsonDecode(
+      return (jsonDecode(
         preferences.getString('profile.$id.settings.v1') ?? '{}',
       ) as Map).cast<String, dynamic>();
     } catch (caught) {
       logCaught('profiles', caught);
-      saved = {};
+      return {};
     }
+  }
+
+  /// Settings from the account for a profile, open or not.
+  Future<void> applySettings(String id, Json values) async {
+    final store = storeOf(id);
+    if (store != null) return store.applyRemote(values);
+    final saved = _settings(id);
     for (final MapEntry(:key, :value) in values.entries) {
       if (value == null) {
         saved.remove(key);

@@ -10,6 +10,8 @@ import '../services.dart';
 import '../ui/end_screen.dart';
 import '../ui/movies_pages.dart' show titleCardsOf;
 import '../ui/whole_story_page.dart' show seenOf;
+import '../words/words.dart';
+import '../words/dates.dart';
 
 /// How many picks the end screen offers besides the sequel.
 const endPicks = 6;
@@ -36,36 +38,19 @@ bool titleOngoing(MediaTitle title) =>
 /// "9h 12m", or "48m" under an hour.
 String watchTime(int seconds) {
   final minutes = (seconds / 60).round();
-  if (minutes < 60) return '${minutes}m';
-  return '${minutes ~/ 60}h ${(minutes % 60).toString().padLeft(2, '0')}m';
+  if (minutes < 60) return tr('{n}m', {'n': minutes});
+  return tr('{hours}h {minutes}m', {
+    'hours': minutes ~/ 60,
+    'minutes': '${minutes % 60}'.padLeft(2, '0'),
+  });
 }
 
-String _day(DateTime d) {
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';
-}
-
-String _clock(DateTime d) =>
-    '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+String _day(DateTime d) => '${shortDayName(d.weekday)} ${shortDayAndMonth(d)}';
 
 String _screen(String kind) => switch (kind) {
-  'tv' => 'Mostly on the TV',
-  'computer' => 'Mostly on the computer',
-  'phone' => 'Mostly on the phone',
+  'tv' => tr('Mostly on the TV'),
+  'computer' => tr('Mostly on the computer'),
+  'phone' => tr('Mostly on the phone'),
   _ => '',
 };
 
@@ -87,23 +72,26 @@ String _screen(String kind) => switch (kind) {
   if (night != null) {
     stats.add(
       EndStat(
-        'Longest night',
-        '${night.count} episodes',
-        '${_day(night.night)}, until ${_clock(night.until)}',
+        tr('Longest night'),
+        tr('{count} episodes', {'count': night.count}),
+        tr('{day}, until {time}', {
+          'day': _day(night.night),
+          'time': clockTime(night.until),
+        }),
       ),
     );
   }
   if (average > 0) {
     stats.add(
-      EndStat("Everyone's score", average.toStringAsFixed(1), averageNote),
+      EndStat(tr("Everyone's score"), average.toStringAsFixed(1), averageNote),
     );
   }
   if (kept != null && kept.skipped >= 60) {
     stats.add(
       EndStat(
-        'Skipped',
-        '${(kept.skipped / 60).round()} min',
-        'of openings and endings',
+        tr('Skipped'),
+        tr('{skipped} min', {'skipped': (kept.skipped / 60).round()}),
+        tr('of openings and endings'),
       ),
     );
   }
@@ -112,8 +100,8 @@ String _screen(String kind) => switch (kind) {
     final days = math.max(1, ((kept.last - kept.first) / 86400).ceil());
     stats.add(
       EndStat(
-        'Took you',
-        days == 1 ? '1 day' : '$days days',
+        tr('Took you'),
+        trn(days, '1 day', '{n} days'),
         _screen(kept.mainScreen),
       ),
     );
@@ -121,9 +109,9 @@ String _screen(String kind) => switch (kind) {
   return (
     hero: seconds > 0 || episodes > 0
         ? EndStat(
-            'You watched',
+            tr('You watched'),
             watchTime(seconds),
-            episodes == 1 ? '1 episode' : '$episodes episodes',
+            trn(episodes, '1 episode', '{n} episodes'),
           )
         : null,
     stats: stats,
@@ -170,7 +158,9 @@ Future<EndingInfo> animeEnding(
     if (sequel != null && store.visible(sequel))
       EndPick(
         card: sequel,
-        note: next == null ? 'Sequel' : 'Part ${next.number}',
+        note: next == null
+            ? tr('Sequel')
+            : tr('Part {number}', {'number': next.number}),
         name: next?.name,
         follows: true,
         open: () => open(sequel),
@@ -180,7 +170,7 @@ Future<EndingInfo> animeEnding(
             .visible(show.recommended.where(store.visible).toList())
             .where((a) => a.key != sequel?.key)
             .take(endPicks))
-      EndPick(card: a, note: 'Similar', open: () => open(a)),
+      EndPick(card: a, note: tr('Similar'), open: () => open(a)),
   ];
   final art = show.banner.isNotEmpty ? show.banner : show.coverLarge;
   final cover = show.coverLarge.isNotEmpty ? show.coverLarge : show.cover;
@@ -208,7 +198,7 @@ Future<EndingInfo> animeEnding(
     episodes: episodes,
     episodeSeconds: show.duration * 60,
     average: show.score,
-    averageNote: 'AniList average',
+    averageNote: tr('AniList average'),
   );
   final trackers = [
     if (services.auth.signedIn('AniList')) 'AniList',
@@ -217,10 +207,12 @@ Future<EndingInfo> animeEnding(
   return EndingInfo(
     title: show.title,
     nativeTitle: show.nativeTitle,
-    kicker: film ? 'Film complete' : 'Series complete',
+    kicker: film ? tr('Film complete') : tr('Series complete'),
     tracker: trackers.isEmpty
-        ? 'Marked completed'
-        : 'Marked completed on ${trackers.join(' and ')}',
+        ? tr('Marked completed')
+        : tr('Marked completed on {services}', {
+            'services': trackers.join(tr(' and ')),
+          }),
     art: art,
     cover: cover,
     picks: picks,
@@ -229,12 +221,14 @@ Future<EndingInfo> animeEnding(
     canScore: true,
     why: repeat == null
         ? ''
-        : '${repeat.name} tells the same story again, so part '
-              '${next!.number} is next.',
+        : tr('{name} tells the same story again, so part {number} is next.', {
+            'name': repeat.name,
+            'number': next!.number,
+          }),
     play: play == null || next == null || !store.visible(next.anime)
         ? null
         : (
-            'Play part ${next.number}',
+            tr('Play part {number}', {'number': next.number}),
             () => play(next.anime, place!.episode(next)),
           ),
     whole: whole == null || story == null ? null : () => whole(story),
@@ -276,7 +270,7 @@ Future<EndingInfo> titleEnding(
       EndPick(
         card: cards.card(t),
         title: t,
-        note: 'Similar',
+        note: tr('Similar'),
         open: () => open(t),
       ),
   ];
@@ -299,30 +293,32 @@ Future<EndingInfo> titleEnding(
       episodes: math.max(kept?.episodes ?? 0, request.number),
       episodeSeconds: item.runtime * 60,
       average: item.rating,
-      averageNote: 'Trakt average',
+      averageNote: tr('Trakt average'),
     );
   } else {
     numbers = (
       hero: EndStat(
-        'Runtime',
+        tr('Runtime'),
         watchTime(item.runtime * 60),
         item.year > 0 ? '${item.year}' : '',
       ),
       stats: [
         if (item.rating > 0)
           EndStat(
-            "Everyone's score",
+            tr("Everyone's score"),
             item.rating.toStringAsFixed(1),
-            'Trakt average',
+            tr('Trakt average'),
           ),
-        EndStat('Watched', _day(DateTime.now()), _clock(DateTime.now())),
+        EndStat(tr('Watched'), _day(DateTime.now()), clockTime(DateTime.now())),
       ],
     );
   }
   return EndingInfo(
     title: item.title,
-    kicker: item.isShow ? 'Series complete' : 'Film complete',
-    tracker: services.trakt.signedIn ? 'Logged on Trakt' : 'Marked watched',
+    kicker: item.isShow ? tr('Series complete') : tr('Film complete'),
+    tracker: services.trakt.signedIn
+        ? tr('Logged on Trakt')
+        : tr('Marked watched'),
     art: art,
     cover: item.poster,
     picks: picks,

@@ -8,6 +8,8 @@ import '../data/models.dart';
 import 'components.dart';
 import 'gold.dart';
 import 'open_book.dart';
+import '../words/dates.dart';
+import '../words/words.dart';
 
 /// The next episodes of shows you are caught up with, soonest first: one
 /// plate of short rows with the day and time each one airs.
@@ -55,7 +57,7 @@ class _NextEpisodesState extends State<NextEpisodes> {
       key: const ValueKey('section-Next episodes'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionLabel('Next episodes', kanji: '待'),
+        SectionLabel(tr('Next episodes'), kanji: '待'),
         SizedBox(height: wide ? 16 : 14),
         LookLies(
           deep: wide ? 12 : 9,
@@ -95,8 +97,10 @@ class _NextEpisodesState extends State<NextEpisodes> {
                       alignment: Alignment.center,
                       child: Text(
                         all
-                            ? 'Show fewer'
-                            : 'Show ${episodes.length - few} more',
+                            ? tr('Show fewer')
+                            : tr('Show {episodes} more', {
+                                'episodes': episodes.length - few,
+                              }),
                         style: uiStyle(
                           context,
                           size: 15,
@@ -141,7 +145,9 @@ class _EpisodeRow extends StatelessWidget {
     };
     final soon = left == null
         ? null
-        : 'in ${lengthText(math.max(1, left.inMinutes))}';
+        : tr('in {length}', {
+            'length': lengthText(math.max(1, left.inMinutes)),
+          });
     // At the largest text sizes the time beside the title leaves it a word
     // wide, so it moves below.
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.4;
@@ -159,9 +165,11 @@ class _EpisodeRow extends StatelessWidget {
       isTV: AppLayout.tvOf(context),
       radius: KageRadius.md,
       frameGap: 2,
-      semanticLabel:
-          '${a.title}\nEpisode ${episode.episode}, $day $time'
-          '${soon == null ? '' : ', $soon'}',
+      semanticLabel: [
+        '${a.title}\n${tr('Episode {n}', {'n': episode.episode})}',
+        '$day $time',
+        ?soon,
+      ].join(', '),
       onPressed: onPressed,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -189,7 +197,9 @@ class _EpisodeRow extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text.rich(
                     TextSpan(
-                      text: 'Episode ${episode.episode}',
+                      text: tr('Episode {episode}', {
+                        'episode': episode.episode,
+                      }),
                       children: [
                         if (soon != null)
                           TextSpan(

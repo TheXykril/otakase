@@ -21,6 +21,7 @@ import 'friend_code.dart';
 import 'lit_windows_page.dart' show AskStrip;
 import 'profile_books.dart' show BooksHeader;
 import 'window_art.dart';
+import '../words/words.dart';
 
 /// Asks whoever has [code] to be a friend, once the person here says so.
 Future<void> askFriend(
@@ -31,20 +32,22 @@ Future<void> askFriend(
   final yes = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text('Ask ${sayCode(code)} to be your friend?'),
-      content: const Text(
-        'Once they say yes, you see each other’s windows. Yours shows '
-        'nothing while its curtain is closed.',
+      title: Text(tr('Ask {code} to be your friend?', {'code': sayCode(code)})),
+      content: Text(
+        tr(
+          'Once they say yes, you see each other’s windows. Yours shows '
+          'nothing while its curtain is closed.',
+        ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Not now'),
+          child: Text(tr('Not now')),
         ),
         FilledButton(
           autofocus: true,
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('Ask'),
+          child: Text(tr('Ask')),
         ),
       ],
     ),
@@ -109,9 +112,10 @@ class _YourWindowPageState extends State<YourWindowPage> {
   Uri link(Street street) => friendLink(street.code);
 
   Future<void> share(Street street) async {
-    final text =
-        'Be my friend in Otakase, my code is ${sayCode(street.code)}: '
-        '${link(street)}';
+    final text = tr('Be my friend in Otakase, my code is {code}: {link}', {
+      'code': sayCode(street.code),
+      'link': link(street),
+    });
     if (Host.android) {
       try {
         await _device.invokeMethod<void>('shareText', {'text': text});
@@ -121,7 +125,7 @@ class _YourWindowPageState extends State<YourWindowPage> {
       }
     }
     await Clipboard.setData(ClipboardData(text: text));
-    if (mounted) say('Copied. Send it to a friend.');
+    if (mounted) say(tr('Copied. Send it to a friend.'));
   }
 
   static const _device = MethodChannel('otakase/device');
@@ -130,19 +134,19 @@ class _YourWindowPageState extends State<YourWindowPage> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Get a new code?'),
-        content: const Text(
-          'Nobody can use the old one any more. Your friends stay.',
+        title: Text(tr('Get a new code?')),
+        content: Text(
+          tr('Nobody can use the old one any more. Your friends stay.'),
         ),
         actions: [
           TextButton(
             autofocus: true,
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Keep it'),
+            child: Text(tr('Keep it')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('New code'),
+            child: Text(tr('New code')),
           ),
         ],
       ),
@@ -155,17 +159,17 @@ class _YourWindowPageState extends State<YourWindowPage> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Take ${who.name} off your street?'),
-        content: const Text('You no longer see each other’s windows.'),
+        title: Text(tr('Take {name} off your street?', {'name': who.name})),
+        content: Text(tr('You no longer see each other’s windows.')),
         actions: [
           TextButton(
             autofocus: true,
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Keep'),
+            child: Text(tr('Keep')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Take off'),
+            child: Text(tr('Take off')),
           ),
         ],
       ),
@@ -236,14 +240,14 @@ class _YourWindowPageState extends State<YourWindowPage> {
     choice(
       street,
       open: false,
-      title: 'Curtain closed',
-      more: 'Nobody sees that you watch. This is how it starts.',
+      title: tr('Curtain closed'),
+      more: tr('Nobody sees that you watch. This is how it starts.'),
     ),
     choice(
       street,
       open: true,
-      title: 'Open for friends',
-      more: 'They see the title and can sit down with you.',
+      title: tr('Open for friends'),
+      more: tr('They see the title and can sit down with you.'),
     ),
   ];
 
@@ -258,7 +262,7 @@ class _YourWindowPageState extends State<YourWindowPage> {
   );
 
   Widget code(Street street) => Semantics(
-    label: 'Your code is ${sayCode(street.code)}',
+    label: tr('Your code is {code}', {'code': sayCode(street.code)}),
     child: ExcludeSemantics(
       child: Container(
         key: const Key('friend-code'),
@@ -290,7 +294,7 @@ class _YourWindowPageState extends State<YourWindowPage> {
     if (shares)
       AppButton(
         key: const Key('share-code'),
-        label: isDesktop ? 'Copy my link' : 'Share my code',
+        label: isDesktop ? tr('Copy my link') : tr('Share my code'),
         icon: isDesktop ? LucideIcons.copy : LucideIcons.share2,
         filled: true,
         isTV: widget.isTV,
@@ -298,14 +302,14 @@ class _YourWindowPageState extends State<YourWindowPage> {
       ),
     AppButton(
       key: const Key('type-code'),
-      label: 'Type a friend’s code',
+      label: tr('Type a friend’s code'),
       variant: ButtonVariant.secondary,
       isTV: widget.isTV,
       onPressed: () => unawaited(typeCode()),
     ),
     AppButton(
       key: const Key('new-code'),
-      label: 'New code',
+      label: tr('New code'),
       variant: ButtonVariant.text,
       isTV: widget.isTV,
       onPressed: busy ? null : () => unawaited(newCode()),
@@ -330,7 +334,7 @@ class _YourWindowPageState extends State<YourWindowPage> {
   List<Widget> people(Street street) => [
     if (street.friends.isNotEmpty || street.waiting.isNotEmpty) ...[
       const SizedBox(height: KageSpace.s3),
-      part_('灯', 'On your street'),
+      part_('灯', tr('On your street')),
       const SizedBox(height: KageSpace.s2),
       for (final (who, friend) in [
         for (final who in street.friends) (who, true),
@@ -348,14 +352,16 @@ class _YourWindowPageState extends State<YourWindowPage> {
                     DoorPlate(who, lit: friend, size: wide ? 28 : 24),
                     if (!friend)
                       Text(
-                        'Has not answered yet',
+                        tr('Has not answered yet'),
                         style: roleStyle(context, TextRole.meta),
                       ),
                   ],
                 ),
               ),
               AppButton(
-                label: friend ? 'Take ${who.name} off' : 'Take back',
+                label: friend
+                    ? tr('Take {name} off', {'name': who.name})
+                    : tr('Take back'),
                 icon: LucideIcons.x,
                 iconOnly: true,
                 variant: ButtonVariant.text,
@@ -371,7 +377,7 @@ class _YourWindowPageState extends State<YourWindowPage> {
   ];
 
   Widget words() => Text(
-    'Give them your code, or scan theirs. No Discord needed.',
+    tr('Give them your code, or scan theirs. No Discord needed.'),
     style: roleStyle(context, TextRole.body, color: muted),
   );
 
@@ -379,7 +385,7 @@ class _YourWindowPageState extends State<YourWindowPage> {
     builder: (context, box) => ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       children: [
-        const PageHeading('Your window', '窓'),
+        PageHeading(tr('Your window'), '窓'),
         const SizedBox(height: KageSpace.s4),
         ...asks(street),
         curtain(street, math.min(308, box.maxWidth - 60)),
@@ -395,7 +401,7 @@ class _YourWindowPageState extends State<YourWindowPage> {
           ),
         ),
         const SizedBox(height: KageSpace.s5),
-        part_('友', 'Add a friend'),
+        part_('友', tr('Add a friend')),
         const SizedBox(height: KageSpace.s3),
         words(),
         const SizedBox(height: KageSpace.s4),
@@ -422,7 +428,7 @@ class _YourWindowPageState extends State<YourWindowPage> {
           Expanded(child: this.code(street)),
           const SizedBox(width: KageSpace.s4),
           Semantics(
-            label: 'QR code with your code, for the camera of a phone',
+            label: tr('QR code with your code, for the camera of a phone'),
             image: true,
             child: ColoredBox(
               color: qrPaper,
@@ -445,7 +451,7 @@ class _YourWindowPageState extends State<YourWindowPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const PageHeading('Your window', '窓'),
+                    PageHeading(tr('Your window'), '窓'),
                     const SizedBox(height: KageSpace.s5),
                     curtain(street, math.min(400, half * .8)),
                     const SizedBox(height: KageSpace.s5),
@@ -471,7 +477,7 @@ class _YourWindowPageState extends State<YourWindowPage> {
                   children: [
                     const SizedBox(height: KageSpace.s4),
                     ...asks(street),
-                    part_('友', 'Add a friend'),
+                    part_('友', tr('Add a friend')),
                     const SizedBox(height: KageSpace.s3),
                     words(),
                     const SizedBox(height: KageSpace.s4),
@@ -507,10 +513,10 @@ class _YourWindowPageState extends State<YourWindowPage> {
                       wide ? desktopSide : 20,
                       24,
                     ),
-                    children: const [
-                      PageHeading('Your window', '窓'),
-                      SizedBox(height: 80),
-                      Center(child: CircularProgressIndicator()),
+                    children: [
+                      PageHeading(tr('Your window'), '窓'),
+                      const SizedBox(height: 80),
+                      const Center(child: CircularProgressIndicator()),
                     ],
                   )
                 : wide

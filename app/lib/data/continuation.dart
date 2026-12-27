@@ -3,6 +3,8 @@ import 'dart:math';
 import 'models.dart';
 import 'synced_resume.dart';
 import 'tracker_merge.dart';
+import '../words/dates.dart';
+import '../words/words.dart';
 
 class UpcomingEpisode {
   const UpcomingEpisode(this.anime, this.episode, this.airingAt);
@@ -20,33 +22,31 @@ class UpcomingEpisode {
       at.day,
     ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
     return switch (days) {
-      <= 0 => at.hour < 18 ? 'Today' : 'Tonight',
-      1 => 'Tomorrow',
-      < 7 => const [
-        'Monday',
-        'Tuesday',
-        'Wednesday',
-        'Thursday',
-        'Friday',
-        'Saturday',
-        'Sunday',
-      ][at.weekday - 1],
-      _ =>
-        '${at.day} ${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][at.month - 1]}',
+      <= 0 => at.hour < 18 ? tr('Today') : tr('Tonight'),
+      1 => tr('Tomorrow'),
+      < 7 => dayName(at.weekday),
+      _ => shortDayAndMonth(at),
     };
   }
 }
 
 /// Where you are in an episode: "Ep 03 · 17 min left".
 String episodeCaption(WatchEntry e) {
-  final episode = 'Ep ${e.episode.toString().padLeft(2, '0')}';
+  final episode = tr('Ep {episode}', {
+    'episode': e.episode.toString().padLeft(2, '0'),
+  });
   if (e.position <= 0) {
     return e.anime.duration > 0
-        ? '$episode · ${e.anime.duration} min'
+        ? tr('{episode} · {duration} min', {
+            'episode': episode,
+            'duration': e.anime.duration,
+          })
         : episode;
   }
   final left = ((e.duration - e.position) / 60).ceil();
-  return e.duration > 0 && left > 0 ? '$episode · $left min left' : episode;
+  return e.duration > 0 && left > 0
+      ? tr('{episode} · {left} min left', {'episode': episode, 'left': left})
+      : episode;
 }
 
 class Continuation {

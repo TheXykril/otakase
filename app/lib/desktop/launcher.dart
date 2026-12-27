@@ -20,6 +20,7 @@ import 'launcher_playback.dart';
 import 'window_frame.dart';
 import 'tiling.dart';
 import '../host.dart';
+import '../words/words.dart';
 
 /// True while the app shows the launcher instead of the full window. Set by
 /// `otakase --launcher`; "Open full app" turns it off in the same process.
@@ -34,7 +35,7 @@ const launcherSize = Size(680, 560);
 
 /// Window title in launcher mode, so tiling window managers can float it
 /// with a rule.
-const launcherTitle = 'Otakase Launcher';
+String get launcherTitle => tr('Otakase Launcher');
 const launcherPlayerSize = Size(1280, 760);
 
 const launcherMinimumSize = Size(480, 360);
@@ -442,7 +443,9 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
       final page = await services.tracking.combinedList(adult: adult);
       watching = page.entries.where((e) => e.status == 'CURRENT').toList();
     } catch (e) {
-      message = 'Lists could not load: ${errorMessage(e)}';
+      message = tr('Lists could not load: {reason}', {
+        'reason': errorMessage(e),
+      });
     }
     if (!mounted) return;
     setState(() {
@@ -483,7 +486,10 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
         if (titleFirst) continueTitle(continuing.first, detail: 'Enter'),
         if (last != null)
           LauncherItem(
-            'Continue: ${last.anime.title} · Ep ${last.episode}',
+            tr('Continue: {title} · Ep {episode}', {
+              'title': last.anime.title,
+              'episode': last.episode,
+            }),
             icon: LucideIcons.rotateCcw,
             detail: 'Enter',
             onSelect: () => play(last.anime, last.episode),
@@ -504,7 +510,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
               LauncherItem(
                 h.anime.title,
                 icon: LucideIcons.history,
-                detail: 'Ep ${h.episode}',
+                detail: tr('Ep {episode}', {'episode': h.episode}),
                 onSelect: () => openShow(h.anime, math.max(0, h.episode - 1)),
               ),
         for (final t in movies.watchlist)
@@ -512,38 +518,38 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
             LauncherItem(
               t.title,
               icon: t.isShow ? LucideIcons.tv : LucideIcons.clapperboard,
-              detail: 'Watchlist',
+              detail: tr('Watchlist'),
               onSelect: () => openTitle(t),
             ),
         LauncherItem(
           switch (content) {
-            ContentMode.anime => 'Search anime',
-            ContentMode.movies => 'Search movies & shows',
-            ContentMode.both => 'Search anime, movies & shows',
+            ContentMode.anime => tr('Search anime'),
+            ContentMode.movies => tr('Search movies & shows'),
+            ContentMode.both => tr('Search anime, movies & shows'),
           },
           icon: LucideIcons.search,
-          detail: 'type a title',
+          detail: tr('type a title'),
           onSelect: () {
             input.requestFocus();
-            setState(() => message = 'Type a title, then Enter.');
+            setState(() => message = tr('Type a title, then Enter.'));
           },
         ),
         if (showsTitles)
           LauncherItem(
-            'Trending movies & shows',
+            tr('Trending movies & shows'),
             icon: LucideIcons.flame,
             onSelect: trending,
           ),
         LauncherItem(
-          'Open full app',
+          tr('Open full app'),
           icon: LucideIcons.appWindow,
           detail: 'Ctrl+W',
           onSelect: openFullApp,
         ),
-        LauncherItem('Quit', icon: LucideIcons.x, onSelect: quit),
+        LauncherItem(tr('Quit'), icon: LucideIcons.x, onSelect: quit),
       ],
       typed: (q) => LauncherItem(
-        'Search for “$q”',
+        tr('Search for “{query}”', {'query': q}),
         icon: LucideIcons.search,
         keepWhenFiltering: true,
         onSelect: () => search(q),
@@ -588,7 +594,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
         // The words a search was made from are done with: back from its
         // results goes to the plain list, so the next Esc closes.
         final searched =
-            left.title == 'Search' && left.detail == previous.filter;
+            left.title == tr('Search') && left.detail == previous.filter;
         query.text = searched ? '' : previous.filter;
         query.selection = TextSelection.collapsed(offset: query.text.length);
         selected = searched ? 0 : previous.selected;
@@ -602,7 +608,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
   }
 
   Future<void> search(String q) async {
-    final menu = LauncherMenu('Search', [], detail: q, loading: true);
+    final menu = LauncherMenu(tr('Search'), [], detail: q, loading: true);
     push(menu);
     final failures = <String>[];
     // Anime and Trakt are asked together; each shows what it found.
@@ -617,16 +623,21 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
                     a.title,
                     icon: LucideIcons.tv,
                     detail: [
-                      if (showsTitles) 'Anime',
+                      if (showsTitles) tr('Anime'),
                       if (a.year > 0) '${a.year}',
-                      if (a.episodes > 0) '${a.episodes} eps',
+                      if (a.episodes > 0)
+                        tr('{episodes} eps', {'episodes': a.episodes}),
                     ].join(' · '),
                     onSelect: () => openShow(a, 0),
                   ),
               ],
             )
             .catchError((Object e) {
-              failures.add('Anime search failed: ${errorMessage(e)}');
+              failures.add(
+                tr('Anime search failed: {reason}', {
+                  'reason': errorMessage(e),
+                }),
+              );
               return <LauncherItem>[];
             }),
       if (showsTitles)
@@ -636,7 +647,11 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
               (titles) => [for (final t in titles) titleRow(t)],
             )
             .catchError((Object e) {
-              failures.add('Movie search failed: ${errorMessage(e)}');
+              failures.add(
+                tr('Movie search failed: {reason}', {
+                  'reason': errorMessage(e),
+                }),
+              );
               return <LauncherItem>[];
             }),
     ]);
@@ -647,7 +662,9 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
       if (failures.isNotEmpty) {
         message = failures.join('\n');
       } else if (menu.items.isEmpty) {
-        message = showsTitles ? 'Nothing matches.' : 'No matching anime.';
+        message = showsTitles
+            ? tr('Nothing matches.')
+            : tr('No matching anime.');
       }
     });
   }
@@ -656,7 +673,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
     t.title,
     icon: t.isShow ? LucideIcons.tv : LucideIcons.clapperboard,
     detail: [
-      t.isShow ? 'Series' : 'Movie',
+      t.isShow ? tr('Series') : tr('Movie'),
       if (t.year > 0) '${t.year}',
     ].join(' · '),
     onSelect: () => openTitle(t),
@@ -664,7 +681,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
 
   /// What is trending and popular on Trakt, films and series mixed.
   Future<void> trending() async {
-    final menu = LauncherMenu('Trending movies & shows', [], loading: true);
+    final menu = LauncherMenu(tr('Trending movies & shows'), [], loading: true);
     push(menu);
     try {
       final rows = await shelvesOf(services).load();
@@ -676,7 +693,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
       }
     } catch (caught) {
       logCaught('launcher', caught);
-      if (menus.last == menu) message = 'Trakt could not be reached.';
+      if (menus.last == menu) message = tr('Trakt could not be reached.');
     }
     if (mounted) setState(() => menu.loading = false);
   }
@@ -684,10 +701,13 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
   /// A Continue row for a film or series in progress.
   LauncherItem continueTitle(MovieEntry e, {String? detail}) => LauncherItem(
     e.title.isShow
-        ? 'Continue: ${e.title.title} · ${e.code}'
-        : 'Continue: ${e.title.title}',
+        ? tr('Continue: {title} · {code}', {
+            'title': e.title.title,
+            'code': e.code,
+          })
+        : tr('Continue: {title}', {'title': e.title.title}),
     icon: LucideIcons.rotateCcw,
-    detail: detail ?? (e.title.isShow ? 'Series' : 'Movie'),
+    detail: detail ?? (e.title.isShow ? tr('Series') : tr('Movie')),
     onSelect: () async {
       if (!e.title.isShow) return playTitle(e.title);
       final list = await episodesOf(e.title);
@@ -706,7 +726,9 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
       return await services.trakt.episodes(t);
     } catch (caught) {
       logCaught('launcher', caught);
-      if (mounted) setState(() => message = 'Episodes could not be loaded.');
+      if (mounted) {
+        setState(() => message = tr('Episodes could not be loaded.'));
+      }
       return [];
     }
   }
@@ -719,7 +741,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
       t.title,
       [],
       detail: [
-        t.isShow ? 'Series' : 'Movie',
+        t.isShow ? tr('Series') : tr('Movie'),
         if (t.year > 0) '${t.year}',
       ].join(' · '),
       loading: t.isShow,
@@ -727,7 +749,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
     LauncherItem watchlistRow() {
       final on = movies.onWatchlist(t);
       return LauncherItem(
-        on ? 'Remove from watchlist' : 'Add to watchlist',
+        on ? tr('Remove from watchlist') : tr('Add to watchlist'),
         icon: on ? LucideIcons.bookmarkMinus : LucideIcons.bookmarkPlus,
         onSelect: () async {
           await movies.setWatchlist(t, !on);
@@ -737,14 +759,16 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
               (r) => r.label.endsWith('watchlist'),
             );
             if (i >= 0) menu.items[i] = watchlistRow();
-            message = on ? 'Removed from the watchlist.' : 'On the watchlist.';
+            message = on
+                ? tr('Removed from the watchlist.')
+                : tr('On the watchlist.');
           });
         },
       );
     }
 
     final open = LauncherItem(
-      'Open in full app',
+      tr('Open in full app'),
       icon: LucideIcons.externalLink,
       onSelect: openFullApp,
     );
@@ -752,7 +776,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
       final e = movies.entry(t);
       menu.items.addAll([
         LauncherItem(
-          e != null && e.started ? 'Resume' : 'Play',
+          e != null && e.started ? tr('Resume') : tr('Play'),
           icon: LucideIcons.play,
           onSelect: () => playTitle(t),
         ),
@@ -768,15 +792,15 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
     menu.items.addAll([
       if (next != null)
         LauncherItem(
-          'Play next: ${next.label}',
+          tr('Play next: {label}', {'label': next.label}),
           icon: LucideIcons.play,
           onSelect: () => playTitle(t, episode: next, episodes: list),
         ),
       if (list.isNotEmpty)
         LauncherItem(
-          'Choose episode…',
+          tr('Choose episode…'),
           icon: LucideIcons.list,
-          detail: '${list.length} episodes',
+          detail: tr('{list} episodes', {'list': list.length}),
           onSelect: () => chooseTitleEpisode(t, list, next),
         ),
       watchlistRow(),
@@ -802,7 +826,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
             detail: identical(x, next) ? 'next' : '',
             onSelect: () => playTitle(t, episode: x, episodes: list),
           ),
-      ], detail: 'Choose episode'),
+      ], detail: tr('Choose episode')),
     );
     final at = next == null ? -1 : list.indexOf(next);
     if (at > 0) move(at, list.length);
@@ -826,33 +850,42 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
     final total = anime.episodes;
     final finished = total > 0 && progress >= total;
     push(
-      LauncherMenu(anime.title, [
-        if (!finished)
+      LauncherMenu(
+        anime.title,
+        [
+          if (!finished)
+            LauncherItem(
+              saved != null && saved.episode == next
+                  ? tr('Play next: resume episode {next}', {'next': next})
+                  : tr('Play next: episode {next}', {'next': next}),
+              icon: LucideIcons.play,
+              onSelect: () => play(anime, next),
+            ),
           LauncherItem(
-            saved != null && saved.episode == next
-                ? 'Play next: resume episode $next'
-                : 'Play next: episode $next',
-            icon: LucideIcons.play,
-            onSelect: () => play(anime, next),
+            tr('Choose episode…'),
+            icon: LucideIcons.list,
+            detail: total > 0 ? tr('{total} episodes', {'total': total}) : '',
+            onSelect: () => chooseEpisode(anime, progress),
           ),
-        LauncherItem(
-          'Choose episode…',
-          icon: LucideIcons.list,
-          detail: total > 0 ? '$total episodes' : '',
-          onSelect: () => chooseEpisode(anime, progress),
-        ),
-        if (progress > 0)
+          if (progress > 0)
+            LauncherItem(
+              tr('Replay episode {progress}', {'progress': progress}),
+              icon: LucideIcons.rotateCcw,
+              onSelect: () => play(anime, progress),
+            ),
           LauncherItem(
-            'Replay episode $progress',
-            icon: LucideIcons.rotateCcw,
-            onSelect: () => play(anime, progress),
+            tr('Open in full app'),
+            icon: LucideIcons.externalLink,
+            onSelect: openFullApp,
           ),
-        LauncherItem(
-          'Open in full app',
-          icon: LucideIcons.externalLink,
-          onSelect: openFullApp,
-        ),
-      ], detail: total > 0 ? 'Ep $progress/$total' : 'Ep $progress'),
+        ],
+        detail: total > 0
+            ? tr('Ep {progress}/{total}', {
+                'progress': progress,
+                'total': total,
+              })
+            : tr('Ep {progress}', {'progress': progress}),
+      ),
     );
   }
 
@@ -866,18 +899,18 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
         [
           for (var i = 1; i <= total; i++)
             LauncherItem(
-              'Episode $i',
+              tr('Episode {number}', {'number': i}),
               icon: i <= progress ? LucideIcons.check : LucideIcons.play,
               detail: i == progress + 1 ? 'next' : '',
               onSelect: () => play(anime, i),
             ),
         ],
-        detail: 'Choose episode',
+        detail: tr('Choose episode'),
         typed: (q) {
           final n = int.tryParse(q);
           return n != null && n > 0
               ? LauncherItem(
-                  'Episode $n',
+                  tr('Episode {n}', {'n': n}),
                   icon: LucideIcons.play,
                   keepWhenFiltering: true,
                   onSelect: () => play(anime, n),
@@ -902,7 +935,9 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
     playing = true;
     if (await _handOff(LauncherPlayback.fullApp(services.profileId))) return;
     playing = false;
-    if (mounted) setState(() => message = 'Otakase could not open a window.');
+    if (mounted) {
+      setState(() => message = tr('Otakase could not open a window.'));
+    }
   }
 
   Future<bool> _handOff(LauncherPlayback request) async {
@@ -954,7 +989,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
     if (_launcherLayerSurface) {
       playing = false;
       if (mounted) {
-        setState(() => message = 'The player window could not open.');
+        setState(() => message = tr('The player window could not open.'));
       }
       return;
     }
@@ -1108,7 +1143,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
                   children: [
                     if (menus.length > 1)
                       IconButton(
-                        tooltip: 'Back',
+                        tooltip: tr('Back'),
                         icon: const Icon(LucideIcons.chevronLeft, size: 18),
                         onPressed: back,
                       )
@@ -1142,7 +1177,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
                   canRequestFocus: false,
                   onKeyEvent: key,
                   child: FieldName(
-                    'Search or pick',
+                    tr('Search or pick'),
                     controller: query,
                     child: TextField(
                       key: const Key('launcher-input'),
@@ -1150,9 +1185,9 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
                       focusNode: input,
                       autofocus: true,
                       style: uiStyle(context, size: 15),
-                      decoration: const InputDecoration(
-                        hintText: 'Search or pick…',
-                        prefixIcon: Icon(LucideIcons.search, size: 18),
+                      decoration: InputDecoration(
+                        hintText: tr('Search or pick…'),
+                        prefixIcon: const Icon(LucideIcons.search, size: 18),
                       ),
                     ),
                   ),
@@ -1200,16 +1235,19 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
                 ),
                 child: Row(
                   children: [
-                    for (final hint in const [
-                      '↑↓ move',
-                      'Enter pick',
-                      'Esc back',
+                    for (final hint in [
+                      tr('↑↓ move'),
+                      tr('Enter pick'),
+                      tr('Esc back'),
                     ]) ...[
                       Text(hint, style: mono.copyWith(fontSize: 11)),
                       const SizedBox(width: 16),
                     ],
                     const Spacer(),
-                    Text('Ctrl+W full app', style: mono.copyWith(fontSize: 11)),
+                    Text(
+                      tr('Ctrl+W full app'),
+                      style: mono.copyWith(fontSize: 11),
+                    ),
                   ],
                 ),
               ),

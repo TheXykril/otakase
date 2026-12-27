@@ -10,6 +10,7 @@ import 'components.dart';
 import 'gold.dart';
 import 'gold_things.dart';
 import 'liquid_gold.dart';
+import '../words/words.dart';
 
 /// Lies on top of the player: black while [picture] is covered, which takes
 /// every key and touch away from what is under it.
@@ -84,7 +85,7 @@ class _StillCoverState extends State<StillCover> {
                 child: Semantics(
                   container: true,
                   button: true,
-                  label: 'Show the picture again',
+                  label: tr('Show the picture again'),
                   onTap: widget.onWake,
                   child: Listener(
                     behavior: HitTestBehavior.opaque,

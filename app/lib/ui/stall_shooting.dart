@@ -9,6 +9,7 @@ import '../data/models.dart';
 import 'components.dart';
 import 'festival_art.dart';
 import 'stalls.dart';
+import '../words/words.dart';
 
 /// Shows on two shelves that slide past each other, a sight that sways and
 /// five corks a night.
@@ -145,33 +146,37 @@ class _ShootingPageState extends AimState<ShootingPage> {
   StallWords get words {
     if (hit case final show?) {
       return StallWords(
-        'You hit ${show.title}',
-        triesLeft(left, 'cork', 'corks'),
+        tr('You hit {title}', {'title': show.title}),
+        triesLeft(stall, left),
         buttons: won(show, back: putBack),
       );
     }
     if (left == 0 && cork == null) {
       return StallWords(
-        missed ? 'Just missed' : 'No corks left',
-        'You have used all five tonight. ${visit.later}',
+        missed ? tr('Just missed') : tr('No corks left'),
+        tr('You have used all five tonight. {later}', {'later': visit.later}),
         buttons: leave,
       );
     }
     if (missed) {
-      return StallWords('Just missed', triesLeft(left, 'cork', 'corks'));
+      return StallWords(tr('Just missed'), triesLeft(stall, left));
     }
     return StallWords(
-      'Hit it, watch it',
+      tr('Hit it, watch it'),
       AppLayout.screenOf(context) == TypeScreen.tv
-          ? 'Aim with the arrows and press OK. ${_corks()}'
-          : 'Aim at a show and let go. ${_corks()}',
+          ? tr('Aim with the arrows and press OK. {corks}', {'corks': _corks()})
+          : tr('Aim at a show and let go. {corks}', {'corks': _corks()}),
     );
   }
 
-  String _corks() => left == 1
-      ? 'One cork left tonight.'
-      : '${const ['', '', 'Two', 'Three', 'Four', 'Five'][left]} corks '
-            'tonight.';
+  String _corks() => switch (left) {
+    1 => tr('One cork left tonight.'),
+    2 => tr('Two corks tonight.'),
+    3 => tr('Three corks tonight.'),
+    4 => tr('Four corks tonight.'),
+    5 => tr('Five corks tonight.'),
+    _ => trn(left, '{n} cork tonight.', '{n} corks tonight.'),
+  };
 
   @override
   Widget build(BuildContext context) => StallPage(
@@ -181,9 +186,9 @@ class _ShootingPageState extends AimState<ShootingPage> {
       place(room);
       return aimed(
         _Shelves(this),
-        label:
-            'Two shelves with ${shows.map((show) => show.title).join(', ')}. '
-            'Shoot at one',
+        label: tr('Two shelves with {shows}. Shoot at one', {
+          'shows': shows.map((show) => show.title).join(', '),
+        }),
       );
     },
   );

@@ -17,6 +17,7 @@ import 'movie_page.dart';
 import 'movies_pages.dart' show titleCardsOf;
 import 'search_filter_sheet.dart';
 import 'surprise_pick.dart';
+import '../words/words.dart';
 
 /// Search over anime, films and series as one. It opens on the category
 /// doors; typing, a door or a filter turns it into one grid of results.
@@ -185,10 +186,10 @@ class SearchPageState extends State<SearchPage> {
     if (widget.mode == ContentMode.anime) return null;
     final title = titleCardsOf(widget.services).title(a);
     final kind = title == null
-        ? 'Anime'
+        ? tr('Anime')
         : title.isShow
-        ? 'Series'
-        : 'Movie';
+        ? tr('Series')
+        : tr('Movie');
     return a.year > 0 ? '$kind · ${a.year}' : kind;
   }
 
@@ -222,7 +223,9 @@ class SearchPageState extends State<SearchPage> {
           if (trending.isEmpty) {
             trendingError = catalogMessage(
               e,
-              'Trending titles could not be loaded. Check your connection and retry.',
+              tr(
+                'Trending titles could not be loaded. Check your connection and retry.',
+              ),
             );
           }
           trendingBusy = false;
@@ -299,7 +302,11 @@ class SearchPageState extends State<SearchPage> {
       setState(() {
         items = [...items, for (final hit in page) card(hit)];
         busy = false;
-        error = run.error == null ? null : 'Some results could not be loaded. Check your connection and retry.';
+        error = run.error == null
+            ? null
+            : tr(
+                'Some results could not be loaded. Check your connection and retry.',
+              );
       });
     } catch (e) {
       if (!mounted || g != generation) return;
@@ -308,9 +315,11 @@ class SearchPageState extends State<SearchPage> {
         error = items.isEmpty
             ? catalogMessage(
                 e,
-                'Nothing could be loaded. Check your connection and retry.',
+                tr('Nothing could be loaded. Check your connection and retry.'),
               )
-            : 'More results could not be loaded. Your results are still here.';
+            : tr(
+                'More results could not be loaded. Your results are still here.',
+              );
       });
     }
   }
@@ -432,9 +441,9 @@ class SearchPageState extends State<SearchPage> {
 
   Widget field() {
     final hint = switch (widget.mode) {
-      ContentMode.anime => 'Search anime',
-      ContentMode.movies => 'Search movies and shows',
-      ContentMode.both => 'Search anime, movies and shows',
+      ContentMode.anime => tr('Search anime'),
+      ContentMode.movies => tr('Search movies and shows'),
+      ContentMode.both => tr('Search anime, movies and shows'),
     };
     return RemoteTextInput(
       isTV: widget.isTV,
@@ -461,12 +470,12 @@ class SearchPageState extends State<SearchPage> {
               // Beside the Filters button a phone has room for little more.
               hintText: widget.isTV || widget.mode == ContentMode.anime
                   ? hint
-                  : 'Search titles',
+                  : tr('Search titles'),
               prefixIcon: const Icon(LucideIcons.search),
               suffixIcon: query.text.isNotEmpty && !remote
                   ? IconButton(
                       key: const Key('catalog-search-clear'),
-                      tooltip: 'Clear search',
+                      tooltip: tr('Clear search'),
                       icon: const Icon(LucideIcons.x),
                       onPressed: () {
                         debounce?.cancel();
@@ -477,7 +486,7 @@ class SearchPageState extends State<SearchPage> {
                     )
                   : widget.isTV && voiceAvailable
                   ? IconButton(
-                      tooltip: 'Voice search',
+                      tooltip: tr('Voice search'),
                       icon: const Icon(LucideIcons.mic),
                       onPressed: () async {
                         final text = await widget.onVoice();
@@ -540,7 +549,7 @@ class SearchPageState extends State<SearchPage> {
           padding: EdgeInsets.fromLTRB(side, 28, side, 4),
           child: Semantics(
             liveRegion: true,
-            label: 'Loading trending titles',
+            label: tr('Loading trending titles'),
             excludeSemantics: true,
             child: const SkeletonBlock(height: 260),
           ),
@@ -552,7 +561,7 @@ class SearchPageState extends State<SearchPage> {
           isTV: widget.isTV,
         )
       : PosterRow(
-          title: 'Trending',
+          title: tr('Trending'),
           kanji: '熱',
           items: trending,
           isTV: widget.isTV,
@@ -560,7 +569,7 @@ class SearchPageState extends State<SearchPage> {
           onOpen: widget.onOpen,
           trailing: AppButton(
             key: const Key('search-trending-all'),
-            label: 'See all',
+            label: tr('See all'),
             variant: ButtonVariant.text,
             isTV: widget.isTV,
             onPressed: () =>
@@ -622,19 +631,22 @@ class SearchPageState extends State<SearchPage> {
     final picked = filters.picked;
     if (picked.isNotEmpty) {
       final name = picked.length > 2
-          ? '${picked.first.name} + ${picked.length - 1} more'
-          : picked.map((c) => c.name).join(', ');
+          ? tr('{name} + {n} more', {
+              'name': picked.first.label,
+              'n': picked.length - 1,
+            })
+          : picked.map((c) => c.label).join(', ');
       return (picked.first.kanji, name);
     }
     if (filters.count == 0 && filters.sort == 'TRENDING') {
-      return ('熱', 'Trending');
+      return ('熱', tr('Trending'));
     }
-    return ('棚', searchKinds[filters.kind] ?? 'All titles');
+    return ('棚', searchKinds[filters.kind] ?? tr('All titles'));
   }
 
   Future<void> chooseSort() async {
     final now = searchSorts[filters.sort] ?? searchSorts['POPULAR']!;
-    final value = await chooseValue(context, 'Sort', [
+    final value = await chooseValue(context, tr('Sort'), [
       ...searchSorts.values,
     ], selected: now);
     if (value == null || value == now || !mounted) return;
@@ -718,7 +730,7 @@ class SearchPageState extends State<SearchPage> {
     if (busy) {
       return Semantics(
         liveRegion: true,
-        label: 'Searching',
+        label: tr('Searching'),
         excludeSemantics: true,
         child: const SkeletonBlock(height: 180),
       );
@@ -732,14 +744,14 @@ class SearchPageState extends State<SearchPage> {
     }
     return EmptyState(
       message: typed.isEmpty
-          ? 'Nothing matches these filters.'
+          ? tr('Nothing matches these filters.')
           : filters.count > 0
-          ? 'No title like that matches these filters.'
-          : 'Nothing found. Try another title or spelling.',
+          ? tr('No title like that matches these filters.')
+          : tr('Nothing found. Try another title or spelling.'),
       action: filters.count == 0
           ? null
           : AppButton(
-              label: 'Clear filters',
+              label: tr('Clear filters'),
               isTV: widget.isTV,
               onPressed: () => unawaited(apply(cleared)),
             ),
@@ -761,9 +773,9 @@ class SearchPageState extends State<SearchPage> {
                 if (isDesktop || browsing)
                   const SizedBox.shrink()
                 else
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 18),
-                    child: PageHeading('Search', '探'),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 18),
+                    child: PageHeading(tr('Search'), '探'),
                   ),
                 IntrinsicHeight(
                   key: const Key('search-bar'),
@@ -790,9 +802,9 @@ class SearchPageState extends State<SearchPage> {
               sliver: SliverList.list(
                 children: [
                   if (!remote)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 14),
-                      child: SectionLabel('Browse', kanji: '棚'),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: SectionLabel(tr('Browse'), kanji: '棚'),
                     ),
                   if (!widget.isTV)
                     Padding(
@@ -834,7 +846,7 @@ class SearchPageState extends State<SearchPage> {
                     child: Semantics(
                       liveRegion: true,
                       child: Text(
-                        'Loading more…',
+                        tr('Loading more…'),
                         style: uiStyle(context, color: muted),
                       ),
                     ),
@@ -849,8 +861,10 @@ class SearchPageState extends State<SearchPage> {
                   Padding(
                     padding: const EdgeInsets.all(20),
                     child: AppButton(
-                      label: 'Load more',
-                      disabledReason: busy ? 'More results are loading.' : null,
+                      label: tr('Load more'),
+                      disabledReason: busy
+                          ? tr('More results are loading.')
+                          : null,
                       onPressed: busy ? null : () => load(more: true),
                       isTV: widget.isTV,
                     ),
@@ -914,7 +928,7 @@ class SearchDoor extends StatelessWidget {
                   ),
                 ),
               ),
-            _DoorName(category.kanji, category.name, isTV: isTV),
+            _DoorName(category.kanji, category.label, isTV: isTV),
           ],
         ),
       ),
@@ -949,8 +963,8 @@ class SurpriseDoor extends StatelessWidget {
       ),
       child: _DoorName(
         '任',
-        'Surprise me',
-        note: isTV ? null : 'We pick one title for you',
+        tr('Surprise me'),
+        note: isTV ? null : tr('We pick one title for you'),
         isTV: isTV,
         color: bgDeep,
       ),
@@ -1048,7 +1062,10 @@ class SurpriseButton extends StatelessWidget {
         children: [
           KanjiMark('任', size: isTV ? 26 : 22),
           const SizedBox(width: 8),
-          Text('Surprise me', style: uiStyle(context, weight: FontWeight.w600)),
+          Text(
+            tr('Surprise me'),
+            style: uiStyle(context, weight: FontWeight.w600),
+          ),
         ],
       ),
     ),

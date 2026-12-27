@@ -11,6 +11,7 @@ import '../data/profiles.dart' show profileMarks;
 import 'components.dart';
 import 'gold.dart';
 import 'profiles_page.dart' show ProfileKanji;
+import '../words/words.dart';
 
 /// Sends [code] and says what came of it.
 Future<String> sendCode(LitWindows windows, String code) async {
@@ -18,8 +19,8 @@ Future<String> sendCode(LitWindows windows, String code) async {
   await windows.ask(code);
   final now = windows.street!.friends.where((f) => !before.contains(f.id));
   return now.isEmpty
-      ? 'Asked. Their window comes to your street once they say yes.'
-      : '${now.first.name} is on your street now.';
+      ? tr('Asked. Their window comes to your street once they say yes.')
+      : tr('{name} is on your street now.', {'name': now.first.name});
 }
 
 /// The code in moving gold.
@@ -149,8 +150,11 @@ class _FriendCodeDialogState extends State<FriendCodeDialog> {
   Widget slots() => Semantics(
     liveRegion: true,
     label: mark.isEmpty
-        ? 'Nothing typed yet'
-        : 'Typed: ${profileMarks[mark]} ${digits.split('').join(' ')}',
+        ? tr('Nothing typed yet')
+        : tr('Typed: {kanji} {digits}', {
+            'kanji': tr(profileMarks[mark] ?? ''),
+            'digits': digits.split('').join(' '),
+          }),
     child: ExcludeSemantics(
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -230,7 +234,7 @@ class _FriendCodeDialogState extends State<FriendCodeDialog> {
         in profileMarks.entries.indexed)
       cell(
         key: ValueKey('mark-$kanji'),
-        label: name,
+        label: tr(name),
         autofocus: i == 0,
         onPressed: () => pick(kanji),
         child: Column(
@@ -242,7 +246,7 @@ class _FriendCodeDialogState extends State<FriendCodeDialog> {
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                name.split(' ').first,
+                tr(name).split(' ').first,
                 maxLines: 1,
                 style: roleStyle(context, TextRole.meta),
               ),
@@ -259,7 +263,7 @@ class _FriendCodeDialogState extends State<FriendCodeDialog> {
     _number(0),
     cell(
       key: const Key('digit-back'),
-      label: 'Delete',
+      label: tr('Delete'),
       onPressed: back,
       child: const Icon(LucideIcons.delete, color: fgBright),
     ),
@@ -284,7 +288,7 @@ class _FriendCodeDialogState extends State<FriendCodeDialog> {
       skipTraversal: true,
       onKeyEvent: key,
       child: AlertDialog(
-        title: const Text('Type a friend’s code'),
+        title: Text(tr('Type a friend’s code')),
         scrollable: true,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         content: SizedBox(
@@ -300,10 +304,10 @@ class _FriendCodeDialogState extends State<FriendCodeDialog> {
                 child: Text(
                   problem ??
                       (busy
-                          ? 'Asking'
+                          ? tr('Asking')
                           : mark.isEmpty
-                          ? 'First its kanji'
-                          : 'Then its four digits'),
+                          ? tr('First its kanji')
+                          : tr('Then its four digits')),
                   textAlign: TextAlign.center,
                   style: roleStyle(
                     context,
@@ -332,7 +336,7 @@ class _FriendCodeDialogState extends State<FriendCodeDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
+            child: Text(tr('Close')),
           ),
         ],
       ),

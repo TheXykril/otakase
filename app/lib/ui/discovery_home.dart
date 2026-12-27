@@ -13,6 +13,7 @@ import '../services.dart';
 import 'components.dart';
 import 'movies_pages.dart' show shelvesOf, titleCardsOf, traktSignIn;
 import 'taste.dart';
+import '../words/words.dart';
 
 class DiscoveryHome extends StatefulWidget {
   const DiscoveryHome({
@@ -73,7 +74,7 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
     } catch (caught) {
       logCaught('discovery_home', caught);
       if (!widget.anime) {
-        throw const CatalogFailure('Movies and shows could not be loaded.');
+        throw CatalogFailure(tr('Movies and shows could not be loaded.'));
       }
       // Anime still shows; the film rows come back on the next refresh.
     }
@@ -141,7 +142,10 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
     bool visible(Anime a) => !a.isAdult;
     final trending = anime
         ? data?.trending.where(visible).toList() ?? <Anime>[]
-        : dealt([titleCards('Trending movies'), titleCards('Trending shows')]);
+        : dealt([
+            titleCards(tr('Trending movies')),
+            titleCards(tr('Trending shows')),
+          ]);
     final seasonal = data?.season.where(visible).toList() ?? <Anime>[];
     final recent = <String, Airing>{};
     for (final airing in data?.recent ?? <Airing>[]) {
@@ -165,14 +169,21 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const PageHeading('Find your next story', '探'),
+          PageHeading(tr('Find your next story'), '探'),
           const SizedBox(height: 8),
           Text(switch (widget.content) {
-            ContentMode.both => 'Browse anime, movies and shows, or link AniList, MAL or Trakt to see your lists and sync progress.',
-            ContentMode.anime => 'Browse anime, or link AniList or MAL to see your lists and sync progress.',
-            ContentMode.movies when trakt =>
+            ContentMode.both => tr(
+              'Browse anime, movies and shows, or link AniList, MAL or Trakt to see your lists and sync progress.',
+            ),
+            ContentMode.anime => tr(
+              'Browse anime, or link AniList or MAL to see your lists and sync progress.',
+            ),
+            ContentMode.movies when trakt => tr(
               'Browse movies and shows, or search for one you know.',
-            ContentMode.movies => 'Browse movies and shows, or sign in to Trakt to keep your watchlist and progress in sync.',
+            ),
+            ContentMode.movies => tr(
+              'Browse movies and shows, or sign in to Trakt to keep your watchlist and progress in sync.',
+            ),
           }, style: uiStyle(context, color: muted)),
           const SizedBox(height: 12),
           FrameOutdent(
@@ -181,7 +192,9 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
               runSpacing: 4,
               children: [
                 AppButton(
-                  label: widget.titles ? 'Search' : 'Search anime',
+                  label: widget.titles
+                      ? trAs('button', 'Search')
+                      : tr('Search anime'),
                   icon: LucideIcons.search,
                   isTV: widget.isTV,
                   autofocus: !widget.hasResume,
@@ -189,14 +202,14 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
                 ),
                 if (anime)
                   AppButton(
-                    label: 'Accounts',
+                    label: tr('Accounts'),
                     isTV: widget.isTV,
                     onPressed: widget.onAccounts,
                   )
                 else if (!trakt)
                   AppButton(
                     key: const Key('movies-trakt'),
-                    label: 'Sign in to Trakt',
+                    label: tr('Sign in to Trakt'),
                     isTV: widget.isTV,
                     onPressed: () =>
                         traktSignIn(context, widget.services, widget.isTV),
@@ -212,8 +225,8 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
             anime: featured,
             isTV: widget.isTV,
             action: switch (titleCardsOf(widget.services).title(featured)) {
-              final t? => t.isShow ? 'View series' : 'View movie',
-              _ => 'View anime',
+              final t? => t.isShow ? tr('View series') : tr('View movie'),
+              _ => tr('View anime'),
             },
             showArtwork: !widget.isTV,
             onOpen: () => widget.onOpen(featured),
@@ -262,7 +275,9 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
             error == null &&
             shelvesOf(widget.services).partialFailure)
           FailureView(
-            message: 'Some movie and show lists could not be loaded. Available titles are still shown.',
+            message: tr(
+              'Some movie and show lists could not be loaded. Available titles are still shown.',
+            ),
             onRetry: () => load(refresh: true),
             isTV: widget.isTV,
           ),
@@ -270,9 +285,9 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
             !busy &&
             error == null &&
             titleRows.values.every((r) => r.isEmpty))
-          const EmptyState(
-            message: 'No movies or shows to display right now.',
-            action: Text('Check back later for new titles.'),
+          EmptyState(
+            message: tr('No movies or shows to display right now.'),
+            action: Text(tr('Check back later for new titles.')),
           ),
         if (anime &&
             !busy &&
@@ -282,7 +297,9 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
           Padding(
             padding: EdgeInsets.symmetric(horizontal: side, vertical: 20),
             child: Text(
-              'No featured anime right now. Search for a title to start watching.',
+              tr(
+                'No featured anime right now. Search for a title to start watching.',
+              ),
               style: uiStyle(context, color: muted),
             ),
           ),
@@ -293,7 +310,7 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
           onOpen: widget.onOpen,
         ),
         PosterRow(
-          title: 'Trending',
+          title: tr('Trending'),
           kanji: '熱',
           ranked: !anime && widget.showIntro,
           items: anime
@@ -306,26 +323,27 @@ class DiscoveryHomeState extends State<DiscoveryHome> {
           onOpen: widget.onOpen,
         ),
         if (anime) ...[
-          titleRow('Trending movies', '映'),
-          titleRow('Trending shows', '劇'),
+          titleRow(tr('Trending movies'), '映'),
+          titleRow(tr('Trending shows'), '劇'),
         ],
         PosterRow(
-          title: 'Popular this season',
+          title: tr('Popular this season'),
           kanji: '季',
           items: shown(seasonal),
           isTV: widget.isTV,
           onOpen: widget.onOpen,
         ),
-        titleRow('Popular movies', '映'),
-        titleRow('Popular shows', '劇'),
-        if (!anime) titleRow('Most watched this week', '観'),
+        titleRow(tr('Popular movies'), '映'),
+        titleRow(tr('Popular shows'), '劇'),
+        if (!anime) titleRow(tr('Most watched this week'), '観'),
         PosterRow(
-          title: 'Recently aired',
+          title: tr('Recently aired'),
           kanji: '新',
           items: shown(recent.values.map((e) => e.anime).toList()),
           isTV: widget.isTV,
           onOpen: widget.onOpen,
-          captions: (anime) => 'Episode ${recent[anime.key]!.episode}',
+          captions: (anime) =>
+              tr('Episode {episode}', {'episode': recent[anime.key]!.episode}),
         ),
       ],
     );
@@ -391,7 +409,7 @@ class _FeaturedAnime extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Trending now',
+                        tr('Trending now'),
                         style: uiStyle(context, color: muted),
                       ),
                       const SizedBox(height: 8),

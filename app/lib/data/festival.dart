@@ -6,6 +6,7 @@ import 'models.dart';
 import 'search.dart' show SearchHit;
 import 'store.dart';
 import 'trakt.dart' show MediaTitle;
+import '../words/words.dart';
 
 /// What the street and the fireworks are called among those days.
 const festivalName = 'festival', fireworksName = 'fireworks';
@@ -16,8 +17,10 @@ enum Stall {
   masks('Masks', 'For your book'),
   shooting('Shooting', 'Hit it, watch it');
 
-  const Stall(this.label, this.what);
-  final String label, what;
+  const Stall(this._label, this._what);
+  final String _label, _what;
+  String get label => tr(_label);
+  String get what => tr(_what);
 }
 
 /// Everything of the market, which no look of the year is called.
@@ -64,8 +67,9 @@ enum Luck {
   small('小吉', 'A little luck'),
   bad('凶', 'Bad luck');
 
-  const Luck(this.kanji, this.label);
-  final String kanji, label;
+  const Luck(this.kanji, this._label);
+  final String kanji, _label;
+  String get label => tr(_label);
 }
 
 /// A mask to wear on a profile's book.
@@ -76,8 +80,9 @@ enum Mask {
   oni('Oni'),
   tengu('Tengu');
 
-  const Mask(this.label);
-  final String label;
+  const Mask(this._label);
+  final String _label;
+  String get label => tr(_label);
 
   /// Null for none, and for one that only a newer app has.
   static Mask? named(String name) => values.asNameMap()[name];

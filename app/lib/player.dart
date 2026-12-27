@@ -82,6 +82,7 @@ import 'player/still_picture.dart';
 import 'player/system_volume.dart';
 import 'player/track_labels.dart';
 import 'player/watching.dart';
+import 'words/words.dart';
 
 /// The one player for everything: anime episodes, films, series episodes
 /// and downloads. What a title has no data for stays hidden: films have no
@@ -265,7 +266,7 @@ class _PlayerPageState extends State<PlayerPage>
     }
     if (await PhoneSmallWindow.instance.enter() || !mounted) return;
     flash.show(
-      'Turn on picture in picture for Otakase in your phone settings',
+      tr('Turn on picture in picture for Otakase in your phone settings'),
       long: true,
     );
   }
@@ -364,15 +365,17 @@ class _PlayerPageState extends State<PlayerPage>
 
   /// What the black says over a picture that stands still.
   ({String title, String line}) get stillWords {
-    final part = isTitle ? request!.subtitle : 'Episode $episode';
+    final part = isTitle
+        ? request!.subtitle
+        : tr('Episode {episode}', {'episode': episode});
     final at = DesktopPlayerBar.time(position);
     return (
       title: anime.title,
       line: error.isNotEmpty || endStage != null
           ? part
           : part.isEmpty
-          ? 'Paused at $at'
-          : '$part, paused at $at',
+          ? tr('Paused at {at}', {'at': at})
+          : tr('{part}, paused at {at}', {'part': part, 'at': at}),
     );
   }
 
@@ -538,7 +541,7 @@ class _PlayerPageState extends State<PlayerPage>
       panelOpen = false,
       subSelected = false,
       audioSelected = false;
-  String status = 'Finding an episode', _error = '';
+  String status = tr('Finding an episode'), _error = '';
 
   /// What the viewer is told went wrong, '' while nothing did.
   @override
@@ -553,7 +556,7 @@ class _PlayerPageState extends State<PlayerPage>
 
   /// Shown instead of the search and loading steps while a dropped stream
   /// comes back.
-  static const reconnecting = 'Reconnecting';
+  static String get reconnecting => tr('Reconnecting');
   List<int> availableQualities = [];
 
   /// Subtitles in a second language, over the first ones.
@@ -607,7 +610,7 @@ class _PlayerPageState extends State<PlayerPage>
     audioMode = widget.mode;
     evening = widget.evening;
     anime = widget.anime ?? Anime(id: 0, title: request!.title);
-    if (isTitle) status = 'Finding a copy';
+    if (isTitle) status = tr('Finding a copy');
     episode = widget.episode;
     if (!isTitle) widget.services.tracking.remember(anime);
     profileStop = stopForProfileSwitch;
@@ -662,8 +665,9 @@ class _PlayerPageState extends State<PlayerPage>
                 ?.display
                 .size ??
             Size.zero,
-        onTooSlow: () =>
-            tell('This copy is too large for sharper lines on this device.'),
+        onTooSlow: () => tell(
+          tr('This copy is too large for sharper lines on this device.'),
+        ),
       );
       offerSharper();
     }
@@ -962,7 +966,7 @@ class _PlayerPageState extends State<PlayerPage>
   /// its first frames.
   void watchLoading(int g) {
     loadingTimer?.cancel();
-    showStatus('Loading');
+    showStatus(tr('Loading'));
     loadingTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
       if (!mounted || g != generation || !busy) {
         timer.cancel();
@@ -971,7 +975,9 @@ class _PlayerPageState extends State<PlayerPage>
       final p = await widget.services.core.torrentProgress();
       if (p == null || !mounted || g != generation || !busy) return;
       final mb = p.completed ~/ (1 << 20);
-      showStatus(mb > 0 ? 'Loading · $mb MB' : 'Loading');
+      showStatus(
+        mb > 0 ? tr('Loading · {size} MB', {'size': mb}) : tr('Loading'),
+      );
     });
   }
 
@@ -1037,7 +1043,7 @@ class _PlayerPageState extends State<PlayerPage>
     // A copy that opened but never started: the next copy may play. A
     // search that hung would most likely hang again, so it stops there.
     if (!searching && startTimeouts < 2) {
-      showStatus('Trying another copy');
+      showStatus(tr('Trying another copy'));
       await tryAnotherCopy(automatic: true, resumeFrom: resumePoint);
       return;
     }
@@ -1047,8 +1053,8 @@ class _PlayerPageState extends State<PlayerPage>
       busy = false;
       overlay = true;
       error = isTitle
-          ? 'This title took too long to start. Try another copy.'
-          : 'This episode took too long to start. Try another copy.';
+          ? tr('This title took too long to start. Try another copy.')
+          : tr('This episode took too long to start. Try another copy.');
     });
   }
 
@@ -1101,7 +1107,7 @@ class _PlayerPageState extends State<PlayerPage>
       if (streamDropped) {
         status = reconnecting;
       } else if (isTitle && (mirror == null || source == null)) {
-        status = 'Finding a copy';
+        status = tr('Finding a copy');
       }
     });
     watchStart(g, searchLimit, searching: true);
@@ -1139,7 +1145,7 @@ class _PlayerPageState extends State<PlayerPage>
         // A copy that already failed must not open again: the player would
         // go back to finding a copy for good.
         if (found.copy.isNotEmpty && failedSources.contains(found.copy)) {
-          throw const CoreFailure('no_stream', noOtherTitleCopy);
+          throw CoreFailure('no_stream', noOtherTitleCopy);
         }
         media = found;
         source = mediaSource(found);
@@ -1188,7 +1194,7 @@ class _PlayerPageState extends State<PlayerPage>
               status: (_) {
                 if (g == generation) {
                   watchStart(g, searchLimit, searching: true);
-                  showStatus('Finding a copy with subtitles');
+                  showStatus(tr('Finding a copy with subtitles'));
                 }
               },
               exclude: {...failedSources, ...tried, ...torrentSources},
@@ -1206,9 +1212,10 @@ class _PlayerPageState extends State<PlayerPage>
         unsubtitledCopy = (provider: initial.provider, copy: initialCopy);
         setState(() {
           busy = false;
-          error =
-              'Subtitles could not be loaded from ${failure.host}. '
-              'No other copy had working subtitles.';
+          error = tr(
+            'Subtitles could not be loaded from {host}. No other copy had working subtitles.',
+            {'host': failure.host},
+          );
         });
         return;
       }
@@ -1282,7 +1289,9 @@ class _PlayerPageState extends State<PlayerPage>
       if (mounted && g == generation) {
         setState(() {
           busy = false;
-          error = isTitle ? e.message : 'This episode could not be opened.';
+          error = isTitle
+              ? errorMessage(e)
+              : tr('This episode could not be opened.');
         });
       }
     } catch (caught) {
@@ -1291,8 +1300,8 @@ class _PlayerPageState extends State<PlayerPage>
         setState(() {
           busy = false;
           error = isTitle
-              ? 'This title could not be opened.'
-              : 'This episode could not be opened.';
+              ? tr('This title could not be opened.')
+              : tr('This episode could not be opened.');
         });
       }
     }
@@ -1326,7 +1335,7 @@ class _PlayerPageState extends State<PlayerPage>
       watchLoading(g);
     } else {
       watchStart(g, copyLimit, searching: false);
-      showStatus('Loading');
+      showStatus(tr('Loading'));
     }
     final headers = Map<String, String>.of(stream.headers);
     if (stream.referrer.isNotEmpty) headers['Referer'] = stream.referrer;
@@ -1554,7 +1563,7 @@ class _PlayerPageState extends State<PlayerPage>
         'sub-add',
         file.path,
         'auto',
-        track['label'] as String? ?? 'Subtitles',
+        track['label'] as String? ?? tr('Subtitles'),
         track['language'] as String? ?? 'auto',
       ]);
       final last =
@@ -1624,7 +1633,7 @@ class _PlayerPageState extends State<PlayerPage>
             : Duration(seconds: Host.android ? 23 : 15),
       );
       if (!current()) return false;
-      final title = track['label'] as String? ?? 'Subtitles';
+      final title = track['label'] as String? ?? tr('Subtitles');
       final language = track['language'] as String?;
       if (Host.android && player.isMpv) {
         final File file;
@@ -1634,7 +1643,7 @@ class _PlayerPageState extends State<PlayerPage>
           file = File('${temporary.path}/track.${subtitle.extension}');
           await file.writeAsBytes(subtitle.bytes, flush: true);
         } on Exception {
-          throw const SubtitleFailure('The subtitle file could not be saved.');
+          throw SubtitleFailure(tr('The subtitle file could not be saved.'));
         }
         if (!current()) return false;
         await player.setSubtitleTrack(
@@ -1643,8 +1652,8 @@ class _PlayerPageState extends State<PlayerPage>
         final active =
             await player.mpvGet('current-tracks/sub/external-filename') ?? '';
         if (!isActiveSubtitleFile(file, active)) {
-          throw const SubtitleFailure(
-            'The player could not open this subtitle file.',
+          throw SubtitleFailure(
+            tr('The player could not open this subtitle file.'),
           );
         }
         if (!current()) return false;
@@ -1671,7 +1680,7 @@ class _PlayerPageState extends State<PlayerPage>
       if (manual && mounted && current()) {
         final message = e is SubtitleFailure
             ? e.message
-            : 'The player could not open this subtitle file.';
+            : tr('The player could not open this subtitle file.');
         ScaffoldMessenger.of(context)
             .showSnackBar(placeNote(context, SnackBar(content: Text(message))));
       }
@@ -1690,7 +1699,7 @@ class _PlayerPageState extends State<PlayerPage>
     try {
       bytes = await File(path).readAsBytes();
     } on Exception {
-      throw const SubtitleFailure('The subtitle file could not be read.');
+      throw SubtitleFailure(tr('The subtitle file could not be read.'));
     }
     try {
       final extension = subtitleExtension(bytes, Uri.file(path));
@@ -1699,7 +1708,7 @@ class _PlayerPageState extends State<PlayerPage>
         extension: extension,
       );
     } on FormatException {
-      throw const SubtitleFailure('The subtitle file is not readable.');
+      throw SubtitleFailure(tr('The subtitle file is not readable.'));
     }
   }
 
@@ -1852,8 +1861,8 @@ class _PlayerPageState extends State<PlayerPage>
 
   String sayCompany() => switch (widget.services.litWindows.company) {
     [] => '',
-    [final one] => 'With ${one.name}',
-    final more => 'With ${more.length} friends',
+    [final one] => tr('With {name}', {'name': one.name}),
+    final more => tr('With {more} friends', {'more': more.length}),
   };
 
   void companyChanged() {
@@ -1864,11 +1873,11 @@ class _PlayerPageState extends State<PlayerPage>
   /// The way out of watching along, for the one who came and the one who has
   /// guests.
   Future<void> companyPanel() async {
-    const alone = 'Watch alone', close = 'Close my curtain';
+    final alone = tr('Watch alone'), close = tr('Close my curtain');
     final windows = widget.services.litWindows, led = this.led;
     panelOpen = true;
     final chosen = await chooseValue(context, company, [
-      'Keep watching together',
+      tr('Keep watching together'),
       led ? alone : close,
     ]);
     panelOpen = false;
@@ -2009,9 +2018,11 @@ class _PlayerPageState extends State<PlayerPage>
         // A placeholder clip: the next copy starts the episode afresh.
         playbackPosition = Duration.zero;
         savedResume = 0;
-        unawaited(recoverPlayback('This copy is far shorter than the episode'));
+        unawaited(
+          recoverPlayback(tr('This copy is far shorter than the episode')),
+        );
       } else {
-        unawaited(recoverPlayback('Stream ended early'));
+        unawaited(recoverPlayback(tr('Stream ended early')));
       }
       return;
     }
@@ -2101,7 +2112,7 @@ class _PlayerPageState extends State<PlayerPage>
     if (!mounted || !remote.hasQueued) return false;
     final label = remote.queued.first;
     if (!remote.playQueued()) return false;
-    flash.show('Up next: $label');
+    flash.show(tr('Up next: {label}', {'label': label}));
     return true;
   }
 
@@ -2112,7 +2123,7 @@ class _PlayerPageState extends State<PlayerPage>
     }
     stall.arm(() {
       if (!scrubbing) {
-        unawaited(recoverPlayback('Playback stopped making progress'));
+        unawaited(recoverPlayback(tr('Playback stopped making progress')));
       } else {
         watchForStall();
       }
@@ -2425,7 +2436,7 @@ class _PlayerPageState extends State<PlayerPage>
   /// screen into its remote.
   Future<void> handOff(TVDevice tv) async {
     final what = playing;
-    flash.show('Sending to ${tv.name}…');
+    flash.show(tr('Sending to {name}…', {'name': tv.name}));
     try {
       final link = services.controlTV(tv);
       await link.ready();
@@ -2671,7 +2682,7 @@ class _PlayerPageState extends State<PlayerPage>
     switchingAudio = true;
     final g = generation, requestScope = scope;
     final name = languageTitle(other.language);
-    tell('Switching to $name');
+    tell(tr('Switching to {name}', {'name': name}));
     try {
       final found = await findAudioCopy(
         other,
@@ -2690,7 +2701,9 @@ class _PlayerPageState extends State<PlayerPage>
     } catch (e) {
       if (e is CoreFailure && e.code == 'cancelled') return;
       if (mounted && g == generation) {
-        tell('No $name copy played. This one keeps playing.');
+        tell(
+          tr('No {name} copy played. This one keeps playing.', {'name': name}),
+        );
       }
     } finally {
       switchingAudio = false;
@@ -2718,7 +2731,7 @@ class _PlayerPageState extends State<PlayerPage>
           '',
           track['label'] as String?,
           track['language'] as String?,
-          kind: 'Subtitles',
+          kind: tr('Subtitles'),
         ),
     ]);
     final wanted = widget.services.store.text('SecondSubtitle');
@@ -2743,13 +2756,16 @@ class _PlayerPageState extends State<PlayerPage>
     await showDialog<void>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: const Text('Subtitles & audio'),
+        title: Text(tr('Subtitles & audio')),
         content: SizedBox(
           width: 560,
           height: 360,
           child: ListView(
             children: [
-              Text('Subtitles', style: TextStyle(color: context.accentText)),
+              Text(
+                tr('Subtitles'),
+                style: TextStyle(color: context.accentText),
+              ),
               for (final (i, track) in subtitleRows.indexed)
                 ChoiceRow(
                   autofocus: i == 0,
@@ -2779,7 +2795,7 @@ class _PlayerPageState extends State<PlayerPage>
               if (second.length > 1) ...[
                 const Divider(),
                 Text(
-                  'Second subtitles',
+                  tr('Second subtitles'),
                   style: TextStyle(color: context.accentText),
                 ),
                 for (final MapEntry(key: language, value: name)
@@ -2803,7 +2819,7 @@ class _PlayerPageState extends State<PlayerPage>
                   ),
               ],
               const Divider(),
-              Text('Audio', style: TextStyle(color: context.accentText)),
+              Text(tr('Audio'), style: TextStyle(color: context.accentText)),
               for (final (i, track) in audioRows.indexed)
                 ChoiceRow(
                   selected: track.id == chosen.audio.id,
@@ -2832,7 +2848,7 @@ class _PlayerPageState extends State<PlayerPage>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog),
-            child: const Text('Back'),
+            child: Text(tr('Back')),
           ),
         ],
       ),
@@ -2879,7 +2895,7 @@ class _PlayerPageState extends State<PlayerPage>
 
   Future<String?> sendSpan(double start, double end) async {
     final type = marking;
-    if (type == null) return 'Nothing is being marked.';
+    if (type == null) return tr('Nothing is being marked.');
     final failure = await skips.submit(
       anime,
       episode,
@@ -2941,7 +2957,7 @@ class _PlayerPageState extends State<PlayerPage>
         if (mounted && g == generation) {
           setState(() {
             busy = false;
-            error = 'This file could not be played.';
+            error = tr('This file could not be played.');
             overlay = true;
           });
         }
@@ -2975,7 +2991,7 @@ class _PlayerPageState extends State<PlayerPage>
         if (mounted && g == generation) {
           setState(() {
             busy = false;
-            error = 'This episode could not be played.';
+            error = tr('This episode could not be played.');
             overlay = true;
           });
         }
@@ -2990,7 +3006,7 @@ class _PlayerPageState extends State<PlayerPage>
   }
 
   Future<void> qualityPanel() async {
-    const another = 'Try another copy', sharp = 'Sharper picture';
+    final another = tr('Try another copy'), sharp = tr('Sharper picture');
     final values = [
       ...qualityChoices,
       if (sharper != null && !busy) sharp,
@@ -2999,7 +3015,7 @@ class _PlayerPageState extends State<PlayerPage>
     panelOpen = true;
     final chosen = await chooseQuality(
       (labels, selected) =>
-          chooseValue(context, 'Quality', labels, selected: selected),
+          chooseValue(context, tr('Quality'), labels, selected: selected),
       values,
       widget.services.store.text('Quality'),
     );
@@ -3017,7 +3033,7 @@ class _PlayerPageState extends State<PlayerPage>
 
   /// Which copies get sharper lines, or a look at what it does first.
   Future<void> sharperPanel() async {
-    const look = 'See the difference';
+    final look = tr('See the difference');
     final store = widget.services.store;
     if (SharperMode.of(store) == SharperMode.off) return compareSharper();
     panelOpen = true;
@@ -3051,13 +3067,13 @@ class _PlayerPageState extends State<PlayerPage>
   }
 
   String subtitleLabel(SubtitleTrack track) =>
-      trackLabel(track.id, track.title, track.language, kind: 'Subtitles');
+      trackLabel(track.id, track.title, track.language, kind: tr('Subtitles'));
 
   String audioLabel(AudioTrack track) => trackLabel(
     track.id,
     track.title,
     track.language,
-    kind: 'Audio',
+    kind: tr('Audio'),
     fallback: loneAudioLanguage,
   );
 
@@ -3087,7 +3103,7 @@ class _PlayerPageState extends State<PlayerPage>
     return {
       'id': endKey,
       'title': info.title,
-      'heading': info.caughtUp ? 'While you wait' : 'Where to next?',
+      'heading': info.caughtUp ? tr('While you wait') : tr('Where to next?'),
       'adult': !isTitle && anime.isAdult,
       'picks': [for (final p in info.picks.take(12)) p.remote],
     };
@@ -3362,11 +3378,11 @@ class _PlayerPageState extends State<PlayerPage>
         };
         final level = (volume + step).clamp(0, 100).round();
         unawaited(control('volume', {'volume': level}));
-        flash.show('Volume $level%');
+        flash.show(tr('Volume {level}%', {'level': level}));
       case PlayerAction.mute:
         final mute = volume > 0;
         toggleMute();
-        flash.show(mute ? 'Muted' : 'Sound on');
+        flash.show(mute ? tr('Muted') : tr('Sound on'));
       case PlayerAction.skipSegment:
         final span = active;
         if (span == null) return false;
@@ -3376,15 +3392,17 @@ class _PlayerPageState extends State<PlayerPage>
         if (!canPrevious) {
           flash.show(
             isTitle && request!.previous == null
-                ? 'Films have no episodes'
-                : 'This is the first episode',
+                ? tr('Films have no episodes')
+                : tr('This is the first episode'),
           );
         } else {
           unawaited(control('previous', {}));
         }
       case PlayerAction.nextEpisode:
         if (!canNext) {
-          flash.show(isTitle ? 'Nothing plays next' : 'No next episode yet');
+          flash.show(
+            isTitle ? tr('Nothing plays next') : tr('No next episode yet'),
+          );
         } else {
           unawaited(control('next', {}));
         }
@@ -3393,14 +3411,14 @@ class _PlayerPageState extends State<PlayerPage>
       case PlayerAction.sendMarks:
         final card = markerKey.currentState;
         if (marking == null || card == null) {
-          flash.show('Mark the opening (Alt+O) or ending (Alt+E) first');
+          flash.show(tr('Mark the opening (Alt+O) or ending (Alt+E) first'));
         } else {
           unawaited(card.submit());
         }
       case PlayerAction.forgetMarks:
         if (marking != null) {
           closeMarker();
-          flash.show('Marks forgotten');
+          flash.show(tr('Marks forgotten'));
         }
       case PlayerAction.upvoteSkip || PlayerAction.downvoteSkip:
         unawaited(voteKey(up: action == PlayerAction.upvoteSkip));
@@ -3410,7 +3428,9 @@ class _PlayerPageState extends State<PlayerPage>
           action == PlayerAction.partyNext ? 'next' : 'skip',
         );
         flash.show(
-          action == PlayerAction.partyNext ? 'Voted next' : 'Voted skip',
+          action == PlayerAction.partyNext
+              ? tr('Voted next')
+              : tr('Voted skip'),
         );
       default:
         unawaited(mediaKey(action));
@@ -3459,12 +3479,12 @@ class _PlayerPageState extends State<PlayerPage>
   /// one where it ends, as in the old mpv player.
   void markKey(String type) {
     if (anime.malId <= 0 || duration <= Duration.zero) {
-      flash.show('Skip times cannot be sent for this show');
+      flash.show(tr('Skip times cannot be sent for this show'));
       return;
     }
     if (marking == type) {
       markerKey.currentState?.setEnd(position.inMilliseconds / 1000);
-      flash.show('${skipKindName(type)} ends here');
+      flash.show(tr('{part} ends here', {'part': skipKindName(type)}));
       return;
     }
     setState(() {
@@ -3472,7 +3492,7 @@ class _PlayerPageState extends State<PlayerPage>
       marking = type;
       markingExisting = null;
     });
-    flash.show('${skipKindName(type)} starts here');
+    flash.show(tr('{part} starts here', {'part': skipKindName(type)}));
     showControls();
   }
 
@@ -3683,7 +3703,11 @@ class _PlayerPageState extends State<PlayerPage>
             title: anime.title,
             subtitle: isTitle
                 ? titleLine
-                : 'Ep $episode · ${source?.mode.toUpperCase() ?? audioMode.toUpperCase()}',
+                : tr('Ep {episode} · {mode}', {
+                    'episode': episode,
+                    'mode':
+                        source?.mode.toUpperCase() ?? audioMode.toUpperCase(),
+                  }),
             position: position,
             duration: duration,
             buffered: player.state.buffer,
@@ -3692,9 +3716,11 @@ class _PlayerPageState extends State<PlayerPage>
             silent: volume == 0,
             fullscreen: fullscreen,
             trackLabel: isTitle
-                ? 'Tracks'
+                ? tr('Tracks')
                 : source?.mode.toUpperCase() ?? audioMode.toUpperCase(),
-            centerLabel: isTitle ? request!.subtitle : 'Episode $episode',
+            centerLabel: isTitle
+                ? request!.subtitle
+                : tr('Episode {episode}', {'episode': episode}),
             stripes: spans,
             playFocus: playFocus,
             onBack: () => Navigator.pop(context),
@@ -3732,7 +3758,7 @@ class _PlayerPageState extends State<PlayerPage>
               (
                 key: const Key('player-small'),
                 icon: LucideIcons.pictureInPicture2,
-                tooltip: 'Small window',
+                tooltip: tr('Small window'),
                 onPressed: () => unawaited(toggleSmallWindow()),
               ),
             ],
@@ -3786,7 +3812,7 @@ class _PlayerPageState extends State<PlayerPage>
       padding: const EdgeInsets.all(16),
       child: PlayerChip(
         icon: LucideIcons.chevronsRight,
-        label: active!.type == 'op' ? 'Skip opening' : active!.label,
+        label: active!.type == 'op' ? tr('Skip opening') : active!.label,
         focusNode: skipFocus,
         onPressed: () {
           unawaited(skipSpan(active!));
@@ -3831,8 +3857,8 @@ class _PlayerPageState extends State<PlayerPage>
       children: [
         Text(
           asksBeforeNext
-              ? 'UP NEXT'
-              : '${nextCourse?.kind.label.toUpperCase() ?? 'UP NEXT'}'
+              ? tr('UP NEXT')
+              : '${nextCourse?.kind.label.toUpperCase() ?? tr('UP NEXT')}'
                     ' · ${countdownSeconds}S',
           style: mono.copyWith(
             fontSize: 11,
@@ -3856,14 +3882,14 @@ class _PlayerPageState extends State<PlayerPage>
     );
     final buttons = [
       AppButton(
-        label: 'Play next',
+        label: tr('Play next'),
         variant: ButtonVariant.primary,
         size: ButtonSize.sm,
         autofocus: isTitle,
         onPressed: () => next(),
       ),
       AppButton(
-        label: 'Cancel',
+        label: tr('Cancel'),
         icon: LucideIcons.x,
         iconOnly: true,
         variant: ButtonVariant.text,
@@ -3937,7 +3963,7 @@ class _PlayerPageState extends State<PlayerPage>
                     children: [
                       Text(
                         nextCourse == null
-                            ? 'Next · $nextName'
+                            ? tr('Next · {next}', {'next': nextName})
                             : '${nextCourse!.kind.label} · $nextName',
                         style: uiStyle(
                           context,
@@ -3948,8 +3974,10 @@ class _PlayerPageState extends State<PlayerPage>
                       SizedBox(height: widget.isTV ? 6 : 2),
                       Text(
                         asksBeforeNext
-                            ? 'Continue the story?'
-                            : 'Playing in $countdownSeconds seconds',
+                            ? tr('Continue the story?')
+                            : tr('Playing in {seconds} seconds', {
+                                'seconds': countdownSeconds,
+                              }),
                         style: uiStyle(
                           context,
                           size: 15,
@@ -3968,7 +3996,7 @@ class _PlayerPageState extends State<PlayerPage>
                         spacing: 8,
                         children: [
                           AppButton(
-                            label: 'Play next',
+                            label: tr('Play next'),
                             variant: ButtonVariant.primary,
                             size: ButtonSize.sm,
                             autofocus: isTitle,
@@ -3977,7 +4005,7 @@ class _PlayerPageState extends State<PlayerPage>
                             isTV: widget.isTV,
                           ),
                           AppButton(
-                            label: 'Cancel',
+                            label: tr('Cancel'),
                             variant: ButtonVariant.text,
                             size: ButtonSize.sm,
                             onPressed: cancelNext,
@@ -4199,10 +4227,10 @@ class _PlayerPageState extends State<PlayerPage>
       } else if (request!.item case final item?) {
         await widget.services.movies.rate(item, score);
       }
-      if (mounted) flash.show('Scored $score / 10');
+      if (mounted) flash.show(tr('Scored {score} / 10', {'score': score}));
     } catch (caught) {
       logCaught('player', caught);
-      if (mounted) flash.show('The score was not saved');
+      if (mounted) flash.show(tr('The score was not saved'));
     }
   }
 
@@ -4370,7 +4398,7 @@ class _PlayerPageState extends State<PlayerPage>
               score: endScore,
               onStep: stepScore,
               scoreNote: phoneScore == 'waiting'
-                  ? 'Rate it on your phone'
+                  ? tr('Rate it on your phone')
                   : null,
               scoreShown: phoneScore != 'skipped',
               onSkip: skipCredits,
@@ -4382,7 +4410,7 @@ class _PlayerPageState extends State<PlayerPage>
               score: endScore,
               onStep: stepScore,
               scoreNote: phoneScore == 'waiting'
-                  ? 'Rate it on your phone'
+                  ? tr('Rate it on your phone')
                   : null,
               scoreShown: phoneScore != 'skipped',
               onNext: info.picks.isEmpty
@@ -4393,7 +4421,9 @@ class _PlayerPageState extends State<PlayerPage>
             EndStage.picks => EndPicksView(
               info: info,
               isTV: isTV,
-              heading: info.caughtUp ? 'While you wait' : 'Where to next?',
+              heading: info.caughtUp
+                  ? tr('While you wait')
+                  : tr('Where to next?'),
               onAgain: info.caughtUp ? null : watchAgain,
               onBack: leaveEnd,
             ),
@@ -4443,7 +4473,10 @@ class _PlayerPageState extends State<PlayerPage>
                       anime.title,
                       request!.subtitle,
                     ].where((s) => s.isNotEmpty).join(', ')
-                  : '${anime.title}, episode $episode',
+                  : tr('{title}, episode {episode}', {
+                      'title': anime.title,
+                      'episode': episode,
+                    }),
               playing: isPlaying,
               onBig: () => unawaited(toggleSmallWindow()),
               onClose: closeSmallWindow,
@@ -4454,13 +4487,15 @@ class _PlayerPageState extends State<PlayerPage>
                   : countdownSeconds > 0
                   ? (
                       icon: LucideIcons.skipForward,
-                      label: 'Play next',
+                      label: tr('Play next'),
                       onPressed: () => unawaited(next()),
                     )
                   : span != null
                   ? (
                       icon: LucideIcons.chevronsRight,
-                      label: span.type == 'op' ? 'Skip opening' : span.label,
+                      label: span.type == 'op'
+                          ? tr('Skip opening')
+                          : span.label,
                       onPressed: () => unawaited(skipSpan(span)),
                     )
                   : null,
@@ -4526,7 +4561,7 @@ class _PlayerPageState extends State<PlayerPage>
                   Semantics(
                     container: true,
                     button: true,
-                    label: overlay ? 'Hide controls' : 'Show controls',
+                    label: overlay ? tr('Hide controls') : tr('Show controls'),
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       // Phones seek 10 s with a double tap on either side; the
@@ -4631,7 +4666,7 @@ class _PlayerPageState extends State<PlayerPage>
                             Text(status, style: uiStyle(context)),
                             const SizedBox(height: 16),
                             AppButton(
-                              label: 'Back',
+                              label: tr('Back'),
                               variant: ButtonVariant.text,
                               focusNode: loadingFocus,
                               onPressed: () => Navigator.pop(context),
@@ -4655,7 +4690,7 @@ class _PlayerPageState extends State<PlayerPage>
                             children: [
                               if (unsubtitledCopy case final fallback?)
                                 AppButton(
-                                  label: 'Play without subtitles',
+                                  label: tr('Play without subtitles'),
                                   variant: ButtonVariant.secondary,
                                   onPressed: () {
                                     skipEpisodeSubtitles = true;
@@ -4671,7 +4706,7 @@ class _PlayerPageState extends State<PlayerPage>
                                 ),
                               if (isTitle)
                                 AppButton(
-                                  label: 'Try again',
+                                  label: tr('Try again'),
                                   icon: LucideIcons.refreshCw,
                                   filled: true,
                                   autofocus: true,
@@ -4686,7 +4721,7 @@ class _PlayerPageState extends State<PlayerPage>
                                 ),
                               if (hasOtherCopy)
                                 AppButton(
-                                  label: 'Try another copy',
+                                  label: tr('Try another copy'),
                                   // Anime has no Try again, so this leads there.
                                   variant: isTitle
                                       ? ButtonVariant.secondary
@@ -4703,7 +4738,9 @@ class _PlayerPageState extends State<PlayerPage>
                                 title: anime.title,
                                 episode: isTitle
                                     ? request!.subtitle
-                                    : 'Episode $episode',
+                                    : tr('Episode {episode}', {
+                                        'episode': episode,
+                                      }),
                                 problem: error,
                                 position: position,
                                 provider: source?.provider ?? '',
@@ -4712,7 +4749,7 @@ class _PlayerPageState extends State<PlayerPage>
                               // Desktop hides the title bar behind the error,
                               // so there must be a way out besides Esc.
                               AppButton(
-                                label: 'Back',
+                                label: tr('Back'),
                                 variant: ButtonVariant.text,
                                 size: errorSize,
                                 onPressed: () => Navigator.pop(context),
@@ -4744,7 +4781,10 @@ class _PlayerPageState extends State<PlayerPage>
                         title: anime.title,
                         subtitle: isTitle
                             ? titleLine
-                            : 'Episode $episode · ${source?.mode ?? audioMode}',
+                            : tr('Episode {episode} · {mode}', {
+                                'episode': episode,
+                                'mode': source?.mode ?? audioMode,
+                              }),
                         position: position,
                         duration: duration,
                         spans: spans,
@@ -4774,7 +4814,7 @@ class _PlayerPageState extends State<PlayerPage>
                           if (PhoneSmallWindow.instance.supported)
                             IconButton(
                               key: const Key('player-small'),
-                              tooltip: 'Small window',
+                              tooltip: tr('Small window'),
                               onPressed: () => unawaited(toggleSmallWindow()),
                               icon: const Icon(
                                 LucideIcons.pictureInPicture2,
@@ -4784,7 +4824,7 @@ class _PlayerPageState extends State<PlayerPage>
                           if (!widget.isTV)
                             IconButton(
                               key: const Key('player-cast'),
-                              tooltip: 'Cast',
+                              tooltip: tr('Cast'),
                               onPressed: () => unawaited(castMenu()),
                               icon: const Icon(
                                 LucideIcons.cast,
@@ -4812,23 +4852,23 @@ class _PlayerPageState extends State<PlayerPage>
                         actions: [
                           PlayerButton(
                             icon: LucideIcons.skipForward,
-                            label: 'Next',
+                            label: tr('Next'),
                             onPressed: canNext ? () => next() : null,
                           ),
                           PlayerButton(
                             icon: LucideIcons.captions,
-                            label: 'Audio & subs',
+                            label: tr('Audio & subs'),
                             onPressed: trackPanel,
                           ),
                           PlayerButton(
                             icon: LucideIcons.gauge,
-                            label: 'Quality',
+                            label: tr('Quality'),
                             onPressed: qualityPanel,
                           ),
                           if (!isTitle)
                             PlayerButton(
                               icon: LucideIcons.chevronsRight,
-                              label: 'Skip times',
+                              label: tr('Skip times'),
                               onPressed: skipPanel,
                             ),
                           if (company.isNotEmpty)

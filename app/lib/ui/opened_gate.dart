@@ -7,6 +7,7 @@ import '../data/world.dart';
 import 'components.dart';
 import 'gate.dart';
 import 'ruler_message.dart';
+import '../words/words.dart';
 
 /// Shows [gate] open up. It goes when [world] has it no longer.
 Future<void> showOpenedGate(
@@ -26,7 +27,9 @@ Future<void> showOpenedGate(
 );
 
 extension on OpenedGate {
-  String get headline => ready ? 'Ready now: $name' : 'Next up: $name';
+  String get headline => ready
+      ? tr('Ready now: {name}', {'name': name})
+      : tr('Next up: {name}', {'name': name});
 }
 
 class _OpenedGate extends StatelessWidget {
@@ -89,8 +92,10 @@ class _OpenedGate extends StatelessWidget {
                     const SizedBox(height: KageSpace.s2),
                     Text(
                       gate.ready
-                          ? 'You voted for this.'
-                          : 'The $rulerName opened this gate.',
+                          ? tr('You voted for this.')
+                          : tr('The {ruler} opened this gate.', {
+                              'ruler': rulerName,
+                            }),
                       textAlign: TextAlign.center,
                       style: roleStyle(
                         context,

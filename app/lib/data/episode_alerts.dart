@@ -9,6 +9,7 @@ import '../host.dart';
 import 'app_log.dart';
 import 'continuation.dart';
 import 'models.dart';
+import '../words/words.dart';
 
 // New episode alerts for shows being watched. Android checks AniList's
 // public airing times in the background, with no sign-in and no push
@@ -208,7 +209,12 @@ class EpisodeAlerts extends ChangeNotifier {
     ];
     if (fresh.isEmpty) return;
     for (final e in fresh) {
-      show?.call('Episode ${e.episode} of ${e.anime.title} is out');
+      show?.call(
+        tr('Episode {episode} of {title} is out', {
+          'episode': e.episode,
+          'title': e.anime.title,
+        }),
+      );
     }
     // Only recent ones matter.
     final keep = [...sent, for (final e in fresh) e.id];

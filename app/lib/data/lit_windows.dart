@@ -8,6 +8,7 @@ import 'account_live.dart';
 import 'app_log.dart';
 import 'models.dart';
 import 'profiles.dart' show Profile, profileMarks;
+import '../words/words.dart';
 
 // Lit windows: friends see what plays at each other's place, sit down with
 // them or knock. A window belongs to a profile and stays closed until its
@@ -25,7 +26,7 @@ const darkWait = Duration(seconds: 45);
 /// A code as someone says it: "Fox 4827".
 String sayCode(String code) => code.isEmpty
     ? ''
-    : '${profileMarks[code[0]] ?? code[0]} ${code.substring(1)}';
+    : '${tr(profileMarks[code[0]] ?? code[0])} ${code.substring(1)}';
 
 /// Someone at a window.
 @immutable
@@ -215,14 +216,20 @@ class WindowNote {
   final String detail;
 
   String get text => switch (news) {
-    WindowNews.knock => '${who.name} knocks on your window',
-    WindowNews.wave => '${who.name} waves back',
-    WindowNews.sat => '${who.name} sat down with you',
-    WindowNews.left => '${who.name} got up',
-    WindowNews.asked => '${who.name} wants to be your friend',
-    WindowNews.friends => '${who.name} is on your street now',
-    WindowNews.along =>
-      'You watch with ${who.name}. What they do happens here too',
+    WindowNews.knock => tr('{name} knocks on your window', {'name': who.name}),
+    WindowNews.wave => tr('{name} waves back', {'name': who.name}),
+    WindowNews.sat => tr('{name} sat down with you', {'name': who.name}),
+    WindowNews.left => tr('{name} got up', {'name': who.name}),
+    WindowNews.asked => tr('{name} wants to be your friend', {
+      'name': who.name,
+    }),
+    WindowNews.friends => tr('{name} is on your street now', {
+      'name': who.name,
+    }),
+    WindowNews.along => tr(
+      'You watch with {name}. What they do happens here too',
+      {'name': who.name},
+    ),
     WindowNews.alone => detail,
   };
 }
@@ -337,7 +344,9 @@ class LitWindows extends ChangeNotifier {
 
   Future<void> _ask(String path, [Json body = const {}]) async {
     final link = _link;
-    if (link == null) throw StateError('Sign in to an Otakase account first.');
+    if (link == null) {
+      throw StateError(tr('Sign in to an Otakase account first.'));
+    }
     final answer = await link.request(path, {
       'profile': link.profile.syncId,
       ...body,
@@ -600,7 +609,11 @@ class Seat {
     if (light == null) {
       _darkSince ??= at;
       if (at.difference(_darkSince!) > darkWait) {
-        _end('${host.name} stopped watching. You are on your own now.');
+        _end(
+          tr('{name} stopped watching. You are on your own now.', {
+            'name': host.name,
+          }),
+        );
       }
       return;
     }

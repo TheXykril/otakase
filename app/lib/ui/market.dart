@@ -8,6 +8,7 @@ import 'components.dart';
 import 'festival_art.dart';
 import 'gold.dart';
 import 'ruler_parts.dart' show skyLabel;
+import '../words/words.dart';
 
 /// What the street shows now.
 class Street {
@@ -32,25 +33,24 @@ class Street {
   /// The covers of the shows that are in the stalls.
   final List<String> covers;
 
-  static const _numbers = [
-    'No',
-    'One',
-    'Two',
-    'Three',
-    'Four',
-    'Five',
-    'Six',
-    'Seven',
-  ];
+  String get lasts => switch (nights) {
+    < 2 => tr('Tonight only, then the street is gone.'),
+    2 => tr('Two nights, then the street is gone.'),
+    3 => tr('Three nights, then the street is gone.'),
+    4 => tr('Four nights, then the street is gone.'),
+    5 => tr('Five nights, then the street is gone.'),
+    6 => tr('Six nights, then the street is gone.'),
+    7 => tr('Seven nights, then the street is gone.'),
+    _ => trn(
+      nights,
+      '{n} night, then the street is gone.',
+      '{n} nights, then the street is gone.',
+    ),
+  };
 
-  String get lasts {
-    if (nights < 2) return 'Tonight only, then the street is gone.';
-    final many = nights < _numbers.length ? _numbers[nights] : '$nights';
-    return '$many nights, then the street is gone.';
-  }
-
-  String what(Stall stall) =>
-      stall == Stall.fortune ? 'Your show for ${fortuneYear(now)}' : stall.what;
+  String what(Stall stall) => stall == Stall.fortune
+      ? tr('Your show for {year}', {'year': fortuneYear(now)})
+      : stall.what;
 }
 
 /// A stall on the street, which opens its page.
@@ -156,7 +156,7 @@ class StallFront extends StatelessWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                open ? what : 'Closed',
+                                open ? what : tr('Closed'),
                                 style: uiStyle(
                                   context,
                                   size: 15,
@@ -241,7 +241,9 @@ class FireworksLine extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Fireworks ${when[0].toLowerCase()}${when.substring(1)}',
+                  tr('Fireworks {time}', {
+                    'time': '${when[0].toLowerCase()}${when.substring(1)}',
+                  }),
                   style: uiStyle(
                     context,
                     size: 17,
@@ -251,7 +253,7 @@ class FireworksLine extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'In every app, on the same second',
+                  tr('In every app, on the same second'),
                   style: uiStyle(context, size: 15, color: MarketColors.words),
                 ),
               ],
@@ -300,7 +302,7 @@ class _MarketStreetState extends State<MarketStreet> {
       children: [
         Heading(
           child: Text(
-            'Night market',
+            tr('Night market'),
             style: display.copyWith(fontSize: folded ? 26 : 36, height: 1.1),
           ),
         ),
@@ -346,7 +348,9 @@ class _MarketStreetState extends State<MarketStreet> {
                 FrameOutdent(
                   child: AppButton(
                     key: const Key('fold-market'),
-                    label: folded ? 'Show the stalls' : 'Fold the street',
+                    label: folded
+                        ? tr('Show the stalls')
+                        : tr('Fold the street'),
                     icon: folded
                         ? LucideIcons.chevronDown
                         : LucideIcons.chevronUp,
@@ -451,7 +455,7 @@ class _MarketHeroState extends State<MarketHero> {
                       children: [
                         Heading(
                           child: Text(
-                            'Night market',
+                            tr('Night market'),
                             style: display.copyWith(
                               fontSize: page < 1100 ? 40 : 60,
                               height: 1.05,

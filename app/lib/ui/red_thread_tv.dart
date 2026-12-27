@@ -14,6 +14,7 @@ import 'components.dart';
 import 'profile_books.dart' show BooksHeader;
 import 'red_line.dart';
 import 'red_thread_titles.dart';
+import '../words/words.dart';
 
 class ThreadTVPage extends StatefulWidget {
   const ThreadTVPage({super.key, required this.services, this.asked = false});
@@ -111,29 +112,39 @@ class _ThreadTVPageState extends State<ThreadTVPage>
 
   /// The words under the thread.
   (String, String) get words => switch (thread.state) {
-    _ when problem != null => ('No phone can join', problem!),
+    _ when problem != null => (tr('No phone can join'), problem!),
     ThreadState.waiting when thread.people.isEmpty => (
-      'Pick a title together',
-      'Open More, then Pick together, on both phones. Or scan the code with '
-          'the camera.',
+      tr('Pick a title together'),
+      tr(
+        'Open More, then Pick together, on both phones. Or scan the code with '
+        'the camera.',
+      ),
     ),
     ThreadState.waiting when !thread.taken => (
-      'Waiting for the second phone',
-      'Open More, then Pick together, on it. Or scan the code with the camera.',
+      tr('Waiting for the second phone'),
+      tr(
+        'Open More, then Pick together, on it. Or scan the code with the camera.',
+      ),
     ),
-    ThreadState.waiting => ('One moment', 'Looking through both lists.'),
+    ThreadState.waiting => (
+      tr('One moment'),
+      tr('Looking through both lists.'),
+    ),
     ThreadState.picking => (
-      'Say yes or no on your phones',
+      tr('Say yes or no on your phones'),
       switch (thread.titles) {
-        0 => 'When you both say yes to the same title, it is tied.',
-        1 => 'One title so far.',
-        final n => '$n titles so far.',
+        0 => tr('When you both say yes to the same title, it is tied.'),
+        1 => tr('One title so far.'),
+        final n => tr('{n} titles so far.', {'n': n}),
       },
     ),
-    ThreadState.tied => ('You both want ${thread.tied!.name}', ''),
+    ThreadState.tied => (
+      tr('You both want {name}', {'name': thread.tied!.name}),
+      '',
+    ),
     ThreadState.over => (
-      'Nothing you both want yet',
-      'You went through ${thread.titles} titles.',
+      tr('Nothing you both want yet'),
+      tr('You went through {titles} titles.', {'titles': thread.titles}),
     ),
   };
 
@@ -141,7 +152,7 @@ class _ThreadTVPageState extends State<ThreadTVPage>
     ThreadState.tied => [
       AppButton(
         key: const Key('thread-play'),
-        label: thread.starting ? 'Starting' : 'Play it',
+        label: thread.starting ? tr('Starting') : trAs('tied', 'Play it'),
         icon: LucideIcons.play,
         filled: true,
         isTV: true,
@@ -150,7 +161,7 @@ class _ThreadTVPageState extends State<ThreadTVPage>
       ),
       AppButton(
         key: const Key('thread-more'),
-        label: 'Keep looking',
+        label: tr('Keep looking'),
         variant: ButtonVariant.secondary,
         isTV: true,
         onPressed: thread.starting ? null : thread.keepLooking,
@@ -160,14 +171,14 @@ class _ThreadTVPageState extends State<ThreadTVPage>
       if (state == ThreadState.over && thread.close.isNotEmpty)
         AppButton(
           key: const Key('thread-again'),
-          label: 'Go through your yeses again',
+          label: tr('Go through your yeses again'),
           filled: true,
           isTV: true,
           onPressed: thread.again,
         ),
       AppButton(
         key: const Key('thread-close'),
-        label: 'Close',
+        label: tr('Close'),
         variant: ButtonVariant.secondary,
         isTV: true,
         autofocus: true,
@@ -296,7 +307,8 @@ class _ThreadTVPageState extends State<ThreadTVPage>
                   width: 220 * scale,
                   top: (306 - _top) * scale,
                   child: Text(
-                    person(i)?.name ?? '${i == 0 ? 'First' : 'Second'} phone',
+                    person(i)?.name ??
+                        (i == 0 ? tr('First phone') : tr('Second phone')),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
@@ -315,9 +327,10 @@ class _ThreadTVPageState extends State<ThreadTVPage>
                   threadAt(shape, x) + 22,
                   104,
                   Semantics(
-                    label:
-                        '${x < 640 ? person(0)!.name : person(1)!.name} '
-                        'said yes to ${card.name}',
+                    label: tr('{name} said yes to {title}', {
+                      'name': person(x < 640 ? 0 : 1)!.name,
+                      'title': card.name,
+                    }),
                     image: true,
                     child: Opacity(
                       opacity: .55,

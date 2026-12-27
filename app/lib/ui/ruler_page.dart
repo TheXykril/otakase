@@ -13,6 +13,7 @@ import 'gold_ink.dart';
 import 'ruler_message.dart';
 import 'ruler_parts.dart';
 import 'summon_side.dart';
+import '../words/words.dart';
 
 /// What is on the board. It outlives the page, so that a wrong Back loses
 /// nothing, and goes once it is sent.
@@ -125,9 +126,10 @@ class _RulerPageState extends State<RulerPage> {
   Widget count(bool stands, String one, String Function(int) more) => Semantics(
     liveRegion: true,
     child: Text(switch ((world?.apps, stands)) {
-      (null, _) => busy ? 'Counting open apps…' : 'Open apps not counted',
-      (1, false) => '1 app is open now',
-      (final n, false) => '$n apps are open now',
+      (null, _) =>
+        busy ? tr('Counting open apps…') : tr('Open apps not counted'),
+      (1, false) => tr('1 app is open now'),
+      (final n, false) => tr('{n} apps are open now', {'n': n}),
       (1, true) => one,
       (final int n, true) => more(n),
     }, style: uiStyle(context, color: stands ? sealGold : muted)),
@@ -146,14 +148,14 @@ class _RulerPageState extends State<RulerPage> {
   List<Widget> aboveMessage(bool isTV) => [
     count(
       world?.message != null,
-      '1 open app has your message',
-      (n) => '$n open apps have your message',
+      tr('1 open app has your message'),
+      (n) => tr('{n} open apps have your message', {'n': n}),
     ),
     if (world?.message case final message?) ...[
       const SizedBox(height: KageSpace.s3),
       StandsNow(
-        message.text.isEmpty ? 'Your drawing' : message.text,
-        detail: 'Out until ${untilLabel(message.until)}',
+        message.text.isEmpty ? tr('Your drawing') : message.text,
+        detail: tr('Out until {time}', {'time': untilLabel(message.until)}),
         isTV: isTV,
         onTakeBack: busy
             ? null
@@ -165,7 +167,7 @@ class _RulerPageState extends State<RulerPage> {
       children: [
         Expanded(
           child: AppSegmented<bool>(
-            options: const [(false, 'Type'), (true, 'Draw')],
+            options: [(false, tr('Type')), (true, tr('Draw'))],
             selected: _draft.drawing,
             isTV: isTV,
             expand: true,
@@ -174,8 +176,8 @@ class _RulerPageState extends State<RulerPage> {
         ),
         if (_draft.drawing)
           for (final (key, label, icon, act) in [
-            ('undo', 'Undo', LucideIcons.undo2, _draft.strokes.removeLast),
-            ('clear', 'Clear', LucideIcons.trash2, _draft.strokes.clear),
+            ('undo', tr('Undo'), LucideIcons.undo2, _draft.strokes.removeLast),
+            ('clear', tr('Clear'), LucideIcons.trash2, _draft.strokes.clear),
           ]) ...[
             const SizedBox(width: KageSpace.s2),
             FrameOutdent(
@@ -196,7 +198,7 @@ class _RulerPageState extends State<RulerPage> {
   List<Widget> belowMessage(bool isTV) => [
     if (_draft.drawing) ...[
       FieldName(
-        'Words under it',
+        tr('Words under it'),
         controller: _draft.words,
         child: TextField(
           key: const Key('ruler-words'),
@@ -205,8 +207,8 @@ class _RulerPageState extends State<RulerPage> {
           minLines: 1,
           maxLines: 3,
           style: uiStyle(context),
-          decoration: const InputDecoration(
-            hintText: 'Words under it, if you want',
+          decoration: InputDecoration(
+            hintText: tr('Words under it, if you want'),
             counterText: '',
           ),
         ),
@@ -214,7 +216,7 @@ class _RulerPageState extends State<RulerPage> {
       const SizedBox(height: KageSpace.s4),
     ],
     StaysFor(
-      label: 'Apps opened later show it for',
+      label: tr('Apps opened later show it for'),
       hours: _draft.hours,
       isTV: isTV,
       onChanged: (value) => setState(() => _draft.hours = value),
@@ -228,7 +230,7 @@ class _RulerPageState extends State<RulerPage> {
           FrameOutdent(
             child: AppButton(
               key: const Key('ruler-preview'),
-              label: 'Preview',
+              label: tr('Preview'),
               isTV: isTV,
               onPressed: _draft.ready
                   ? () => unawaited(showRulerMessage(context, _draft.message))
@@ -239,8 +241,8 @@ class _RulerPageState extends State<RulerPage> {
           Expanded(
             child: HoldButton(
               key: const Key('ruler-send'),
-              label: 'Hold to send',
-              busyLabel: 'Sending…',
+              label: tr('Hold to send'),
+              busyLabel: tr('Sending…'),
               isTV: isTV,
               busy: busy,
               onHeld: _draft.ready && !busy ? () => unawaited(send()) : null,
@@ -254,14 +256,16 @@ class _RulerPageState extends State<RulerPage> {
   List<Widget> aboveSummon(SummonSearch search, bool isTV) => [
     count(
       world?.summoned != null,
-      'On Home in 1 open app',
-      (n) => 'On Home in $n open apps',
+      tr('On Home in 1 open app'),
+      (n) => tr('On Home in {n} open apps', {'n': n}),
     ),
     if (world?.summoned case final summoned?) ...[
       const SizedBox(height: KageSpace.s3),
       StandsNow(
         summoned.hit.names.first,
-        detail: 'On every Home until ${untilLabel(summoned.until)}',
+        detail: tr('On every Home until {time}', {
+          'time': untilLabel(summoned.until),
+        }),
         isTV: isTV,
         onTakeBack: busy
             ? null
@@ -277,7 +281,7 @@ class _RulerPageState extends State<RulerPage> {
   List<Widget> belowSummon(SummonSearch search, bool isTV) => [
     if (search.picked != null) ...[
       StaysFor(
-        label: 'It stays on every Home for',
+        label: tr('It stays on every Home for'),
         hours: summonHours,
         isTV: isTV,
         onChanged: (value) => setState(() => summonHours = value),
@@ -291,7 +295,7 @@ class _RulerPageState extends State<RulerPage> {
           FrameOutdent(
             child: AppButton(
               key: const Key('summon-other'),
-              label: 'Pick another',
+              label: tr('Pick another'),
               isTV: isTV,
               onPressed: busy ? null : () => search.pick(null),
             ),
@@ -300,8 +304,8 @@ class _RulerPageState extends State<RulerPage> {
           Expanded(
             child: HoldButton(
               key: const Key('summon-hold'),
-              label: 'Hold to summon',
-              busyLabel: 'Summoning…',
+              label: tr('Hold to summon'),
+              busyLabel: tr('Summoning…'),
               isTV: isTV,
               busy: busy,
               onHeld: busy ? null : () => unawaited(summon(hit)),
@@ -333,7 +337,7 @@ class _RulerPageState extends State<RulerPage> {
         ? belowMessage(isTV)
         : belowSummon(search, isTV);
     return RulerFrame(
-      name: search == null ? 'Message' : 'Summon',
+      name: search == null ? tr('Message') : tr('Summon'),
       stage: stage,
       results: picking ? SummonResults(search, isTV: isTV) : null,
       above: above,
@@ -473,7 +477,7 @@ class _BoardState extends State<_Board> with SingleTickerProviderStateMixin {
         children: [
           Expanded(
             child: FieldName(
-              'Message',
+              tr('Message'),
               controller: draft.text,
               // Big already, and a word must not break.
               child: MediaQuery.withNoTextScaling(
@@ -489,7 +493,7 @@ class _BoardState extends State<_Board> with SingleTickerProviderStateMixin {
                   cursorColor: sealGold,
                   style: display.copyWith(fontSize: size, color: sealGold),
                   decoration: InputDecoration(
-                    hintText: 'Write to everybody',
+                    hintText: tr('Write to everybody'),
                     hintStyle: display.copyWith(
                       fontSize: size,
                       color: disabled,
@@ -508,7 +512,10 @@ class _BoardState extends State<_Board> with SingleTickerProviderStateMixin {
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Text(
-              '$long of $rulerWords letters',
+              tr('{length} of {most} letters', {
+                'length': long,
+                'most': rulerWords,
+              }),
               style: uiStyle(context, size: 14, color: muted),
             ),
           ),
@@ -521,7 +528,7 @@ class _BoardState extends State<_Board> with SingleTickerProviderStateMixin {
     children: [
       Positioned.fill(
         child: Semantics(
-          label: 'Board to draw on',
+          label: tr('Board to draw on'),
           // The page must not scroll under the brush.
           child: RawGestureDetector(
             gestures: {
@@ -560,12 +567,12 @@ class _BoardState extends State<_Board> with SingleTickerProviderStateMixin {
                 ? Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Text(
-                      'The board is full',
+                      tr('The board is full'),
                       style: uiStyle(context, color: warn),
                     ),
                   )
                 : Text(
-                    'Draw here',
+                    tr('Draw here'),
                     style: display.copyWith(
                       fontSize: widget.isTV ? 40 : 28,
                       color: disabled,

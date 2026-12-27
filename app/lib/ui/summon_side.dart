@@ -11,6 +11,7 @@ import 'catalog_pages.dart' show catalogMessage;
 import 'components.dart';
 import 'home_page.dart' show ResumeCard;
 import 'movies_pages.dart' show TitleCards;
+import '../words/words.dart';
 
 /// Looks for anime, films and series by name, or for popular ones without
 /// one.
@@ -75,7 +76,7 @@ class SummonSearch extends ChangeNotifier {
 class SummonField extends StatelessWidget {
   const SummonField(this.search, {super.key});
   final SummonSearch search;
-  static const _hint = 'Search anime, movies and shows';
+  static String get _hint => tr('Search anime, movies and shows');
 
   @override
   Widget build(BuildContext context) => FieldName(
@@ -85,9 +86,9 @@ class SummonField extends StatelessWidget {
       key: const Key('summon-search'),
       controller: search.name,
       textInputAction: TextInputAction.search,
-      decoration: const InputDecoration(
+      decoration: InputDecoration(
         hintText: _hint,
-        prefixIcon: Icon(LucideIcons.search),
+        prefixIcon: const Icon(LucideIcons.search),
       ),
       onChanged: (_) => search.typed(),
       onSubmitted: (_) => unawaited(search.look()),
@@ -107,7 +108,7 @@ class SummonResults extends StatelessWidget {
     if (search.error case final error?) {
       return SliverToBoxAdapter(
         child: FailureView(
-          message: catalogMessage(error, 'Titles could not be loaded.'),
+          message: catalogMessage(error, tr('Titles could not be loaded.')),
           onRetry: () => unawaited(search.look()),
           isTV: isTV,
         ),
@@ -118,7 +119,7 @@ class SummonResults extends StatelessWidget {
         child: search.busy
             ? const SkeletonBlock(height: 260)
             : Text(
-                'Nothing by that name.',
+                tr('Nothing by that name.'),
                 style: uiStyle(context, color: muted),
               ),
       );
@@ -163,7 +164,7 @@ class SummonPreview extends StatelessWidget {
       _ => card.status == 'NOT_YET_RELEASED',
     };
     return Semantics(
-      label: '${card.title}, as everybody will see it',
+      label: tr('{title}, as everybody will see it', {'title': card.title}),
       child: ExcludeSemantics(
         child: ExcludeFocus(
           child: IgnorePointer(
@@ -171,8 +172,8 @@ class SummonPreview extends StatelessWidget {
               entry: WatchEntry(anime: card),
               summoned: true,
               action: hit.title?.isShow == false
-                  ? 'Play movie'
-                  : 'Play episode 1',
+                  ? tr('Play movie')
+                  : tr('Play episode 1'),
               onResume: upcoming ? null : () {},
               onOpen: () {},
             ),

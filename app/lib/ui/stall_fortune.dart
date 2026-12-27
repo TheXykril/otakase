@@ -11,6 +11,7 @@ import 'festival_art.dart';
 import 'look_scenes.dart' show drawKanji;
 import 'ruler_parts.dart' show HoldToFill;
 import 'stalls.dart';
+import '../words/words.dart';
 
 /// A box of slips. One is shaken out of it, with a show for the year on it,
 /// and it is kept until the street is gone.
@@ -101,25 +102,30 @@ class _FortunePageState extends State<FortunePage>
     final slip = this.slip;
     if (slip == null || !out.isCompleted) {
       final hold = AppLayout.screenOf(context) == TypeScreen.tv
-          ? 'Hold OK until the box gives one.'
-          : 'Hold the box until it gives one.';
+          ? tr('Hold OK until the box gives one.')
+          : tr('Hold the box until it gives one.');
       return slip != null
-          ? const StallWords('A slip comes out', 'Let it unfold.')
+          ? StallWords(tr('A slip comes out'), tr('Let it unfold.'))
           : StallWords(
-              tied ? 'Draw again' : 'Draw your show',
+              tied ? tr('Draw again') : tr('Draw your show'),
               tied
-                  ? 'The bad luck stays here with the wind. $hold'
-                  : 'One of these slips has your show for $year. $hold',
+                  ? tr('The bad luck stays here with the wind. {hold}', {
+                      'hold': hold,
+                    })
+                  : tr('One of these slips has your show for {year}. {hold}', {
+                      'year': year,
+                      'hold': hold,
+                    }),
             );
     }
     if (slip.luck == Luck.bad) {
       return StallWords(
         slip.luck.label,
-        'Nobody takes this one home. Tie it to the rope and draw another.',
+        tr('Nobody takes this one home. Tie it to the rope and draw another.'),
         buttons: [
           AppButton(
             key: const Key('stall-tie'),
-            label: 'Tie it up',
+            label: tr('Tie it up'),
             filled: true,
             isTV: wide,
             focusNode: button,
@@ -130,12 +136,14 @@ class _FortunePageState extends State<FortunePage>
     }
     return StallWords(
       slip.luck.label,
-      'Your show for $year is ${show!.title}. The slip is yours until the '
-      'street is gone.',
+      tr(
+        'Your show for {year} is {title}. The slip is yours until the street is gone.',
+        {'year': year, 'title': show!.title},
+      ),
       buttons: [
         AppButton(
           key: const Key('stall-watch'),
-          label: 'Watch',
+          label: tr('Watch'),
           icon: LucideIcons.play,
           filled: true,
           isTV: wide,
@@ -144,7 +152,7 @@ class _FortunePageState extends State<FortunePage>
         ),
         AppButton(
           key: const Key('stall-leave'),
-          label: 'Back to the street',
+          label: tr('Back to the street'),
           isTV: wide,
           onPressed: () => Navigator.maybePop(context),
         ),
@@ -175,7 +183,7 @@ class _FortunePageState extends State<FortunePage>
       return Semantics(
         container: true,
         button: true,
-        label: 'A box of paper slips. Draw one',
+        label: tr('A box of paper slips. Draw one'),
         onTap: draw,
         child: HoldToFill(
           key: const Key('fortune-box'),

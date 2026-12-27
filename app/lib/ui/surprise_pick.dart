@@ -8,6 +8,7 @@ import '../data/search.dart';
 import '../data/search_doors.dart';
 import '../data/search_filters.dart';
 import 'components.dart';
+import '../words/words.dart';
 
 /// Shows one title out of [picks] at a time. Returns the one to open.
 Future<SearchHit?> showSurprise(
@@ -18,7 +19,7 @@ Future<SearchHit?> showSurprise(
 }) => showGeneralDialog<SearchHit>(
   context: context,
   barrierDismissible: true,
-  barrierLabel: 'Close',
+  barrierLabel: tr('Close'),
   barrierColor: shade80,
   transitionDuration: KageMotion.base,
   transitionBuilder: (context, animation, _, child) =>
@@ -87,15 +88,16 @@ class _PickState extends State<_Pick> {
         padding: const EdgeInsets.all(16),
         child: failed
             ? FailureView(
-                message:
-                    'Nothing could be picked. Check your connection and retry.',
+                message: tr(
+                  'Nothing could be picked. Check your connection and retry.',
+                ),
                 onRetry: pick,
                 isTV: widget.isTV,
               )
             : EmptyState(
-                message: 'Nothing left to pick here.',
+                message: tr('Nothing left to pick here.'),
                 action: AppButton(
-                  label: 'Close',
+                  label: tr('Close'),
                   autofocus: true,
                   isTV: widget.isTV,
                   onPressed: () => Navigator.pop(context),
@@ -155,7 +157,7 @@ class _PickState extends State<_Pick> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Our pick for you',
+                              tr('Our pick for you'),
                               style: uiStyle(context, weight: FontWeight.w600),
                             ),
                           ),
@@ -183,7 +185,7 @@ class _PickState extends State<_Pick> {
                         searchCategories
                             .where(hit.isIn)
                             .take(3)
-                            .map((c) => c.name)
+                            .map((c) => c.label)
                             .join(', '),
                         if (hit.score > 0) '★ ${hit.score.toStringAsFixed(1)}',
                       ], size: widget.isTV ? 20 : 16),
@@ -196,7 +198,7 @@ class _PickState extends State<_Pick> {
                           runSpacing: 10,
                           children: [
                             AppButton(
-                              label: 'Open',
+                              label: tr('Open'),
                               variant: ButtonVariant.primary,
                               autofocus: true,
                               isTV: widget.isTV,
@@ -204,9 +206,11 @@ class _PickState extends State<_Pick> {
                             ),
                             AppButton(
                               key: const Key('surprise-another'),
-                              label: 'Pick another',
+                              label: tr('Pick another'),
                               isTV: widget.isTV,
-                              disabledReason: busy ? 'Picking a title.' : null,
+                              disabledReason: busy
+                                  ? tr('Picking a title.')
+                                  : null,
                               onPressed: busy ? null : pick,
                             ),
                           ],

@@ -19,19 +19,23 @@ watch or have on your Trakt watchlist.
 A new install asks a few questions before it opens Home. You can skip any of
 them and change the answers later under More.
 
-1. **Sign in** with Discord or Google and your profiles come along to every
+1. **Your language**: English or Lithuanian.
+2. **Sign in** with Discord or Google and your profiles come along to every
    device. **Continue without account** keeps everything on this one; you can
    sign in later. On a TV, scan the code with your phone. If your account
    already has profiles, they open and the questions are left out.
-2. **Who is watching**: a name, a colour and a kanji for your profile.
-3. **What do you want to watch**: anime, movies & shows or both, and the genres
+3. **Who is watching**: a name, a colour and a kanji for your profile.
+4. **What do you want to watch**: anime, movies & shows or both, and the genres
    you like.
-4. **Your lists**: sign in to AniList, MyAnimeList or Trakt if you use one.
-5. **How do you watch**: subtitles or dub, the subtitle language, skipping
+5. **Your lists**: sign in to AniList, MyAnimeList or Trakt if you use one.
+6. **How do you watch**: subtitles or dub, the subtitle language, skipping
    openings, and a few more.
 
 After that, a short tour shows where things are on Home. **More > Show me
 around** starts it again.
+
+Each profile has its own language. Change it in **More > Subtitles & languages
+> App language**.
 
 ## Home
 

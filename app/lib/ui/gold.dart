@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'components.dart';
 import 'gold_fire.dart';
+import '../words/words.dart';
 
 /// Gives [builder] the time of a fire that burns while this is on the page.
 /// Without animations it stands still.
@@ -361,7 +362,7 @@ class LoadingMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Loading',
+    label: tr('Loading'),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [

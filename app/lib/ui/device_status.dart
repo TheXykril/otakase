@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import '../desktop/desktop_core.dart';
 import '../desktop/window_frame.dart';
 import 'components.dart';
+import '../words/dates.dart';
+import '../words/words.dart';
 
 /// The end of a top bar: the window buttons on a computer, the clock (and
 /// battery on a phone) on Android. Nothing in a side panel.
@@ -124,8 +126,13 @@ class _DeviceStatusState extends State<DeviceStatus>
     final charging = data['charging'] == true;
     final style = mono.copyWith(fontSize: widget.isTV ? 20 : 15, color: muted);
     return Semantics(
-      label:
-          '$label${!widget.isTV && battery != null ? ', battery $battery percent${charging ? ', charging' : ''}' : ''}',
+      label: [
+        label,
+        if (!widget.isTV && battery != null) ...[
+          tr('battery {n} percent', {'n': battery}),
+          if (charging) tr('charging'),
+        ],
+      ].join(', '),
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,

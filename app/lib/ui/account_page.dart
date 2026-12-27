@@ -17,6 +17,7 @@ import '../data/models.dart';
 import '../desktop/desktop_core.dart';
 import '../services.dart';
 import 'components.dart';
+import '../words/words.dart';
 
 // The Otakase account card at the top of Accounts, the Devices page and the
 // sign-in dialogs. Signed out, the app works exactly as before.
@@ -78,7 +79,7 @@ Future<bool?> _confirm(
       TextButton(
         autofocus: true,
         onPressed: () => Navigator.pop(context, false),
-        child: const Text('Cancel'),
+        child: Text(tr('Cancel')),
       ),
       FilledButton(
         onPressed: () => Navigator.pop(context, true),
@@ -89,13 +90,13 @@ Future<bool?> _confirm(
 );
 
 String _ago(int ms) {
-  if (ms <= 0) return 'never';
+  if (ms <= 0) return tr('never');
   final d = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(ms));
-  if (d.inMinutes < 2) return 'just now';
-  if (d.inHours < 1) return '${d.inMinutes} min ago';
-  if (d.inDays < 1) return '${d.inHours} h ago';
-  if (d.inDays < 30) return '${d.inDays} days ago';
-  return 'over a month ago';
+  if (d.inMinutes < 2) return tr('just now');
+  if (d.inHours < 1) return tr('{minutes} min ago', {'minutes': d.inMinutes});
+  if (d.inDays < 1) return tr('{hours} h ago', {'hours': d.inHours});
+  if (d.inDays < 30) return tr('{days} days ago', {'days': d.inDays});
+  return tr('over a month ago');
 }
 
 /// The Otakase account card at the top of Accounts.
@@ -179,7 +180,7 @@ class _OtakaseAccountSectionState extends State<OtakaseAccountSection> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Otakase account',
+              tr('Otakase account'),
               style: uiStyle(context, size: 21, weight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
@@ -187,17 +188,19 @@ class _OtakaseAccountSectionState extends State<OtakaseAccountSection> {
               ..._signedIn(context, c, runFor)
             else ...[
               Text(
-                'Sign in once and your profiles, settings and tracker logins '
-                'follow you to every phone, TV and computer. Optional: '
-                'everything works without it.',
+                tr(
+                  'Sign in once and your profiles, settings and tracker logins '
+                  'follow you to every phone, TV and computer. Optional: '
+                  'everything works without it.',
+                ),
                 style: uiStyle(context, size: 15, color: muted),
               ),
               const SizedBox(height: 8),
               for (final a in others)
                 AccountRow(
                   icon: LucideIcons.userPlus,
-                  title: 'Add this profile to ${a.name}',
-                  subtitle: 'Use the account already signed in here',
+                  title: tr('Add this profile to {name}', {'name': a.name}),
+                  subtitle: tr('Use the account already signed in here'),
                   isTV: widget.isTV,
                   onTap: busy
                       ? null
@@ -210,9 +213,9 @@ class _OtakaseAccountSectionState extends State<OtakaseAccountSection> {
                 key: const Key('account-sign-in'),
                 icon: LucideIcons.logIn,
                 title: others.isEmpty
-                    ? 'Sign in with Discord or Google'
-                    : 'Sign in to another account',
-                subtitle: busy ? 'Waiting for the browser…' : null,
+                    ? tr('Sign in with Discord or Google')
+                    : tr('Sign in to another account'),
+                subtitle: busy ? tr('Waiting for the browser…') : null,
                 isTV: widget.isTV,
                 autofocus: widget.isTV,
                 onTap: busy ? null : signIn,
@@ -266,18 +269,26 @@ class _OtakaseAccountSectionState extends State<OtakaseAccountSection> {
         const SizedBox(height: 4),
         Text(
           r.vault.hasKey
-              ? '${r.vault.waiting.length == 1 ? 'A device waits' : '${r.vault.waiting.length} devices wait'} for your logins. Open Devices to approve.'
-              : 'Approve this device in Devices on one of your other devices to bring your tracker logins here.',
+              ? trn(
+                  r.vault.waiting.length,
+                  'A device waits for your logins. Open Devices to approve.',
+                  '{n} devices wait for your logins. Open Devices to approve.',
+                )
+              : tr(
+                  'Approve this device in Devices on one of your other devices to bring your tracker logins here.',
+                ),
           style: uiStyle(context, size: 15, color: warn),
         ),
       ],
       const SizedBox(height: 8),
       AccountRow(
         icon: LucideIcons.monitorSmartphone,
-        title: 'Devices',
+        title: tr('Devices'),
         subtitle: r.vault.waiting.isNotEmpty && r.vault.hasKey
-            ? '${r.vault.waiting.length} waiting for approval'
-            : 'See, rename and remove your devices',
+            ? tr('{waiting} waiting for approval', {
+                'waiting': r.vault.waiting.length,
+              })
+            : tr('See, rename and remove your devices'),
         isTV: widget.isTV,
         autofocus: widget.isTV,
         onTap: () => openSubPage<void>(
@@ -289,8 +300,8 @@ class _OtakaseAccountSectionState extends State<OtakaseAccountSection> {
       if (!widget.isTV || isDesktop)
         AccountRow(
           icon: LucideIcons.tv,
-          title: 'Add a TV',
-          subtitle: 'Type the code the TV shows',
+          title: tr('Add a TV'),
+          subtitle: tr('Type the code the TV shows'),
           isTV: widget.isTV,
           onTap: () => showDialog<void>(
             context: context,
@@ -299,8 +310,8 @@ class _OtakaseAccountSectionState extends State<OtakaseAccountSection> {
         ),
       AccountRow(
         icon: LucideIcons.refreshCw,
-        title: 'What syncs',
-        subtitle: 'Choose what this device shares',
+        title: tr('What syncs'),
+        subtitle: tr('Choose what this device shares'),
         isTV: widget.isTV,
         onTap: () => openSubPage<void>(
           context,
@@ -311,17 +322,19 @@ class _OtakaseAccountSectionState extends State<OtakaseAccountSection> {
       AccountRow(
         key: const Key('account-sign-out'),
         icon: LucideIcons.logOut,
-        title: 'Sign out',
-        subtitle: 'Profiles stay on this device',
+        title: tr('Sign out'),
+        subtitle: tr('Profiles stay on this device'),
         isTV: widget.isTV,
         onTap: busy
             ? null
             : () async {
                 final sure = await _confirm(
                   context,
-                  'Sign out of ${s.name}?',
-                  'Profiles stay on this device as local profiles. Your tracker logins stay too.',
-                  'Sign out',
+                  tr('Sign out of {name}?', {'name': s.name}),
+                  tr(
+                    'Profiles stay on this device as local profiles. Your tracker logins stay too.',
+                  ),
+                  tr('Sign out'),
                 );
                 if (sure == true) await run(() => c.manager.signOut(s));
               },
@@ -335,20 +348,22 @@ Future<bool?> askUpload(BuildContext context, AccountSession session) =>
     showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Your account already has profiles'),
+        title: Text(tr('Your account already has profiles')),
         content: Text(
-          'Use the profiles of ${session.name} on this device, or add the '
-          'profiles and settings of this device to that account?',
+          tr(
+            'Use the profiles of {name} on this device, or add the profiles and settings of this device to that account?',
+            {'name': session.name},
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text("Add this device's"),
+            child: Text(tr("Add this device's")),
           ),
           FilledButton(
             autofocus: true,
             onPressed: () => Navigator.pop(context, false),
-            child: const Text("Use my account's"),
+            child: Text(tr("Use my account's")),
           ),
         ],
       ),
@@ -389,11 +404,11 @@ class _WaitDialogState extends State<_WaitDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Sign in to Otakase'),
+    title: Text(tr('Sign in to Otakase')),
     content: Text(
       copied
-          ? 'Link copied. Open it in any browser on this device.'
-          : 'Complete the sign-in in your browser. This closes on its own.',
+          ? tr('Link copied. Open it in any browser on this device.')
+          : tr('Complete the sign-in in your browser. This closes on its own.'),
     ),
     actions: [
       TextButton(
@@ -401,11 +416,11 @@ class _WaitDialogState extends State<_WaitDialog> {
           await Clipboard.setData(ClipboardData(text: widget.url.toString()));
           if (mounted) setState(() => copied = true);
         },
-        child: const Text('Copy link'),
+        child: Text(tr('Copy link')),
       ),
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(tr('Cancel')),
       ),
     ],
   );
@@ -510,7 +525,7 @@ class _PairDialogState extends State<PairDialog> {
   Widget dialog(BuildContext context, Widget? _) {
     final p = pairing.pair, error = pairing.error;
     return AlertDialog(
-      title: const Text('Sign in to Otakase'),
+      title: Text(tr('Sign in to Otakase')),
       content: SizedBox(
         width: 380,
         child: SingleChildScrollView(
@@ -541,9 +556,11 @@ class _PairDialogState extends State<PairDialog> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Scan with your phone and sign in with Discord or Google. '
-                  'Or open Accounts in Otakase on your phone or computer, '
-                  'pick Add a TV and type the digits.',
+                  tr(
+                    'Scan with your phone and sign in with Discord or Google. '
+                    'Or open Accounts in Otakase on your phone or computer, '
+                    'pick Add a TV and type the digits.',
+                  ),
                   textAlign: TextAlign.center,
                   style: uiStyle(context, size: 15, color: muted),
                 ),
@@ -556,11 +573,11 @@ class _PairDialogState extends State<PairDialog> {
       ),
       actions: [
         if (error != null)
-          TextButton(onPressed: pairing.renew, child: const Text('New code')),
+          TextButton(onPressed: pairing.renew, child: Text(tr('New code'))),
         TextButton(
           autofocus: true,
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
       ],
     );
@@ -596,7 +613,7 @@ class _ApproveDialogState extends State<_ApproveDialog> {
       if (!mounted) return;
       setState(() {
         done = true;
-        message = '$name is signed in.';
+        message = tr('{name} is signed in.', {'name': name});
       });
     } catch (e) {
       if (mounted) setState(() => message = errorMessage(e));
@@ -607,13 +624,15 @@ class _ApproveDialogState extends State<_ApproveDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Add a TV'),
+    title: Text(tr('Add a TV')),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'On the TV, open Accounts and pick Otakase account. Type the 6 digits it shows.',
+        Text(
+          tr(
+            'On the TV, open Accounts and pick Otakase account. Type the 6 digits it shows.',
+          ),
         ),
         const SizedBox(height: 12),
         TextField(
@@ -642,12 +661,12 @@ class _ApproveDialogState extends State<_ApproveDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: Text(done ? 'Done' : 'Cancel'),
+        child: Text(done ? tr('Done') : tr('Cancel')),
       ),
       if (!done)
         FilledButton(
           onPressed: busy ? null : approve,
-          child: const Text('Add TV'),
+          child: Text(tr('Add TV')),
         ),
     ],
   );
@@ -757,9 +776,9 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
     final name = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Rename device'),
+        title: Text(tr('Rename device')),
         content: FieldName(
-          'Device name',
+          tr('Device name'),
           controller: controller,
           child: TextField(
             controller: controller,
@@ -771,11 +790,11 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('Save'),
+            child: Text(tr('Save')),
           ),
         ],
       ),
@@ -804,14 +823,16 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
             children: [
               AccountRow(
                 icon: LucideIcons.pencil,
-                title: 'Rename',
+                title: tr('Rename'),
                 isTV: widget.isTV,
                 autofocus: widget.isTV,
                 onTap: () => Navigator.pop(context, 'rename'),
               ),
               AccountRow(
                 icon: mine ? LucideIcons.logOut : LucideIcons.x,
-                title: mine ? 'Sign out of this device' : 'Remove device',
+                title: mine
+                    ? tr('Sign out of this device')
+                    : tr('Remove device'),
                 danger: true,
                 isTV: widget.isTV,
                 onTap: () => Navigator.pop(context, 'remove'),
@@ -828,11 +849,17 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
   Future<void> remove(Json d) async {
     final mine = d['id'] == session.deviceId;
     final sure = await confirm(
-      mine ? 'Sign out of this device?' : 'Remove ${d['name']}?',
       mine
-          ? 'Profiles stay on this device as local profiles. Your tracker logins stay too.'
-          : 'It is signed out of your account and stops getting your settings and logins.',
-      mine ? 'Sign out' : 'Remove',
+          ? tr('Sign out of this device?')
+          : tr('Remove {name}?', {'name': d['name']}),
+      mine
+          ? tr(
+              'Profiles stay on this device as local profiles. Your tracker logins stay too.',
+            )
+          : tr(
+              'It is signed out of your account and stops getting your settings and logins.',
+            ),
+      mine ? tr('Sign out') : tr('Remove'),
     );
     if (sure != true) return;
     if (mine) {
@@ -860,7 +887,7 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
             TextButton(
               autofocus: true,
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
@@ -872,9 +899,12 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
 
   Future<void> approve(WaitingDevice w) async {
     final sure = await confirm(
-      'Give ${w.name} your logins?',
-      'Check that ${w.name} shows the code ${w.check} under Devices. Only approve your own devices.',
-      'Approve',
+      tr('Give {name} your logins?', {'name': w.name}),
+      tr(
+        'Check that {name} shows the code {check} under Devices. Only approve your own devices.',
+        {'name': w.name, 'check': w.check},
+      ),
+      tr('Approve'),
     );
     if (sure == true) await act(() => widget.run.vault.approve(w));
   }
@@ -894,13 +924,16 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
           '${folder.path}${Platform.pathSeparator}otakase-account.json',
         );
         await file.writeAsString(text);
-        if (mounted) setState(() => exported = 'Saved to ${file.path}');
+        if (mounted) {
+          setState(() => exported = tr('Saved to {path}', {'path': file.path}));
+        }
       } else {
         await Clipboard.setData(ClipboardData(text: text));
         if (mounted) {
           setState(
-            () => exported =
-                'Your account data is copied. Paste it anywhere to keep it.',
+            () => exported = tr(
+              'Your account data is copied. Paste it anywhere to keep it.',
+            ),
           );
         }
       }
@@ -930,10 +963,12 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
 
   Future<void> deleteAccount() async {
     final sure = await confirm(
-      'Delete your Otakase account?',
-      'This removes your synced profiles, settings and sealed logins from the server for every device. '
-          'Profiles on this device stay as local profiles. It cannot be undone.',
-      'Delete account',
+      tr('Delete your Otakase account?'),
+      tr(
+        'This removes your synced profiles, settings and sealed logins from the server for every device. '
+        'Profiles on this device stay as local profiles. It cannot be undone.',
+      ),
+      tr('Delete account'),
     );
     if (sure != true) return;
     final done = await act(
@@ -949,7 +984,9 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
     final vault = widget.run.vault;
     return Scaffold(
       backgroundColor: panel,
-      appBar: AppBar(title: Text('Devices · ${session.name}')),
+      appBar: AppBar(
+        title: Text(tr('Devices · {name}', {'name': session.name})),
+      ),
       body: ListenableBuilder(
         listenable: vault,
         builder: (context, _) => ListView(
@@ -961,12 +998,12 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
                 child: Text(error!, style: uiStyle(context, color: warn)),
               ),
             if (vault.waiting.isNotEmpty && vault.hasKey) ...[
-              const AccountRowsHeading('Waiting for your logins'),
+              AccountRowsHeading(tr('Waiting for your logins')),
               for (final w in vault.waiting)
                 AccountRow(
                   icon: LucideIcons.shieldCheck,
-                  title: 'Approve ${w.name}',
-                  subtitle: 'It shows the code ${w.check}',
+                  title: tr('Approve {name}', {'name': w.name}),
+                  subtitle: tr('It shows the code {check}', {'check': w.check}),
                   isTV: widget.isTV,
                   onTap: () => approve(w),
                 ),
@@ -975,11 +1012,14 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                 child: Text(
-                  'To bring your tracker logins here, open Devices on another of your devices and approve this one. It shows the code $ownCheck.',
+                  tr(
+                    'To bring your tracker logins here, open Devices on another of your devices and approve this one. It shows the code {code}.',
+                    {'code': ownCheck},
+                  ),
                   style: uiStyle(context, size: 15, color: warn),
                 ),
               ),
-            const AccountRowsHeading('Your devices'),
+            AccountRowsHeading(tr('Your devices')),
             if (loading)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),
@@ -993,14 +1033,16 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
                     ? LucideIcons.smartphone
                     : LucideIcons.monitor,
                 title:
-                    '${d['name']}${d['id'] == session.deviceId ? ' · this device' : ''}',
+                    '${d['name']}${d['id'] == session.deviceId ? tr(' · this device') : ''}',
                 subtitle: online.contains(d['id'])
-                    ? 'Online now'
-                    : 'Last seen ${_ago(number(d['last_seen']))}',
+                    ? tr('Online now')
+                    : tr('Last seen {ago}', {
+                        'ago': _ago(number(d['last_seen'])),
+                      }),
                 isTV: widget.isTV,
                 onTap: () => deviceMenu(d),
               ),
-            const AccountRowsHeading('Sign-ins'),
+            AccountRowsHeading(tr('Sign-ins')),
             for (final (provider, label, icon) in [
               ('discord', 'Discord', LucideIcons.messageCircle),
               ('google', 'Google', LucideIcons.mail),
@@ -1009,25 +1051,27 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
                 AccountRow(
                   icon: icon,
                   title: label,
-                  subtitle: name.isEmpty ? 'Linked' : 'Linked · $name',
+                  subtitle: name.isEmpty
+                      ? tr('Linked')
+                      : tr('Linked · {name}', {'name': name}),
                   isTV: widget.isTV,
                   trailing: Icon(LucideIcons.check, color: ok),
                 )
               else if (logins != null)
                 AccountRow(
                   icon: icon,
-                  title: 'Add $label',
-                  subtitle: 'Sign in with $label too',
+                  title: tr('Add {label}', {'label': label}),
+                  subtitle: tr('Sign in with {label} too', {'label': label}),
                   isTV: widget.isTV,
                   onTap: () => attach(provider),
                 ),
-            const AccountRowsHeading('Your data'),
+            AccountRowsHeading(tr('Your data')),
             AccountRow(
               icon: LucideIcons.download,
-              title: 'Export my data',
+              title: tr('Export my data'),
               subtitle: isDesktop
-                  ? 'Saves everything the account keeps to Downloads'
-                  : 'Copies everything the account keeps',
+                  ? tr('Saves everything the account keeps to Downloads')
+                  : tr('Copies everything the account keeps'),
               isTV: widget.isTV,
               onTap: export,
             ),
@@ -1041,8 +1085,8 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
               ),
             AccountRow(
               icon: LucideIcons.trash2,
-              title: 'Delete account',
-              subtitle: 'Removes it for every device. Cannot be undone.',
+              title: tr('Delete account'),
+              subtitle: tr('Removes it for every device. Cannot be undone.'),
               danger: true,
               isTV: widget.isTV,
               onTap: deleteAccount,
@@ -1069,13 +1113,15 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
     final switches = widget.run.sync.switches;
     return Scaffold(
       backgroundColor: panel,
-      appBar: AppBar(title: const Text('What syncs')),
+      appBar: AppBar(title: Text(tr('What syncs'))),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
           Text(
-            'Choose what this device shares with your account. Watch '
-            'progress always stays with AniList, MAL and Trakt.',
+            tr(
+              'Choose what this device shares with your account. Watch '
+              'progress always stays with AniList, MAL and Trakt.',
+            ),
             style: uiStyle(context, size: 15, color: muted),
           ),
           for (final part in SyncPart.values)

@@ -23,6 +23,7 @@ import '../desktop/launcher_shortcut.dart';
 import '../player/track_labels.dart' show languageLabel;
 import '../desktop/system_install.dart';
 import '../host.dart';
+import '../words/words.dart';
 
 Future<void> openSettings(
   BuildContext context,
@@ -33,82 +34,83 @@ Future<void> openSettings(
   context,
   SettingsPage(services: services, isTV: isTV, section: section),
   isTV: isTV,
-  label: 'Settings',
+  label: tr('Settings'),
 );
 
 // Friendly names for settings. The keys are what is stored and synced, so
 // they stay; only the label shown to the viewer changes.
-const settingLabels = <String, String>{
-  'HideEpisodeSpoilers': 'Hide episode spoilers',
-  'AskAwake': 'Notice when you fall asleep',
-  'SmallWindow': 'Small window',
-  'SubsLanguage': 'Subtitle language',
-  'SecondSubtitle': 'Second subtitles',
-  'AudioLanguages': 'Audio languages',
-  'SubtitleFont': 'Subtitle font',
-  'SubtitleSize': 'Subtitle size',
-  'SubtitleColour': 'Subtitle colour',
-  'SubtitleBackground': 'Subtitle background',
-  'SubtitleOutline': 'Subtitle outline',
-  'SubtitlePosition': 'Subtitle position',
-  'SubOrDub': 'Sub or dub',
-  'SubStyle': 'Subtitle style',
-  'AutoAudioFallback': 'Fall back to other audio',
-  'NextEpisodePrompt': 'Ask before next episode',
-  'SkipOp': 'Skip openings',
-  'SkipEd': 'Skip endings',
-  'SkipRecap': 'Skip recaps',
-  'NormalizeVolume': 'Even out volume',
-  'SkipFiller': 'Skip filler episodes',
-  'IntroDBSkipTimes': 'TheIntroDB skip times',
-  'AnimeSkipTimes': 'Anime-Skip skip times',
-  'ScoreOnCompletion': 'Rate when I finish a show',
-  'DiscordPresence': 'Show what I watch in Discord',
-  'SkipDelay': 'Skip delay',
-  'Quality': 'Quality',
-  'SharperPicture': 'Sharper picture',
-  'VideoDecoding': 'Video decoding',
-  'Renderer': 'Screen drawing',
-  'TorrentSources': 'Torrent sources',
-  'TorrentOnMobileData': 'Torrents on mobile data',
-  'HideUnplayable': 'Hide titles with no source',
-  'DNSWorkaround': 'Get around DNS blocks',
-  'PercentageToMarkComplete': 'Count as watched at',
-  'ResumePlayback': 'Resume where you left off',
-  'CheckUpdates': 'Check for updates',
-  'DevBuilds': 'Dev builds',
-  'KeepScreenOn': 'Keep screen on',
-  'EpisodeAlerts': 'New episode alerts',
-  'NoticePopups': 'News and new versions',
-  'RemoteAnywhere': 'Phone remote from anywhere',
-  'DiscordWatchWithMe': 'Watch with me',
-  'Content': 'This profile shows',
-  'Genres': 'Genres you like',
-  'MovieLanguages': 'Movie & show languages',
+Map<String, String> get settingLabels => {
+  'Language': tr('App language'),
+  'HideEpisodeSpoilers': tr('Hide episode spoilers'),
+  'AskAwake': tr('Notice when you fall asleep'),
+  'SmallWindow': tr('Small window'),
+  'SubsLanguage': tr('Subtitle language'),
+  'SecondSubtitle': tr('Second subtitles'),
+  'AudioLanguages': tr('Audio languages'),
+  'SubtitleFont': tr('Subtitle font'),
+  'SubtitleSize': tr('Subtitle size'),
+  'SubtitleColour': tr('Subtitle colour'),
+  'SubtitleBackground': tr('Subtitle background'),
+  'SubtitleOutline': tr('Subtitle outline'),
+  'SubtitlePosition': tr('Subtitle position'),
+  'SubOrDub': tr('Sub or dub'),
+  'SubStyle': tr('Subtitle style'),
+  'AutoAudioFallback': tr('Fall back to other audio'),
+  'NextEpisodePrompt': tr('Ask before next episode'),
+  'SkipOp': tr('Skip openings'),
+  'SkipEd': tr('Skip endings'),
+  'SkipRecap': tr('Skip recaps'),
+  'NormalizeVolume': tr('Even out volume'),
+  'SkipFiller': tr('Skip filler episodes'),
+  'IntroDBSkipTimes': tr('TheIntroDB skip times'),
+  'AnimeSkipTimes': tr('Anime-Skip skip times'),
+  'ScoreOnCompletion': tr('Rate when I finish a show'),
+  'DiscordPresence': tr('Show what I watch in Discord'),
+  'SkipDelay': tr('Skip delay'),
+  'Quality': tr('Quality'),
+  'SharperPicture': tr('Sharper picture'),
+  'VideoDecoding': tr('Video decoding'),
+  'Renderer': tr('Screen drawing'),
+  'TorrentSources': tr('Torrent sources'),
+  'TorrentOnMobileData': tr('Torrents on mobile data'),
+  'HideUnplayable': tr('Hide titles with no source'),
+  'DNSWorkaround': tr('Get around DNS blocks'),
+  'PercentageToMarkComplete': tr('Count as watched at'),
+  'ResumePlayback': tr('Resume where you left off'),
+  'CheckUpdates': tr('Check for updates'),
+  'DevBuilds': tr('Dev builds'),
+  'KeepScreenOn': tr('Keep screen on'),
+  'EpisodeAlerts': tr('New episode alerts'),
+  'NoticePopups': tr('News and new versions'),
+  'RemoteAnywhere': tr('Phone remote from anywhere'),
+  'DiscordWatchWithMe': tr('Watch with me'),
+  'Content': tr('This profile shows'),
+  'Genres': tr('Genres you like'),
+  'MovieLanguages': tr('Movie & show languages'),
 };
 
-String settingLabel(String key) => settingLabels[key] ?? key;
+String settingLabel(String key) => settingLabels[key] ?? tr(key);
 
 /// Subtitle languages to pick from, with their setting value.
-const subtitleLanguages = {
-  'Off': 'off',
-  'English': 'english',
-  'Spanish': 'spanish',
-  'Portuguese': 'portuguese',
-  'French': 'french',
-  'German': 'german',
-  'Italian': 'italian',
-  'Russian': 'russian',
-  'Arabic': 'arabic',
-  'Indonesian': 'indonesian',
-  'Lithuanian': 'lithuanian',
+Map<String, String> get subtitleLanguages => {
+  tr('Off'): 'off',
+  tr('English'): 'english',
+  tr('Spanish'): 'spanish',
+  tr('Portuguese'): 'portuguese',
+  tr('French'): 'french',
+  tr('German'): 'german',
+  tr('Italian'): 'italian',
+  tr('Russian'): 'russian',
+  tr('Arabic'): 'arabic',
+  tr('Indonesian'): 'indonesian',
+  tr('Lithuanian'): 'lithuanian',
 };
 
 /// When openings are skipped, and the two settings behind each choice.
-const openingSkips = {
-  'After the first time': (skip: true, once: true),
-  'Always': (skip: true, once: false),
-  'Never': (skip: false, once: true),
+Map<String, ({bool skip, bool once})> get openingSkips => {
+  tr('After the first time'): (skip: true, once: true),
+  tr('Always'): (skip: true, once: false),
+  tr('Never'): (skip: false, once: true),
 };
 
 int openingSkipOf(AppStore store) => !store.flag('SkipOp')
@@ -119,36 +121,43 @@ int openingSkipOf(AppStore store) => !store.flag('SkipOp')
 
 /// Plain names for stored values the viewer picks from a list. The stored
 /// value stays the same; only what the viewer reads changes.
-const settingValueNames = <String, Map<String, String>>{
+Map<String, Map<String, String>> get settingValueNames => {
   'SubtitleColour': {
-    '#FFFFFF': 'White',
-    '#FFFFCC': 'Cream',
-    '#FFF3A3': 'Yellow',
-    '#D84836': 'Red',
-    '#A6E3FF': 'Light blue',
+    '#FFFFFF': tr('White'),
+    '#FFFFCC': tr('Cream'),
+    '#FFF3A3': tr('Yellow'),
+    '#D84836': tr('Red'),
+    '#A6E3FF': tr('Light blue'),
   },
   'SubtitleBackground': {
-    '#00000000': 'None',
-    '#80000000': 'See-through dark',
-    '#CC000000': 'Dark',
+    '#00000000': tr('None'),
+    '#80000000': tr('See-through dark'),
+    '#CC000000': tr('Dark'),
   },
-  'SubStyle': {'soft': 'Original styling', 'plain': 'My subtitle settings'},
-  'SubOrDub': {'sub': 'Subtitled', 'dub': 'Dubbed'},
-  'SharperPicture': {'off': 'Off', 'small': 'Small copies', 'always': 'Always'},
+  'SubStyle': {
+    'soft': tr('Original styling'),
+    'plain': tr('My subtitle settings'),
+  },
+  'SubOrDub': {'sub': tr('Subtitled'), 'dub': tr('Dubbed')},
+  'SharperPicture': {
+    'off': tr('Off'),
+    'small': tr('Small copies'),
+    'always': tr('Always'),
+  },
   'VideoDecoding': {
-    'auto': 'Automatic',
-    'direct': 'Hardware',
-    'copy': 'Hardware, copied',
-    'software': 'Software',
+    'auto': tr('Automatic'),
+    'direct': tr('Hardware'),
+    'copy': tr('Hardware, copied'),
+    'software': tr('Software'),
   },
   'Renderer': {
-    'auto': 'Automatic',
+    'auto': tr('Automatic'),
     'impeller': 'Impeller',
     'opengl': 'Impeller, OpenGL',
     'skia': 'Skia',
   },
   'Quality': {
-    'best': 'Best available',
+    'best': tr('Best available'),
     '1080': '1080p',
     '720': '720p',
     '480': '480p',
@@ -221,7 +230,7 @@ class _SettingsPageState extends State<SettingsPage> {
               focusNode: focus,
               autofocus: true,
               controller: controller,
-              decoration: const InputDecoration(hintText: 'Enter a value'),
+              decoration: InputDecoration(hintText: tr('Enter a value')),
               onSubmitted: (v) => Navigator.pop(context, v),
             ),
           ),
@@ -229,11 +238,11 @@ class _SettingsPageState extends State<SettingsPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('Save'),
+            child: Text(tr('Save')),
           ),
         ],
       ),
@@ -261,10 +270,25 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  Future<void> chooseAppLanguage() async {
+    final titles = [for (final l in AppLanguage.values) l.title];
+    final result = await chooseValue(
+      context,
+      settingLabel('Language'),
+      titles,
+      selected: appLanguage.value.title,
+    );
+    if (result == null) return;
+    await store.set(
+      'Language',
+      AppLanguage.values[titles.indexOf(result)].code,
+    );
+  }
+
   /// A language list from [presets] (label → stored value), or Custom to
   /// type one. The current value shows even when it is not a preset.
   Future<void> chooseLanguages(String key, Map<String, String> presets) async {
-    const custom = 'Custom…';
+    final custom = tr('Custom…');
     final current = store.text(key);
     final named = presets.entries
         .where((e) => e.value == current)
@@ -331,7 +355,7 @@ class _SettingsPageState extends State<SettingsPage> {
       for (final first in names) [first, ...names.where((n) => n != first)],
     ];
     String label(List<String> order) =>
-        order.map(languageTitle).join(', then ');
+        order.map(languageTitle).join(tr(', then '));
     final result = await chooseValue(
       context,
       settingLabel('MovieLanguages'),
@@ -348,6 +372,10 @@ class _SettingsPageState extends State<SettingsPage> {
   // [section] names the More page that shows this group. Long pages, like
   // Playback, are several groups under one section. A group that is a page
   // of its own goes without a heading: the page has the same one.
+  /// "Watching" is a list as well, which has another word in some languages.
+  String groupTitle(String title) =>
+      title == 'Watching' ? trAs('settings', 'Watching') : tr(title);
+
   Widget group(String title, List<Widget> children, {String? section}) =>
       widget.section != null && widget.section != (section ?? title)
       ? const SizedBox.shrink()
@@ -358,7 +386,10 @@ class _SettingsPageState extends State<SettingsPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (widget.section != title)
-                GroupHeading(title, padding: const EdgeInsets.only(bottom: 12)),
+                GroupHeading(
+                  groupTitle(title),
+                  padding: const EdgeInsets.only(bottom: 12),
+                ),
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 decoration: BoxDecoration(
@@ -387,7 +418,7 @@ class _SettingsPageState extends State<SettingsPage> {
             children: [
               if (widget.section != title)
                 GroupHeading(
-                  title,
+                  groupTitle(title),
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
                 ),
               ...children,
@@ -459,24 +490,24 @@ class _SettingsPageState extends State<SettingsPage> {
           16,
         ),
         child: PageHeading(
-          widget.section ?? 'Settings',
+          tr(widget.section ?? 'Settings'),
           SettingsPage.sections[widget.section] ?? '設',
         ),
       ),
       group('Display', [
         row(
           'Content',
-          'Each profile keeps its own choice.',
+          tr('Each profile keeps its own choice.'),
           value: contentLabels[store.text('Content')] ?? store.text('Content'),
           onTap: chooseContent,
         ),
         row(
           'Genres',
-          'Home has a row picked from these.',
+          tr('Home has a row picked from these.'),
           value: switch (store.strings('Genres')) {
-            [] => 'None',
-            [final only] => only,
-            final several => '${several.length} picked',
+            [] => tr('None'),
+            [final only] => genreTitle(only),
+            final several => tr('{n} picked', {'n': several.length}),
           },
           onTap: () => openSubPage<void>(
             context,
@@ -489,10 +520,11 @@ class _SettingsPageState extends State<SettingsPage> {
           child: AppRow(
             key: const Key('sky-outside'),
             isTV: widget.isTV,
-            title: 'Sky outside',
-            subtitle:
-                'Home has the weather and the hour where you are, in dark '
-                'colours. The Shihaisha’s weather comes either way.',
+            title: tr('Sky outside'),
+            subtitle: tr(
+              'Home has the weather and the hour where you are, in dark '
+              'colours. The Shihaisha’s weather comes either way.',
+            ),
             toggle: outside.on,
             onTap: () => outside.on = !outside.on,
           ),
@@ -501,7 +533,7 @@ class _SettingsPageState extends State<SettingsPage> {
           row(
             'Your town',
             '$weatherSource.',
-            value: outside.place.isEmpty ? 'Not known' : outside.place,
+            value: outside.place.isEmpty ? tr('Not known') : outside.place,
             onTap: () => openSubPage<void>(
               context,
               SkyTownPage(services: widget.services, isTV: widget.isTV),
@@ -511,58 +543,73 @@ class _SettingsPageState extends State<SettingsPage> {
         if (Host.android)
           toggle(
             'KeepScreenOn',
-            'Stop the screen turning off while Otakase is open. '
-                'Videos, downloads and updates keep it on either way.',
+            tr(
+              'Stop the screen turning off while Otakase is open. '
+              'Videos, downloads and updates keep it on either way.',
+            ),
           ),
       ]),
       group('Subtitles & languages', [
         row(
+          'Language',
+          tr('Menus and buttons. Titles stay as they are.'),
+          value: appLanguage.value.title,
+          onTap: chooseAppLanguage,
+        ),
+        row(
           'SubsLanguage',
-          'Language to show subtitles in. Custom takes several in order.',
+          tr('Language to show subtitles in. Custom takes several in order.'),
           value: languageListLabel(store.text('SubsLanguage')),
           onTap: () => chooseLanguages('SubsLanguage', subtitleLanguages),
         ),
         row(
           'SecondSubtitle',
-          'Another language, small above the first. Good for learning, or '
-              'when two people read different ones.',
+          tr(
+            'Another language, small above the first. Good for learning, or '
+            'when two people read different ones.',
+          ),
           value: languageListLabel(languageLabel(store.text('SecondSubtitle'))),
-          onTap: () => chooseLanguages('SecondSubtitle', const {
+          onTap: () => chooseLanguages('SecondSubtitle', {
             ...subtitleLanguages,
-            'Japanese': 'japanese',
-            'Chinese': 'chinese',
-            'Korean': 'korean',
+            tr('Japanese'): 'japanese',
+            tr('Chinese'): 'chinese',
+            tr('Korean'): 'korean',
           }),
         ),
         row(
           'AudioLanguages',
-          'Which audio to pick first when an episode has several.',
+          tr('Which audio to pick first when an episode has several.'),
           value: languageListLabel(store.text('AudioLanguages')),
-          onTap: () => chooseLanguages('AudioLanguages', const {
-            'Japanese, Chinese, English': 'japanese,chinese,english',
-            'English, Japanese, Chinese': 'english,japanese,chinese',
-            'Chinese, Japanese, English': 'chinese,japanese,english',
+          onTap: () => chooseLanguages('AudioLanguages', {
+            for (final order in const [
+              'japanese,chinese,english',
+              'english,japanese,chinese',
+              'chinese,japanese,english',
+            ])
+              languageListLabel(order): order,
           }),
         ),
         // Only matters once movies & shows are on.
         if (contentModeOf(store) != ContentMode.anime)
           row(
             'MovieLanguages',
-            'Movies and episodes are looked for in the first language, then '
-                'the next.',
+            tr(
+              'Movies and episodes are looked for in the first language, then '
+              'the next.',
+            ),
             value: widget.services.movies.languages
                 .map(languageTitle)
-                .join(', then '),
+                .join(tr(', then ')),
             onTap: chooseMovieLanguages,
           ),
         row(
           'SubtitleFont',
-          'Built into the app. Covers Japanese text and on-screen signs.',
+          tr('Built into the app. Covers Japanese text and on-screen signs.'),
           value: store.text('SubtitleFont'),
         ),
         row(
           'SubtitleSize',
-          'How big subtitle text is.',
+          tr('How big subtitle text is.'),
           value: store.text('SubtitleSize'),
           onTap: () => numberChoice('SubtitleSize', [
             24,
@@ -578,7 +625,7 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         row(
           'SubtitleColour',
-          'Colour of subtitle text.',
+          tr('Colour of subtitle text.'),
           value: settingValue(store, 'SubtitleColour'),
           onTap: () => choose('SubtitleColour', [
             '#FFFFFF',
@@ -590,7 +637,7 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         row(
           'SubtitleBackground',
-          'Box behind subtitle text.',
+          tr('Box behind subtitle text.'),
           value: settingValue(store, 'SubtitleBackground'),
           onTap: () => choose('SubtitleBackground', [
             '#00000000',
@@ -600,62 +647,76 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         row(
           'SubtitleOutline',
-          'How thick the edge around subtitle text is.',
+          tr('How thick the edge around subtitle text is.'),
           value: store.text('SubtitleOutline'),
           onTap: () => numberChoice('SubtitleOutline', [0, 1, 2, 3, 4, 5]),
         ),
         row(
           'SubtitlePosition',
-          'Height on screen. Higher numbers sit lower.',
+          tr('Height on screen. Higher numbers sit lower.'),
           value: store.text('SubtitlePosition'),
           onTap: () =>
               numberChoice('SubtitlePosition', [10, 25, 50, 75, 90, 95, 100]),
         ),
         row(
           'SubStyle',
-          'Original styling keeps the fonts and signs the subtitles came with. '
-              'My subtitle settings uses the size, colour and position above.',
+          tr(
+            'Original styling keeps the fonts and signs the subtitles came with. '
+            'My subtitle settings uses the size, colour and position above.',
+          ),
           value: settingValue(store, 'SubStyle'),
           onTap: () => choose('SubStyle', ['soft', 'plain']),
         ),
         row(
           'SubOrDub',
-          'Which version to play when an episode has both.',
+          tr('Which version to play when an episode has both.'),
           value: settingValue(store, 'SubOrDub'),
           onTap: () => choose('SubOrDub', ['sub', 'dub']),
         ),
         toggle(
           'AutoAudioFallback',
-          'Play the dubbed version when no subtitled one is found, or the other way round.',
+          tr(
+            'Play the dubbed version when no subtitled one is found, or the other way round.',
+          ),
         ),
       ]),
       group('Watching', section: 'Playback', [
         toggle(
           'HideEpisodeSpoilers',
-          'Blur unwatched episode artwork and hide episode titles until you reveal them.',
+          tr(
+            'Blur unwatched episode artwork and hide episode titles until you reveal them.',
+          ),
         ),
         toggle(
           'NextEpisodePrompt',
-          'Wait for you at the end of an episode. Off counts down and plays the next one.',
+          tr(
+            'Wait for you at the end of an episode. Off counts down and plays the next one.',
+          ),
         ),
         toggle(
           'AskAwake',
-          'At night it asks after an hour without a touch, then fades out and stops. Home takes you back the next day.',
+          tr(
+            'At night it asks after an hour without a touch, then fades out and stops. Home takes you back the next day.',
+          ),
         ),
         if (Host.android && !Host.tv)
           toggle(
             'SmallWindow',
-            'The video goes on in a corner of the screen when you open another app.',
+            tr(
+              'The video goes on in a corner of the screen when you open another app.',
+            ),
           ),
         toggle(
           'ResumePlayback',
-          'Start where you stopped last time on this device.',
+          tr('Start where you stopped last time on this device.'),
         ),
         row(
           'PercentageToMarkComplete',
-          'Leave after this point and it counts as watched, even if you '
-              'skipped there. So does leaving during the ending or going to '
-              'the next episode. Normally 85%.',
+          tr(
+            'Leave after this point and it counts as watched, even if you '
+            'skipped there. So does leaving during the ending or going to '
+            'the next episode. Normally 85%.',
+          ),
           value: '${store.integer('PercentageToMarkComplete')}%',
           onTap: () => numberChoice('PercentageToMarkComplete', [
             70,
@@ -669,51 +730,61 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         toggle(
           'ScoreOnCompletion',
-          'Ask for a score after a film, or after the last episode of a show that has ended.',
+          tr(
+            'Ask for a score after a film, or after the last episode of a show that has ended.',
+          ),
         ),
         toggle(
           'NormalizeVolume',
-          'Raise quiet dialogue and soften loud effects.',
+          tr('Raise quiet dialogue and soften loud effects.'),
         ),
       ]),
       group('Skipping', section: 'Playback', [
         row(
           'SkipOp',
-          'The opening plays once for each show, then it is skipped. A new '
-              'song after 12 episodes plays once more.',
+          tr(
+            'The opening plays once for each show, then it is skipped. A new '
+            'song after 12 episodes plays once more.',
+          ),
           value: openingSkips.keys.elementAt(openingSkipOf(store)),
           onTap: chooseOpenings,
         ),
-        toggle('SkipEd', 'Jump past the ending when its times are known.'),
-        toggle('SkipRecap', 'Jump past recaps when their times are known.'),
+        toggle('SkipEd', tr('Jump past the ending when its times are known.')),
+        toggle('SkipRecap', tr('Jump past recaps when their times are known.')),
         row(
           'SkipDelay',
-          'Wait this many seconds before an automatic skip.',
+          tr('Wait this many seconds before an automatic skip.'),
           value: '${store.integer('SkipDelay')} s',
           onTap: () => numberChoice('SkipDelay', [0, 1, 2, 3, 5, 10]),
         ),
         toggle(
           'SkipFiller',
-          'Leave out known filler episodes when the next episode plays on its own.',
+          tr(
+            'Leave out known filler episodes when the next episode plays on its own.',
+          ),
         ),
         toggle(
           'IntroDBSkipTimes',
-          'Also get skip times from TheIntroDB, which knows series. Anime always uses AniSkip.',
+          tr(
+            'Also get skip times from TheIntroDB, which knows series. Anime always uses AniSkip.',
+          ),
         ),
-        toggle('AnimeSkipTimes', 'Also get skip times from Anime-Skip.'),
+        toggle('AnimeSkipTimes', tr('Also get skip times from Anime-Skip.')),
       ]),
       group('Sources & quality', section: 'Playback', [
         row(
           'Quality',
-          'Picture quality to play when there is a choice.',
+          tr('Picture quality to play when there is a choice.'),
           value: settingValue(store, 'Quality'),
           onTap: () => choose('Quality', ['best', '1080', '720', '480', '360']),
         ),
         if (!Host.tv && !Host.x11)
           row(
             'SharperPicture',
-            'Anime and cartoons get sharper lines while they play. Small '
-                'copies gain the most. Uses more power.',
+            tr(
+              'Anime and cartoons get sharper lines while they play. Small '
+              'copies gain the most. Uses more power.',
+            ),
             value: settingValue(store, 'SharperPicture'),
             onTap: () async {
               await choose('SharperPicture', ['off', 'small', 'always']);
@@ -724,8 +795,10 @@ class _SettingsPageState extends State<SettingsPage> {
         if (Host.android || isDesktop)
           row(
             'VideoDecoding',
-            'Change this if the picture shows blocks, dots or green flashes. '
-                'Software works everywhere but uses more power.',
+            tr(
+              'Change this if the picture shows blocks, dots or green flashes. '
+              'Software works everywhere but uses more power.',
+            ),
             value: settingValue(store, 'VideoDecoding'),
             onTap: () => choose(
               'VideoDecoding',
@@ -737,45 +810,57 @@ class _SettingsPageState extends State<SettingsPage> {
         if (Host.android)
           row(
             'Renderer',
-            'Change this if the screen flickers or ghosts, then restart the '
-                'app.',
+            tr(
+              'Change this if the screen flickers or ghosts, then restart the '
+              'app.',
+            ),
             value: settingValue(store, 'Renderer'),
             onTap: () =>
                 choose('Renderer', ['auto', 'impeller', 'opengl', 'skia']),
           ),
         toggle(
           'TorrentSources',
-          'Play from other viewers when no site has the episode. '
-              'They can see your IP address.',
+          tr(
+            'Play from other viewers when no site has the episode. '
+            'They can see your IP address.',
+          ),
         ),
         toggle(
           'TorrentOnMobileData',
-          'Torrents download the whole episode. Off waits for Wi-Fi.',
+          tr('Torrents download the whole episode. Off waits for Wi-Fi.'),
         ),
         toggle(
           'HideUnplayable',
-          'Leave titles no source can play out of search and browse. Off '
-              'greys them out. Your own lists always show them.',
+          tr(
+            'Leave titles no source can play out of search and browse. Off '
+            'greys them out. Your own lists always show them.',
+          ),
         ),
         toggle(
           'DNSWorkaround',
-          'Asks public DNS (Cloudflare, Google, Quad9) for sources that your '
-              'internet provider, router or DNS filter hides. Off follows '
-              'your network, family filters included.',
+          tr(
+            'Asks public DNS (Cloudflare, Google, Quad9) for sources that your '
+            'internet provider, router or DNS filter hides. Off follows '
+            'your network, family filters included.',
+          ),
         ),
       ]),
       group('This device', section: 'Playback', [
         toggle(
           'RemoteAnywhere',
-          'Your phones control this device and your TVs from any network '
-              'and pair without a code. Needs your Otakase account.',
+          tr(
+            'Your phones control this device and your TVs from any network '
+            'and pair without a code. Needs your Otakase account.',
+          ),
         ),
         if (isDesktop)
           toggle(
             'DiscordPresence',
             store.adultAllowed
-                ? 'Your Discord status shows the show and episode playing. 18+ titles never show.'
-                : 'Your Discord status shows the show and episode playing.',
+                ? tr(
+                    'Your Discord status shows the show and episode playing. 18+ titles never show.',
+                  )
+                : tr('Your Discord status shows the show and episode playing.'),
           ),
         if (isDesktop) ...[
           if (systemInstall.available)
@@ -783,8 +868,12 @@ class _SettingsPageState extends State<SettingsPage> {
               future: systemInstall.installed(),
               builder: (context, done) => row(
                 'Add to apps and terminal',
-                Host.macOS ? 'Adds the otakase command to your terminal.' : 'Adds Otakase to your app menu and the otakase command to your terminal.',
-                value: done.data == true ? 'Added' : '',
+                Host.macOS
+                    ? tr('Adds the otakase command to your terminal.')
+                    : tr(
+                        'Adds Otakase to your app menu and the otakase command to your terminal.',
+                      ),
+                value: done.data == true ? tr('Added') : '',
                 onTap: () async {
                   await runSystemInstall(context, systemInstall);
                   if (mounted) setState(() {});
@@ -793,7 +882,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           row(
             'Launcher shortcut',
-            'A key that opens the launcher from anywhere.',
+            tr('A key that opens the launcher from anywhere.'),
             value: '',
             onTap: () => Navigator.push(
               context,
@@ -807,10 +896,14 @@ class _SettingsPageState extends State<SettingsPage> {
           toggle(
             'EpisodeAlerts',
             Host.android
-                ? 'Get a notification when a new episode of a show you watch '
-                      'comes out. Checked a few times a day.'
-                : 'Get a pop-up when a new episode of a show you watch comes '
-                      'out, while Otakase is open.',
+                ? tr(
+                    'Get a notification when a new episode of a show you watch '
+                    'comes out. Checked a few times a day.',
+                  )
+                : tr(
+                    'Get a pop-up when a new episode of a show you watch comes '
+                    'out, while Otakase is open.',
+                  ),
           ),
           Padding(
             padding: rowPadding,
@@ -819,12 +912,16 @@ class _SettingsPageState extends State<SettingsPage> {
               isTV: widget.isTV,
               title: settingLabel('NoticePopups'),
               subtitle: Host.android
-                  ? 'Get a notification for news about Otakase and new '
-                        'versions. They are always in the inbox behind the '
-                        'bell.'
-                  : 'Get a pop-up for news about Otakase and new versions, '
-                        'while Otakase is open. They are always in the inbox '
-                        'behind the bell.',
+                  ? tr(
+                      'Get a notification for news about Otakase and new '
+                      'versions. They are always in the inbox behind the '
+                      'bell.',
+                    )
+                  : tr(
+                      'Get a pop-up for news about Otakase and new versions, '
+                      'while Otakase is open. They are always in the inbox '
+                      'behind the bell.',
+                    ),
               toggle: store.flag('NoticePopups'),
               onTap: () async {
                 final on = !store.flag('NoticePopups');
@@ -838,7 +935,10 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ]),
       group('About & updates', [
-        toggle('CheckUpdates', 'Look for a new version when the app starts.'),
+        toggle(
+          'CheckUpdates',
+          tr('Look for a new version when the app starts.'),
+        ),
         if (Host.android || isDesktop)
           Padding(
             padding: rowPadding,
@@ -846,10 +946,11 @@ class _SettingsPageState extends State<SettingsPage> {
               key: const Key('dev-builds'),
               isTV: widget.isTV,
               title: settingLabel('DevBuilds'),
-              subtitle:
-                  'Update to test builds of the next version before it is '
-                  'released. They can be broken. Turn off to go back to '
-                  'stable with the next release.',
+              subtitle: tr(
+                'Update to test builds of the next version before it is '
+                'released. They can be broken. Turn off to go back to '
+                'stable with the next release.',
+              ),
               toggle: store.flag('DevBuilds'),
               onTap: () async {
                 await store.set('DevBuilds', !store.flag('DevBuilds'));
@@ -1005,7 +1106,9 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
         builder: (_) => ReportPage(
           services: widget.services,
           isTV: widget.isTV,
-          initialTitle: last == null ? '' : 'The app closed: ${last.reason}',
+          initialTitle: last == null
+              ? ''
+              : tr('The app closed: {reason}', {'reason': last.reason}),
           crash: last != null,
         ),
       ),
@@ -1027,10 +1130,30 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
       const SizedBox(height: 12),
       Text(
         last == null
-            ? 'The app has not closed on an error. Some errors were caught and skipped.'
-            : 'Last closed on an error${when == null ? '' : ' on ${MaterialLocalizations.of(context).formatShortDate(when)} at ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(when))}'} (${last.reason}). '
-                  '${crashes.entries.length > 1 ? '${crashes.entries.length} reports saved. ' : ''}'
-                  'Report it to help get it fixed.',
+            ? tr(
+                'The app has not closed on an error. Some errors were caught and skipped.',
+              )
+            : [
+                if (when == null)
+                  tr('Last closed on an error ({reason}).', {
+                    'reason': last.reason,
+                  })
+                else
+                  tr('Last closed on an error on {day} at {time} ({reason}).', {
+                    'day': MaterialLocalizations.of(context)
+                        .formatShortDate(when),
+                    'time': MaterialLocalizations.of(context)
+                        .formatTimeOfDay(TimeOfDay.fromDateTime(when)),
+                    'reason': last.reason,
+                  }),
+                if (crashes.entries.length > 1)
+                  trn(
+                    crashes.entries.length,
+                    '{n} report saved.',
+                    '{n} reports saved.',
+                  ),
+                tr('Report it to help get it fixed.'),
+              ].join(' '),
         key: const Key('crash-note'),
         style: uiStyle(context, color: muted),
       ),
@@ -1041,13 +1164,13 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
           runSpacing: 12,
           children: [
             AppButton(
-              label: 'Report it',
+              label: tr('Report it'),
               variant: ButtonVariant.secondary,
               onPressed: reportCrash,
               isTV: widget.isTV,
             ),
             AppButton(
-              label: 'Clear',
+              label: tr('Clear'),
               variant: ButtonVariant.secondary,
               onPressed: clearCrashes,
               isTV: widget.isTV,
@@ -1067,7 +1190,7 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
     required String name,
     required String? health,
   }) {
-    final status = health ?? 'Not checked';
+    final status = health ?? tr('Not checked');
     final reason = RegExp(r'^(.*?) \((.+)\)$').firstMatch(status);
     return Container(
       key: key,
@@ -1086,7 +1209,7 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
                 if (reason != null) ...[
                   const SizedBox(height: 4),
                   Text(
-                    reason.group(2)!,
+                    trKnown(reason.group(2)!),
                     style: uiStyle(context, size: 15, color: muted),
                   ),
                 ],
@@ -1095,7 +1218,7 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
           ),
           const SizedBox(width: 12),
           Text(
-            reason?.group(1) ?? status,
+            trKnown(reason?.group(1) ?? status),
             style: uiStyle(context, size: 15, color: muted),
           ),
         ],
@@ -1114,10 +1237,12 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
       builder: (context, _) => ListView(
         padding: pagePadding(context),
         children: [
-          const PageHeading('Diagnostics', '診'),
+          PageHeading(tr('Diagnostics'), '診'),
           const SizedBox(height: 8),
           Text(
-            'Playback chooses a source automatically and remembers what worked for each show.',
+            tr(
+              'Playback chooses a source automatically and remembers what worked for each show.',
+            ),
             style: uiStyle(context, color: muted),
           ),
           const SizedBox(height: 24),
@@ -1129,12 +1254,12 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
               runSpacing: 12,
               children: [
                 AppButton(
-                  label: checking ? 'Checking' : 'Check all',
+                  label: checking ? tr('Checking') : tr('Check all'),
                   onPressed: checking ? null : check,
                   isTV: widget.isTV,
                 ),
                 AppButton(
-                  label: 'HLS / ASS probe',
+                  label: tr('HLS / ASS probe'),
                   variant: ButtonVariant.secondary,
                   onPressed: () => Navigator.push(
                     context,
@@ -1152,41 +1277,50 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
             const SizedBox(height: 24),
             Text(
               widget.services.store.flag('DNSWorkaround')
-                  ? 'Your network hides ${hiddenHosts == 1 ? 'one source address' : '$hiddenHosts source addresses'}. Otakase gets around it.'
-                  : 'Your network hides ${hiddenHosts == 1 ? 'one source address' : '$hiddenHosts source addresses'}. Turn on Get around DNS blocks in Playback.',
+                  ? trn(
+                      hiddenHosts,
+                      'Your network hides one source address. Otakase gets around it.',
+                      'Your network hides {n} source addresses. Otakase gets around it.',
+                    )
+                  : trn(
+                      hiddenHosts,
+                      'Your network hides one source address. Turn on Get around DNS blocks in Playback.',
+                      'Your network hides {n} source addresses. Turn on Get around DNS blocks in Playback.',
+                    ),
               key: const Key('dns-hidden-note'),
               style: uiStyle(context, color: muted),
             ),
           ],
           const SizedBox(height: 32),
-          const SectionLabel('Anime sources'),
+          SectionLabel(tr('Anime sources')),
           const SizedBox(height: 12),
           // Sources are never named to the viewer.
           for (var i = 0; i < sources.length; i++)
             sourceRow(
               context,
-              name: 'Source ${i + 1}',
+              name: tr('Source {number}', {'number': i + 1}),
               health: widget.services.store.providerHealth[sources[i]],
             ),
           if (widget.services.store.adultAllowed)
             for (final source in adultSources)
               sourceRow(
                 context,
-                name: '18+ source',
+                name: tr('18+ source'),
                 health: widget.services.store.providerHealth[source],
               ),
           if (movieSources.isNotEmpty) ...[
             const SizedBox(height: 32),
-            const SectionLabel('Movie & show sources'),
+            SectionLabel(tr('Movie & show sources')),
             const SizedBox(height: 12),
             // Named by language only, like the anime sources.
             for (var i = 0; i < movieSources.length; i++)
               sourceRow(
                 context,
                 key: ValueKey('movie-source-$i'),
-                name:
-                    'Source ${i + 1} · '
-                    '${languageTitle(movieSources[i].languageName)}',
+                name: tr('Source {number} · {language}', {
+                  'number': i + 1,
+                  'language': languageTitle(movieSources[i].languageName),
+                }),
                 health: widget
                     .services
                     .store

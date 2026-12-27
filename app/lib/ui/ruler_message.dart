@@ -12,6 +12,7 @@ import 'components.dart';
 import 'device_status.dart';
 import 'gold_fire.dart';
 import 'gold_ink.dart';
+import '../words/words.dart';
 
 /// Shows [message] until it is closed, or until [world] has another one or
 /// none. Without a world it stays, as when the ruler tries it.
@@ -110,7 +111,7 @@ class _RulerStageState extends State<RulerStage> {
                 context,
                 AppButton(
                   key: const Key('ruler-close'),
-                  label: 'Close',
+                  label: tr('Close'),
                   isTV: wide,
                   autofocus: true,
                   onPressed: close,
@@ -186,7 +187,7 @@ class _MessagePageState extends State<_MessagePage>
         SizedBox(width: wide ? 14 : 10),
         Flexible(
           child: Text(
-            'From the $rulerName',
+            tr('From the {ruler}', {'ruler': rulerName}),
             style: roleStyle(
               context,
               wide ? TextRole.heading : TextRole.label,
@@ -221,7 +222,7 @@ class _MessagePageState extends State<_MessagePage>
       ],
     ];
     return RulerStage(
-      label: 'Message from the $rulerName',
+      label: tr('Message from the {ruler}', {'ruler': rulerName}),
       world: widget.world,
       stands: (world) => world.message?.id == message.id,
       builder: (context, close) => SafeArea(
@@ -236,7 +237,7 @@ class _MessagePageState extends State<_MessagePage>
             Expanded(
               child: Semantics(
                 image: message.drawing != null,
-                label: message.drawing == null ? message.text : 'A drawing',
+                label: message.drawing == null ? message.text : tr('A drawing'),
                 child: GoldWriting(
                   message: message,
                   clock: clock,

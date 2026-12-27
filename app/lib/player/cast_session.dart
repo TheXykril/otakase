@@ -23,6 +23,7 @@ import 'other_audio.dart';
 import 'skips.dart';
 import 'track_labels.dart';
 import 'watching.dart';
+import '../words/words.dart';
 
 /// What plays on a cast device: it finds the copy, sends it there, follows it
 /// and goes on with the next episode. It belongs to the app and not to a
@@ -238,8 +239,8 @@ class CastSession extends ChangeNotifier with Watching {
       unawaited(_bounded(services.core.stopPlayback()));
       _fail(
         isTitle
-            ? 'This title took too long to start. Try another copy.'
-            : 'This episode took too long to start. Try another copy.',
+            ? tr('This title took too long to start. Try another copy.')
+            : tr('This episode took too long to start. Try another copy.'),
       );
     });
     if (text == status) return;
@@ -275,7 +276,7 @@ class CastSession extends ChangeNotifier with Watching {
     duration = Duration.zero;
     skips.reset();
     status = '';
-    _say(isTitle ? 'Finding a copy' : 'Finding an episode', g);
+    _say(isTitle ? tr('Finding a copy') : tr('Finding an episode'), g);
     // The core plays only on devices it found itself.
     final screen = services.screens.find(_device, again: lookAgain);
     await linkTrackers();
@@ -328,16 +329,16 @@ class CastSession extends ChangeNotifier with Watching {
       _fail(
         // What a source says about an episode helps nobody.
         isTitle || source != null
-            ? e.message
-            : 'This episode could not be opened.',
+            ? errorMessage(e)
+            : tr('This episode could not be opened.'),
       );
     } catch (caught) {
       if (!current()) return;
       logCaught('cast', caught);
       _fail(
         isTitle
-            ? 'This title could not be opened.'
-            : 'This episode could not be opened.',
+            ? tr('This title could not be opened.')
+            : tr('This episode could not be opened.'),
       );
     }
   }
@@ -357,7 +358,7 @@ class CastSession extends ChangeNotifier with Watching {
       // A copy that already failed must not open again: it would go back to
       // finding a copy for good.
       if (found.copy.isNotEmpty && failedSources.contains(found.copy)) {
-        throw const CoreFailure('no_stream', noOtherTitleCopy);
+        throw CoreFailure('no_stream', noOtherTitleCopy);
       }
       media = found;
       source = mediaSource(found);
@@ -445,7 +446,7 @@ class CastSession extends ChangeNotifier with Watching {
       _error = '';
     } on CoreFailure catch (e) {
       logCaught('cast', e);
-      _error = e.message;
+      _error = errorMessage(e);
     }
     redraw();
   }
@@ -578,8 +579,8 @@ class CastSession extends ChangeNotifier with Watching {
       scrobble('pause');
       return _fail(
         isTitle
-            ? 'The cast stopped before the end.'
-            : 'The cast stopped before the end of the episode.',
+            ? tr('The cast stopped before the end.')
+            : tr('The cast stopped before the end of the episode.'),
       );
     }
     finished = true;
@@ -786,11 +787,11 @@ class CastSession extends ChangeNotifier with Watching {
           '',
           t['label'] as String?,
           t['language'] as String?,
-          kind: 'Subtitles',
+          kind: tr('Subtitles'),
         ),
     ]);
     return [
-      {'id': 'no', 'label': 'Off', 'on': sent.isEmpty},
+      {'id': 'no', 'label': tr('Off'), 'on': sent.isEmpty},
       for (final (i, MapEntry(key: id, value: t)) in tracks.entries.indexed)
         {'id': id, 'label': labels[i], 'on': t['url'] == sent},
     ];
@@ -810,7 +811,7 @@ class CastSession extends ChangeNotifier with Watching {
     if (busy || switchingAudio) return;
     switchingAudio = true;
     final g = _generation, name = languageTitle(other.language);
-    _tell('Switching to $name');
+    _tell(tr('Switching to {name}', {'name': name}));
     try {
       final found = await findAudioCopy(
         other,
@@ -825,7 +826,9 @@ class CastSession extends ChangeNotifier with Watching {
     } catch (e) {
       if (e is CoreFailure && e.code == 'cancelled') return;
       if (g == _generation) {
-        _tell('No $name copy played. This one keeps playing.');
+        _tell(
+          tr('No {name} copy played. This one keeps playing.', {'name': name}),
+        );
       }
     } finally {
       switchingAudio = false;
@@ -861,7 +864,7 @@ class CastSession extends ChangeNotifier with Watching {
       final name = media?.copy ?? '';
       // A download has no other copy.
       if (media != null && name.isEmpty) {
-        return _fail('This file could not be played.');
+        return _fail(tr('This file could not be played.'));
       }
       // The same copy came back: every other copy has been tried.
       if (name.isNotEmpty && !failedSources.add(name)) {
@@ -881,7 +884,7 @@ class CastSession extends ChangeNotifier with Watching {
   Future<void> allow() async {
     final opened = await cast.allow();
     if (gone) return;
-    if (!opened) return _tell('The firewall was not opened.');
+    if (!opened) return _tell(tr('The firewall was not opened.'));
     await _sendAgain();
   }
 

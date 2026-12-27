@@ -1,6 +1,7 @@
 import 'availability.dart' show upcomingTitle;
 import 'movies.dart' show ContentMode;
 import 'trakt.dart' show MediaTitle;
+import '../words/words.dart';
 
 /// One category of Search. Each is a genre or tag of the anime catalog and
 /// the genres or subgenres that mean the same for films and series, so one
@@ -14,7 +15,10 @@ class SearchCategory {
     this.titles = const [],
     this.subgenres = const [],
   });
+
+  /// What filters know it by.
   final String name;
+  String get label => tr(name);
 
   /// Drawn on its door. NotoSerifJP.ttf holds only the kanji in use, so a new
   /// one has to be added there.
@@ -167,7 +171,7 @@ List<SearchCategory> categoriesFor(ContentMode mode, {required bool adult}) => [
 /// The widest categories, widest first. Trakt takes one genre and one
 /// subgenre at a time, so it is asked for the narrowest pick and the rest is
 /// checked here, which finds far more per page.
-const _widest = [
+const _widest = <String>[
   'Drama',
   'Comedy',
   'Action',
@@ -187,45 +191,53 @@ const _widest = [
   'Supernatural',
 ];
 
-const searchKinds = {'ANIME': 'Anime', 'MOVIE': 'Movies', 'SERIES': 'Series'};
-const searchSorts = {
-  'POPULAR': 'Popular',
-  'TRENDING': 'Trending',
-  'SCORE': 'Top rated',
-  'NEWEST': 'Newest',
+Map<String, String> get searchKinds => {
+  'ANIME': tr('Anime'),
+  'MOVIE': tr('Movies'),
+  'SERIES': tr('Series'),
 };
-const searchSeasons = {
-  'WINTER': 'Winter',
-  'SPRING': 'Spring',
-  'SUMMER': 'Summer',
-  'FALL': 'Fall',
+Map<String, String> get searchSorts => {
+  'POPULAR': tr('Popular'),
+  'TRENDING': tr('Trending'),
+  'SCORE': tr('Top rated'),
+  'NEWEST': tr('Newest'),
 };
-const searchStatuses = {
-  'RELEASING': 'Airing now',
-  'FINISHED': 'Finished',
-  'NOT_YET_RELEASED': 'Coming soon',
-  'CANCELLED': 'Cancelled',
+Map<String, String> get searchSeasons => {
+  'WINTER': tr('Winter'),
+  'SPRING': tr('Spring'),
+  'SUMMER': tr('Summer'),
+  'FALL': tr('Fall'),
+};
+Map<String, String> get searchStatuses => {
+  'RELEASING': tr('Airing now'),
+  'FINISHED': tr('Finished'),
+  'NOT_YET_RELEASED': tr('Coming soon'),
+  'CANCELLED': tr('Cancelled'),
 };
 const searchScores = {'60': '6+', '70': '7+', '80': '8+'};
-const searchLanguages = {
-  'en': 'English',
-  'ja': 'Japanese',
-  'ko': 'Korean',
-  'zh': 'Chinese',
-  'lt': 'Lithuanian',
-  'fr': 'French',
-  'es': 'Spanish',
-  'de': 'German',
-  'it': 'Italian',
-  'ru': 'Russian',
-  'hi': 'Hindi',
+Map<String, String> get searchLanguages => {
+  'en': tr('English'),
+  'ja': tr('Japanese'),
+  'ko': tr('Korean'),
+  'zh': tr('Chinese'),
+  'lt': tr('Lithuanian'),
+  'fr': tr('French'),
+  'es': tr('Spanish'),
+  'de': tr('German'),
+  'it': tr('Italian'),
+  'ru': tr('Russian'),
+  'hi': tr('Hindi'),
 };
 
 /// The languages anime is made in, as the country AniList files it under.
 const _animeCountries = {'ja': 'JP', 'ko': 'KR', 'zh': 'CN'};
 
 /// Age ratings as "suitable up to": each holds the ones before it.
-const searchAges = {'KIDS': 'Kids', 'FAMILY': 'Family', 'TEENS': 'Teens'};
+Map<String, String> get searchAges => {
+  'KIDS': tr('Kids'),
+  'FAMILY': tr('Family'),
+  'TEENS': tr('Teens'),
+};
 const _certifications = {
   'KIDS': ['g', 'tv-y', 'tv-y7', 'tv-g'],
   'FAMILY': ['g', 'pg', 'tv-y', 'tv-y7', 'tv-g', 'tv-pg'],
@@ -233,7 +245,11 @@ const _certifications = {
 };
 
 /// A film's running time, or the length of one episode.
-const searchLengths = {'SHORT': 'Short', 'MEDIUM': 'Medium', 'LONG': 'Long'};
+Map<String, String> get searchLengths => {
+  'SHORT': tr('Short'),
+  'MEDIUM': tr('Medium'),
+  'LONG': tr('Long'),
+};
 const _movieMinutes = {
   'SHORT': (1, 89),
   'MEDIUM': (90, 120),

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -40,6 +41,7 @@ import 'ui/small_player.dart';
 import 'ui/theme.dart';
 import 'ui/profile_chooser.dart';
 import 'ui/throne_room.dart' show ThroneRoom;
+import 'words/words.dart';
 
 Future<void> main([List<String> args = const []]) async {
   // Any web page can open a link, so one never comes with other arguments.
@@ -253,6 +255,8 @@ Future<void> openAppLog({required bool launcher}) async {
   );
 }
 
+final spokenLocales = [for (final l in AppLanguage.values) l.locale];
+
 class ProfileHost extends StatefulWidget {
   const ProfileHost({super.key, required this.manager, this.playback});
   final ProfileManager manager;
@@ -279,10 +283,24 @@ class _ProfileHostState extends State<ProfileHost>
   void initState() {
     super.initState();
     widget.manager.leave = leave;
+    appLanguage.addListener(sayAnew);
+  }
+
+  /// Puts every text on screen into the language picked just now. The pages
+  /// and what they hold stay as they are.
+  void sayAnew() {
+    void visit(Element element) {
+      element
+        ..markNeedsBuild()
+        ..visitChildren(visit);
+    }
+
+    if (mounted) context.visitChildElements(visit);
   }
 
   @override
   void dispose() {
+    appLanguage.removeListener(sayAnew);
     widget.manager.leave = null;
     dark.dispose();
     unawaited(widget.manager.close());
@@ -346,6 +364,9 @@ class _ProfileHostState extends State<ProfileHost>
           isTV: widget.manager.isTV,
           child: MaterialApp(
             shortcuts: appShortcuts,
+            locale: appLanguage.value.locale,
+            supportedLocales: spokenLocales,
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
             debugShowCheckedModeBanner: false,
             builder: (context, child) => desktopLauncher.value
                 ? child!
@@ -362,7 +383,9 @@ class _ProfileHostState extends State<ProfileHost>
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(widget.manager.error ?? 'Loading profiles'),
+                            Text(
+                              widget.manager.error ?? tr('Loading profiles'),
+                            ),
                             if (widget.manager.error != null)
                               TextButton(
                                 onPressed: () async {
@@ -377,7 +400,7 @@ class _ProfileHostState extends State<ProfileHost>
                                     if (mounted) setState(() {});
                                   }
                                 },
-                                child: const Text('Retry'),
+                                child: Text(tr('Retry')),
                               ),
                           ],
                         ),
@@ -488,6 +511,9 @@ class _OtakaseAppState extends State<OtakaseApp> {
       child: MaterialApp(
         title: 'Otakase',
         shortcuts: appShortcuts,
+        locale: appLanguage.value.locale,
+        supportedLocales: spokenLocales,
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         navigatorObservers: [ratingPrompt],
         debugShowCheckedModeBanner: false,
         builder: (context, child) => desktopLauncher.value

@@ -13,6 +13,7 @@ import 'auth.dart';
 import 'login_page.dart';
 import 'models.dart';
 import 'oauth_config.dart';
+import '../words/words.dart';
 
 /// Otakase's own Trakt app. It has no secret, so its id is public by design:
 /// the id alone cannot be turned into anyone's session.
@@ -398,15 +399,15 @@ class Trakt extends ChangeNotifier {
       if (response.statusCode == 401) {
         // The session was revoked on trakt.tv.
         if (_token?['access_token'] == bearer) await signOut();
-        throw const TraktFailure(
-          'Trakt sign-in expired. Sign in again.',
+        throw TraktFailure(
+          tr('Trakt sign-in expired. Sign in again.'),
           status: 401,
         );
       }
     }
     if (response.statusCode >= 400) {
       throw TraktFailure(
-        'Trakt answered ${response.statusCode}.',
+        tr('Trakt answered {status}.', {'status': response.statusCode}),
         status: response.statusCode,
       );
     }
@@ -464,7 +465,7 @@ class Trakt extends ChangeNotifier {
   Future<String> _bearer({bool force = false}) async {
     await load();
     final token = _token;
-    if (token == null) throw const TraktFailure('Not signed in to Trakt.');
+    if (token == null) throw TraktFailure(tr('Not signed in to Trakt.'));
     final created = number(token['created_at']);
     final expires = number(token['expires_in']);
     if (force ||
@@ -485,7 +486,7 @@ class Trakt extends ChangeNotifier {
     final refresh = token['refresh_token'];
     if (refresh is! String || refresh.isEmpty) {
       if (identical(_token, token)) await signOut();
-      throw const TraktFailure('Trakt sign-in expired. Sign in again.');
+      throw TraktFailure(tr('Trakt sign-in expired. Sign in again.'));
     }
     http.Response response;
     try {
@@ -503,16 +504,16 @@ class Trakt extends ChangeNotifier {
           .timeout(const Duration(seconds: 20));
     } catch (caught) {
       logCaught('trakt', caught);
-      throw const TraktFailure('Trakt could not be reached. Try again.');
+      throw TraktFailure(tr('Trakt could not be reached. Try again.'));
     }
     if (response.statusCode == 400 || response.statusCode == 401) {
       // A newer sign-in may have landed while this one was out.
       if (identical(_token, token)) await signOut();
-      throw const TraktFailure('Trakt sign-in expired. Sign in again.');
+      throw TraktFailure(tr('Trakt sign-in expired. Sign in again.'));
     }
     if (response.statusCode != 200) {
       throw TraktFailure(
-        'Trakt answered ${response.statusCode}.',
+        tr('Trakt answered {status}.', {'status': response.statusCode}),
         status: response.statusCode,
       );
     }
@@ -552,8 +553,8 @@ class Trakt extends ChangeNotifier {
       try {
         return await HttpServer.bind(InternetAddress.loopbackIPv4, port);
       } on SocketException {
-        throw const TraktFailure(
-          'Another sign-in is still open. Close it and try again.',
+        throw TraktFailure(
+          tr('Another sign-in is still open. Close it and try again.'),
         );
       }
     }();
@@ -618,7 +619,7 @@ class Trakt extends ChangeNotifier {
           verifier == null ||
           q['state'] != _browserState ||
           (q['code'] ?? '').isEmpty) {
-        throw const TraktFailure('Login expired.');
+        throw TraktFailure(tr('Login expired.'));
       }
       // One code per sign-in: a second request with the same state fails.
       _browserState = null;
@@ -636,18 +637,20 @@ class Trakt extends ChangeNotifier {
           )
           .timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) {
-        throw TraktFailure('Trakt answered ${response.statusCode}.');
+        throw TraktFailure(
+          tr('Trakt answered {status}.', {'status': response.statusCode}),
+        );
       }
       final token = (jsonDecode(response.body) as Map).cast<String, dynamic>()
         ..['redirect_uri'] = loginRedirect;
-      if (_browser != done) throw const TraktFailure('Login cancelled.');
+      if (_browser != done) throw TraktFailure(tr('Login cancelled.'));
       await _signedIn(token);
       success = true;
       request.response.write(
         loginResultPage(
           ok: true,
-          title: 'Trakt is signed in',
-          message: 'You can close this tab and go back to Otakase.',
+          title: tr('Trakt is signed in'),
+          message: tr('You can close this tab and go back to Otakase.'),
         ),
       );
     } catch (caught) {
@@ -656,8 +659,8 @@ class Trakt extends ChangeNotifier {
       request.response.write(
         loginResultPage(
           ok: false,
-          title: "Sign-in didn't finish",
-          message: 'It expired or was turned down. Start again in Otakase.',
+          title: tr("Sign-in didn't finish"),
+          message: tr('It expired or was turned down. Start again in Otakase.'),
         ),
       );
     } finally {

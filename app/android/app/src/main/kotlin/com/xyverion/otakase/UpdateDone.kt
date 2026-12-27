@@ -32,8 +32,8 @@ class UpdateDone : BroadcastReceiver() {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val builder = if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
-                NotificationChannel(channelId, "App updates", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Otakase finished updating"
+                NotificationChannel(channelId, context.say(R.string.updates_channel), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = context.say(R.string.updates_channel_about)
                     setShowBadge(false)
                 }
             )
@@ -50,8 +50,8 @@ class UpdateDone : BroadcastReceiver() {
         manager.notify(
             notificationId,
             builder.setSmallIcon(R.drawable.ic_launcher_monochrome)
-                .setContentTitle("Otakase updated to $version")
-                .setContentText("Tap to open it again.")
+                .setContentTitle(context.say(R.string.updated, version))
+                .setContentText(context.say(R.string.updated_open))
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build(),

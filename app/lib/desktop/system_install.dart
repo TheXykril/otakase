@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../host.dart';
+import '../words/words.dart';
 
 /// Runs a program and returns how it went. Tests replace it.
 typedef InstallRunner = Future<ProcessResult> Function(
@@ -102,27 +103,29 @@ class SystemInstall {
     if (linux) {
       final image = appImage;
       if (image == null) {
-        throw const InstallFailure(
-          'Only the AppImage from the Otakase website can install itself.',
+        throw InstallFailure(
+          tr('Only the AppImage from the Otakase website can install itself.'),
         );
       }
       final result = await _run(image, ['--install']);
       final out = '${result.stdout}'.trim();
       if (result.exitCode != 0) {
         final err = '${result.stderr}'.trim();
-        throw InstallFailure(err.isNotEmpty ? err : 'Install failed.');
+        throw InstallFailure(err.isNotEmpty ? err : tr('Install failed.'));
       }
       return out;
     }
     if (macos) {
       final app = bundle.path;
       if (!app.endsWith('.app')) {
-        throw const InstallFailure('Open Otakase from its app to add this.');
+        throw InstallFailure(tr('Open Otakase from its app to add this.'));
       }
       final parent = bundle.parent.path;
       if (parent != '/Applications' && parent != '$_home/Applications') {
-        throw const InstallFailure(
-          'Move Otakase to Applications first, then open it from there and try again.',
+        throw InstallFailure(
+          tr(
+            'Move Otakase to Applications first, then open it from there and try again.',
+          ),
         );
       }
       final command = File(macCommand);
@@ -149,12 +152,14 @@ class SystemInstall {
           // Left in the temp folder; macOS clears it.
         }
         if (result.exitCode != 0) {
-          throw const InstallFailure('The otakase command was not added.');
+          throw InstallFailure(tr('The otakase command was not added.'));
         }
       }
-      return 'Type otakase in a new terminal to open Otakase, or otakase --launcher for the quick launcher.';
+      return tr(
+        'Type otakase in a new terminal to open Otakase, or otakase --launcher for the quick launcher.',
+      );
     }
-    throw const InstallFailure('The installer already did this.');
+    throw InstallFailure(tr('The installer already did this.'));
   }
 
   static String _shellQuote(String s) => "'${s.replaceAll("'", r"'\''")}'";
@@ -186,21 +191,23 @@ Future<void> offerSystemInstall(
   final yes = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
-      title: const Text('Install Otakase?'),
-      content: const Text(
-        'Adds Otakase to your app menu and the otakase command to your '
-        'terminal. It keeps itself up to date there, and you can delete '
-        'the file you downloaded.',
+      title: Text(tr('Install Otakase?')),
+      content: Text(
+        tr(
+          'Adds Otakase to your app menu and the otakase command to your '
+          'terminal. It keeps itself up to date there, and you can delete '
+          'the file you downloaded.',
+        ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(c, false),
-          child: const Text('Not now'),
+          child: Text(tr('Not now')),
         ),
         TextButton(
           autofocus: true,
           onPressed: () => Navigator.pop(c, true),
-          child: const Text('Install'),
+          child: Text(tr('Install')),
         ),
       ],
     ),
@@ -216,12 +223,12 @@ Future<void> runSystemInstall(BuildContext context, SystemInstall s) async {
   String title, body;
   try {
     body = await s.install();
-    title = 'Installed';
+    title = tr('Installed');
   } on InstallFailure catch (e) {
-    title = 'Not installed';
+    title = tr('Not installed');
     body = e.message;
   } on ProcessException catch (e) {
-    title = 'Not installed';
+    title = tr('Not installed');
     body = e.message;
   }
   if (!context.mounted) return;
@@ -234,7 +241,7 @@ Future<void> runSystemInstall(BuildContext context, SystemInstall s) async {
         TextButton(
           autofocus: true,
           onPressed: () => Navigator.pop(c),
-          child: const Text('Close'),
+          child: Text(tr('Close')),
         ),
       ],
     ),

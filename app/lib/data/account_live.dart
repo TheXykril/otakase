@@ -10,6 +10,7 @@ import 'live_socket.dart';
 import 'models.dart';
 import 'remote_relay.dart';
 import 'tv_remote.dart';
+import '../words/words.dart';
 
 // The live connection to the account: one WebSocket per device while the
 // app is on screen. The server tells it when synced data or the vault
@@ -232,7 +233,7 @@ class HubRoute implements AwayRoute {
   Future<RemoteChannel> open(TVDevice tv, String phone) async {
     final host = live.hostFor(tv.id);
     if (host == null || !live.connected) {
-      throw StateError('${tv.name} is not online.');
+      throw StateError(tr('{name} is not online.', {'name': tv.name}));
     }
     return HubChannel(live, host.device, phone);
   }
@@ -240,13 +241,16 @@ class HubRoute implements AwayRoute {
   @override
   Future<String> why(TVDevice tv) async {
     if (!live.connected) {
-      return 'This phone is not connected to your Otakase account right '
-          'now, so ${tv.name} can only be reached on the same Wi-Fi. Check '
-          'its internet connection.';
+      return tr(
+        'This phone is not connected to your Otakase account right now, so {name} can only be reached on the same Wi-Fi. Check its internet connection.',
+        {'name': tv.name},
+      );
     }
     if (live.hostFor(tv.id) != null) {
-      return 'Could not connect to ${tv.name} through your Otakase account. '
-          'Try again.';
+      return tr(
+        'Could not connect to {name} through your Otakase account. Try again.',
+        {'name': tv.name},
+      );
     }
     // A TV from before it told the account its remote id is online but
     // can't be found by it.
@@ -254,12 +258,15 @@ class HubRoute implements AwayRoute {
       (d) => d.host && d.remote.isEmpty && remoteName(d.name) == tv.name,
     );
     if (old) {
-      return 'Update Otakase on ${tv.name} to control it from another '
-          'network.';
+      return tr(
+        'Update Otakase on {name} to control it from another network.',
+        {'name': tv.name},
+      );
     }
-    return '${tv.name} is not online on your Otakase account. Keep Otakase '
-        'open on ${tv.name} and sign in there to the same account as this '
-        'phone.';
+    return tr(
+      '{name} is not online on your Otakase account. Keep Otakase open on {name} and sign in there to the same account as this phone.',
+      {'name': tv.name},
+    );
   }
 }
 
@@ -275,7 +282,7 @@ class HubChannel implements RemoteChannel {
     _subs.add(
       live.offline
           .where((d) => d == device)
-          .listen((_) => _end(4404, 'The TV went offline.')),
+          .listen((_) => _end(4404, tr('The TV went offline.'))),
     );
     live.addListener(_watch);
     live.sendTo(device, {'type': 'join', 'name': phone});
@@ -286,7 +293,7 @@ class HubChannel implements RemoteChannel {
   final _subs = <StreamSubscription<dynamic>>[];
   bool _ended = false;
   @override
-  String get via => 'your Otakase account';
+  String get via => tr('your Otakase account');
   @override
   int? closeCode;
   @override

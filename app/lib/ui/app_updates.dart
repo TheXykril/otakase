@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/app_updates.dart';
 import 'components.dart';
 import 'update_page.dart';
+import '../words/words.dart';
 
 /// The version in About & updates: what is installed, a check on request,
 /// and the way to an update's own page.
@@ -45,19 +46,24 @@ class _AppUpdatePanelState extends State<AppUpdatePanel> {
       final phase = updates.phase;
       final message = switch (phase) {
         UpdatePhase.idle => updates.platform.idleText,
-        UpdatePhase.checking => 'Checking for updates…',
+        UpdatePhase.checking => tr('Checking for updates…'),
         UpdatePhase.current =>
           isDevBuild(updates.installed) && !updates.devBuilds
-              ? 'You are on a dev build. The next stable release replaces it.'
-              : 'Your app is up to date.',
-        UpdatePhase.unpublished => 'No in-app update has been published yet.',
-        UpdatePhase.downloading =>
-          'Downloading the update · ${updateWord(updates)}',
+              ? tr(
+                  'You are on a dev build. The next stable release replaces it.',
+                )
+              : tr('Your app is up to date.'),
+        UpdatePhase.unpublished => tr(
+          'No in-app update has been published yet.',
+        ),
+        UpdatePhase.downloading => tr('Downloading the update · {progress}', {
+          'progress': updateWord(updates),
+        }),
         _ when updates.available =>
           updates.update!.isDev
-              ? 'Dev build ${updates.update!.name} is out.'
-              : 'Otakase ${updates.update!.name} is out.',
-        _ => updates.error ?? 'Update failed. Please retry.',
+              ? tr('Dev build {name} is out.', {'name': updates.update!.name})
+              : tr('Otakase {name} is out.', {'name': updates.update!.name}),
+        _ => updates.error ?? tr('Update failed. Please retry.'),
       };
       return Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
@@ -67,7 +73,7 @@ class _AppUpdatePanelState extends State<AppUpdatePanel> {
             Text('Otakase', style: uiStyle(context, weight: FontWeight.w600)),
             if (updates.installed case final installed?)
               Text(
-                'Installed: ${installed.label}',
+                tr('Installed: {label}', {'label': installed.label}),
                 style: uiStyle(context, size: 15, color: muted),
               ),
             const SizedBox(height: 12),
@@ -76,7 +82,7 @@ class _AppUpdatePanelState extends State<AppUpdatePanel> {
             if (updates.available)
               AppButton(
                 key: const Key('see-update'),
-                label: "See what's new and update",
+                label: tr("See what's new and update"),
                 icon: LucideIcons.download,
                 filled: true,
                 isTV: widget.isTV,
@@ -86,7 +92,7 @@ class _AppUpdatePanelState extends State<AppUpdatePanel> {
             else if (phase == UpdatePhase.checking)
               AppButton(
                 key: const Key('cancel-update'),
-                label: 'Cancel',
+                label: tr('Cancel'),
                 isTV: widget.isTV,
                 autofocus: widget.isTV,
                 onPressed: updates.cancel,
@@ -94,7 +100,7 @@ class _AppUpdatePanelState extends State<AppUpdatePanel> {
             else
               AppButton(
                 key: const Key('check-update'),
-                label: 'Check for updates',
+                label: tr('Check for updates'),
                 icon: LucideIcons.refreshCw,
                 isTV: widget.isTV,
                 autofocus: widget.isTV,

@@ -23,6 +23,7 @@ import 'red_thread_titles.dart';
 import 'remote_now_playing.dart';
 import 'show_page.dart';
 import 'tv_remote_page.dart';
+import '../words/words.dart';
 
 class RedThreadPage extends StatefulWidget {
   const RedThreadPage({
@@ -51,6 +52,9 @@ class _RedThreadPageState extends State<RedThreadPage>
   ThreadView? view;
   bool started = false, joining = false, joined = false, gone = false;
   String? problem;
+
+  /// Whether it is that something plays there already.
+  bool busy = false;
   late final Future<List<ThreadCard>> mine = widget.titles(services);
 
   /// How many titles were answered here. It runs ahead of the TV while an
@@ -107,8 +111,10 @@ class _RedThreadPageState extends State<RedThreadPage>
   Future<void> control(String what, [Json args = const {}]) =>
       link!.send('thread', args: {'who': who, 'do': what, ...args});
 
-  String reason(Object e) => e is StateError && e.message == 'Unknown control.'
-      ? 'Update Otakase on ${link!.tv.name} to pick together there.'
+  String reason(Object e) => e is TVRefusal && e.unknown
+      ? tr('Update Otakase on {name} to pick together there.', {
+          'name': link!.tv.name,
+        })
       : errorMessage(e);
 
   /// [stop] ends what plays there now.
@@ -123,6 +129,7 @@ class _RedThreadPageState extends State<RedThreadPage>
     setState(() {
       view = null;
       problem = null;
+      busy = false;
       joined = false;
       joining = true;
     });
@@ -146,7 +153,12 @@ class _RedThreadPageState extends State<RedThreadPage>
         });
       }
     } catch (e) {
-      if (mounted && link == next) setState(() => problem = reason(e));
+      if (mounted && link == next) {
+        setState(() {
+          problem = reason(e);
+          busy = e is TVRefusal && e.answer == RedThread.busy;
+        });
+      }
     }
     if (mounted && link == next) setState(() => joining = false);
   }
@@ -248,19 +260,19 @@ class _RedThreadPageState extends State<RedThreadPage>
 
   String get otherName => switch (view?.other?.name) {
     final String name when name.isNotEmpty => name,
-    _ => 'the other one',
+    _ => tr('the other one'),
   };
 
   /// "2014, 2 h 49 min, on Guest's watchlist".
   String facts(ThreadCard card) {
     final own = card.by.contains(who), theirs = card.by.any((id) => id != who);
     final from = own && theirs
-        ? 'on both your lists'
+        ? tr('on both your lists')
         : own
-        ? 'on your list'
+        ? tr('on your list')
         : theirs
-        ? "on $otherName's list"
-        : 'popular now';
+        ? tr("on {friend}'s list", {'friend': otherName})
+        : tr('popular now');
     return card.facts.isEmpty
         ? '${from[0].toUpperCase()}${from.substring(1)}'
         : '${card.facts}, $from';
@@ -273,15 +285,18 @@ class _RedThreadPageState extends State<RedThreadPage>
         : !link.live && joined
         ? remoteStateText(link)
         : view?.other == null
-        ? 'On ${link.tv.name}'
-        : 'With $otherName, on ${link.tv.name}';
+        ? tr('On {name}', {'name': link.tv.name})
+        : tr('With {friend}, on {name}', {
+            'friend': otherName,
+            'name': link.tv.name,
+          });
     return Row(
       children: [
-        Expanded(child: PageHeading('Pick together', '縁', note: note)),
+        Expanded(child: PageHeading(tr('Pick together'), '縁', note: note)),
         if (view?.state == ThreadState.picking && at > 0)
           AppButton(
             key: const Key('thread-back'),
-            label: 'Take back the last answer',
+            label: tr('Take back the last answer'),
             icon: LucideIcons.undo2,
             iconOnly: true,
             variant: ButtonVariant.secondary,
@@ -328,10 +343,14 @@ class _RedThreadPageState extends State<RedThreadPage>
   Widget choose() {
     final paired = remote.paired;
     return page(
-      paired.isEmpty ? 'Two phones and one screen' : 'Which screen is yours?',
-      'Each of you says yes or no to titles, alone on your own phone. When '
-      'you both say yes to the same one, it plays on the TV or computer '
-      'between you.',
+      paired.isEmpty
+          ? tr('Two phones and one screen')
+          : tr('Which screen is yours?'),
+      tr(
+        'Each of you says yes or no to titles, alone on your own phone. When '
+        'you both say yes to the same one, it plays on the TV or computer '
+        'between you.',
+      ),
       buttons: [
         for (final tv in paired)
           FocusBox(
@@ -348,7 +367,9 @@ class _RedThreadPageState extends State<RedThreadPage>
               ),
             ),
           ),
-        elsewhere(paired.isEmpty ? 'Find your TV or computer' : 'Another one'),
+        elsewhere(
+          paired.isEmpty ? tr('Find your TV or computer') : tr('Another one'),
+        ),
       ],
     );
   }
@@ -389,14 +410,17 @@ class _RedThreadPageState extends State<RedThreadPage>
   Widget waiting() {
     final alone = view!.other == null, tv = link!.tv.name;
     return page(
-      alone ? 'Waiting for the second phone' : 'One moment',
+      alone ? tr('Waiting for the second phone') : tr('One moment'),
       alone
-          ? 'Open More, then Pick together, on it too. Or scan the code on '
-                '$tv with its camera.'
-          : 'Looking through both lists.',
+          ? tr(
+              'Open More, then Pick together, on it too. Or scan the code on {tv} with its camera.',
+              {'tv': tv},
+            )
+          : tr('Looking through both lists.'),
       above: pair(),
       buttons: [
-        if (alone && remote.paired.length > 1) elsewhere('Use another screen'),
+        if (alone && remote.paired.length > 1)
+          elsewhere(tr('Use another screen')),
       ],
     );
   }
@@ -405,11 +429,13 @@ class _RedThreadPageState extends State<RedThreadPage>
     final view = this.view!, cards = view.from(at);
     if (cards.isEmpty) {
       return at < view.titles
-          ? page('One moment', 'The next titles are on their way.')
+          ? page(tr('One moment'), tr('The next titles are on their way.'))
           : page(
-              'That was every title',
-              '$otherName is still looking. The first one you both want shows '
-                  'here.',
+              tr('That was every title'),
+              tr(
+                '{friend} is still looking. The first one you both want shows here.',
+                {'friend': otherName},
+              ),
               above: pair(),
             );
     }
@@ -418,14 +444,16 @@ class _RedThreadPageState extends State<RedThreadPage>
     // On a short screen it scrolls away in favour of the title.
     final short = MediaQuery.sizeOf(context).height < 700 * text;
     final note = Text(
-      'Swipe works too. $otherName never sees your No.',
+      tr('Swipe works too. {friend} never sees your No.', {
+        'friend': otherName,
+      }),
       textAlign: TextAlign.center,
       style: roleStyle(context, TextRole.meta),
     );
     Widget button(bool yes) => Expanded(
       child: AppButton(
         key: Key(yes ? 'thread-yes' : 'thread-no'),
-        label: yes ? 'Yes' : 'No',
+        label: yes ? tr('Yes') : tr('No'),
         icon: yes ? LucideIcons.check : LucideIcons.x,
         filled: yes,
         variant: yes ? null : ButtonVariant.secondary,
@@ -560,7 +588,7 @@ class _RedThreadPageState extends State<RedThreadPage>
                         header: true,
                         liveRegion: true,
                         child: Text(
-                          "It's tied",
+                          tr("It's tied"),
                           textAlign: TextAlign.center,
                           style: display.copyWith(fontSize: 30),
                         ),
@@ -568,7 +596,7 @@ class _RedThreadPageState extends State<RedThreadPage>
                       const SizedBox(height: 8),
                       Text.rich(
                         TextSpan(
-                          text: 'You both said yes to ',
+                          text: tr('You both said yes to '),
                           children: [
                             TextSpan(
                               text: card.name,
@@ -578,9 +606,11 @@ class _RedThreadPageState extends State<RedThreadPage>
                               ),
                             ),
                             TextSpan(
-                              text: count == 1
-                                  ? ', the first title.'
-                                  : ' after $count titles.',
+                              text: trn(
+                                count,
+                                ', the first title.',
+                                ' after {n} titles.',
+                              ),
                             ),
                           ],
                         ),
@@ -590,7 +620,7 @@ class _RedThreadPageState extends State<RedThreadPage>
                       const SizedBox(height: KageSpace.s5),
                       AppButton(
                         key: const Key('thread-play'),
-                        label: 'Play on ${link!.tv.name}',
+                        label: tr('Play on {name}', {'name': link!.tv.name}),
                         icon: LucideIcons.cast,
                         filled: true,
                         onPressed: live ? () => unawaited(tell('play')) : null,
@@ -598,7 +628,7 @@ class _RedThreadPageState extends State<RedThreadPage>
                       const SizedBox(height: 4),
                       AppButton(
                         key: const Key('thread-more'),
-                        label: 'Keep looking',
+                        label: tr('Keep looking'),
                         variant: ButtonVariant.secondary,
                         onPressed: live ? () => unawaited(tell('more')) : null,
                       ),
@@ -616,18 +646,22 @@ class _RedThreadPageState extends State<RedThreadPage>
   Widget over() {
     final again = view!.again;
     return page(
-      'Nothing you both want yet',
+      tr('Nothing you both want yet'),
       again == 0
-          ? 'You went through every title.'
-          : 'You went through every title. '
-                '${again == 1 ? 'One got' : '$again got'} a yes from just one '
-                'of you.',
+          ? tr('You went through every title.')
+          : trn(
+              again,
+              'You went through every title. One got a yes from just one of '
+                  'you.',
+              'You went through every title. {n} got a yes from just one of '
+                  'you.',
+            ),
       above: pair(),
       buttons: [
         if (again > 0)
           AppButton(
             key: const Key('thread-again'),
-            label: again == 1 ? 'See it again' : 'See those $again again',
+            label: trn(again, 'See it again', 'See those {n} again'),
             filled: true,
             onPressed: link!.live
                 ? () {
@@ -641,50 +675,55 @@ class _RedThreadPageState extends State<RedThreadPage>
   }
 
   Widget body() {
-    if (!started) return page('One moment', 'Looking for your screens.');
+    if (!started) {
+      return page(tr('One moment'), tr('Looking for your screens.'));
+    }
     final link = this.link;
     if (link == null) return choose();
-    if (problem == RedThread.busy) {
+    if (busy) {
       return page(
-        'Something plays on ${link.tv.name}',
-        'Picking together there stops it. Where it is now is kept.',
+        tr('Something plays on {name}', {'name': link.tv.name}),
+        tr('Picking together there stops it. Where it is now is kept.'),
         buttons: [
           AppButton(
             key: const Key('thread-stop'),
-            label: 'Stop it and pick together',
+            label: tr('Stop it and pick together'),
             filled: true,
             onPressed: () => unawaited(join(link.tv, stop: true)),
           ),
-          elsewhere('Use another screen'),
+          elsewhere(tr('Use another screen')),
         ],
       );
     }
     if (problem case final problem?) {
       return page(
-        'This did not work',
+        tr('This did not work'),
         problem,
         buttons: [
           AppButton(
             key: const Key('thread-retry'),
-            label: 'Try again',
+            label: tr('Try again'),
             filled: true,
             onPressed: () => unawaited(join(link.tv)),
           ),
-          elsewhere('Use another screen'),
+          elsewhere(tr('Use another screen')),
         ],
       );
     }
     final view = this.view;
     if (view?.mine == null) {
       return joining || !link.live
-          ? page('One moment', 'Connecting to ${link.tv.name}.')
+          ? page(
+              tr('One moment'),
+              tr('Connecting to {name}.', {'name': link.tv.name}),
+            )
           : page(
-              'It was closed on ${link.tv.name}',
-              'Your answers went with it.',
+              tr('It was closed on {name}', {'name': link.tv.name}),
+              tr('Your answers went with it.'),
               buttons: [
                 AppButton(
                   key: const Key('thread-retry'),
-                  label: 'Start again',
+                  label: tr('Start again'),
                   filled: true,
                   onPressed: () => unawaited(join(link.tv)),
                 ),

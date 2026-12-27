@@ -4,6 +4,13 @@
 
 ### Added
 
+- **Otakase in Lithuanian.** Every page, message, notification and widget is
+  there in English and in Lithuanian. The first start asks which one before
+  anything else, in both languages. Each profile has its own, so one person's
+  Otakase can be Lithuanian and another's English on the same TV. Change it
+  any time in More, Subtitles & languages, App language. Until then, a
+  profile you already have follows the language of its device. Names of shows
+  and what they are about stay as they are.
 - **A first start that asks what you like.** A new install no longer drops you
   on an empty Home. Sign in with Discord or Google, or go on without an
   account, then pick your name and kanji, the genres you like, AniList,

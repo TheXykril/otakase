@@ -9,6 +9,7 @@ import '../data/pictures.dart';
 import '../player/track_labels.dart';
 import 'components.dart';
 import 'mpv.dart';
+import '../words/words.dart';
 
 /// What a key does in the desktop player. The keys are mpv's own, so muscle
 /// memory from mpv keeps working.
@@ -177,64 +178,64 @@ List<(String, List<PlayerKeyHelp>)> playerKeyHelp({
   bool party = false,
 }) => [
   (
-    'Playback',
+    tr('Playback'),
     [
-      const PlayerKeyHelp('Space / P', 'Play / pause'),
-      const PlayerKeyHelp('← / →', 'Seek 10 seconds'),
-      const PlayerKeyHelp('Shift + ← / →', 'Seek 1 second'),
-      const PlayerKeyHelp('PgUp / PgDn', 'Previous / next chapter'),
-      if (episodes) const PlayerKeyHelp('Enter', 'Skip opening or ending'),
-      if (episodes) const PlayerKeyHelp('< / >', 'Previous / next episode'),
-      const PlayerKeyHelp('[ / ]', 'Slower / faster'),
-      const PlayerKeyHelp('{ / }', 'Half / double speed'),
-      const PlayerKeyHelp('Backspace', 'Normal speed'),
+      PlayerKeyHelp('Space / P', tr('Play / pause')),
+      PlayerKeyHelp('← / →', tr('Seek 10 seconds')),
+      PlayerKeyHelp('Shift + ← / →', tr('Seek 1 second')),
+      PlayerKeyHelp('PgUp / PgDn', tr('Previous / next chapter')),
+      if (episodes) PlayerKeyHelp('Enter', tr('Skip opening or ending')),
+      if (episodes) PlayerKeyHelp('< / >', tr('Previous / next episode')),
+      PlayerKeyHelp('[ / ]', tr('Slower / faster')),
+      PlayerKeyHelp('{ / }', tr('Half / double speed')),
+      PlayerKeyHelp('Backspace', tr('Normal speed')),
       if (!party)
-        const PlayerKeyHelp('Hold mouse', 'Double speed while you hold'),
-      const PlayerKeyHelp(', / .', 'Frame back / forward'),
-      const PlayerKeyHelp('Q', 'Quit the player'),
+        PlayerKeyHelp(tr('Hold mouse'), tr('Double speed while you hold')),
+      PlayerKeyHelp(', / .', tr('Frame back / forward')),
+      PlayerKeyHelp('Q', tr('Quit the player')),
     ],
   ),
   (
-    'Sound and picture',
+    tr('Sound and picture'),
     [
-      const PlayerKeyHelp('↑ / ↓', 'Volume'),
-      const PlayerKeyHelp('9 / 0', 'Volume, small steps'),
-      const PlayerKeyHelp('M', 'Mute'),
-      const PlayerKeyHelp('F', 'Fullscreen'),
-      const PlayerKeyHelp('Esc', 'Leave fullscreen'),
-      const PlayerKeyHelp('T', 'Small window on top'),
-      const PlayerKeyHelp('S', 'Screenshot'),
+      PlayerKeyHelp('↑ / ↓', tr('Volume')),
+      PlayerKeyHelp('9 / 0', tr('Volume, small steps')),
+      PlayerKeyHelp('M', tr('Mute')),
+      PlayerKeyHelp('F', tr('Fullscreen')),
+      PlayerKeyHelp('Esc', tr('Leave fullscreen')),
+      PlayerKeyHelp('T', tr('Small window on top')),
+      PlayerKeyHelp('S', tr('Screenshot')),
     ],
   ),
   (
-    'Subtitles and audio',
+    tr('Subtitles and audio'),
     [
-      const PlayerKeyHelp('J / Shift + J', 'Next / previous subtitles'),
-      const PlayerKeyHelp('V', 'Subtitles on / off'),
-      const PlayerKeyHelp('Z / X', 'Subtitles earlier / later'),
-      const PlayerKeyHelp('#', 'Next audio track'),
+      PlayerKeyHelp('J / Shift + J', tr('Next / previous subtitles')),
+      PlayerKeyHelp('V', tr('Subtitles on / off')),
+      PlayerKeyHelp('Z / X', tr('Subtitles earlier / later')),
+      PlayerKeyHelp('#', tr('Next audio track')),
     ],
   ),
   if (episodes)
     (
-      'Skip times',
+      tr('Skip times'),
       [
-        const PlayerKeyHelp('Alt + O', 'Mark the opening (again: its end)'),
-        const PlayerKeyHelp('Alt + E', 'Mark the ending (again: its end)'),
-        const PlayerKeyHelp('Alt + S', 'Send marks to AniSkip'),
-        const PlayerKeyHelp('Alt + R', 'Forget marks'),
-        const PlayerKeyHelp('Alt + U / Alt + D', 'This skip is right / wrong'),
+        PlayerKeyHelp('Alt + O', tr('Mark the opening (again: its end)')),
+        PlayerKeyHelp('Alt + E', tr('Mark the ending (again: its end)')),
+        PlayerKeyHelp('Alt + S', tr('Send marks to AniSkip')),
+        PlayerKeyHelp('Alt + R', tr('Forget marks')),
+        PlayerKeyHelp('Alt + U / Alt + D', tr('This skip is right / wrong')),
       ],
     ),
   if (party)
     (
-      'Watch party',
+      tr('Watch party'),
       [
-        const PlayerKeyHelp('Alt + K', 'Vote to skip'),
-        const PlayerKeyHelp('Alt + N', 'Vote for the next episode'),
+        PlayerKeyHelp('Alt + K', tr('Vote to skip')),
+        PlayerKeyHelp('Alt + N', tr('Vote for the next episode')),
       ],
     ),
-  ('', [const PlayerKeyHelp('?', 'This list')]),
+  ('', [PlayerKeyHelp('?', tr('This list'))]),
 ];
 
 /// Shows the keys list over the player.
@@ -245,7 +246,7 @@ Future<void> showPlayerKeys(
 }) => showDialog<void>(
   context: context,
   builder: (dialog) => AlertDialog(
-    title: const Text('Keys'),
+    title: Text(tr('Keys')),
     content: SizedBox(
       width: 560,
       height: 460,
@@ -281,7 +282,7 @@ Future<void> showPlayerKeys(
       TextButton(
         autofocus: true,
         onPressed: () => Navigator.pop(dialog),
-        child: const Text('Close'),
+        child: Text(tr('Close')),
       ),
     ],
   ),
@@ -424,7 +425,7 @@ String skipLabel(int seconds, {int sign = 0}) {
   final back = seconds < 0 || (seconds == 0 && sign < 0);
   final n = seconds.abs();
   final text = n < 60
-      ? '$n s'
+      ? tr('{n} s', {'n': n})
       : '${n ~/ 60}:${(n % 60).toString().padLeft(2, '0')}';
   return '${back ? '−' : '+'}$text';
 }
@@ -458,7 +459,7 @@ class FlashText extends ValueNotifier<String> {
 }
 
 String _trackName(String id, String? title, String? language) =>
-    trackLabel(id, title, language, kind: 'Track');
+    trackLabel(id, title, language, kind: tr('Track'));
 
 /// The next speed after [rate] for a step, kept between 0.25x and 4x.
 double nextSpeed(double rate, PlayerAction action) {
@@ -484,52 +485,58 @@ extension PlayerKeyOps on Player {
   /// name.
   Future<String> cycleSubtitles({bool back = false}) async {
     final tracks = state.tracks.subtitle.where((t) => t.id != 'auto').toList();
-    if (tracks.isEmpty) return 'No subtitles';
+    if (tracks.isEmpty) return tr('No subtitles');
     final now = tracks.indexWhere((t) => t.id == state.track.subtitle.id);
     final step = back ? -1 : 1;
     final next = tracks[(math.max(now, 0) + step) % tracks.length];
     await setSubtitleTrack(next);
-    return 'Subtitles: ${_trackName(next.id, next.title, next.language)}';
+    return tr('Subtitles: {track}', {
+      'track': _trackName(next.id, next.title, next.language),
+    });
   }
 
   /// Turns subtitles off, or back on to the first track.
   Future<String> toggleSubtitles() async {
     if (state.track.subtitle.id != 'no') {
       await setSubtitleTrack(SubtitleTrack.no());
-      return 'Subtitles off';
+      return tr('Subtitles off');
     }
     final first = state.tracks.subtitle
         .where((t) => t.id != 'auto' && t.id != 'no')
         .firstOrNull;
-    if (first == null) return 'No subtitles';
+    if (first == null) return tr('No subtitles');
     await setSubtitleTrack(first);
-    return 'Subtitles: ${_trackName(first.id, first.title, first.language)}';
+    return tr('Subtitles: {track}', {
+      'track': _trackName(first.id, first.title, first.language),
+    });
   }
 
   Future<String> cycleAudio() async {
     final tracks = state.tracks.audio
         .where((t) => t.id != 'auto' && t.id != 'no')
         .toList();
-    if (tracks.length < 2) return 'One audio track';
+    if (tracks.length < 2) return tr('One audio track');
     final now = tracks.indexWhere((t) => t.id == state.track.audio.id);
     final next = tracks[(math.max(now, 0) + 1) % tracks.length];
     await setAudioTrack(next);
-    return 'Audio: ${_trackName(next.id, next.title, next.language)}';
+    return tr('Audio: {track}', {
+      'track': _trackName(next.id, next.title, next.language),
+    });
   }
 
   Future<String> changeSpeed(PlayerAction action) async {
     final rate = nextSpeed(state.rate, action);
     await setRate(rate);
-    return 'Speed ${rate.toStringAsFixed(2)}x';
+    return tr('Speed {rate}x', {'rate': rate.toStringAsFixed(2)});
   }
 
   Future<String> shiftSubtitles(double seconds) async {
     await _command(['add', 'sub-delay', '$seconds']);
     final delay = double.tryParse(await mpvGet('sub-delay') ?? '');
     if (delay != null) {
-      return 'Subtitle delay ${(delay * 1000).round()} ms';
+      return tr('Subtitle delay {delay} ms', {'delay': (delay * 1000).round()});
     }
-    return 'Subtitle delay changed';
+    return tr('Subtitle delay changed');
   }
 
   Future<void> stepFrame({bool back = false}) =>
@@ -540,9 +547,9 @@ extension PlayerKeyOps on Player {
   /// Saves the frame shown now as a PNG in Pictures/Otakase; returns where.
   Future<String> saveScreenshot(String name) async {
     final shot = await screenshot(format: 'image/png');
-    if (shot == null) return 'No picture to save';
+    if (shot == null) return tr('No picture to save');
     await savePicture(name, shot);
-    return 'Screenshot saved in Pictures/Otakase';
+    return tr('Screenshot saved in Pictures/Otakase');
   }
 }
 

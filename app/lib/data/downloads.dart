@@ -11,6 +11,7 @@ import '../core.dart';
 import '../desktop/desktop_core.dart';
 import 'models.dart';
 import '../host.dart';
+import '../words/words.dart';
 
 /// Marks a download as [DownloadItem.packed].
 const packedMeta = {'packed': true};
@@ -108,14 +109,20 @@ String downloadErrorText(String error) {
   final status = int.tryParse(
     RegExp(r'^the server answered (\d+)$').firstMatch(error)?.group(1) ?? '',
   );
-  if (status == null) return error.isEmpty ? 'Failed' : error;
+  if (status == null) return error.isEmpty ? tr('Failed') : trHeard(error);
   return switch (status) {
-    429 => 'The source is busy. Try again in a few minutes.',
-    401 || 403 => 'The source refused the download. Try again, or download from another copy.',
-    404 ||
-    410 => 'The source no longer has this copy. Try again to find another one.',
-    >= 500 => 'The source is having trouble. Try again later.',
-    _ => 'The source did not send the video (error $status). Try again later.',
+    429 => tr('The source is busy. Try again in a few minutes.'),
+    401 || 403 => tr(
+      'The source refused the download. Try again, or download from another copy.',
+    ),
+    404 || 410 => tr(
+      'The source no longer has this copy. Try again to find another one.',
+    ),
+    >= 500 => tr('The source is having trouble. Try again later.'),
+    _ => tr(
+      'The source did not send the video (error {status}). Try again later.',
+      {'status': status},
+    ),
   };
 }
 
@@ -173,7 +180,7 @@ class DownloadManager extends ChangeNotifier {
         // is kept, so starting it again resumes where it can.
         if (item.running) {
           item.state = 'failed';
-          item.error = 'Stopped when the app closed.';
+          item.error = tr('Stopped when the app closed.');
         }
         items.add(item);
       }
@@ -214,9 +221,9 @@ class DownloadManager extends ChangeNotifier {
     Json meta = const {},
   }) async {
     if (stream.torrent) {
-      throw const CoreFailure(
+      throw CoreFailure(
         'unsupported',
-        'Torrent copies cannot be downloaded yet. Try another copy.',
+        tr('Torrent copies cannot be downloaded yet. Try another copy.'),
       );
     }
     final existing = find(id);
@@ -345,7 +352,7 @@ class DownloadManager extends ChangeNotifier {
       final s = byId[item.coreId];
       if (s == null) {
         item.state = 'failed';
-        item.error = 'The download stopped.';
+        item.error = tr('The download stopped.');
         changed = true;
         continue;
       }
@@ -420,7 +427,7 @@ class DownloadManager extends ChangeNotifier {
 Future<String> defaultDownloadFolder() async {
   if (Host.android) {
     final dir = await CoreClient.channel.invokeMethod<String>('downloadsDir');
-    if (dir == null) throw const CoreFailure('storage', 'No download folder.');
+    if (dir == null) throw CoreFailure('storage', tr('No download folder.'));
     return dir;
   }
   final home = Host.environment[Host.windows ? 'USERPROFILE' : 'HOME'] ?? '';

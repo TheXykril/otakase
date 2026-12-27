@@ -8,6 +8,7 @@ import 'store.dart';
 import 'synced_resume.dart';
 import 'trakt.dart' show MediaTitle;
 import 'watch_stats.dart';
+import '../words/words.dart';
 
 /// An episode of a night that somebody slept through.
 class NapSpot {
@@ -108,9 +109,10 @@ class Nap {
   String get name => anime?.title ?? title!.title;
 
   /// What its episodes are called.
-  String label(NapSpot s) => spots.every((o) => o.season == s.season)
-      ? 'Episode ${s.episode}'
-      : 'S${s.season}E${s.episode}';
+  String label(NapSpot s, {bool inLine = false}) =>
+      spots.any((o) => o.season != s.season)
+      ? 'S${s.season}E${s.episode}'
+      : tr(inLine ? 'episode {n}' : 'Episode {n}', {'n': s.episode});
   String get key => anime?.key ?? title!.key;
 
   /// The episodes that are unwatched again when the show goes back to the
@@ -270,7 +272,7 @@ class Naps {
       return null;
     } catch (caught) {
       logCaught('nap', caught);
-      return 'Not every list was updated. Set the count in List status.';
+      return tr('Not every list was updated. Set the count in List status.');
     }
   }
 

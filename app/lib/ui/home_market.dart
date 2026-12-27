@@ -13,6 +13,7 @@ import 'looks.dart';
 import 'market.dart';
 import 'movies_pages.dart' show titleCardsOf;
 import 'stalls.dart';
+import '../words/words.dart';
 
 class HomeMarket {
   HomeMarket(this.services);
@@ -90,10 +91,12 @@ class HomeMarket {
   ) async {
     if (shows.isEmpty && stall != Stall.masks) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'This stall has no shows yet. Check your connection and try '
-            'again.',
+            tr(
+              'This stall has no shows yet. Check your connection and try '
+              'again.',
+            ),
           ),
         ),
       );

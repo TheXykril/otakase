@@ -14,6 +14,7 @@ import '../services.dart';
 import 'account_page.dart';
 import 'components.dart';
 import 'profile_lock.dart';
+import '../words/words.dart';
 
 /// The first page of a new profile: signing in to an Otakase account, or
 /// going on without one. A TV shows a code for a phone to scan.
@@ -184,8 +185,17 @@ class _SignInStepState extends State<SignInStep> {
         else ...[
           if (accounts != null) ...[
             for (final provider in LoginProvider.values)
-              _LoginButton(
-                provider: provider,
+              LogoButton(
+                key: ValueKey('setup-${provider.name}'),
+                logo: Image.asset(
+                  'assets/brand/${provider.name}.png',
+                  width: 22,
+                  height: 22,
+                  filterQuality: FilterQuality.medium,
+                ),
+                label: tr('Continue with {title}', {'title': provider.title}),
+                fill: provider.fill,
+                ink: provider.ink,
                 isTV: widget.isTV,
                 focusNode: provider.index == 0 ? widget.first : null,
                 onPressed: opening ? null : () => open(provider.name),
@@ -208,14 +218,14 @@ class _SignInStepState extends State<SignInStep> {
           child: Wrap(
             children: [
               AppButton(
-                label: 'Try again',
+                label: tr('Try again'),
                 filled: true,
                 isTV: widget.isTV,
                 autofocus: true,
                 onPressed: () => settle(arriving!),
               ),
               AppButton(
-                label: 'Continue without account',
+                label: tr('Continue without account'),
                 isTV: widget.isTV,
                 onPressed: () => widget.onNext(null),
               ),
@@ -228,12 +238,12 @@ class _SignInStepState extends State<SignInStep> {
             Semantics(
               liveRegion: true,
               child: Text(
-                'Signed in as ${arriving!.name}.',
+                tr('Signed in as {name}.', {'name': arriving!.name}),
                 style: roleStyle(context, TextRole.body),
               ),
             ),
             const SizedBox(height: KageSpace.s4),
-            const WorkingLine(label: 'Getting your profiles'),
+            WorkingLine(label: tr('Getting your profiles')),
           ],
         );
 
@@ -241,7 +251,7 @@ class _SignInStepState extends State<SignInStep> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(
-        'Finish signing in in your browser, then come back here.',
+        tr('Finish signing in in your browser, then come back here.'),
         style: roleStyle(context, TextRole.body),
       ),
       const SizedBox(height: KageSpace.s3),
@@ -249,7 +259,7 @@ class _SignInStepState extends State<SignInStep> {
         child: Wrap(
           children: [
             AppButton(
-              label: copied ? 'Link copied' : 'Copy link',
+              label: copied ? tr('Link copied') : tr('Copy link'),
               isTV: widget.isTV,
               autofocus: true,
               onPressed: () async {
@@ -257,7 +267,7 @@ class _SignInStepState extends State<SignInStep> {
                 if (mounted) setState(() => copied = true);
               },
             ),
-            AppButton(label: 'Cancel', isTV: widget.isTV, onPressed: stop),
+            AppButton(label: tr('Cancel'), isTV: widget.isTV, onPressed: stop),
           ],
         ),
       ),
@@ -283,7 +293,7 @@ class _SignInStepState extends State<SignInStep> {
                       data: pair.url,
                       padding: EdgeInsets.zero,
                       backgroundColor: qrPaper,
-                      semanticsLabel: 'Sign-in code for a phone',
+                      semanticsLabel: tr('Sign-in code for a phone'),
                     ),
             ),
             const SizedBox(width: KageSpace.s6),
@@ -293,17 +303,21 @@ class _SignInStepState extends State<SignInStep> {
                 children: [
                   Text(
                     widget.adding
-                        ? 'Scan with their phone'
-                        : 'Scan with your phone',
+                        ? tr('Scan with their phone')
+                        : tr('Scan with your phone'),
                     style: roleStyle(context, TextRole.heading),
                   ),
                   const SizedBox(height: KageSpace.s1),
                   Text(
                     widget.adding
-                        ? 'They sign in with Discord or Google. Their book '
-                              'lands on this shelf.'
-                        : 'Sign in there with Discord or Google. The TV goes '
-                              'on by itself.',
+                        ? tr(
+                            'They sign in with Discord or Google. Their book '
+                            'lands on this shelf.',
+                          )
+                        : tr(
+                            'Sign in there with Discord or Google. The TV goes '
+                            'on by itself.',
+                          ),
                     style: roleStyle(context, TextRole.body),
                   ),
                   const SizedBox(height: KageSpace.s3),
@@ -328,7 +342,7 @@ class _SignInStepState extends State<SignInStep> {
                     ),
                     FrameOutdent(
                       child: AppButton(
-                        label: 'New code',
+                        label: tr('New code'),
                         size: ButtonSize.sm,
                         isTV: true,
                         onPressed: pairing.renew,
@@ -336,8 +350,10 @@ class _SignInStepState extends State<SignInStep> {
                     ),
                   ] else
                     Text(
-                      'Already have Otakase on your phone? Type this in '
-                      'Accounts, Add a TV.',
+                      tr(
+                        'Already have Otakase on your phone? Type this in '
+                        'Accounts, Add a TV.',
+                      ),
                       style: roleStyle(context, TextRole.meta),
                     ),
                 ],
@@ -363,7 +379,7 @@ class _SignInStepState extends State<SignInStep> {
           FrameOutdent(
             child: AppButton(
               key: const Key('setup-guest'),
-              label: 'Continue without account',
+              label: tr('Continue without account'),
               isTV: widget.isTV,
               focusNode: accounts == null || phoneNeeded ? widget.first : null,
               onPressed: () => widget.onNext(null),
@@ -372,8 +388,10 @@ class _SignInStepState extends State<SignInStep> {
           if (!phoneNeeded) ...[
             const SizedBox(height: KageSpace.s2),
             Text(
-              'No account? Everything stays on this $device. You can sign in '
-              'later.',
+              tr(
+                'No account? Everything stays on this {device}. You can sign in later.',
+                {'device': device},
+              ),
               style: roleStyle(context, TextRole.meta),
             ),
           ],
@@ -400,7 +418,7 @@ class _SignInStepState extends State<SignInStep> {
                       horizontal: KageSpace.s3,
                     ),
                     child: Text(
-                      'or without their own login',
+                      tr('or without their own login'),
                       textAlign: TextAlign.center,
                       style: roleStyle(context, TextRole.meta),
                     ),
@@ -414,8 +432,8 @@ class _SignInStepState extends State<SignInStep> {
           _Choice(
             key: ValueKey('setup-join-${account.id}'),
             icon: LucideIcons.users,
-            title: 'Under ${account.name}’s account',
-            subtitle: 'For kids or family. Syncs with your devices.',
+            title: tr('Under {name}’s account', {'name': account.name}),
+            subtitle: tr('For kids or family. Syncs with your devices.'),
             isTV: widget.isTV,
             focusNode: phoneNeeded && account == joinable.first
                 ? widget.first
@@ -429,8 +447,8 @@ class _SignInStepState extends State<SignInStep> {
             TypeScreen.desktop => LucideIcons.monitor,
             TypeScreen.phone => LucideIcons.smartphone,
           },
-          title: 'Only on this $device',
-          subtitle: 'No account. Can sign in later.',
+          title: tr('Only on this {device}', {'device': device}),
+          subtitle: tr('No account. Can sign in later.'),
           isTV: widget.isTV,
           focusNode: accounts == null || phoneNeeded && joinable.isEmpty
               ? widget.first
@@ -442,66 +460,71 @@ class _SignInStepState extends State<SignInStep> {
   }
 }
 
-enum LoginProvider { discord, google }
+enum LoginProvider {
+  discord('Discord', discordFill, discordInk),
+  google('Google', googleFill, googleInk);
 
-/// "Continue with Discord", in Discord's colours, and the same for Google.
-class _LoginButton extends StatelessWidget {
-  const _LoginButton({
-    required this.provider,
+  const LoginProvider(this.title, this.fill, this.ink);
+  final String title;
+  final Color fill, ink;
+}
+
+/// A wide button that starts with a small picture: whose login it is, or which
+/// language.
+class LogoButton extends StatelessWidget {
+  const LogoButton({
+    super.key,
+    required this.logo,
+    required this.label,
+    required this.fill,
+    required this.ink,
     required this.isTV,
     required this.onPressed,
+    this.border,
     this.focusNode,
+    this.onFocused,
   });
-  final LoginProvider provider;
+  final Widget logo;
+  final String label;
+  final Color fill, ink;
+  final Color? border;
   final bool isTV;
-  final VoidCallback? onPressed;
+  final VoidCallback? onPressed, onFocused;
   final FocusNode? focusNode;
   @override
-  Widget build(BuildContext context) {
-    final (fill, ink, name) = switch (provider) {
-      LoginProvider.discord => (discordFill, discordInk, 'Discord'),
-      LoginProvider.google => (googleFill, googleInk, 'Google'),
-    };
-    return FrameOutdent(
-      child: FocusBox(
-        key: ValueKey('setup-${provider.name}'),
-        isTV: isTV,
-        focusNode: focusNode,
-        radius: KageRadius.button,
-        onPressed: onPressed,
-        child: Container(
-          constraints: BoxConstraints(
-            minHeight: AppButton.heightOf(ButtonSize.md, isTV),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: BorderRadius.circular(KageRadius.button),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              ExcludeSemantics(
-                child: Image.asset(
-                  'assets/brand/${provider.name}.png',
-                  width: 22,
-                  height: 22,
-                  filterQuality: FilterQuality.medium,
-                ),
+  Widget build(BuildContext context) => FrameOutdent(
+    child: FocusBox(
+      isTV: isTV,
+      focusNode: focusNode,
+      radius: KageRadius.button,
+      onFocused: onFocused,
+      onPressed: onPressed,
+      child: Container(
+        constraints: BoxConstraints(
+          minHeight: AppButton.heightOf(ButtonSize.md, isTV),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        decoration: BoxDecoration(
+          color: fill,
+          border: border == null ? null : Border.all(color: border!),
+          borderRadius: BorderRadius.circular(KageRadius.button),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ExcludeSemantics(child: logo),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                label,
+                style: uiStyle(context, weight: FontWeight.w600, color: ink),
               ),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  'Continue with $name',
-                  style: uiStyle(context, weight: FontWeight.w600, color: ink),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _Choice extends StatelessWidget {

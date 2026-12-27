@@ -17,13 +17,14 @@ import 'look_stage.dart';
 import 'look_winter.dart';
 import 'slow_ticker.dart';
 import 'tokens.dart';
+import '../words/words.dart';
 
 /// How the whole app looks on some days of the year. The ruler sets the days;
 /// what a look is made of comes with the app.
 class AppLook extends ThemeExtension<AppLook> {
   const AppLook(
     this.name, {
-    required this.label,
+    required this._label,
     required this.kanji,
     required this.accent,
     required this.accentText,
@@ -35,7 +36,8 @@ class AppLook extends ThemeExtension<AppLook> {
 
   /// What the server calls it.
   final String name;
-  final String label, kanji;
+  final String kanji, _label;
+  String get label => tr(_label);
 
   /// These stand in for the app's red.
   final Color accent, accentText, accentDeep;

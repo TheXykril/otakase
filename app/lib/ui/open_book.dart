@@ -14,13 +14,17 @@ import 'device_status.dart';
 import 'episode_controls.dart';
 import 'glide.dart';
 import 'gold.dart';
+import '../words/words.dart';
 
 /// A length in minutes, as "2 h 49 min".
-String lengthText(int minutes) => minutes < 60
-    ? '$minutes min'
-    : minutes % 60 == 0
-    ? '${minutes ~/ 60} h'
-    : '${minutes ~/ 60} h ${minutes % 60} min';
+String lengthText(int minutes) {
+  final hours = minutes ~/ 60, rest = minutes % 60;
+  return hours == 0
+      ? tr('{minutes} min', {'minutes': minutes})
+      : rest == 0
+      ? tr('{hours} h', {'hours': hours})
+      : tr('{hours} h {minutes} min', {'hours': hours, 'minutes': rest});
+}
 
 /// What the head of an [OpenBookPage] shows while it plays on another screen.
 class BookPlaying {
@@ -116,7 +120,7 @@ class OpenBookPage extends StatelessWidget {
 
   Widget back(BuildContext context) => IconButton(
     key: backKey,
-    tooltip: 'Back',
+    tooltip: tr('Back'),
     onPressed: () => Navigator.pop(context),
     icon: const Icon(LucideIcons.arrowLeft, color: fgBright),
   );
@@ -129,7 +133,7 @@ class OpenBookPage extends StatelessWidget {
         for (var i = 0; i < rootTabs.length; i++) ...[
           DesktopTab(
             key: ValueKey('show-nav-${rootTabs[i]}'),
-            label: rootTabs[i],
+            label: tr(rootTabs[i]),
             selected: services.root == i,
             onPressed: () {
               Navigator.popUntil(context, (r) => r.isFirst);
@@ -592,7 +596,7 @@ class TitleAbout extends StatelessWidget {
 
   /// The same on a panel of its own.
   Widget page() => Scaffold(
-    appBar: AppBar(leading: const AppBackButton(), title: const Text('About')),
+    appBar: AppBar(leading: const AppBackButton(), title: Text(tr('About'))),
     body: ListView(padding: const EdgeInsets.all(24), children: [this]),
   );
 
@@ -643,7 +647,7 @@ class AboutSection extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionLabel('About'),
+        SectionLabel(tr('About')),
         const SizedBox(height: KageSpace.s2),
         about,
       ],
@@ -669,35 +673,55 @@ class EpisodesHeading extends StatelessWidget {
       spacing: 14,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        const SectionLabel('Episodes'),
+        SectionLabel(tr('Episodes')),
         if (count.isNotEmpty)
           Text(count, style: uiStyle(context, size: 15, color: muted)),
       ],
     );
-    final large = MediaQuery.textScalerOf(context).scale(1) > 1.2;
+    final text = MediaQuery.textScalerOf(context);
+    final under = text.scale(1) > 1.2 && !wide;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: wide ? 48 : 20),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
-        child: large && !wide
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  words,
-                  if (tools.isNotEmpty) Row(children: tools),
-                ],
-              )
-            : Row(
-                children: [
-                  Expanded(child: words),
-                  if (isTV && !isDesktop)
-                    Text(
-                      'Hold OK on an episode for more',
-                      style: uiStyle(context, color: muted),
-                    ),
-                  ...tools,
-                ],
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // Long words get smaller before "Episodes" runs out of room.
+            final side = ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: math.max(
+                  0,
+                  box.maxWidth - (under ? 0 : text.scale(110)),
+                ),
               ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isTV && !isDesktop)
+                      Text(
+                        tr('Hold OK on an episode for more'),
+                        style: uiStyle(context, color: muted),
+                      ),
+                    ...tools,
+                  ],
+                ),
+              ),
+            );
+            return under
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [words, if (tools.isNotEmpty) side],
+                  )
+                : Row(
+                    children: [
+                      Expanded(child: words),
+                      side,
+                    ],
+                  );
+          },
+        ),
       ),
     );
   }
@@ -930,7 +954,9 @@ class EpisodeStill extends StatelessWidget {
   Widget build(BuildContext context) {
     final wide = isTV || isDesktop;
     final height = width * 9 / 16;
-    final label = name.isEmpty ? 'Episode $number' : '$number. $name';
+    final label = name.isEmpty
+        ? tr('Episode {number}', {'number': number})
+        : '$number. $name';
     final words = uiStyle(
       context,
       weight: FontWeight.w600,
@@ -968,7 +994,7 @@ class EpisodeStill extends StatelessWidget {
                 lift: true,
                 radius: KageRadius.md,
                 semanticLabel:
-                    '$label\n${seen || resumed || playing ? state : 'Not watched'}',
+                    '$label\n${seen || resumed || playing ? state : tr('Not watched')}',
                 onPressed: onPlay,
                 onLongPress: onMore,
                 child: GoldFrame(
@@ -987,7 +1013,9 @@ class EpisodeStill extends StatelessWidget {
                   excluding: wide,
                   child: IconButton(
                     key: ValueKey('episode-more-$number'),
-                    tooltip: 'More for episode $number',
+                    tooltip: tr('More for episode {number}', {
+                      'number': number,
+                    }),
                     onPressed: onMore,
                     icon: Container(
                       padding: const EdgeInsets.all(5),
@@ -1026,7 +1054,9 @@ class EpisodeStill extends StatelessWidget {
                   ],
                   Expanded(
                     child: Text(
-                      name.isEmpty ? 'Episode $number' : name,
+                      name.isEmpty
+                          ? tr('Episode {number}', {'number': number})
+                          : name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: words,
@@ -1112,7 +1142,7 @@ class _SeasonSpineState extends State<SeasonSpine> {
             key,
             SpineMenuRow(
               kanji: '$key',
-              name: 'Season $key',
+              name: tr('Season {key}', {'key': key}),
               count: value,
               selected: key == widget.season,
             ),
@@ -1120,9 +1150,9 @@ class _SeasonSpineState extends State<SeasonSpine> {
         if (widget.onWatched != null)
           row(
             -1,
-            const SpineMenuRow(
+            SpineMenuRow(
               icon: LucideIcons.checkCheck,
-              name: 'Mark season watched',
+              name: tr('Mark season watched'),
             ),
           ),
       ],
@@ -1159,7 +1189,7 @@ class _SeasonSpineState extends State<SeasonSpine> {
       outsideFrame: true,
       radius: KageRadius.poster,
       semanticLabel: '${widget.name} ${widget.kanji}',
-      semanticHint: 'Choose a season',
+      semanticHint: tr('Choose a season'),
       onPressed: () => unawaited(choose()),
       child: spine,
     );

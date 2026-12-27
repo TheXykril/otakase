@@ -6,6 +6,7 @@ import 'package:flutter_local_notifications_windows/flutter_local_notifications_
 
 import '../data/app_log.dart';
 import '../host.dart';
+import '../words/words.dart';
 
 /// Pop-ups of the computer's own notification system. Android has its own
 /// (Notices.kt, EpisodeAlerts.kt).
@@ -31,7 +32,7 @@ class SystemPopups {
         final linux = LinuxFlutterLocalNotificationsPlugin();
         await linux.initialize(
           settings: LinuxInitializationSettings(
-            defaultActionName: 'Open',
+            defaultActionName: tr('Open'),
             defaultIcon: AssetsLinuxIcon('assets/otakase.png'),
           ),
           onDidReceiveNotificationResponse: (r) =>

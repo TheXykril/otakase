@@ -9,6 +9,7 @@ import '../desktop/desktop_core.dart' show isDesktop;
 import '../desktop/desktop_home.dart' show desktopSide;
 import 'components.dart';
 import 'profile_books.dart' show BooksHeader;
+import '../words/words.dart';
 
 /// What the page needs from the page of the show it belongs to.
 class StoryDetails {
@@ -49,10 +50,12 @@ class StoryPage extends StatelessWidget {
   String get stopped {
     final d = details;
     final where = d.unfinished.isEmpty
-        ? 'after ${d.last}'
-        : 'in the middle of ${d.unfinished}';
-    return 'You stopped ${d.story.away} ago, $where. Only what you have seen '
-        'is on this page.';
+        ? tr('after {last}', {'last': d.last})
+        : tr('in the middle of {unfinished}', {'unfinished': d.unfinished});
+    return tr(
+      'You stopped {away} ago, {where}. Only what you have seen is on this page.',
+      {'away': d.story.away, 'where': where},
+    );
   }
 
   List<Widget> buttons() => [
@@ -89,7 +92,7 @@ class StoryPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const PageHeading('Story so far', '前'),
+                  PageHeading(tr('Story so far'), '前'),
                   const SizedBox(height: KageSpace.s5),
                   Text(
                     details.title,
@@ -135,9 +138,9 @@ class StoryPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20),
-                  child: PageHeading('Story so far', '前'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: PageHeading(tr('Story so far'), '前'),
                 ),
                 const SizedBox(height: KageSpace.s3),
                 Padding(
@@ -357,7 +360,7 @@ class _PanelState extends State<_Panel> {
     final mark = isTV ? 26.0 : 22.0;
     final where = widget.seasons
         ? 'S${scene.season}E${scene.episode}'
-        : 'Episode ${scene.episode}';
+        : tr('Episode {episode}', {'episode': scene.episode});
     return Positioned.fromRect(
       rect: box,
       child: CustomPaint(
@@ -575,7 +578,7 @@ class StoryStrip extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'Story so far',
+                        tr('Story so far'),
                         style: roleStyle(
                           context,
                           TextRole.body,
@@ -584,7 +587,10 @@ class StoryStrip extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${_capital(details.story.away)} since ${details.last}',
+                        tr('{capital} since {last}', {
+                          'capital': _capital(details.story.away),
+                          'last': details.last,
+                        }),
                         style: roleStyle(context, TextRole.meta),
                       ),
                     ],

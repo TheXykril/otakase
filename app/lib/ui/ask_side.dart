@@ -9,6 +9,7 @@ import 'components.dart';
 import 'gate.dart';
 import 'profile_books.dart' show wholeWords;
 import 'ruler_parts.dart';
+import '../words/words.dart';
 
 /// A gate to be. Its kanji follows its name until one is picked.
 class _Plan {
@@ -25,7 +26,7 @@ class _Draft {
   final text = TextEditingController();
   final gates = [for (var i = 0; i < 3; i++) _Plan()];
   final own = _Plan()
-    ..name.text = 'Something else'
+    ..name.text = tr('Something else')
     ..picked = ownGate;
 
   /// Whether people can write their own answer.
@@ -91,11 +92,13 @@ class _AskPageState extends State<AskPage> {
   }
 
   Future<void> ready(OpenedGate gate) async {
-    const tell = 'Tell them';
-    final choice = await chooseValue(context, 'Is ${gate.name} in the app?', [
-      tell,
-      'Not yet',
-    ], note: 'Everybody who voted for it sees its gate open again.');
+    final tell = tr('Tell them');
+    final choice = await chooseValue(
+      context,
+      tr('Is {name} in the app?', {'name': gate.name}),
+      [tell, tr('Not yet')],
+      note: tr('Everybody who voted for it sees its gate open again.'),
+    );
     if (choice == tell && mounted) {
       await reign.ask(() => reign.throne.ready(gate));
     }
@@ -115,10 +118,11 @@ class _AskPageState extends State<AskPage> {
                 FocusBox(
                   key: Key('ask-gate-$place'),
                   isTV: isTV,
-                  semanticLabel:
-                      'Kanji on gate ${place + 1}: '
-                      '${plan.kanji(place)}',
-                  semanticHint: 'Pick another',
+                  semanticLabel: tr('Kanji on gate {place}: {kanji}', {
+                    'place': place + 1,
+                    'kanji': plan.kanji(place),
+                  }),
+                  semanticHint: tr('Pick another'),
                   onPressed: () => unawaited(pick(plan, place)),
                   child: AspectRatio(
                     aspectRatio: .86,
@@ -134,7 +138,7 @@ class _AskPageState extends State<AskPage> {
                     right: 0,
                     child: AppButton(
                       key: Key('ask-remove-$place'),
-                      label: 'Remove gate ${place + 1}',
+                      label: tr('Remove gate {place}', {'place': place + 1}),
                       icon: LucideIcons.x,
                       iconOnly: true,
                       size: ButtonSize.sm,
@@ -146,7 +150,7 @@ class _AskPageState extends State<AskPage> {
             ),
             const SizedBox(height: KageSpace.s2),
             FieldName(
-              'Answer ${place + 1}',
+              tr('Answer {place}', {'place': place + 1}),
               controller: plan.name,
               child: RemoteTextInput(
                 isTV: isTV && !isDesktop,
@@ -169,7 +173,7 @@ class _AskPageState extends State<AskPage> {
                     width - 26,
                   ),
                   decoration: InputDecoration(
-                    hintText: 'Answer ${place + 1}',
+                    hintText: tr('Answer {place}', {'place': place + 1}),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 12,
@@ -182,7 +186,7 @@ class _AskPageState extends State<AskPage> {
             if (own) ...[
               const SizedBox(height: KageSpace.s1),
               Text(
-                'They write it',
+                tr('They write it'),
                 style: uiStyle(context, size: 14, color: muted),
               ),
             ],
@@ -217,7 +221,7 @@ class _AskPageState extends State<AskPage> {
     );
     final full = draft.all.length == mostAnswers;
     return RulerFrame(
-      name: 'Ask',
+      name: tr('Ask'),
       ground: const GateHall(),
       stage: wide
           ? Center(child: SingleChildScrollView(child: gates))
@@ -235,7 +239,7 @@ class _AskPageState extends State<AskPage> {
           const SizedBox(height: KageSpace.s3),
         ],
         FieldName(
-          'Question',
+          tr('Question'),
           controller: draft.text,
           child: RemoteTextInput(
             isTV: isTV && !isDesktop,
@@ -256,8 +260,8 @@ class _AskPageState extends State<AskPage> {
                 color: fgBright,
                 weight: FontWeight.w600,
               ),
-              decoration: const InputDecoration(
-                hintText: 'What should I build next?',
+              decoration: InputDecoration(
+                hintText: tr('What should I build next?'),
                 counterText: '',
               ),
             ),
@@ -267,7 +271,9 @@ class _AskPageState extends State<AskPage> {
       below: [
         AppButton(
           key: const Key('ask-add'),
-          label: full ? 'No more than $mostAnswers gates' : 'Add a gate',
+          label: full
+              ? tr('No more than {most} gates', {'most': mostAnswers})
+              : tr('Add a gate'),
           icon: full ? null : LucideIcons.plus,
           isTV: isTV,
           onPressed: full
@@ -277,8 +283,8 @@ class _AskPageState extends State<AskPage> {
         const SizedBox(height: KageSpace.s3),
         PageSwitch(
           key: const Key('ask-own'),
-          title: 'People can write their own',
-          subtitle: 'You read it without a name.',
+          title: tr('People can write their own'),
+          subtitle: tr('You read it without a name.'),
           value: draft.open,
           isTV: isTV,
           onChanged: !draft.open && full
@@ -290,7 +296,7 @@ class _AskPageState extends State<AskPage> {
         ),
         const SizedBox(height: KageSpace.s3),
         StaysFor(
-          label: 'They can answer for',
+          label: tr('They can answer for'),
           hours: draft.hours,
           isTV: isTV,
           onChanged: (value) => setState(() => draft.hours = value),
@@ -315,8 +321,8 @@ class _AskPageState extends State<AskPage> {
               children: [
                 HoldButton(
                   key: const Key('ask-hold'),
-                  label: 'Hold to ask everybody',
-                  busyLabel: 'Asking…',
+                  label: tr('Hold to ask everybody'),
+                  busyLabel: tr('Asking…'),
                   isTV: isTV,
                   busy: reign.busy,
                   onHeld: ready ? () => unawaited(send()) : null,
@@ -324,7 +330,7 @@ class _AskPageState extends State<AskPage> {
                 if (draft.ready && draft.answers.length < draft.all.length) ...[
                   const SizedBox(height: KageSpace.s2),
                   Text(
-                    'Gates without a name stay out.',
+                    tr('Gates without a name stay out.'),
                     textAlign: TextAlign.center,
                     style: uiStyle(context, size: 14, color: muted),
                   ),
@@ -373,8 +379,12 @@ class _Behind extends StatelessWidget {
               Text(gate.name, style: uiStyle(context, weight: FontWeight.w600)),
               Text(
                 gate.ready
-                    ? 'In the app'
-                    : 'Opened ${dayLabel(DateTime.fromMillisecondsSinceEpoch(gate.at))}',
+                    ? tr('In the app')
+                    : tr('Opened {day}', {
+                        'day': dayLabel(
+                          DateTime.fromMillisecondsSinceEpoch(gate.at),
+                        ),
+                      }),
                 style: uiStyle(context, size: 14, color: muted),
               ),
             ],
@@ -383,7 +393,7 @@ class _Behind extends StatelessWidget {
         gate.ready
             ? AppButton(
                 key: Key('gate-forget-${gate.id}'),
-                label: 'Forget ${gate.name}',
+                label: tr('Forget {name}', {'name': gate.name}),
                 icon: LucideIcons.x,
                 iconOnly: true,
                 variant: ButtonVariant.text,
@@ -393,7 +403,7 @@ class _Behind extends StatelessWidget {
               )
             : AppButton(
                 key: Key('gate-ready-${gate.id}'),
-                label: 'It is ready',
+                label: tr('It is ready'),
                 variant: ButtonVariant.text,
                 size: ButtonSize.sm,
                 isTV: isTV,
@@ -413,7 +423,7 @@ class _KanjiPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final isTV = AppLayout.tvOf(context);
     return AlertDialog(
-      title: const Text('Kanji on the gate'),
+      title: Text(tr('Kanji on the gate')),
       insetPadding: const EdgeInsets.all(KageSpace.s5),
       content: SizedBox(
         width: 480,
@@ -432,7 +442,7 @@ class _KanjiPicker extends StatelessWidget {
                   isTV: isTV,
                   autofocus: kanji == now,
                   selected: kanji == now,
-                  semanticLabel: meaning,
+                  semanticLabel: trKnown(meaning),
                   onPressed: () => Navigator.pop(context, kanji),
                   child: Container(
                     width: 64,

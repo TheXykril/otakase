@@ -11,6 +11,7 @@ import 'app_log.dart';
 import 'account.dart';
 import 'auth.dart';
 import 'models.dart';
+import '../words/words.dart';
 
 // The token vault: AniList, MAL and Trakt logins travel between a person's
 // devices without the server being able to read them.
@@ -131,7 +132,7 @@ Future<String> wrapKey(List<int> vaultKey, String publicKey) async {
 Future<List<int>> unwrapKey(String wrapped, SimpleKeyPair mine) async {
   final bytes = unb64url(wrapped);
   if (bytes.length != 32 + 12 + 32 + 16) {
-    throw const AccountFailure('The vault key is damaged.');
+    throw AccountFailure(tr('The vault key is damaged.'));
   }
   final ephPublic = bytes.sublist(0, 32);
   final shared = await _x25519.sharedSecretKey(
@@ -163,7 +164,7 @@ Future<String> seal(List<int> vaultKey, Json value) async {
 
 Future<Json> open(List<int> vaultKey, String sealed) async {
   final bytes = unb64url(sealed);
-  if (bytes.length < 28) throw const AccountFailure('The vault is damaged.');
+  if (bytes.length < 28) throw AccountFailure(tr('The vault is damaged.'));
   final plain = await _aes.decrypt(
     SecretBox(
       bytes.sublist(12, bytes.length - 16),
@@ -558,7 +559,7 @@ class AccountVault extends ChangeNotifier {
   Future<void> approve(WaitingDevice device) async {
     final key = _key;
     if (key == null) {
-      throw const AccountFailure('This device has no vault key yet.');
+      throw AccountFailure(tr('This device has no vault key yet.'));
     }
     await session.request(
       'PUT',

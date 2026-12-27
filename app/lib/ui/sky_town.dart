@@ -11,9 +11,10 @@ import '../desktop/desktop_core.dart' show isDesktop;
 import '../services.dart';
 import 'components.dart';
 import 'device_status.dart';
+import '../words/words.dart';
 
 /// Where the weather comes from. The data is free as long as this shows.
-const weatherSource = 'Weather by Open-Meteo.com';
+String get weatherSource => tr('Weather by Open-Meteo.com');
 
 class SkyTownPage extends StatefulWidget {
   const SkyTownPage({super.key, required this.services, required this.isTV});
@@ -84,19 +85,20 @@ class _SkyTownPageState extends State<SkyTownPage> {
       body: ListView(
         padding: pagePadding(context),
         children: [
-          const PageHeading('Your town', '空'),
+          PageHeading(tr('Your town'), '空'),
           Text(
-            'Home has the weather and the hour of this place.',
+            tr('Home has the weather and the hour of this place.'),
             style: roleStyle(context, TextRole.body, color: muted),
           ),
           const SizedBox(height: KageSpace.s4),
           outdent(
             AppRow(
               key: const Key('town-connection'),
-              title: 'Find it from my connection',
-              subtitle:
-                  'Only roughly, and nothing is saved. With a VPN it can be '
-                  'the wrong place.',
+              title: tr('Find it from my connection'),
+              subtitle: tr(
+                'Only roughly, and nothing is saved. With a VPN it can be '
+                'the wrong place.',
+              ),
               value: town == null && outside.place.isNotEmpty
                   ? outside.place
                   : null,
@@ -126,8 +128,8 @@ class _SkyTownPageState extends State<SkyTownPage> {
               maxLength: 60,
               textInputAction: TextInputAction.search,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Another town',
+              decoration: InputDecoration(
+                labelText: tr('Another town'),
                 counterText: '',
               ),
               onChanged: (_) {
@@ -140,13 +142,15 @@ class _SkyTownPageState extends State<SkyTownPage> {
           const SizedBox(height: KageSpace.s2),
           if (failed)
             Text(
-              'Towns could not be loaded. Check your connection and try again.',
+              tr(
+                'Towns could not be loaded. Check your connection and try again.',
+              ),
               style: uiStyle(context, color: muted),
             )
           else if (found case final found?)
             if (found.isEmpty)
               Text(
-                'No town by that name.',
+                tr('No town by that name.'),
                 style: uiStyle(context, color: muted),
               )
             else
@@ -171,7 +175,7 @@ class _SkyTownPageState extends State<SkyTownPage> {
               AppRow(
                 key: const Key('weather-source'),
                 title: weatherSource,
-                subtitle: 'Free weather data under the licence CC BY 4.0.',
+                subtitle: tr('Free weather data under the licence CC BY 4.0.'),
                 external: true,
                 isTV: widget.isTV,
                 onTap: () => unawaited(openSource()),

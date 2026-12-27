@@ -10,6 +10,7 @@ import 'components.dart';
 import 'now_playing.dart';
 import 'playing_card.dart';
 import 'screen_orientation.dart';
+import '../words/words.dart';
 
 /// Whether the phone may show what the TV plays: 18+ titles stay hidden
 /// on a phone whose AniList has adult content off.
@@ -17,11 +18,13 @@ bool remoteVisible(AppServices services, Json status) =>
     status['adult'] != true || services.store.adultAllowed;
 
 String remoteStateText(RemoteLink link) => switch (link.state) {
-  LinkState.live || LinkState.polling => 'Connected',
+  LinkState.live || LinkState.polling => tr('Connected'),
   LinkState.away =>
-    link.via.isEmpty ? 'Away from home' : 'Away, through ${link.via}',
-  LinkState.lost => 'Reconnecting…',
-  _ => 'Connecting…',
+    link.via.isEmpty
+        ? tr('Away from home')
+        : tr('Away, through {way}', {'way': link.via}),
+  LinkState.lost => tr('Reconnecting…'),
+  _ => tr('Connecting…'),
 };
 
 /// The phone's full remote for one TV: what plays there, a scrubber with
@@ -92,13 +95,13 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
             ListTile(
               key: const Key('remote-disconnect'),
               leading: const Icon(LucideIcons.unplug),
-              title: const Text('Disconnect'),
+              title: Text(tr('Disconnect')),
               onTap: () => Navigator.pop(sheet, 'leave'),
             ),
             ListTile(
               key: const Key('remote-forget'),
               leading: const Icon(LucideIcons.trash2),
-              title: Text('Forget ${current.tv.name}'),
+              title: Text(tr('Forget {name}', {'name': current.tv.name})),
               onTap: () => Navigator.pop(sheet, 'forget'),
             ),
           ],
@@ -121,7 +124,7 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
         return Scaffold(
           appBar: AppBar(),
           body: Center(
-            child: Text('Not controlling a TV', style: uiStyle(context)),
+            child: Text(tr('Not controlling a TV'), style: uiStyle(context)),
           ),
         );
       }
@@ -148,7 +151,7 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
       send: send,
       header: NowPlayingBar(
         leading: IconButton(
-          tooltip: 'Close',
+          tooltip: tr('Close'),
           icon: const Icon(LucideIcons.chevronDown, color: fgBright),
           onPressed: () => Navigator.maybePop(context),
         ),
@@ -176,9 +179,9 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
           const SizedBox(height: 16),
           Text(
             sent != null
-                ? 'Starting on ${current.tv.name}'
+                ? tr('Starting on {name}', {'name': current.tv.name})
                 : current.live
-                ? 'Nothing is playing on ${current.tv.name}'
+                ? tr('Nothing is playing on {name}', {'name': current.tv.name})
                 : remoteStateText(current),
             key: const Key('remote-idle'),
             textAlign: TextAlign.center,
@@ -194,11 +197,15 @@ class _RemoteNowPlayingState extends State<RemoteNowPlaying> {
               style: uiStyle(context, color: muted),
             ),
             const SizedBox(height: 16),
-            WorkingLine(label: 'Starting on ${current.tv.name}'),
+            WorkingLine(
+              label: tr('Starting on {name}', {'name': current.tv.name}),
+            ),
           ] else
             Text(
-              'Pick something on this phone and choose Play on, or start '
-              'it on ${current.tv.name}. Its controls show up here.',
+              tr(
+                'Pick something on this phone and choose Play on, or start it on {name}. Its controls show up here.',
+                {'name': current.tv.name},
+              ),
               textAlign: TextAlign.center,
               style: uiStyle(context, color: muted),
             ),
@@ -239,7 +246,7 @@ class _RemoteMiniBarState extends State<RemoteMiniBar> {
       return PlayingCard(
         key: const Key('remote-mini-bar'),
         cover: visible ? '${status['cover'] ?? ''}' : '',
-        title: visible ? '${status['title'] ?? ''}' : 'Playing',
+        title: visible ? '${status['title'] ?? ''}' : tr('Playing'),
         episode: visible ? episode : 0,
         caption: near
             ? link.tv.name

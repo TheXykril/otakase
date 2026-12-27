@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../player/cast_session.dart';
 import '../services.dart';
+import '../words/words.dart';
 import 'components.dart';
 import 'gold.dart';
 import 'note_pile.dart';
@@ -59,7 +60,7 @@ class PlayingCard extends StatelessWidget {
         fixedSize: const Size.square(48),
         shape: const CircleBorder(),
       ),
-      tooltip: playing ? 'Pause' : 'Play',
+      tooltip: playing ? tr('Pause') : trAs('control', 'Play'),
       icon: Icon(playing ? LucideIcons.pause : LucideIcons.play),
       onPressed: onToggle,
     ),
@@ -95,7 +96,7 @@ class CastCard extends StatelessWidget {
         : cast.busy && cast.status.isNotEmpty
         ? cast.status
         : cast.upcoming.showing && !cast.asksBeforeNext
-        ? 'Next one in $seconds ${seconds == 1 ? 'second' : 'seconds'}'
+        ? trn(seconds, 'Next one in {n} second', 'Next one in {n} seconds')
         : cast.device.screenName;
   }
 

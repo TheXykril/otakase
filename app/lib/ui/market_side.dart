@@ -11,6 +11,7 @@ import 'components.dart';
 import 'festival_art.dart';
 import 'market.dart';
 import 'ruler_parts.dart';
+import '../words/words.dart';
 
 class MarketPage extends StatefulWidget {
   const MarketPage(this.reign, {super.key});
@@ -86,7 +87,7 @@ class _MarketPageState extends State<MarketPage> {
     final done =
         standing != null && standing.until == until && setEquals(stalls, open);
     return RulerFrame(
-      name: 'Festival',
+      name: tr('Festival'),
       ground: DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -98,8 +99,10 @@ class _MarketPageState extends State<MarketPage> {
       ),
       above: [
         Text(
-          'Every Home becomes this street at once. Press a stall to open or '
-          'close it.',
+          tr(
+            'Every Home becomes this street at once. Press a stall to open or '
+            'close it.',
+          ),
           style: uiStyle(context, color: fg),
         ),
       ],
@@ -119,10 +122,14 @@ class _MarketPageState extends State<MarketPage> {
         ),
       ),
       below: [
-        Text('How long it stands', style: uiStyle(context, color: muted)),
+        Text(tr('How long it stands'), style: uiStyle(context, color: muted)),
         const SizedBox(height: KageSpace.s2),
         AppSegmented<int>(
-          options: const [(1, 'Tonight'), (3, '3 nights'), (7, '7 nights')],
+          options: [
+            (1, tr('Tonight')),
+            (3, tr('3 nights')),
+            (7, tr('7 nights')),
+          ],
           keyOf: (nights) => Key('market-nights-$nights'),
           selected: left,
           isTV: isTV,
@@ -131,7 +138,7 @@ class _MarketPageState extends State<MarketPage> {
         ),
         const SizedBox(height: KageSpace.s2),
         Text(
-          'It closes ${untilLabel(until)}.',
+          tr('It closes {time}.', {'time': untilLabel(until)}),
           style: uiStyle(context, color: muted),
         ),
         const SizedBox(height: KageSpace.s4),
@@ -144,8 +151,8 @@ class _MarketPageState extends State<MarketPage> {
         ],
         if (standing != null)
           StandsNow(
-            'The market is open',
-            detail: 'Until ${untilLabel(standing.until)}',
+            tr('The market is open'),
+            detail: tr('Until {time}', {'time': untilLabel(standing.until)}),
             isTV: isTV,
             onTakeBack: busy ? null : () => unawaited(takeBack()),
           ),
@@ -154,11 +161,11 @@ class _MarketPageState extends State<MarketPage> {
           HoldButton(
             key: const Key('market-hold'),
             label: stalls.isEmpty
-                ? 'Open at least one stall'
+                ? tr('Open at least one stall')
                 : standing == null
-                ? 'Hold to open it for everybody'
-                : 'Hold to change it for everybody',
-            busyLabel: 'Opening it…',
+                ? tr('Hold to open it for everybody')
+                : tr('Hold to change it for everybody'),
+            busyLabel: tr('Opening it…'),
             isTV: isTV,
             busy: busy,
             onHeld: busy || stalls.isEmpty ? null : () => unawaited(send()),

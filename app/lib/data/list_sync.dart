@@ -8,6 +8,7 @@ import 'auth.dart';
 import 'models.dart';
 import 'store.dart';
 import 'tracking.dart';
+import '../words/words.dart';
 
 class ListSync extends ChangeNotifier {
   ListSync({
@@ -62,21 +63,26 @@ class ListSync extends ChangeNotifier {
   }
 
   String get status {
-    if (!enabled) return 'Sync is off';
-    if (running) return 'Syncing your lists';
+    if (!enabled) return tr('Sync is off');
+    if (running) return tr('Syncing your lists');
     final error = store.text('ListSyncError');
-    if (error.isNotEmpty) return error;
+    if (error.isNotEmpty) return trKnown(error);
     final at = store.integer('ListSyncCompleted');
-    if (at == 0) return 'Lists sync in the background';
+    if (at == 0) return tr('Lists sync in the background');
     final minutes = now()
         .difference(DateTime.fromMillisecondsSinceEpoch(at))
         .inMinutes;
     final ago = minutes < 1
-        ? 'just now'
+        ? tr('just now')
         : minutes < 60
-        ? '$minutes min ago'
-        : '${minutes ~/ 60} h ago';
-    return 'Synced ${store.integer('ListSyncChanges')} changes · $ago';
+        ? tr('{minutes} min ago', {'minutes': minutes})
+        : tr('{hours} h ago', {'hours': minutes ~/ 60});
+    return trn(
+      store.integer('ListSyncChanges'),
+      'Synced {n} change · {ago}',
+      'Synced {n} changes · {ago}',
+      {'ago': ago},
+    );
   }
 
   Future<void> refresh() async {
@@ -191,7 +197,9 @@ class ListSync extends ChangeNotifier {
       if (failures.isNotEmpty) {
         await store.set(
           'ListSyncError',
-          '${failures.join(' and ')} sync failed. Refresh to retry.',
+          tr('{service} sync failed. Refresh to retry.', {
+            'service': failures.join(tr(' and ')),
+          }),
         );
       }
     } catch (e) {

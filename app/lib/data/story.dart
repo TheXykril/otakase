@@ -2,6 +2,8 @@
 // they come back to a show after weeks.
 import 'dart:math' as math;
 
+import '../words/words.dart';
+
 /// A watched episode with a picture and a line about it.
 class Scene {
   const Scene({
@@ -71,10 +73,12 @@ class StorySoFar {
   String get away => _length(DateTime.now().difference(since).inDays);
 
   static String _length(int days) {
-    if (days < 70) return '${days ~/ 7} weeks';
-    if (days < 365) return '${(days / 30.4).round().clamp(2, 11)} months';
+    if (days < 70) return tr('{days} weeks', {'days': days ~/ 7});
+    if (days < 365) {
+      return tr('{n} months', {'n': (days / 30.4).round().clamp(2, 11)});
+    }
     final years = days ~/ 365;
-    return years == 1 ? 'a year' : '$years years';
+    return trn(years, 'a year', '{n} years');
   }
 }
 

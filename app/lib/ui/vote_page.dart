@@ -16,6 +16,7 @@ import 'gold.dart';
 import 'gold_ink.dart';
 import 'profile_books.dart' show BooksHeader, wholeWords, widestWord;
 import 'ruler_parts.dart' show untilLabel;
+import '../words/words.dart';
 
 /// Opens the question that stands. [mark] is the kanji on this person's
 /// stamp.
@@ -41,7 +42,7 @@ class AsksLine extends StatelessWidget {
         SizedBox(width: wide ? 14 : 10),
         Flexible(
           child: Text(
-            'The $rulerName asks',
+            tr('The {ruler} asks', {'ruler': rulerName}),
             style: roleStyle(
               context,
               wide ? TextRole.heading : TextRole.label,
@@ -57,7 +58,7 @@ class AsksLine extends StatelessWidget {
 
 /// How many voted, in words.
 String answered(int people) =>
-    people == 1 ? '1 person answered' : '$people people answered';
+    trn(people, '1 person answered', '{n} people answered');
 
 /// The gates of [count] answers: two in a row on a phone, all in one row on
 /// anything wide.
@@ -395,14 +396,14 @@ class _VotePageState extends State<VotePage>
         selected: picked,
         semanticLabel: [
           answer.name,
-          if (counted) '$share percent',
-          if (picked) 'your pick',
+          if (counted) tr('{share} percent', {'share': share}),
+          if (picked) tr('your pick'),
         ].join(', '),
         semanticHint: over || picked && !answer.own
             ? null
             : answer.own
-            ? 'Write it yourself'
-            : 'Vote for it',
+            ? tr('Write it yourself')
+            : tr('Vote for it'),
         onPressed: () => pick(i),
         onFocusChanged: (on) => setState(() {
           if (on) {
@@ -476,13 +477,16 @@ class _VotePageState extends State<VotePage>
   Widget foot(BuildContext context) {
     final until = untilLabel(question.until);
     final (first, second) = over
-        ? ('This vote is over.', answered(question.voters))
+        ? (tr('This vote is over.'), answered(question.voters))
         : counted
         ? (
-            '${answered(question.voters)} so far.',
-            'You can change yours until $until.',
+            tr('{answered} so far.', {'answered': answered(question.voters)}),
+            tr('You can change yours until {until}.', {'until': until}),
           )
-        : ('One vote each, until $until.', 'Nobody sees who picked what.');
+        : (
+            tr('One vote each, until {until}.', {'until': until}),
+            tr('Nobody sees who picked what.'),
+          );
     return Semantics(
       liveRegion: true,
       child: Column(
@@ -607,7 +611,7 @@ class _WishSide extends StatelessWidget {
             WishStrip(
               width: wide ? 520 : 300,
               child: FieldName(
-                'Your wish',
+                tr('Your wish'),
                 controller: wish,
                 child: RemoteTextInput(
                   isTV: wide && !isDesktop,
@@ -629,8 +633,8 @@ class _WishSide extends StatelessWidget {
                       color: fgBright,
                       weight: FontWeight.w600,
                     ),
-                    decoration: const InputDecoration(
-                      hintText: 'What do you want?',
+                    decoration: InputDecoration(
+                      hintText: tr('What do you want?'),
                       counterText: '',
                       filled: false,
                       border: InputBorder.none,
@@ -643,7 +647,9 @@ class _WishSide extends StatelessWidget {
             ),
             const SizedBox(height: KageSpace.s5),
             Text(
-              'Your wish goes to the $rulerName.\nYour name is not on it.',
+              tr('Your wish goes to the {ruler}.\nYour name is not on it.', {
+                'ruler': rulerName,
+              }),
               textAlign: TextAlign.center,
               style: uiStyle(context, color: muted),
             ),
@@ -652,7 +658,7 @@ class _WishSide extends StatelessWidget {
               listenable: wish,
               builder: (context, _) => AppButton(
                 key: const Key('send-wish'),
-                label: 'Put it through the gate',
+                label: tr('Put it through the gate'),
                 filled: true,
                 isTV: wide,
                 onPressed: wish.text.trim().isEmpty ? null : onSend,

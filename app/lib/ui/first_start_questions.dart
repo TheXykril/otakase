@@ -14,12 +14,13 @@ import 'profile_look.dart';
 import 'settings.dart';
 import 'taste.dart';
 import 'tracker_sign_in.dart';
+import '../words/words.dart';
 
 /// What was answered so far. A page's answers are saved when it is left with
 /// Next; skipping it leaves the profile as it was.
 class SetupAnswers {
   SetupAnswers(Profile profile, AppStore store)
-    : name = TextEditingController(text: isNamed(profile) ? profile.name : ''),
+    : name = TextEditingController(text: profile.named ? profile.name : ''),
       color = profile.color,
       mark = profile.mark,
       picture = profile.picture,
@@ -33,10 +34,6 @@ class SetupAnswers {
       alerts = store.flag('EpisodeAlerts'),
       discord = store.flag('DiscordPresence'),
       score = store.flag('ScoreOnCompletion');
-
-  /// The name a profile has until somebody gives it one.
-  static final _placeholder = RegExp(r'^Profile \d+$');
-  static bool isNamed(Profile profile) => !_placeholder.hasMatch(profile.name);
 
   final TextEditingController name;
   int color;
@@ -128,10 +125,7 @@ class WhoStep extends StatelessWidget {
             controller: answers.name,
             maxLength: 32,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
-              labelText: 'Name',
-              counterText: '',
-            ),
+            decoration: InputDecoration(labelText: tr('Name'), counterText: ''),
             onChanged: (_) => onChanged(),
           ),
         ),
@@ -186,10 +180,10 @@ class TasteStep extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AppSegmented<ContentMode>(
-          options: const [
-            (ContentMode.anime, 'Anime'),
-            (ContentMode.movies, 'Movies & shows'),
-            (ContentMode.both, 'Both'),
+          options: [
+            (ContentMode.anime, tr('Anime')),
+            (ContentMode.movies, tr('Movies & shows')),
+            (ContentMode.both, tr('Both')),
           ],
           selected: answers.content,
           isTV: isTV,
@@ -265,7 +259,7 @@ class _ListsStepState extends State<ListsStep> {
                 name: name,
                 badge: badge,
                 color: color,
-                about: 'Anime lists',
+                about: tr('Anime lists'),
                 who: auth.account(service)?.username,
               ),
           if (widget.content != ContentMode.anime)
@@ -274,7 +268,7 @@ class _ListsStepState extends State<ListsStep> {
               name: 'Trakt',
               badge: 'T',
               color: traktFill,
-              about: 'Movies and shows',
+              about: tr('Movies and shows'),
               who: trakt.signedIn ? trakt.username : null,
             ),
           if (error case final problem?) ...[
@@ -289,7 +283,9 @@ class _ListsStepState extends State<ListsStep> {
           ],
           const SizedBox(height: KageSpace.s4),
           Text(
-            'None of these? Go on without. Otakase remembers what you watch.',
+            tr(
+              'None of these? Go on without. Otakase remembers what you watch.',
+            ),
             style: roleStyle(context, TextRole.meta),
           ),
         ],
@@ -344,11 +340,11 @@ class _ListsStepState extends State<ListsStep> {
         subtitle: who == null
             ? about
             : who.isEmpty
-            ? 'Signed in'
-            : 'Signed in as $who',
+            ? tr('Signed in')
+            : tr('Signed in as {who}', {'who': who}),
         trailing: who == null
             ? Text(
-                'Sign in',
+                tr('Sign in'),
                 style: roleStyle(
                   context,
                   TextRole.label,
@@ -385,7 +381,7 @@ class HabitsStep extends StatelessWidget {
     final anime = answers.content != ContentMode.movies;
     Widget toggle(String title, bool value, ValueChanged<bool> save) =>
         PageSwitch(
-          title: title,
+          title: tr(title),
           value: value,
           isTV: isTV,
           onChanged: (value) {
@@ -398,7 +394,7 @@ class HabitsStep extends StatelessWidget {
       children: [
         if (anime) ...[
           AppSegmented<bool>(
-            options: const [(false, 'Subtitles'), (true, 'Dubbed')],
+            options: [(false, tr('Subtitles')), (true, tr('Dubbed'))],
             selected: answers.dubbed,
             isTV: isTV,
             expand: !isTV,
@@ -412,13 +408,13 @@ class HabitsStep extends StatelessWidget {
         FrameOutdent(
           by: isTV && !isDesktop ? 7 : 23,
           child: AppRow(
-            title: 'Subtitle language',
+            title: tr('Subtitle language'),
             value: language,
             isTV: isTV,
             onTap: () async {
               final picked = await chooseValue(
                 context,
-                'Subtitle language',
+                tr('Subtitle language'),
                 subtitleLanguages.keys.toList(),
                 selected: language,
               );

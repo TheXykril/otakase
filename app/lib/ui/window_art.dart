@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../data/lit_windows.dart';
 import 'components.dart';
 import 'profiles_page.dart' show ProfileKanji;
+import '../words/words.dart';
 
 /// The sky with its moon and the hills under it, down to the street.
 class NightSky extends CustomPainter {
@@ -383,7 +384,7 @@ class DoorPlate extends StatelessWidget {
       SizedBox(width: size * .38),
       Flexible(
         child: Text(
-          who?.name ?? 'Add a friend',
+          who?.name ?? tr('Add a friend'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: roleStyle(
@@ -406,7 +407,7 @@ class CurtainWindow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     image: true,
-    label: open ? 'The curtain is open' : 'The curtain is closed',
+    label: open ? tr('The curtain is open') : tr('The curtain is closed'),
     child: TweenAnimationBuilder<double>(
       tween: Tween(end: open ? 1 : 0),
       duration: MediaQuery.disableAnimationsOf(context)

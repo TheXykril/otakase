@@ -12,6 +12,7 @@ import '../host.dart';
 import 'auth.dart';
 import 'login_page.dart';
 import 'models.dart';
+import '../words/words.dart';
 
 /// The account server, then the address on the older domain for networks
 /// whose DNS filter still blocks the new one.
@@ -128,8 +129,8 @@ class AccountSession extends ChangeNotifier {
   Future<String> _refresh() async {
     final refresh = await manager.tokens.read(_refreshKey);
     if (refresh == null || refresh.isEmpty) {
-      throw const AccountFailure(
-        'Sign in to your Otakase account again.',
+      throw AccountFailure(
+        tr('Sign in to your Otakase account again.'),
         status: 401,
       );
     }
@@ -158,8 +159,8 @@ class AccountSession extends ChangeNotifier {
     final refresh = tokens['refresh_token'] as String? ?? '';
     final access = tokens['access_token'] as String? ?? '';
     if (refresh.isEmpty || access.isEmpty) {
-      throw const AccountFailure(
-        'The account server sent an unreadable answer. Try again.',
+      throw AccountFailure(
+        tr('The account server sent an unreadable answer. Try again.'),
       );
     }
     // Save the new refresh token before anything else: the old one is dead.
@@ -369,24 +370,25 @@ class AccountManager extends ChangeNotifier {
       } catch (caught) {
         logCaught('account', caught);
         if (response.statusCode ~/ 100 == 2) {
-          throw const AccountFailure(
-            'The account server sent an unreadable answer. Try again.',
+          throw AccountFailure(
+            tr('The account server sent an unreadable answer. Try again.'),
           );
         }
       }
       if (response.statusCode ~/ 100 != 2) {
-        throw AccountFailure(
-          value['error']?.toString() ??
-              'The account server answered ${response.statusCode}.',
-          status: response.statusCode,
-        );
+        throw AccountFailure(switch (value['error']) {
+          final String error => trHeard(error),
+          _ => tr('The account server answered {status}.', {
+            'status': response.statusCode,
+          }),
+        }, status: response.statusCode);
       }
       return ({'_status': response.statusCode, ...value}, host);
     }
     throw AccountFailure(
       last is TimeoutException
-          ? 'The account server did not answer. Check your connection.'
-          : "Couldn't reach the account server. Check your connection.",
+          ? tr('The account server did not answer. Check your connection.')
+          : tr("Couldn't reach the account server. Check your connection."),
     );
   }
 
@@ -413,8 +415,8 @@ class AccountManager extends ChangeNotifier {
           AuthService.desktopLoginPort,
         );
       } on SocketException {
-        throw const AccountFailure(
-          'Another sign-in is still open. Close it and try again.',
+        throw AccountFailure(
+          tr('Another sign-in is still open. Close it and try again.'),
         );
       }
       _server!.listen(_receive, onError: (_) {});
@@ -469,8 +471,8 @@ class AccountManager extends ChangeNotifier {
   String _accountOf(Json answer) {
     final id = (answer['account'] as Map?)?['id'] as String? ?? '';
     if (id.isEmpty) {
-      throw const AccountFailure(
-        'The account server sent an unreadable answer. Try again.',
+      throw AccountFailure(
+        tr('The account server sent an unreadable answer. Try again.'),
       );
     }
     return id;
@@ -515,8 +517,8 @@ class AccountManager extends ChangeNotifier {
       request.response.write(
         loginResultPage(
           ok: true,
-          title: session == null ? 'That worked' : "You're signed in",
-          message: 'You can close this tab and go back to Otakase.',
+          title: session == null ? tr('That worked') : tr("You're signed in"),
+          message: tr('You can close this tab and go back to Otakase.'),
         ),
       );
     } catch (e) {
@@ -524,8 +526,8 @@ class AccountManager extends ChangeNotifier {
       request.response.write(
         loginResultPage(
           ok: false,
-          title: "Sign-in didn't finish",
-          message: 'It expired or was turned down. Start again in Otakase.',
+          title: tr("Sign-in didn't finish"),
+          message: tr('It expired or was turned down. Start again in Otakase.'),
         ),
       );
     } finally {
@@ -558,7 +560,7 @@ class AccountManager extends ChangeNotifier {
         p == null ||
         code.isEmpty ||
         number(p['expires']) <= now().millisecondsSinceEpoch) {
-      throw const AccountFailure('Sign-in expired. Start again from Accounts.');
+      throw AccountFailure(tr('Sign-in expired. Start again from Accounts.'));
     }
     if (p['proof'] == true) {
       await _prove(p, code);
@@ -657,8 +659,8 @@ class AccountManager extends ChangeNotifier {
 
   Future<(Json, String)?> _poll(PairCode pair) async {
     if (!now().isBefore(pair.expires)) {
-      throw const AccountFailure(
-        'The code ran out. Show a new one.',
+      throw AccountFailure(
+        tr('The code ran out. Show a new one.'),
         status: 410,
       );
     }
@@ -675,7 +677,7 @@ class AccountManager extends ChangeNotifier {
   Future<String> approve(AccountSession session, String code) async {
     final digits = code.replaceAll(RegExp(r'\D'), '');
     if (digits.length != 6) {
-      throw const AccountFailure('Type the 6 digits shown on the TV.');
+      throw AccountFailure(tr('Type the 6 digits shown on the TV.'));
     }
     final r = await session.request(
       'POST',
@@ -720,7 +722,9 @@ class AccountManager extends ChangeNotifier {
   /// elsewhere.
   Future<void> _lost(AccountSession session) async {
     if (!_accounts.contains(session)) return;
-    lastError = '${session.name}: this device was signed out of the account.';
+    lastError = tr('{name}: this device was signed out of the account.', {
+      'name': session.name,
+    });
     session.removed = true;
     await _forget(session);
   }

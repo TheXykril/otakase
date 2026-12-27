@@ -13,25 +13,26 @@ import 'models.dart';
 import 'synced_resume.dart';
 import 'tracker_merge.dart';
 import 'store.dart';
+import '../words/words.dart';
 
 export 'tracker_merge.dart';
 
-const anilistStatuses = {
-  'ALL': 'All titles',
-  'CURRENT': 'Watching',
-  'PLANNING': 'Planning',
-  'COMPLETED': 'Completed',
-  'PAUSED': 'Paused',
-  'DROPPED': 'Dropped',
-  'REPEATING': 'Repeating',
+Map<String, String> get anilistStatuses => {
+  'ALL': tr('All titles'),
+  'CURRENT': tr('Watching'),
+  'PLANNING': tr('Planning'),
+  'COMPLETED': tr('Completed'),
+  'PAUSED': tr('Paused'),
+  'DROPPED': tr('Dropped'),
+  'REPEATING': tr('Repeating'),
 };
-const malStatuses = {
-  'ALL': 'All titles',
-  'watching': 'Watching',
-  'plan_to_watch': 'Planning',
-  'completed': 'Completed',
-  'on_hold': 'On hold',
-  'dropped': 'Dropped',
+Map<String, String> get malStatuses => {
+  'ALL': tr('All titles'),
+  'watching': tr('Watching'),
+  'plan_to_watch': tr('Planning'),
+  'completed': tr('Completed'),
+  'on_hold': tr('On hold'),
+  'dropped': tr('Dropped'),
 };
 String malStatus(String status) =>
     const {
@@ -104,22 +105,30 @@ class TrackingService extends ChangeNotifier {
 
   String progressStatus(String service) {
     final key = _statusKey(service);
-    if ((_sending[key] ?? 0) > 0) return 'Sending update to $service…';
+    if ((_sending[key] ?? 0) > 0) {
+      return tr('Sending update to {service}…', {'service': service});
+    }
     if (updateFailed(service)) {
-      return 'Update needs attention · check connection or sign-in';
+      return tr('Update needs attention · check connection or sign-in');
     }
     if (hasPendingCompletion(service)) {
-      return 'Progress saved on this device · waiting to sync with $service';
+      return tr(
+        'Progress saved on this device · waiting to sync with {service}',
+        {'service': service},
+      );
     }
     final sent = _lastSent[key];
-    if (sent == null) return 'Connected · no updates sent this session';
+    if (sent == null) return tr('Connected · no updates sent this session');
     final minutes = now().difference(sent).inMinutes;
     final ago = minutes < 1
-        ? 'just now'
+        ? tr('just now')
         : minutes < 60
-        ? '$minutes min ago'
-        : '${minutes ~/ 60} h ago';
-    return 'Last update sent to $service · $ago';
+        ? tr('{minutes} min ago', {'minutes': minutes})
+        : tr('{hours} h ago', {'hours': minutes ~/ 60});
+    return tr('Last update sent to {service} · {ago}', {
+      'service': service,
+      'ago': ago,
+    });
   }
 
   int revision = 0;
@@ -222,7 +231,7 @@ class TrackingService extends ChangeNotifier {
   }) async {
     final owner = _identity(service);
     if (!auth.signedIn(service) || closed) {
-      throw const LoginFailure('Account signed out.');
+      throw LoginFailure(tr('Account signed out.'));
     }
     final rows = <String, ListEntry>{};
     if (service == 'AniList') {
@@ -287,7 +296,7 @@ class TrackingService extends ChangeNotifier {
       }
     }
     if (closed || owner != _identity(service)) {
-      throw const LoginFailure('Account changed.');
+      throw LoginFailure(tr('Account changed.'));
     }
     for (final e in rows.values) {
       _entries[_entryKey(service, e.anime)] = e;
@@ -393,7 +402,9 @@ class TrackingService extends ChangeNotifier {
     revision++;
     lastError = failures.isEmpty
         ? null
-        : '${failures.join(' and ')} sync failed. Check Accounts and retry.';
+        : tr('{service} sync failed. Check Accounts and retry.', {
+            'service': failures.join(tr(' and ')),
+          });
     notifyListeners();
     if (lastError != null) throw LoginFailure(lastError!);
   }

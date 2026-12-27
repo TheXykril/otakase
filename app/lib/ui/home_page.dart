@@ -41,6 +41,7 @@ import 'vote_page.dart';
 import 'your_year.dart';
 import '../data/trakt.dart' show MediaTitle;
 import 'movies_pages.dart' show shelvesOf, titleCardsOf, titleCaption;
+import '../words/words.dart';
 
 /// Two lists that are each newest first, merged newest first while keeping
 /// each list's own order.
@@ -183,11 +184,11 @@ class ResumeCard extends StatelessWidget {
                             child: AppButton(
                               key: const Key('home-resume'),
                               label: onResume == null
-                                  ? 'Details'
+                                  ? tr('Details')
                                   : action ??
                                         (entry.position > 0
-                                            ? 'Resume'
-                                            : 'Play'),
+                                            ? tr('Resume')
+                                            : tr('Play')),
                               icon: onResume == null
                                   ? LucideIcons.info
                                   : LucideIcons.play,
@@ -592,12 +593,13 @@ class _HomePageState extends State<HomePage>
           HeroPick(
             anime: a,
             kicker: switch (titleCardsOf(widget.services).title(a)) {
-              final t? => t.isShow ? 'Trending series' : 'Trending movie',
-              _ => 'Trending anime',
+              final t? =>
+                t.isShow ? tr('Trending series') : tr('Trending movie'),
+              _ => tr('Trending anime'),
             },
             action: titleCardsOf(widget.services).title(a)?.isShow == false
-                ? 'Play movie'
-                : 'Play episode 1',
+                ? tr('Play movie')
+                : tr('Play episode 1'),
             onPlay: () => widget.onResume(WatchEntry(anime: a)),
             onDetails: () => widget.onOpen(a),
           ),
@@ -655,8 +657,8 @@ class _HomePageState extends State<HomePage>
             : left != null
             ? titleAction(left)
             : title.isShow
-            ? 'Play episode 1'
-            : 'Play movie',
+            ? tr('Play episode 1')
+            : tr('Play movie'),
       );
     }
     final left = continuing.where((e) => sameShow(e.anime, card)).firstOrNull;
@@ -694,12 +696,12 @@ class _HomePageState extends State<HomePage>
   );
 
   String titleAction(MovieEntry t) =>
-      '${t.started ? 'Resume' : 'Play'}'
+      '${t.started ? tr('Resume') : tr('Play')}'
       '${t.title.isShow && t.episode > 0 ? ' ${t.code}' : ''}';
 
   String episodeAction(WatchEntry e) => e.position > 0
-      ? 'Resume episode ${e.episode}'
-      : 'Play episode ${e.episode}';
+      ? tr('Resume episode {episode}', {'episode': e.episode})
+      : tr('Play episode {episode}', {'episode': e.episode});
 
   /// Trending anime, films and series, taking turns.
   List<Anime> trending() {
@@ -786,8 +788,8 @@ class _HomePageState extends State<HomePage>
       HeroPick(
         entry: e,
         anime: e.anime,
-        kicker: 'On your list · ${episodeCaption(e)}',
-        action: 'Play episode ${e.episode}',
+        kicker: tr('On your list · {episode}', {'episode': episodeCaption(e)}),
+        action: tr('Play episode {episode}', {'episode': e.episode}),
         onPlay: () => widget.onResume(e),
         onDetails: () => widget.onOpen(e.anime),
       );
@@ -883,11 +885,11 @@ class _HomePageState extends State<HomePage>
     // Long press, right click or the remote's Info key on a Continue
     // watching card offers to take it off the row.
     Future<void> removeContinue(Anime card) async {
-      const remove = 'Remove from Continue watching';
+      final remove = tr('Remove from Continue watching');
       final choice = await chooseValue(context, card.title, [
         remove,
-        'Cancel',
-      ], selected: 'Cancel');
+        tr('Cancel'),
+      ], selected: tr('Cancel'));
       if (choice != remove || !mounted) return;
       if (titleProgress[card.key] case final t?) {
         await s.movies.hideContinue(t);
@@ -1044,7 +1046,9 @@ class _HomePageState extends State<HomePage>
         children: [
           Semantics(
             container: true,
-            label: banners < 2 ? null : 'Pick ${at + 1} of $banners',
+            label: banners < 2
+                ? null
+                : tr('Pick {at} of {count}', {'at': at + 1, 'count': banners}),
             onIncrease: banners < 2 ? null : () => moveBanner(1),
             onDecrease: banners < 2 ? null : () => moveBanner(-1),
             child: GestureDetector(
@@ -1284,7 +1288,7 @@ class _HomePageState extends State<HomePage>
           else ...[
             if (shelf.isNotEmpty)
               PosterRow(
-                title: 'Continue watching',
+                title: tr('Continue watching'),
                 kanji: '続',
                 landscape: true,
                 items: shelf.map((e) => e.anime).toList(),
@@ -1361,7 +1365,7 @@ class _HomePageState extends State<HomePage>
               onOpen: widget.onOpen,
             ),
           PosterRow(
-            title: 'Trending',
+            title: tr('Trending'),
             kanji: '熱',
             // Numbers would lie below a banner that already took the top ones.
             ranked: resume != null || !isDesktop,
@@ -1597,7 +1601,7 @@ class _AccountBlockState extends State<AccountBlock> {
                   ? null
                   : e.anime.episodes > 0
                   ? '${e.progress}/${e.anime.episodes}'
-                  : '${e.progress} watched',
+                  : tr('{progress} watched', {'progress': e.progress}),
               progress: episodeProgress(
                 widget.services.store.entry(e.anime),
                 watched: e.progress,
@@ -1625,7 +1629,7 @@ class _AccountBlockState extends State<AccountBlock> {
             key: ValueKey('retry-$service'),
             onPressed: busy ? null : load,
             child: Text(
-              '$service not loaded, retry',
+              tr('{service} not loaded, retry', {'service': service}),
               style: uiStyle(context, size: 15, color: muted),
             ),
           ),
@@ -1679,7 +1683,7 @@ Widget _shelfOrHint(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Nothing here yet. Titles you plan to watch show up here.',
+              tr('Nothing here yet. Titles you plan to watch show up here.'),
               style: uiStyle(context, color: muted),
             ),
             if (onSearch != null) ...[
@@ -1687,7 +1691,7 @@ Widget _shelfOrHint(
               FrameOutdent(
                 child: AppButton(
                   key: const Key('list-search'),
-                  label: 'Search',
+                  label: trAs('button', 'Search'),
                   icon: LucideIcons.search,
                   isTV: isTV,
                   autofocus: autofocus,
@@ -1730,7 +1734,7 @@ class _ListSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SectionLabel('Your list', kanji: '録'),
+              SectionLabel(tr('Your list'), kanji: '録'),
               ...notes,
             ],
           ),

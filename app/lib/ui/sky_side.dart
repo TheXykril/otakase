@@ -18,13 +18,14 @@ import 'look_scenes.dart' show drawStars;
 import 'look_sky.dart';
 import 'ruler_parts.dart';
 import 'world_windows.dart';
+import '../words/words.dart';
 
 /// What stands on the ring, from the front to the right. The first gives every
 /// app its own sky.
 const _ring = <SkyKind?>[null, ...SkyKind.values];
 
 String _kanji(SkyKind? kind) => kind?.kanji ?? '空';
-String _label(SkyKind? kind) => kind?.label ?? 'Real sky';
+String _label(SkyKind? kind) => kind?.label ?? tr('Real sky');
 
 /// How long it stays.
 enum _Stay {
@@ -32,8 +33,9 @@ enum _Stay {
   tonight('Tonight'),
   mine('Until I let go');
 
-  const _Stay(this.label);
-  final String label;
+  const _Stay(this._label);
+  final String _label;
+  String get label => tr(_label);
 
   /// In milliseconds. The night is over at six.
   int? until(DateTime now) => switch (this) {
@@ -49,12 +51,13 @@ enum _Stay {
 }
 
 /// The hours that have a button. The sun can be dragged to any other.
-const _hours = [
-  (null, 'Real'),
-  (12.4, 'Noon'),
-  (18.3, 'Sunset'),
-  (23.0, 'Night'),
+List<(double?, String)> get _hours => [
+  (null, tr('Real')),
+  (12.4, tr('Noon')),
+  (18.3, tr('Sunset')),
+  (_night, tr('Night')),
 ];
+const _night = 23.0;
 
 class SkyPage extends StatefulWidget {
   const SkyPage(this.reign, {super.key, this.kind});
@@ -273,12 +276,12 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
     final apps = reign.world?.apps ?? 0;
     final storm = kind == SkyKind.thunder;
     final press = isDesktop
-        ? 'Click'
+        ? tr('Click')
         : isTV
-        ? 'Press OK on'
-        : 'Tap';
+        ? tr('Press OK on')
+        : tr('Tap');
     return RulerFrame(
-      name: 'Sky',
+      name: tr('Sky'),
       ground: Stack(
         fit: StackFit.expand,
         children: [
@@ -322,18 +325,23 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
         const SizedBox(height: KageSpace.s1),
         Text(
           over
-              ? 'Over $apps ${apps == 1 ? 'app' : 'apps'}'
-                    '${storm ? '. $press the island for lightning.' : ''}'
+              ? trn(apps, 'Over {n} app{value}', 'Over {n} apps{value}', {
+                  'value': storm
+                      ? tr('. {press} the island for lightning.', {
+                          'press': press,
+                        })
+                      : '',
+                })
               : wanted == null
-              ? 'Every app has its own sky. Turn the ring.'
-              : 'Only you see it. Hold the island to send it.',
+              ? tr('Every app has its own sky. Turn the ring.')
+              : tr('Only you see it. Hold the island to send it.'),
           textAlign: TextAlign.center,
           style: uiStyle(context, color: over ? sealGold : fg),
         ),
         const SizedBox(height: KageSpace.s4),
         _Named(
-          'Hour',
-          hour == null ? 'Each app’s own' : skyHourLabel(hour!),
+          tr('Hour'),
+          hour == null ? tr('Each app’s own') : skyHourLabel(hour!),
           child: AppSegmented<double?>(
             options: _hours,
             keyOf: (hour) => Key('sky-hour-$hour'),
@@ -354,11 +362,13 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
         ),
         const SizedBox(height: KageSpace.s3),
         _Named(
-          'Stays',
+          tr('Stays'),
           switch (wanted) {
             null => '',
-            RuledSky(until: null) => 'As long as you want',
-            RuledSky(:final until!) => 'Until ${untilLabel(until)}',
+            RuledSky(until: null) => tr('As long as you want'),
+            RuledSky(:final until!) => tr('Until {time}', {
+              'time': untilLabel(until),
+            }),
           },
           child: AppSegmented<_Stay?>(
             options: [for (final stay in _Stay.values) (stay, stay.label)],
@@ -383,8 +393,8 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
         ],
         if (over)
           StandsNow(
-            'Your sky is on',
-            detail: 'Changes go out at once.',
+            tr('Your sky is on'),
+            detail: tr('Changes go out at once.'),
             isTV: isTV,
             onTakeBack: busy ? null : () => unawaited(letGo()),
           ),
@@ -394,9 +404,9 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
           HoldButton(
             key: const Key('sky-hold'),
             label: over
-                ? 'Hold to change it for everybody'
-                : 'Hold to send it to every app',
-            busyLabel: 'Sending it…',
+                ? tr('Hold to change it for everybody')
+                : tr('Hold to send it to every app'),
+            busyLabel: tr('Sending it…'),
             isTV: isTV,
             busy: busy,
             onHeld: busy || wanted == null && !over || !dirty
@@ -416,7 +426,7 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
       final middle = FloatingWorld.middleOf(size);
       final around = FloatingWorld.ringOf(size);
       final body = FloatingWorld.bodyAt(size, shownHour);
-      final night = skyHourLabel(shownHour) == 'Night';
+      final night = skyHourLabel(shownHour) == skyHourLabel(_night);
       // How far a finger goes from one weather to the next.
       final step = around.width / 2 * (2 * math.pi / _ring.length);
       final room = Size(
@@ -497,7 +507,7 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
                 ),
                 child: Semantics(
                   slider: true,
-                  label: 'Weather',
+                  label: tr('Weather'),
                   value: _label(_ring[front % _ring.length]),
                   increasedValue: _label(_ring[(front + 1) % _ring.length]),
                   decreasedValue: _label(_ring[(front - 1) % _ring.length]),

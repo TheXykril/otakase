@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../player/awake.dart';
 import 'components.dart';
 import 'gold.dart';
+import '../words/dates.dart';
+import '../words/words.dart';
 
 /// Lies over the player while [night] asks and once it has stopped, and takes
 /// every key and touch away from what is under it.
@@ -131,7 +133,7 @@ class StillAwake extends StatelessWidget {
                       header: true,
                       liveRegion: true,
                       child: Text(
-                        'Still awake?',
+                        tr('Still awake?'),
                         textAlign: TextAlign.center,
                         style: roleStyle(
                           context,
@@ -142,15 +144,17 @@ class StillAwake extends StatelessWidget {
                     ),
                     const SizedBox(height: KageSpace.s2),
                     Text(
-                      'An hour without a touch. Picture and sound fade out '
-                      'slowly, then it stops.',
+                      tr(
+                        'An hour without a touch. Picture and sound fade out '
+                        'slowly, then it stops.',
+                      ),
                       textAlign: TextAlign.center,
                       style: roleStyle(context, TextRole.body),
                     ),
                     SizedBox(height: isTV ? KageSpace.s6 : KageSpace.s5),
                     AppButton(
                       key: const Key('still-awake'),
-                      label: "I'm awake",
+                      label: tr("I'm awake"),
                       variant: ButtonVariant.secondary,
                       isTV: isTV,
                       focusNode: focusNode,
@@ -177,7 +181,7 @@ class StoppedAt extends StatelessWidget {
     color: Colors.black,
     child: Center(
       child: Text(
-        'Stopped at ${clockTime(time)}',
+        tr('Stopped at {time}', {'time': clockTime(time)}),
         style: roleStyle(context, TextRole.meta, color: trackRest),
       ),
     ),

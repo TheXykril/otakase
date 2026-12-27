@@ -10,6 +10,7 @@ import '../services.dart';
 import 'community_page.dart';
 import 'components.dart';
 import 'device_status.dart';
+import '../words/words.dart';
 
 /// The party's chat, reactions, votes and notes over the player, and vote
 /// buttons while the controls show.
@@ -74,8 +75,12 @@ class _PartyOverlayState extends State<PartyOverlay> {
                   _bubble(
                     context,
                     p.hosting
-                        ? 'Watch party · ${p.watching} watching along'
-                        : 'Watch party · following the host${p.connected ? '' : ' · reconnecting'}',
+                        ? tr('Watch party · {watching} watching along', {
+                            'watching': p.watching,
+                          })
+                        : p.connected
+                        ? tr('Watch party · following the host')
+                        : tr('Watch party · following the host · reconnecting'),
                   ),
                   if (!widget.isTV)
                     Wrap(
@@ -83,11 +88,11 @@ class _PartyOverlayState extends State<PartyOverlay> {
                       children: [
                         TextButton(
                           onPressed: () => p.vote('skip'),
-                          child: const Text('Vote skip (Alt+K)'),
+                          child: Text(tr('Vote skip (Alt+K)')),
                         ),
                         TextButton(
                           onPressed: () => p.vote('next'),
-                          child: const Text('Vote next (Alt+N)'),
+                          child: Text(tr('Vote next (Alt+N)')),
                         ),
                       ],
                     ),
@@ -126,7 +131,7 @@ class _When extends StatelessWidget {
     final wide = AppLayout.tvOf(context);
     final start = party.start;
     final words = party.live
-        ? const ['On', 'now']
+        ? tr('On now').split(' ')
         : start == null
         ? const ['', '?']
         : partyStartLabel(start, now).split(RegExp(r' (?=\S+$)'));
@@ -230,8 +235,10 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
         communityMessage(
           context,
           party.hosting
-              ? 'You’re hosting. Pick the show and episode: everyone follows your player.'
-              : 'Joined. Your player opens when the host plays.',
+              ? tr(
+                  'You’re hosting. Pick the show and episode: everyone follows your player.',
+                )
+              : tr('Joined. Your player opens when the host plays.'),
         );
       }
     } catch (e) {
@@ -248,8 +255,11 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
       communityMessage(
         context,
         r.going
-            ? 'You’re in (${r.count} going). You’ll get a reminder before it starts.'
-            : 'Took you off the going list.',
+            ? tr(
+                'You’re in ({count} going). You’ll get a reminder before it starts.',
+                {'count': r.count},
+              )
+            : tr('Took you off the going list.'),
       );
       await load();
     } catch (e) {
@@ -267,15 +277,15 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
         isTV: widget.isTV,
         band: Icon(LucideIcons.users, color: context.accentText),
         edge: context.accent,
-        title: planned?.title ?? 'Join this watch party?',
+        title: planned?.title ?? tr('Join this watch party?'),
         caption: party.active
-            ? 'You leave the party you are in now.'
-            : 'Your player follows the host’s.',
+            ? tr('You leave the party you are in now.')
+            : tr('Your player follows the host’s.'),
         children: [
           const SizedBox(height: 12),
           FrameOutdent(
             child: AppButton(
-              label: joining ? 'Joining…' : 'Join',
+              label: joining ? tr('Joining…') : tr('Join'),
               filled: true,
               isTV: widget.isTV,
               autofocus: true,
@@ -301,7 +311,7 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
         body: ListView(
           padding: pagePadding(context),
           children: [
-            const PageHeading('Watch parties', '宴'),
+            PageHeading(tr('Watch parties'), '宴'),
             const SizedBox(height: 12),
             if (!widget.services.discord.linked)
               LinkDiscordFirst(services: widget.services, isTV: widget.isTV)
@@ -315,11 +325,14 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
                   edge: context.accent,
                   band: const Icon(LucideIcons.users, color: bgDeep, size: 28),
                   title: party.hosting
-                      ? 'Hosting ${party.show}'
-                      : 'In ${party.show}',
+                      ? tr('Hosting {show}', {'show': party.show})
+                      : tr('In {show}', {'show': party.show}),
                   caption: party.hosting
-                      ? '${party.watching} watching along. Everyone follows your player.'
-                      : 'Your player follows the host’s.',
+                      ? tr(
+                          '{watching} watching along. Everyone follows your player.',
+                          {'watching': party.watching},
+                        )
+                      : tr('Your player follows the host’s.'),
                   children: [
                     if (party.joinUrl != null) ...[
                       const SizedBox(height: 8),
@@ -340,7 +353,7 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
                         children: [
                           if (party.joinUrl != null)
                             AppButton(
-                              label: 'Copy invite link',
+                              label: tr('Copy invite link'),
                               size: ButtonSize.sm,
                               isTV: widget.isTV,
                               onPressed: () async {
@@ -348,14 +361,14 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
                                   ClipboardData(text: party.joinUrl!),
                                 );
                                 if (context.mounted) {
-                                  communityMessage(context, 'Link copied.');
+                                  communityMessage(context, tr('Link copied.'));
                                 }
                               },
                             ),
                           AppButton(
                             label: party.watchWithMe && party.hosting
-                                ? 'End the party'
-                                : 'Leave the party',
+                                ? tr('End the party')
+                                : tr('Leave the party'),
                             size: ButtonSize.sm,
                             isTV: widget.isTV,
                             autofocus: true,
@@ -369,8 +382,10 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
                 const SizedBox(height: 24),
               ],
               PageSwitch(
-                title: 'Watch with me',
-                subtitle: 'While you watch, others in the Discord can join and follow your player. Ends 90 seconds after you stop.',
+                title: tr('Watch with me'),
+                subtitle: tr(
+                  'While you watch, others in the Discord can join and follow your player. Ends 90 seconds after you stop.',
+                ),
                 isTV: widget.isTV,
                 value: widget.services.store.flag('DiscordWatchWithMe'),
                 onChanged: (v) =>
@@ -383,16 +398,16 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
                     Expanded(
                       child: TextField(
                         controller: link,
-                        decoration: const InputDecoration(
-                          labelText: 'Party link or event id',
-                          hintText: 'Paste the Join in Otakase link',
+                        decoration: InputDecoration(
+                          labelText: tr('Party link or event id'),
+                          hintText: tr('Paste the Join in Otakase link'),
                         ),
                         onSubmitted: join,
                       ),
                     ),
                     const SizedBox(width: 12),
                     AppButton(
-                      label: joining ? 'Joining…' : 'Join',
+                      label: joining ? tr('Joining…') : tr('Join'),
                       onPressed: joining ? null : () => join(link.text),
                     ),
                   ],
@@ -401,11 +416,14 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
               const SizedBox(height: 24),
               Row(
                 children: [
-                  const Expanded(
-                    child: SectionLabel('Planned in the Discord', kanji: '暦'),
+                  Expanded(
+                    child: SectionLabel(
+                      tr('Planned in the Discord'),
+                      kanji: '暦',
+                    ),
                   ),
                   IconButton(
-                    tooltip: 'Refresh',
+                    tooltip: tr('Refresh'),
                     onPressed: load,
                     icon: const Icon(LucideIcons.refreshCw),
                   ),
@@ -425,7 +443,9 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Text(
-                    'No watch parties are planned. Start one in the Discord with /watchparty.',
+                    tr(
+                      'No watch parties are planned. Start one in the Discord with /watchparty.',
+                    ),
                     style: uiStyle(context, color: muted),
                   ),
                 ),
@@ -444,10 +464,11 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
                     band: _When(party: p, now: now),
                     title: p.title,
                     caption: [
-                      '${p.going} going',
-                      if (p.host.isNotEmpty) 'host ${p.host}',
-                      if (p.sync) 'synced',
-                      if (p.rsvp) 'you’re in',
+                      tr('{going} going', {'going': p.going}),
+                      if (p.host.isNotEmpty)
+                        tr('host {host}', {'host': p.host}),
+                      if (p.sync) tr('synced'),
+                      if (p.rsvp) tr('you’re in'),
                     ].join(' · '),
                     children: [
                       const SizedBox(height: 12),
@@ -458,7 +479,9 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
                           children: [
                             if (p.sync)
                               AppButton(
-                                label: p.live ? 'Join now' : 'Join early',
+                                label: p.live
+                                    ? tr('Join now')
+                                    : tr('Join early'),
                                 // One red button: the party that is on.
                                 filled: p.live,
                                 size: ButtonSize.sm,
@@ -468,14 +491,14 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
                                     : () => join(p.id),
                               ),
                             AppButton(
-                              label: p.rsvp ? 'Not going' : 'I’m in',
+                              label: p.rsvp ? tr('Not going') : tr('I’m in'),
                               size: ButtonSize.sm,
                               isTV: widget.isTV,
                               onPressed: () => answer(p, !p.rsvp),
                             ),
                             if (p.eventUrl.startsWith('https://discord.com/'))
                               AppButton(
-                                label: 'Open in Discord',
+                                label: tr('Open in Discord'),
                                 size: ButtonSize.sm,
                                 isTV: widget.isTV,
                                 onPressed: () async {

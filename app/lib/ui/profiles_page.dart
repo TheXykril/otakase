@@ -15,6 +15,7 @@ import 'profile_chooser.dart';
 import 'profile_lock.dart';
 import 'profile_look.dart';
 import 'device_status.dart';
+import '../words/words.dart';
 
 /// One kanji from the profile marks font, or 誰. Decoration: it does not grow
 /// with the reader's text size and screen readers skip it.
@@ -201,19 +202,21 @@ class _ProfilesPageState extends State<ProfilesPage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Delete ${p.name}?'),
-        content: const Text(
-          'This removes the profile’s accounts, history and settings from this device.',
+        title: Text(tr('Delete {name}?', {'name': p.name})),
+        content: Text(
+          tr(
+            'This removes the profile’s accounts, history and settings from this device.',
+          ),
         ),
         actions: [
           TextButton(
             autofocus: true,
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete profile'),
+            child: Text(tr('Delete profile')),
           ),
         ],
       ),
@@ -238,13 +241,13 @@ class _ProfilesPageState extends State<ProfilesPage> {
             ) +
             EdgeInsets.only(top: 8, bottom: contentBottom(context)),
         children: [
-          const PageHeading('Profiles', '人'),
+          PageHeading(tr('Profiles'), '人'),
           const SizedBox(height: 12),
           if (error != null) Text(error!, style: uiStyle(context, color: warn)),
           if (widget.switcher) ...[
             FrameOutdent(
               child: AppButton(
-                label: 'Switch profile',
+                label: tr('Switch profile'),
                 icon: LucideIcons.users,
                 isTV: tv,
                 autofocus: true,
@@ -269,9 +272,10 @@ class _ProfilesPageState extends State<ProfilesPage> {
           _addBook(),
           const SizedBox(height: 20),
           PageSwitch(
-            title: 'Ask on start',
-            subtitle:
-                'Show the profile picker when more than one profile exists.',
+            title: tr('Ask on start'),
+            subtitle: tr(
+              'Show the profile picker when more than one profile exists.',
+            ),
             isTV: tv,
             value: widget.manager.askOnStart,
             onChanged: widget.manager.setAskOnStart,
@@ -286,8 +290,8 @@ class _ProfilesPageState extends State<ProfilesPage> {
     final opened = p.id == open, golden = widget.manager.golden(p);
     final size = tv && !isDesktop ? 84.0 : 72.0;
     final caption = [
-      if (p.id == widget.manager.activeId) 'Current',
-      if (p.locked) 'Locked with a code',
+      if (p.id == widget.manager.activeId) trAs('profile', 'Current'),
+      if (p.locked) tr('Locked with a code'),
     ].join(' · ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -301,7 +305,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
             radius: KageRadius.spine,
             frameGap: 2,
             semanticLabel: [p.name, if (caption.isNotEmpty) caption].join('\n'),
-            semanticHint: opened ? 'Close' : 'Show what can be changed',
+            semanticHint: opened ? tr('Close') : tr('Show what can be changed'),
             onPressed: () => setState(() => open = opened ? null : p.id),
             child: BookTile(
               isTV: tv,
@@ -346,32 +350,35 @@ class _ProfilesPageState extends State<ProfilesPage> {
     AppRow(
       key: ValueKey('edit-profile-${p.id}'),
       icon: LucideIcons.pencil,
-      title: 'Edit',
-      subtitle: 'Name, kanji and colour',
+      title: tr('Edit'),
+      subtitle: tr('Name, kanji and colour'),
       isTV: tv,
       onTap: () => action(() => edit(p)),
     ),
     AppRow(
       key: ValueKey('lock-profile-${p.id}'),
       icon: LucideIcons.lock,
-      title: p.locked ? 'Change code' : 'Set code',
+      title: p.locked ? tr('Change code') : tr('Set code'),
       isTV: tv,
       onTap: () => action(() => setLock(p)),
     ),
     if (p.locked) ...[
       AppRow(
         icon: LucideIcons.lockOpen,
-        title: 'Remove code',
+        title: tr('Remove code'),
         isTV: tv,
         onTap: () => action(() => removeLock(p)),
       ),
       AppRow(
         key: ValueKey('ask-profile-${p.id}'),
         icon: LucideIcons.keyRound,
-        title: 'Ask for code on this ${deviceWord(context)}',
-        subtitle:
-            'Only this ${deviceWord(context)} changes. Your '
-            'other devices keep their own choice.',
+        title: tr('Ask for code on this {device}', {
+          'device': deviceWord(context),
+        }),
+        subtitle: tr(
+          'Only this {device} changes. Your other devices keep their own choice.',
+          {'device': deviceWord(context)},
+        ),
         isTV: tv,
         toggle: widget.manager.asks(p),
         onTap: () => action(() => setAsks(p, !widget.manager.asks(p))),
@@ -381,7 +388,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
       AppRow(
         key: ValueKey('delete-profile-${p.id}'),
         icon: LucideIcons.trash2,
-        title: 'Delete',
+        title: tr('Delete'),
         danger: true,
         isTV: tv,
         onTap: () => action(() => remove(p)),
@@ -408,8 +415,11 @@ class _ProfilesPageState extends State<ProfilesPage> {
           size: 28,
           color: room ? context.accentText : disabled,
         ),
-        title: 'Add profile',
-        caption: '$count of $maxProfiles profiles',
+        title: tr('Add profile'),
+        caption: tr('{count} of {most} profiles', {
+          'count': count,
+          'most': maxProfiles,
+        }),
       ),
     );
   }
@@ -454,7 +464,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Edit profile'),
+    title: Text(tr('Edit profile')),
     content: SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -466,7 +476,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
               controller: name,
               maxLength: 32,
               autofocus: !widget.isTV,
-              decoration: const InputDecoration(labelText: 'Profile name'),
+              decoration: InputDecoration(labelText: tr('Profile name')),
             ),
           ),
           const SizedBox(height: 12),
@@ -478,7 +488,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
             picture: widget.picture,
             pictured: picture,
             note: widget.profile.avatar.isNotEmpty && !widget.profile.picture
-                ? 'Your AniList or MAL picture shows instead of the kanji.'
+                ? tr('Your AniList or MAL picture shows instead of the kanji.')
                 : null,
             onColor: (value) => setState(() => color = value),
             onMark: (value) => setState(() {
@@ -498,7 +508,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                   MaskFace(mask, size: 48),
                   AppButton(
                     key: const Key('mask-off'),
-                    label: 'Take the mask off',
+                    label: tr('Take the mask off'),
                     isTV: widget.isTV,
                     onPressed: () => setState(() => masked = false),
                   ),
@@ -511,7 +521,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(tr('Cancel')),
       ),
       TextButton(
         autofocus: widget.isTV,
@@ -526,7 +536,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
             ));
           }
         },
-        child: const Text('Save'),
+        child: Text(tr('Save')),
       ),
     ],
   );

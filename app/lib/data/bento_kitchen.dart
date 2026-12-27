@@ -11,6 +11,7 @@ import 'bento.dart';
 import 'downloads.dart';
 import 'picture_cache.dart';
 import 'save.dart';
+import '../words/words.dart';
 
 /// Packing by night is on for this profile on this device.
 const nightPackingKey = 'NightPacking';
@@ -130,7 +131,7 @@ class BentoKitchen extends ChangeNotifier {
       _problems[bite.id] ??
       switch (saved(bite)) {
         final d? when d.error.isNotEmpty => downloadErrorText(d.error),
-        _ => 'Not saved yet.',
+        _ => tr('Not saved yet.'),
       };
 
   /// Where [bite] was left, in seconds.
@@ -306,8 +307,10 @@ class BentoKitchen extends ChangeNotifier {
       if (scope.cancelled) return;
       logCaught('bento', e);
       _problems[bite.id] = e is CoreFailure
-          ? e.message
-          : 'The download could not start. ${errorMessage(e)}';
+          ? errorMessage(e)
+          : tr('The download could not start. {reason}', {
+              'reason': errorMessage(e),
+            });
     } finally {
       if (identical(_finding[bite.id], scope)) {
         _finding.remove(bite.id);

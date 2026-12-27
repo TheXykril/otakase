@@ -2,6 +2,7 @@ import 'package:media_kit/media_kit.dart';
 
 import '../data/movies.dart';
 import '../data/play_request.dart';
+import '../words/words.dart';
 
 /// An audio language another copy of the same episode or title plays in:
 /// another source's film or series copy, or an anime episode's dub (or
@@ -19,7 +20,8 @@ class OtherAudio {
   /// For an anime episode, the source found carrying that mode, tried first.
   final String? provider;
 
-  String get label => '${languageTitle(language)} (other copy)';
+  String get label =>
+      tr('{language} (other copy)', {'language': languageTitle(language)});
 }
 
 /// The language an anime copy in [mode] plays in: a dub is English, a sub

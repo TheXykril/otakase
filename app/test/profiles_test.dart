@@ -11,6 +11,7 @@ import 'package:otakase/data/models.dart';
 import 'package:otakase/data/movies.dart';
 import 'package:otakase/data/profiles.dart';
 import 'package:otakase/data/trakt.dart';
+import 'package:otakase/words/words.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_test.dart' show MemoryTokens, account, json;
@@ -486,6 +487,30 @@ void main() {
     await m.edit('1', name: 'Ana', color: profileColors[1], mark: '龍');
     expect(m.profile('1').mark, '龍');
   });
+  test(
+    'each profile has its own language, a new one that of the first',
+    () async {
+      addTearDown(() => appLanguage.value = AppLanguage.english);
+      final m = await manager();
+      await m.pickLanguage(AppLanguage.lithuanian);
+      expect(appLanguage.value, AppLanguage.lithuanian);
+      final next = await m.add('Family');
+      await m.switchTo(next.id);
+      expect(m.session!.store.text('Language'), '');
+      expect(appLanguage.value, AppLanguage.lithuanian);
+      // The first person's device goes on in the first person's language.
+      await m.pickLanguage(AppLanguage.english);
+      expect(appLanguage.value, AppLanguage.english);
+      await m.switchTo('1');
+      expect(appLanguage.value, AppLanguage.lithuanian);
+      // Android's notifications and widgets go by the last one.
+      expect(m.preferences.getString('language.last'), 'lt');
+      await m.session!.store.set('Language', 'en');
+      expect(appLanguage.value, AppLanguage.english);
+      expect(m.preferences.getString('language.last'), 'en');
+    },
+  );
+
   test('there is a colour for every profile', () {
     expect(profileColors.toSet(), hasLength(maxProfiles));
   });

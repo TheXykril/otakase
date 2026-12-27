@@ -12,6 +12,7 @@ import 'community_page.dart';
 import 'components.dart';
 import 'gold.dart';
 import 'remote_now_playing.dart';
+import '../words/words.dart';
 
 /// Whether finishing [episode] finishes the show, so a score is asked for
 /// when the player closes. A show still airing is not finished however many
@@ -107,7 +108,9 @@ Future<int?>? scoreOnPhone(
         children: [
           Icon(LucideIcons.smartphone, color: context.accent),
           const SizedBox(width: 12),
-          Expanded(child: Text('Rate $name on your phone')),
+          Expanded(
+            child: Text(tr('Rate {name} on your phone', {'name': name})),
+          ),
         ],
       ),
     ),
@@ -146,7 +149,11 @@ Future<void> askRating(
         placeNote(
           context,
           SnackBar(
-            content: Text('The score was not saved: ${errorMessage(e)}'),
+            content: Text(
+              tr('The score was not saved: {reason}', {
+                'reason': errorMessage(e),
+              }),
+            ),
           ),
         ),
       );
@@ -187,7 +194,9 @@ Future<void> askTitleRating(
           context,
           SnackBar(
             content: Text(
-              'The score was not sent to Trakt: ${errorMessage(e)}',
+              tr('The score was not sent to Trakt: {reason}', {
+                'reason': errorMessage(e),
+              }),
             ),
           ),
         ),
@@ -233,7 +242,9 @@ class _RateDialogState extends State<RateDialog> {
   Widget build(BuildContext context) => AlertDialog(
     backgroundColor: panel,
     title: Text(
-      widget.finished ? 'How was ${widget.name}?' : 'Rate ${widget.name}',
+      widget.finished
+          ? tr('How was {name}?', {'name': widget.name})
+          : tr('Rate {name}', {'name': widget.name}),
       maxLines: 3,
       overflow: TextOverflow.ellipsis,
     ),
@@ -304,7 +315,7 @@ class _RateDialogState extends State<RateDialog> {
                 Expanded(
                   child: AppButton(
                     key: const Key('score-save'),
-                    label: 'Save',
+                    label: tr('Save'),
                     filled: true,
                     isTV: widget.isTV,
                     focusNode: save,
@@ -313,7 +324,7 @@ class _RateDialogState extends State<RateDialog> {
                 ),
                 AppButton(
                   key: const Key('score-skip'),
-                  label: widget.finished ? 'Skip' : 'Cancel',
+                  label: widget.finished ? tr('Skip') : tr('Cancel'),
                   isTV: widget.isTV,
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -327,17 +338,17 @@ class _RateDialogState extends State<RateDialog> {
 }
 
 /// What each score from 1 to 10 says.
-const scoreWords = [
-  'Appalling',
-  'Horrible',
-  'Very bad',
-  'Bad',
-  'Average',
-  'Fine',
-  'Good',
-  'Very good',
-  'Great',
-  'Masterpiece',
+List<String> get scoreWords => [
+  tr('Appalling'),
+  tr('Horrible'),
+  tr('Very bad'),
+  tr('Bad'),
+  tr('Average'),
+  tr('Fine'),
+  tr('Good'),
+  tr('Very good'),
+  tr('Great'),
+  tr('Masterpiece'),
 ];
 
 /// [score] after − or +. The first press of either starts in the middle of
@@ -388,10 +399,15 @@ class ScoreDial extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
-    label: 'Score',
-    value: score == 0 ? 'No score' : '$score of 10, ${scoreWords[score - 1]}',
-    increasedValue: '${scoreAfter(score, 1)} of 10',
-    decreasedValue: '${scoreAfter(score, -1)} of 10',
+    label: tr('Score'),
+    value: score == 0
+        ? tr('No score')
+        : tr('{score} of 10, {words}', {
+            'score': score,
+            'words': scoreWords[score - 1],
+          }),
+    increasedValue: tr('{score} of 10', {'score': scoreAfter(score, 1)}),
+    decreasedValue: tr('{score} of 10', {'score': scoreAfter(score, -1)}),
     onIncrease: () => onStep(1),
     onDecrease: () => onStep(-1),
     excludeSemantics: true,
@@ -427,7 +443,7 @@ class ScoreStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppButton(
-    label: by < 0 ? 'Lower' : 'Higher',
+    label: by < 0 ? tr('Lower') : tr('Higher'),
     icon: by < 0 ? LucideIcons.minus : LucideIcons.plus,
     iconOnly: true,
     isTV: isTV,
@@ -485,7 +501,7 @@ Future<void> answerTVScore(
       id: id,
       name: remoteVisible(services, link.status)
           ? '${ask['name'] ?? ''}'
-          : 'what you watched',
+          : tr('what you watched'),
       initial: number(ask['score']).clamp(0, 10),
       seconds: number(ask['seconds']).clamp(1, 60),
     ),
@@ -496,7 +512,10 @@ Future<void> answerTVScore(
     await link.send('rate', args: {'id': id, 'score': score ?? 0});
     if (score != null && context.mounted) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        placeNote(context, SnackBar(content: Text('Scored $score / 10'))),
+        placeNote(
+          context,
+          SnackBar(content: Text(tr('Scored {score} / 10', {'score': score}))),
+        ),
       );
     }
   } catch (e) {
@@ -505,7 +524,11 @@ Future<void> answerTVScore(
         placeNote(
           context,
           SnackBar(
-            content: Text('The score was not saved: ${errorMessage(e)}'),
+            content: Text(
+              tr('The score was not saved: {reason}', {
+                'reason': errorMessage(e),
+              }),
+            ),
           ),
         ),
       );
@@ -576,6 +599,6 @@ class _PhoneRateDialogState extends State<PhoneRateDialog> {
     name: widget.name,
     initial: widget.initial,
     isTV: false,
-    note: 'Skips in ${left}s',
+    note: tr('Skips in {left}s', {'left': left}),
   );
 }

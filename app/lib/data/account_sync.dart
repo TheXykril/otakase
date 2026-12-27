@@ -10,6 +10,7 @@ import 'app_log.dart';
 import 'account.dart';
 import 'models.dart';
 import 'profiles.dart';
+import '../words/words.dart';
 
 // Settings, profiles, per-show choices and resume spots follow the account.
 //
@@ -25,10 +26,10 @@ enum SyncPart { profiles, settings, shows, logins }
 
 extension SyncPartText on SyncPart {
   String get label => switch (this) {
-    SyncPart.profiles => 'Profiles and locks',
-    SyncPart.settings => 'Settings',
-    SyncPart.shows => 'Show choices and resume spots',
-    SyncPart.logins => 'AniList, MAL and Trakt logins',
+    SyncPart.profiles => tr('Profiles and locks'),
+    SyncPart.settings => tr('Settings'),
+    SyncPart.shows => tr('Show choices and resume spots'),
+    SyncPart.logins => tr('AniList, MAL and Trakt logins'),
   };
 }
 

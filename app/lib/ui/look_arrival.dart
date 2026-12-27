@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import '../data/world.dart' show rulerName;
 import 'components.dart';
 import 'gold_fire.dart';
+import '../words/words.dart';
 
 double _part(double v, double from, double to) =>
     ((v - from) / (to - from)).clamp(0.0, 1.0);
@@ -118,7 +119,7 @@ class _LookArrivalState extends State<LookArrival>
     final kanji = wide
         ? size.height * .2
         : math.min(size.width * .364, size.height * .168);
-    final words = '${widget.look.label} is here.';
+    final words = tr('{label} is here.', {'label': widget.look.label});
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (popped, _) {
@@ -130,7 +131,10 @@ class _LookArrivalState extends State<LookArrival>
         child: Semantics(
           liveRegion: true,
           button: true,
-          label: '$words From the $rulerName. Close',
+          label: tr('{words} From the {ruler}. Close', {
+            'words': words,
+            'ruler': rulerName,
+          }),
           excludeSemantics: true,
           onTap: close,
           child: GestureDetector(

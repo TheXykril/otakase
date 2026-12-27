@@ -7,6 +7,7 @@ import '../data/play_request.dart';
 import '../data/skip_times.dart';
 import '../services.dart';
 import 'openings.dart';
+import '../words/words.dart';
 
 /// What the player does about the skip span playback is in.
 enum SkipCue {
@@ -220,10 +221,10 @@ class PlayerSkips {
       ]..sort((a, b) => a.start.compareTo(b.start));
       return null;
     } on CoreFailure catch (e) {
-      return e.message;
+      return errorMessage(e);
     } catch (caught) {
       logCaught('skips', caught);
-      return 'AniSkip could not be reached. Try again later.';
+      return tr('AniSkip could not be reached. Try again later.');
     }
   }
 
@@ -233,14 +234,16 @@ class PlayerSkips {
     final span =
         (active != null && active!.id.isNotEmpty ? active : null) ??
         spans.where((s) => s.id.isNotEmpty).firstOrNull;
-    if (span == null) return 'No AniSkip time to vote on';
-    if (services.skipTimes.voted(span)) return 'You already voted on this one';
+    if (span == null) return tr('No AniSkip time to vote on');
+    if (services.skipTimes.voted(span)) {
+      return tr('You already voted on this one');
+    }
     try {
       await services.skipTimes.vote(span, up: up);
-      return 'Thanks, your vote is in';
+      return tr('Thanks, your vote is in');
     } catch (caught) {
       logCaught('skips', caught);
-      return 'AniSkip could not be reached';
+      return tr('AniSkip could not be reached');
     }
   }
 }

@@ -12,6 +12,7 @@ import 'discord.dart' show appVersion;
 import 'models.dart';
 import 'sky.dart';
 import 'world.dart';
+import '../words/words.dart';
 
 // The sky outside. The account server says what weather is over this app
 // (worker/account/src/sky.js): it takes the place from the connection, or
@@ -231,7 +232,7 @@ class Outside extends ChangeNotifier {
             )
             .timeout(const Duration(seconds: 15));
         if (r.statusCode != 200) {
-          throw StateError('The weather does not answer. Try again later.');
+          throw StateError(tr('The weather does not answer. Try again later.'));
         }
         return (jsonDecode(utf8.decode(r.bodyBytes)) as Map)
             .cast<String, dynamic>();

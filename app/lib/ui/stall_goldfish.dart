@@ -10,6 +10,7 @@ import '../data/models.dart';
 import 'components.dart';
 import 'festival_art.dart';
 import 'stalls.dart';
+import '../words/words.dart';
 
 /// A show that swims.
 class _Fish {
@@ -177,27 +178,29 @@ class _GoldfishPageState extends AimState<GoldfishPage> {
   StallWords get words {
     if (caught case final one? when dip == null) {
       return StallWords(
-        'You caught ${one.show.title}',
-        'The paper is torn. ${triesLeft(left, 'scoop', 'scoops')}',
+        tr('You caught {title}', {'title': one.show.title}),
+        tr('The paper is torn. {tries}', {'tries': triesLeft(stall, left)}),
         buttons: won(one.show, back: putBack),
       );
     }
     if (left == 0 && dip == null) {
       return StallWords(
-        slipped ? 'It slipped away' : 'The paper is gone',
-        'No scoops left tonight. ${visit.later}',
+        slipped ? tr('It slipped away') : tr('The paper is gone'),
+        tr('No scoops left tonight. {later}', {'later': visit.later}),
         buttons: leave,
       );
     }
     if (slipped) {
-      return StallWords('It slipped away', triesLeft(left, 'scoop', 'scoops'));
+      return StallWords(tr('It slipped away'), triesLeft(stall, left));
     }
     return StallWords(
-      'Scoop a show',
+      tr('Scoop a show'),
       AppLayout.screenOf(context) == TypeScreen.tv
-          ? 'Move with the arrows and press OK. They are shy, so go slowly.'
-          : 'Bring the paper over a fish and let go. They are shy, so go '
-                'slowly.',
+          ? tr('Move with the arrows and press OK. They are shy, so go slowly.')
+          : tr(
+              'Bring the paper over a fish and let go. They are shy, so go '
+              'slowly.',
+            ),
     );
   }
 
@@ -210,9 +213,9 @@ class _GoldfishPageState extends AimState<GoldfishPage> {
       place(room);
       return aimed(
         _Pond(this),
-        label:
-            'A pond with ${fish.map((one) => one.show.title).join(', ')}. '
-            'Scoop one',
+        label: tr('A pond with {shows}. Scoop one', {
+          'shows': fish.map((one) => one.show.title).join(', '),
+        }),
       );
     },
   );

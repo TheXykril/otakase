@@ -11,8 +11,9 @@ import '../services.dart';
 import 'book_spine.dart' show placeOf;
 import 'components.dart';
 import 'tv_remote_page.dart';
+import '../words/words.dart';
 
-String get _hereName => isDesktop ? 'This computer' : 'This phone';
+String get _hereName => isDesktop ? tr('This computer') : tr('This phone');
 IconData get _hereIcon =>
     isDesktop ? LucideIcons.monitor : LucideIcons.smartphone;
 
@@ -41,16 +42,20 @@ extension on PlayTarget {
   };
 }
 
-/// What the button that plays says for the chosen screen: [verb] and the
-/// screen's name, or [here] for this one.
+/// What the button that plays says for the chosen screen: its name, or
+/// [here] for this one.
 String playLabelOn(
   AppServices services, {
-  required String verb,
+  required bool resume,
   required String here,
 }) => switch (services.screens.chosen) {
   PlayHere() => here,
-  PlayOnCast(:final device) when device.isBrowser => '$verb in a browser',
-  final screen => '$verb on ${screen.name}',
+  PlayOnCast(:final device) when device.isBrowser =>
+    resume ? tr('Resume in a browser') : tr('Play in a browser'),
+  final screen =>
+    resume
+        ? tr('Resume on {name}', {'name': screen.name})
+        : tr('Play on {name}', {'name': screen.name}),
 };
 
 /// Says which screen things play on. Pressing it chooses another one, which
@@ -102,7 +107,7 @@ class _ScreenButtonState extends State<ScreenButton> {
     builder: (context, _) {
       final chosen = widget.services.screens.chosen;
       Widget button({bool iconOnly = false}) => Semantics(
-        hint: 'Choose where it plays',
+        hint: tr('Choose where it plays'),
         child: AppButton(
           key: place,
           focusNode: focus,
@@ -277,7 +282,7 @@ class _ScreenListState extends State<_ScreenList> {
         row(
           key: const Key('screen-pair'),
           icon: LucideIcons.plus,
-          title: 'Pair a TV with Otakase',
+          title: tr('Pair a TV with Otakase'),
           value: _pair,
         ),
         // Kept in place when the search ends, so that no row jumps.
@@ -286,7 +291,7 @@ class _ScreenListState extends State<_ScreenList> {
           child: SizedBox(
             height: 2,
             child: widget.services.screens.searching
-                ? const WorkingLine(label: 'Looking for screens')
+                ? WorkingLine(label: tr('Looking for screens'))
                 : null,
           ),
         ),

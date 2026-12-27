@@ -2,46 +2,47 @@ import 'package:flutter/material.dart';
 
 import '../services.dart';
 import 'components.dart';
+import '../words/words.dart';
 
 String traktSyncStatus(AppServices services) {
-  if (services.movies.syncing) return 'Syncing with Trakt…';
+  if (services.movies.syncing) return tr('Syncing with Trakt…');
   if (services.movies.lastError != null || services.trakt.lastError != null) {
-    return 'Trakt needs attention · progress stays on this device';
+    return tr('Trakt needs attention · progress stays on this device');
   }
   if (services.movies.hasPendingResume) {
-    return 'Some progress is only on this device';
+    return tr('Some progress is only on this device');
   }
   if (services.movies.lastProgressSentAt != null) {
-    return 'Last playback update sent to Trakt';
+    return tr('Last playback update sent to Trakt');
   }
-  return 'Connected · no playback updates sent this session';
+  return tr('Connected · no playback updates sent this session');
 }
 
 String accountSyncSummary(AppServices services) {
   final auth = services.auth;
   final account = services.accountSyncText?.call();
   if (!auth.hasAccounts && !services.trakt.signedIn) {
-    return account ?? 'Progress saved on this device';
+    return account ?? tr('Progress saved on this device');
   }
   if (auth.accounts.values.any((a) => a.expired)) {
-    return 'Sign in again to sync progress';
+    return tr('Sign in again to sync progress');
   }
   if (auth.accounts.keys.any(services.tracking.updateFailed) ||
       (services.trakt.signedIn &&
           (services.movies.lastError != null ||
               services.trakt.lastError != null))) {
-    return 'Sync needs attention · open Accounts';
+    return tr('Sync needs attention · open Accounts');
   }
   if (services.tracking.sendingProgress ||
       services.movies.syncing ||
       services.listSync.running) {
-    return 'Syncing… · progress stays on this device';
+    return tr('Syncing… · progress stays on this device');
   }
   if (auth.accounts.keys.any(services.tracking.hasPendingCompletion)) {
-    return 'Progress saved on this device · waiting to sync';
+    return tr('Progress saved on this device · waiting to sync');
   }
   if (services.trakt.signedIn && services.movies.hasPendingResume) {
-    return 'Some progress is only on this device · open Accounts';
+    return tr('Some progress is only on this device · open Accounts');
   }
   final sent = [
     for (final service in auth.accounts.keys)
@@ -49,11 +50,13 @@ String accountSyncSummary(AppServices services) {
     if (services.trakt.signedIn && services.movies.lastProgressSentAt != null)
       'Trakt',
   ];
-  if (sent.isNotEmpty) return 'Last update sent to ${sent.join(' & ')}';
+  if (sent.isNotEmpty) {
+    return tr('Last update sent to {services}', {'services': sent.join(' & ')});
+  }
   // The Otakase account carries progress between devices, so its state is
   // the one to show; Accounts says the same.
   if (account != null) return account;
-  return 'Progress saved on this device';
+  return tr('Progress saved on this device');
 }
 
 /// A live, non-interactive subtitle inside the existing Accounts card.

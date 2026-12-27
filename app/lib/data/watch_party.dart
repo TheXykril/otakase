@@ -10,6 +10,8 @@ import 'app_log.dart';
 import 'discord.dart';
 import 'models.dart';
 import 'store.dart';
+import '../words/words.dart';
+import '../words/dates.dart';
 
 // Synced watch parties: a party planned in the Discord with
 // /watchparty sync:True (or one started from here with Watch with me) has
@@ -103,29 +105,29 @@ PartyAction decidePartySync(PartyHostState h, PartyLocal? l, int serverNow) {
   if (h.episode <= 0 || h.anilistId <= 0) return a;
   if (l == null || l.anilistId != h.anilistId) {
     a.open = true;
-    a.note = 'Opening the host’s show';
+    a.note = tr('Opening the host’s show');
     return a;
   }
   if (h.episode != l.episode) {
     a.switchEpisode = true;
-    a.note = 'Host switched to episode ${h.episode}';
+    a.note = tr('Host switched to episode {episode}', {'episode': h.episode});
     return a;
   }
   if (!l.loaded) return a;
   final notes = <String>[];
   if (!h.playing && !l.paused) {
     a.pause = true;
-    notes.add('Host paused');
+    notes.add(tr('Host paused'));
   } else if (h.playing && l.paused) {
     a.play = true;
-    notes.add('Host resumed');
+    notes.add(tr('Host resumed'));
   }
   final target = partyHostPositionAt(h, serverNow);
   if ((l.position - target).abs() > partyDriftLimit &&
       l.sinceSeek >= partySeekCooldown) {
     a.seek = true;
     a.seekTo = target + (h.playing ? partySeekLead : 0);
-    notes.add('Synced to host');
+    notes.add(tr('Synced to host'));
   }
   a.note = notes.join(' · ');
   return a;
@@ -204,7 +206,7 @@ Uri partySocketUrl(String base, String id) {
 class PlannedParty {
   PlannedParty.fromJson(Json j)
     : id = j['id']?.toString() ?? '',
-      title = j['title'] as String? ?? 'Watch party',
+      title = j['title'] as String? ?? tr('Watch party'),
       start = DateTime.tryParse(j['start'] as String? ?? '')?.toLocal(),
       anilistId = number(j['anilist_id']),
       sync = j['sync'] == true,
@@ -220,25 +222,18 @@ class PlannedParty {
   final bool sync, rsvp, live;
 }
 
-const monthNames = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
 /// When a party starts, said for a list row.
 String partyStartLabel(DateTime start, DateTime now) {
-  String hm(DateTime t) =>
-      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-  if (!start.isAfter(now)) return 'started ${hm(start)}';
+  final time = clockTime(start);
+  if (!start.isAfter(now)) return tr('started {time}', {'time': time});
   final days = DateTime(
     start.year,
     start.month,
     start.day,
   ).difference(DateTime(now.year, now.month, now.day)).inDays;
-  if (days == 0) return 'today ${hm(start)}';
-  if (days == 1) return 'tomorrow ${hm(start)}';
-  const week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  return '${week[start.weekday - 1]} ${start.day} ${monthNames[start.month - 1]} ${hm(start)}';
+  if (days == 0) return tr('today {time}', {'time': time});
+  if (days == 1) return tr('tomorrow {time}', {'time': time});
+  return '${shortDayName(start.weekday)} ${shortDayAndMonth(start)} $time';
 }
 
 /// One open connection to the bot.
@@ -261,8 +256,11 @@ class _IOPartySocket implements PartySocket {
 
 /// Why a party connection stopped for good.
 class PartyGone implements Exception {
-  const PartyGone(this.message);
+  const PartyGone(this.message, {this.forGood = false});
   final String message;
+
+  /// Whether trying again is no use.
+  final bool forGood;
   @override
   String toString() => message;
 }
@@ -366,10 +364,14 @@ class WatchParties extends ChangeNotifier {
   Future<void> join(String input) async {
     final partyId = parsePartyId(input);
     if (partyId == null) {
-      throw PartyGone('“${input.trim()}” isn’t a watch party link or id.');
+      throw PartyGone(
+        tr('“{input}” isn’t a watch party link or id.', {
+          'input': input.trim(),
+        }),
+      );
     }
     if (!discord.linked) {
-      throw const PartyGone('Link this profile to Discord first.');
+      throw PartyGone(tr('Link this profile to Discord first.'));
     }
     if (id == partyId) return;
     await leave();
@@ -403,26 +405,26 @@ class WatchParties extends ChangeNotifier {
             first.complete(j);
           } else {
             first.completeError(
-              const PartyGone('The bot sent an unreadable answer. Try again.'),
+              PartyGone(tr('The bot sent an unreadable answer. Try again.')),
             );
           }
         } catch (caught) {
           logCaught('watch_party', caught);
           first.completeError(
-            const PartyGone('The bot sent an unreadable answer. Try again.'),
+            PartyGone(tr('The bot sent an unreadable answer. Try again.')),
           );
         }
       },
       onDone: () {
         if (!first.isCompleted) {
-          first.completeError(const PartyGone('The bot closed the party.'));
+          first.completeError(PartyGone(tr('The bot closed the party.')));
         } else {
           _lost(socket);
         }
       },
       onError: (Object _) {
         if (!first.isCompleted) {
-          first.completeError(const PartyGone('Lost the bot.'));
+          first.completeError(PartyGone(tr('Lost the bot.')));
         }
       },
       cancelOnError: true,
@@ -440,7 +442,7 @@ class WatchParties extends ChangeNotifier {
       await sub.cancel();
       await socket.close();
       if (e is PartyGone) rethrow;
-      throw const PartyGone('The bot did not answer. Try again.');
+      throw PartyGone(tr('The bot did not answer. Try again.'));
     }
   }
 
@@ -454,25 +456,29 @@ class WatchParties extends ChangeNotifier {
       );
     } on BotFailure catch (e) {
       return switch (e.status) {
-        401 => const PartyGone(
-          'The bot doesn’t know this profile. Link Discord again.',
+        401 => PartyGone(
+          tr('The bot doesn’t know this profile. Link Discord again.'),
+          forGood: true,
         ),
-        404 => const PartyGone(
-          'There’s no synced party with that id. It may be over, or planned without sync.',
+        404 => PartyGone(
+          tr(
+            'There’s no synced party with that id. It may be over, or planned without sync.',
+          ),
+          forGood: true,
         ),
-        403 => const PartyGone('This watch party is full.'),
-        _ => PartyGone('The bot answered ${e.status}.'),
+        403 => PartyGone(tr('This watch party is full.'), forGood: true),
+        _ => PartyGone(tr('The bot answered {status}.', {'status': e.status})),
       };
     } catch (caught) {
       logCaught('watch_party', caught);
     }
-    return const PartyGone('Couldn’t reach the Discord bot.');
+    return PartyGone(tr('Couldn’t reach the Discord bot.'));
   }
 
   void _begin(Json welcome) {
     hosting = welcome['host'] == true;
     show = (welcome['show'] as String? ?? '').trim();
-    if (show!.isEmpty) show = 'the watch party';
+    if (show!.isEmpty) show = tr('the watch party');
     _sent = null;
     _attempt = 0;
     _tick?.cancel();
@@ -484,8 +490,10 @@ class WatchParties extends ChangeNotifier {
     _ping = Timer.periodic(const Duration(seconds: 20), (_) => _pingNow());
     _say(
       hosting
-          ? 'You’re hosting $show. Everyone follows your player.'
-          : 'Joined $show. Waiting for the host…',
+          ? tr('You’re hosting {show}. Everyone follows your player.', {
+              'show': show,
+            })
+          : tr('Joined {show}. Waiting for the host…', {'show': show}),
     );
   }
 
@@ -524,7 +532,9 @@ class WatchParties extends ChangeNotifier {
             .map((e) => e.cast<String, dynamic>())
             .toList();
         final n = max(0, members.length - 1);
-        if (hosting && n != watching) _say('Watch party: $n watching along');
+        if (hosting && n != watching) {
+          _say(tr('Watch party: {n} watching along', {'n': n}));
+        }
         watching = n;
         notifyListeners();
       case 'chat':
@@ -538,23 +548,27 @@ class WatchParties extends ChangeNotifier {
           needed: number(m['needed']),
         );
         _say(
-          '${votes!.votes} of ${votes!.needed} want to ${_voteWords(votes!.what)}',
+          tr('{votes} of {needed} want to {action}', {
+            'votes': votes!.votes,
+            'needed': votes!.needed,
+            'action': _voteWords(votes!.what),
+          }),
         );
       case 'voted':
         votes = null;
         final what = m['what'] as String? ?? '';
-        _say('The party voted to ${_voteWords(what)}');
+        _say(tr('The party voted to {action}', {'action': _voteWords(what)}));
         if (hosting) {
           unawaited(command(what == 'next' ? 'next' : 'party_skip', {}));
         }
       case 'ended':
-        _say('The watch party ended');
+        _say(tr('The watch party ended'));
         unawaited(_finish());
     }
   }
 
   static String _voteWords(String what) =>
-      what == 'next' ? 'play the next episode' : 'skip ahead';
+      what == 'next' ? tr('play the next episode') : tr('skip ahead');
 
   void _line(String name, String text) {
     if (text.trim().isEmpty) return;
@@ -573,7 +587,7 @@ class WatchParties extends ChangeNotifier {
   void vote(String what) {
     if (!active) return;
     _send({'type': 'vote', 'what': what});
-    _say('You voted to ${_voteWords(what)}');
+    _say(tr('You voted to {action}', {'action': _voteWords(what)}));
   }
 
   void _lost(PartySocket socket) {
@@ -592,11 +606,9 @@ class WatchParties extends ChangeNotifier {
         notifyListeners();
       } on PartyGone catch (e) {
         if (epoch != _epoch) return;
-        if (e.message.contains('Link') ||
-            e.message.contains('no synced') ||
-            e.message.contains('full')) {
+        if (e.forGood) {
           lastError = e.message;
-          _say('Left the watch party: ${e.message}');
+          _say(tr('Left the watch party: {message}', {'message': e.message}));
           await _finish();
         } else {
           _lost(socket);
@@ -747,14 +759,14 @@ class WatchParties extends ChangeNotifier {
       final partyId = parsePartyId(r['id']?.toString() ?? '');
       final url = r['join_url'] as String? ?? '';
       if (partyId == null || url.isEmpty) {
-        throw const PartyGone('The bot did not start the party. Try again.');
+        throw PartyGone(tr('The bot did not start the party. Try again.'));
       }
       final epoch = ++_epoch;
       final welcome = await _dial(partyId);
       if (epoch != _epoch) return;
       if (welcome['host'] != true) {
         await _socket?.close();
-        throw const PartyGone('The bot did not make you the host. Try again.');
+        throw PartyGone(tr('The bot did not make you the host. Try again.'));
       }
       id = partyId;
       joinUrl = url;

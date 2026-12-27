@@ -9,6 +9,7 @@ import '../services.dart';
 import 'components.dart';
 import 'community_page.dart';
 import 'rate_prompt.dart' show ScoreNumber, scoreWords;
+import '../words/words.dart';
 
 Future<void> editListStatus(
   BuildContext context,
@@ -103,7 +104,7 @@ class _StatusEditorState extends State<_StatusEditor> {
   }
 
   Widget step(int by) => AppButton(
-    label: by < 0 ? 'Decrease score' : 'Increase score',
+    label: by < 0 ? tr('Decrease score') : tr('Increase score'),
     icon: by < 0 ? LucideIcons.minus : LucideIcons.plus,
     iconOnly: true,
     isTV: widget.isTV,
@@ -119,7 +120,9 @@ class _StatusEditorState extends State<_StatusEditor> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.services.auth.hasAccounts ? 'List status' : 'Your list'),
+    title: Text(
+      widget.services.auth.hasAccounts ? tr('List status') : tr('Your list'),
+    ),
     content: SizedBox(
       width: widget.isTV ? 560 : 480,
       child: SingleChildScrollView(
@@ -129,9 +132,15 @@ class _StatusEditorState extends State<_StatusEditor> {
           children: [
             Text(
               widget.services.auth.hasAccounts
-                  ? 'Updates ${widget.services.auth.accounts.keys.join(' and ')}.'
-                  : 'Saved on this device. Sign in to AniList or MAL in More, '
-                        'Your accounts, to keep it everywhere.',
+                  ? tr('Updates {services}.', {
+                      'services': widget.services.auth.accounts.keys.join(
+                        tr(' and '),
+                      ),
+                    })
+                  : tr(
+                      'Saved on this device. Sign in to AniList or MAL in More, '
+                      'Your accounts, to keep it everywhere.',
+                    ),
               style: uiStyle(context, color: muted),
             ),
             const SizedBox(height: 16),
@@ -149,9 +158,9 @@ class _StatusEditorState extends State<_StatusEditor> {
                 if (!saving) setState(() => status = v);
               },
             ),
-            label('Watched episodes'),
+            label(tr('Watched episodes')),
             AppStepper(
-              label: 'Progress',
+              label: tr('Progress'),
               value: progress,
               max: widget.anime.episodes > 0 ? widget.anime.episodes : null,
               text:
@@ -164,7 +173,9 @@ class _StatusEditorState extends State<_StatusEditor> {
               container: true,
               liveRegion: true,
               child: label(
-                score == 0 ? 'No score' : 'Score · ${scoreWords[score - 1]}',
+                score == 0
+                    ? tr('No score')
+                    : tr('Score · {words}', {'words': scoreWords[score - 1]}),
               ),
             ),
             Row(
@@ -184,7 +195,7 @@ class _StatusEditorState extends State<_StatusEditor> {
     ),
     actions: [
       AppButton(
-        label: 'Cancel',
+        label: tr('Cancel'),
         variant: ButtonVariant.text,
         autofocus: true,
         isTV: widget.isTV,
@@ -192,7 +203,7 @@ class _StatusEditorState extends State<_StatusEditor> {
       ),
       AppButton(
         key: const Key('status-save'),
-        label: saving ? 'Saving' : 'Save',
+        label: saving ? trAs('list', 'Saving') : tr('Save'),
         variant: ButtonVariant.primary,
         isTV: widget.isTV,
         onPressed: saving ? null : save,

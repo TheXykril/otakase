@@ -12,6 +12,7 @@ import 'components.dart';
 import 'evening_dishes.dart' show eveningPlay;
 import 'gold.dart';
 import 'play.dart';
+import '../words/words.dart';
 
 Route<void> kitchenClosedRoute(
   AppServices services,
@@ -125,10 +126,16 @@ class _KitchenClosedState extends State<KitchenClosed> {
 
   String get served {
     final evening = widget.evening;
-    final count = evening.menu.courses.length;
-    final words = const ['One', 'Two', 'Three', 'Four', 'Five', 'Six'];
-    final many = count <= words.length ? words[count - 1] : '$count';
-    return '$many ${count == 1 ? 'course' : 'courses'}, '
+    final courses = switch (evening.menu.courses.length) {
+      1 => tr('One course'),
+      2 => tr('Two courses'),
+      3 => tr('Three courses'),
+      4 => tr('Four courses'),
+      5 => tr('Five courses'),
+      6 => tr('Six courses'),
+      final n => trn(n, '{n} course', '{n} courses'),
+    };
+    return '$courses, '
         '${runningTime(eveningClock().difference(evening.began).inSeconds)}.';
   }
 
@@ -179,7 +186,7 @@ class _KitchenClosedState extends State<KitchenClosed> {
                       header: true,
                       namesRoute: true,
                       child: Text(
-                        'Kitchen is closed',
+                        tr('Kitchen is closed'),
                         textAlign: TextAlign.center,
                         style: uiStyle(
                           context,
@@ -197,7 +204,7 @@ class _KitchenClosedState extends State<KitchenClosed> {
                         width: double.infinity,
                         child: AppButton(
                           key: const Key('one-more'),
-                          label: 'One more episode',
+                          label: tr('One more episode'),
                           variant: ButtonVariant.secondary,
                           isTV: isTV,
                           onPressed: () => more(dish),
@@ -209,7 +216,7 @@ class _KitchenClosedState extends State<KitchenClosed> {
                       width: double.infinity,
                       child: AppButton(
                         key: const Key('good-night'),
-                        label: 'Good night',
+                        label: tr('Good night'),
                         filled: true,
                         isTV: isTV,
                         autofocus: true,

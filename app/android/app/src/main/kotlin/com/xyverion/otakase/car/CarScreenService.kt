@@ -46,6 +46,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.xyverion.otakase.R
+import com.xyverion.otakase.say
 
 /**
  * Otakase on the Android Auto screen.
@@ -228,7 +229,7 @@ private class ShelfScreen(context: CarContext) : Screen(context) {
                 .getContentLimit(androidx.car.app.constraints.ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
         } catch (_: Exception) { 6 }
         for (item in CarPlayer.shelf.take(limit)) {
-            val row = Row.Builder().setTitle(item.title.ifBlank { "Episode" })
+            val row = Row.Builder().setTitle(item.title.ifBlank { carContext.say(R.string.episode) })
             if (item.detail.isNotBlank()) row.addText(item.detail)
             row.setOnClickListener {
                 if (CarPlayer.pick(item.key)) screenManager.pop() else invalidate()
@@ -236,12 +237,12 @@ private class ShelfScreen(context: CarContext) : Screen(context) {
             list.addItem(row.build())
         }
         list.setNoItemsMessage(
-            if (CarPlayer.shelf.isEmpty()) "Open Otakase on your phone once to fill this list."
-            else "Nothing to resume."
+            if (CarPlayer.shelf.isEmpty()) carContext.say(R.string.car_list_empty)
+            else carContext.say(R.string.car_list_none)
         )
         @Suppress("DEPRECATION")
         return ListTemplate.Builder()
-            .setTitle("Continue watching")
+            .setTitle(carContext.say(R.string.widget_continue))
             .setHeaderAction(Action.BACK)
             .setSingleList(list.build())
             .build()
@@ -294,11 +295,10 @@ private class CarPicture(context: Context, display: android.view.Display) :
     fun update() {
         if (!::message.isInitialized) return
         val (title, more) = when {
-            CarPlayer.driving && CarPlayer.hasEpisode -> "Paused while driving" to
-                "Video plays only while the car is parked."
-            CarPlayer.failure.isNotEmpty() -> "Could not play" to CarPlayer.failure
-            !CarPlayer.hasEpisode -> "Otakase" to
-                "Pick an episode with the list button, or play one on your phone and choose Car screen from the cast button."
+            CarPlayer.driving && CarPlayer.hasEpisode -> context.say(R.string.car_driving) to
+                context.say(R.string.car_parked_only)
+            CarPlayer.failure.isNotEmpty() -> context.say(R.string.car_failed) to CarPlayer.failure
+            !CarPlayer.hasEpisode -> "Otakase" to context.say(R.string.car_empty)
             else -> "" to ""
         }
         message.text = title

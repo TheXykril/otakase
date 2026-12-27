@@ -5,6 +5,7 @@ import '../data/red_thread.dart';
 import '../services.dart';
 import 'evening_dishes.dart';
 import 'open_book.dart' show lengthText;
+import '../words/words.dart';
 
 /// "2014, 2 h 49 min", or how many episodes it has.
 String threadFacts(Dish dish) {
@@ -15,7 +16,7 @@ String threadFacts(Dish dish) {
   return [
     if (year > 0) '$year',
     if (episodes > 1)
-      '$episodes episodes'
+      tr('{episodes} episodes', {'episodes': episodes})
     else if (minutes > 0)
       lengthText(minutes),
   ].join(', ');

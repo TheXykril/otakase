@@ -9,6 +9,7 @@ import 'data/app_log.dart';
 import 'data/models.dart';
 import 'data/store.dart';
 import 'desktop/desktop_core.dart';
+import 'words/words.dart';
 
 class CoreFailure implements Exception {
   const CoreFailure(this.code, this.message);
@@ -19,14 +20,16 @@ class CoreFailure implements Exception {
 
 /// What a person reads when something fails: the message alone, without
 /// Dart's "Bad state:" or "Exception:" prefixes or a core error code. An
-/// error from the network or the system itself says what to do instead.
+/// error from the network or the system itself says what to do instead. What
+/// the core and Android say comes in English and is put in the viewer's
+/// language here.
 String errorMessage(Object error) {
   var text = switch (error) {
     CoreFailure e => e.message,
     StateError e => e.message,
     ArgumentError e => '${e.message}',
     PlatformException e => e.message ?? _unknownError,
-    TimeoutException _ => 'This took too long. Try again.',
+    TimeoutException _ => tr('This took too long. Try again.'),
     SocketException _ || HttpException _ || TlsException _ => _noConnection,
     ClientException _ || WebSocketException _ => _noConnection,
     FileSystemException e => e.osError?.message ?? e.message,
@@ -42,11 +45,12 @@ String errorMessage(Object error) {
       }
     }
   }
-  return text;
+  return trHeard(text);
 }
 
-const _noConnection = 'Could not connect. Check your connection and try again.';
-const _unknownError = 'Something went wrong. Try again.';
+String get _noConnection =>
+    tr('Could not connect. Check your connection and try again.');
+String get _unknownError => tr('Something went wrong. Try again.');
 
 class RequestScope {
   bool cancelled = false;
@@ -59,7 +63,7 @@ class RequestScope {
   }
 
   void check() {
-    if (cancelled) throw const CoreFailure('cancelled', 'Request cancelled.');
+    if (cancelled) throw CoreFailure('cancelled', tr('Request cancelled.'));
   }
 }
 
@@ -97,10 +101,7 @@ class CoreClient {
                 timeout,
                 onTimeout: () {
                   unawaited(cancel(id));
-                  throw const CoreFailure(
-                    'timeout',
-                    'Source request timed out.',
-                  );
+                  throw CoreFailure('timeout', tr('Source request timed out.'));
                 },
               );
       scope?.check();
@@ -129,7 +130,7 @@ class CoreClient {
         if (e.code != 'busy') rethrow;
         if (waited.elapsed >= busyWait) {
           appLog('core', 'too many requests at once, gave up waiting');
-          throw const CoreFailure('busy', 'The app is busy. Try again.');
+          throw CoreFailure('busy', tr('The app is busy. Try again.'));
         }
       }
       await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -285,9 +286,9 @@ class SourceResolver {
       ...order.where((p) => p != remembered && !exclude.contains(p)),
     ];
     if (providers.isEmpty) {
-      throw const CoreFailure(
+      throw CoreFailure(
         'no_stream',
-        'This episode is unavailable. Try another copy.',
+        tr('This episode is unavailable. Try another copy.'),
       );
     }
     final modes = [mode ?? store.text('SubOrDub')];
@@ -301,7 +302,7 @@ class SourceResolver {
     for (final audio in modes) {
       for (final provider in providers) {
         scope.check();
-        status('Finding a copy · ${audio.toUpperCase()}');
+        status(tr('Finding a copy · {audio}', {'audio': audio.toUpperCase()}));
         var kind = 'search';
         try {
           final key = '$provider:${anime.key}:$audio';
@@ -322,7 +323,7 @@ class SourceResolver {
             );
             id = (match['show'] as Map?)?['id'] as String?;
             if (id == null || id.isEmpty) {
-              throw const CoreFailure('not_found', 'No matching show.');
+              throw CoreFailure('not_found', tr('No matching show.'));
             }
             _matches[key] = id;
             unawaited(report?.call(provider, true, kind, '') ?? Future.value());
@@ -350,7 +351,7 @@ class SourceResolver {
               .map((m) => ResolvedStream.fromJson(m.cast<String, dynamic>()))
               .toList();
           if (streams.isEmpty) {
-            throw const CoreFailure('no_stream', 'No stream for this episode.');
+            throw CoreFailure('no_stream', tr('No stream for this episode.'));
           }
           // Diagnostics shows Working once the player has played from it.
           unawaited(report?.call(provider, true, kind, '') ?? Future.value());
@@ -396,9 +397,9 @@ class SourceResolver {
     if (missingEverywhere && exclude.isEmpty && onlyProvider == null) {
       learned?.call(anime, false);
     }
-    throw const CoreFailure(
+    throw CoreFailure(
       'no_stream',
-      'This episode is unavailable. Try another copy.',
+      tr('This episode is unavailable. Try another copy.'),
     );
   }
 

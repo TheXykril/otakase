@@ -3,29 +3,29 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../data/watch_party.dart' show monthNames;
 import '../data/your_year.dart';
 import 'book_spine.dart';
 import 'components.dart';
 import 'gold.dart';
 import 'ruler_parts.dart' show dayLabel;
+import '../words/words.dart';
+import '../words/dates.dart';
 
 /// "Mika's year", or "Your year" without a name.
-String yearOf(String name) =>
-    name.isEmpty ? 'Your year' : '$name’${name.endsWith('s') ? '' : 's'} year';
+String yearOf(String name) => name.isEmpty
+    ? tr('Your year')
+    : name.endsWith('s')
+    ? tr('{name}’ year', {'name': name})
+    : tr('{name}’s year', {'name': name});
 
-String _digits(int n) =>
-    '$n'.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
-
-String _episodes(int n) => n == 1 ? '1 episode' : '${_digits(n)} episodes';
+String _episodes(int n) =>
+    trn(n, '{n} episode', '{n} episodes', {'n': grouped(n)});
 
 String _hours(int minutes) {
   final hours = (minutes / 60).round();
   return hours < 1
-      ? '$minutes min'
-      : hours == 1
-      ? '1 hour'
-      : '${_digits(hours)} hours';
+      ? tr('{minutes} min', {'minutes': minutes})
+      : trn(hours, '{n} hour', '{n} hours', {'n': grouped(hours)});
 }
 
 const _gold = TextStyle(
@@ -302,7 +302,7 @@ class YearNumbers extends StatelessWidget {
         ),
       ),
       SizedBox(height: wide ? KageSpace.s6 : KageSpace.s8),
-      for (final (count, one, many) in _counts(book))
+      for (final (count, what) in _counts(book))
         Padding(
           padding: EdgeInsets.only(top: wide ? KageSpace.s3 : KageSpace.s6),
           child: Row(
@@ -312,7 +312,7 @@ class YearNumbers extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    _digits(count),
+                    grouped(count),
                     style: _gold.copyWith(fontSize: wide ? 60 : 68),
                   ),
                 ),
@@ -320,10 +320,7 @@ class YearNumbers extends StatelessWidget {
               const SizedBox(width: KageSpace.s3),
               Padding(
                 padding: const EdgeInsets.only(bottom: KageSpace.s1),
-                child: Text(
-                  count == 1 ? one : many,
-                  style: roleStyle(context, TextRole.heading),
-                ),
+                child: Text(what, style: roleStyle(context, TextRole.heading)),
               ),
             ],
           ),
@@ -332,10 +329,11 @@ class YearNumbers extends StatelessWidget {
   }
 }
 
-List<(int, String, String)> _counts(YearBook book) => [
-  if (book.episodes > 0) (book.episodes, 'episode', 'episodes'),
-  if (book.films > 0) (book.films, 'film', 'films'),
-  if (book.hours > 0) (book.hours, 'hour', 'hours'),
+List<(int, String)> _counts(YearBook book) => [
+  if (book.episodes > 0)
+    (book.episodes, trn(book.episodes, 'episode', 'episodes')),
+  if (book.films > 0) (book.films, trn(book.films, 'film', 'films')),
+  if (book.hours > 0) (book.hours, trn(book.hours, 'hour', 'hours')),
 ];
 
 /// A cover for every month, 休 where nothing was watched.
@@ -356,7 +354,7 @@ class _Months extends StatelessWidget {
         children: [
           for (final (i, title) in book.months.indexed)
             Semantics(
-              label: '${monthNames[i]}: ${title?.name ?? 'nothing'}',
+              label: '${monthName(i + 1)}: ${title?.name ?? tr('nothing')}',
               child: ExcludeSemantics(
                 child: SizedBox(
                   width: width,
@@ -364,7 +362,7 @@ class _Months extends StatelessWidget {
                     children: [
                       _Cover(title, width: width),
                       const SizedBox(height: 6),
-                      Text(monthNames[i], style: style),
+                      Text(shortMonthName(i + 1), style: style),
                     ],
                   ),
                 ),
@@ -408,7 +406,7 @@ class YearMonths extends StatelessWidget {
   Widget build(BuildContext context) {
     final wide = AppLayout.tvOf(context),
         night = this.night ? book.night : null;
-    return _Words(heading: 'What each month was about', [
+    return _Words(heading: tr('What each month was about'), [
       _Months(
         book,
         across: wide ? 6 : 4,
@@ -438,7 +436,7 @@ class _NightLine extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Longest night: ${dayLabel(night.night)}',
+                tr('Longest night: {day}', {'day': dayLabel(night.night)}),
                 style: roleStyle(
                   context,
                   TextRole.body,
@@ -480,16 +478,26 @@ class YearNight extends StatelessWidget {
 String nightLine(LongestNight night) {
   final LongestNight(:count, :title, :ofTitle, :until) = night;
   final what = title == null
-      ? '$count episodes'
+      ? trn(count, '{n} episode', '{n} episodes')
       : ofTitle == count
-      ? '$count episodes of ${title.name}'
+      ? trn(count, '{n} episode of {name}', '{n} episodes of {name}', {
+          'name': title.name,
+        })
       : title.film
-      ? '$count films and episodes, ${title.name} among them'
-      : '$count in a row, $ofTitle of them ${title.name}';
-  final time =
-      '${'${until.hour}'.padLeft(2, '0')}:${'${until.minute}'.padLeft(2, '0')}';
+      ? tr('{n} films and episodes, {name} among them', {
+          'n': count,
+          'name': title.name,
+        })
+      : tr('{n} in a row, {part} of them {name}', {
+          'n': count,
+          'part': ofTitle,
+          'name': title.name,
+        });
+  final values = {'what': what, 'time': clockTime(until)};
   final late = until.hour >= 21 || until.hour < 6;
-  return '$what, ${late ? 'lights out' : 'the last one'} at $time';
+  return late
+      ? tr('{what}, lights out at {time}', values)
+      : tr('{what}, the last one at {time}', values);
 }
 
 /// What took the most time.
@@ -501,7 +509,7 @@ class YearMost extends StatelessWidget {
   Widget build(BuildContext context) {
     final wide = AppLayout.tvOf(context);
     final width = wide ? 48.0 : 72.0;
-    return _Words(heading: 'What took the most time', [
+    return _Words(heading: tr('What took the most time'), [
       for (final (i, (:title, :count, :minutes)) in book.most.indexed)
         Padding(
           padding: EdgeInsets.only(top: i == 0 ? 0 : KageSpace.s4),
@@ -554,7 +562,7 @@ class YearBest extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = AppLayout.tvOf(context);
-    return _Words(heading: 'You liked these best', [
+    return _Words(heading: tr('You liked these best'), [
       LayoutBuilder(
         builder: (context, box) {
           const gap = 16.0;
@@ -568,7 +576,10 @@ class YearBest extends StatelessWidget {
             children: [
               for (final (:title, :score) in book.best)
                 Semantics(
-                  label: '${title.name}, ${_score(score)} out of 10',
+                  label: tr('{name}, {score} out of 10', {
+                    'name': title.name,
+                    'score': _score(score),
+                  }),
                   child: ExcludeSemantics(
                     child: SizedBox(
                       width: width,
@@ -607,61 +618,64 @@ class YearWeek extends StatelessWidget {
     final wide = AppLayout.tvOf(context);
     final most = book.week.reduce(math.max);
     final best = book.week.indexOf(most), tall = wide ? 270.0 : 380.0;
-    return _Words(heading: '${weekdays[best].$2} was your day', [
-      SizedBox(height: wide ? 0 : KageSpace.s4),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final (i, (kanji, name)) in weekdays.indexed)
-            Expanded(
-              child: Semantics(
-                label: '$name: ${_hours(book.week[i])}',
-                child: ExcludeSemantics(
-                  child: Column(
-                    children: [
-                      Text(
-                        _digits((book.week[i] / 60).round()),
-                        style: roleStyle(
-                          context,
-                          TextRole.meta,
-                          color: i == best ? sealGold : muted,
+    return _Words(
+      heading: tr('{weekday} was your day', {'weekday': weekdays[best].$2}),
+      [
+        SizedBox(height: wide ? 0 : KageSpace.s4),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (final (i, (kanji, name)) in weekdays.indexed)
+              Expanded(
+                child: Semantics(
+                  label: '$name: ${_hours(book.week[i])}',
+                  child: ExcludeSemantics(
+                    child: Column(
+                      children: [
+                        Text(
+                          grouped((book.week[i] / 60).round()),
+                          style: roleStyle(
+                            context,
+                            TextRole.meta,
+                            color: i == best ? sealGold : muted,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      SizedBox(
-                        width: wide ? 34 : 24,
-                        height: math.max(4, tall * book.week[i] / most),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(KageRadius.xs),
-                          child: i == best
-                              ? const GoldCloth()
-                              : const ColoredBox(color: lineStrong),
+                        const SizedBox(height: 6),
+                        SizedBox(
+                          width: wide ? 34 : 24,
+                          height: math.max(4, tall * book.week[i] / most),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(KageRadius.xs),
+                            child: i == best
+                                ? const GoldCloth()
+                                : const ColoredBox(color: lineStrong),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      KanjiMark(
-                        kanji,
-                        size: wide ? 34 : 26,
-                        color: i == best ? null : muted,
-                      ),
-                      Text(
-                        name.substring(0, 3),
-                        style: roleStyle(context, TextRole.meta),
-                      ),
-                    ],
+                        const SizedBox(height: 10),
+                        KanjiMark(
+                          kanji,
+                          size: wide ? 34 : 26,
+                          color: i == best ? null : muted,
+                        ),
+                        Text(
+                          shortDayName(i + 1),
+                          style: roleStyle(context, TextRole.meta),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
-      ),
-      const SizedBox(height: KageSpace.s4),
-      Text(
-        'Hours of the year on each day.',
-        textAlign: TextAlign.center,
-        style: roleStyle(context, TextRole.meta),
-      ),
-    ]);
+          ],
+        ),
+        const SizedBox(height: KageSpace.s4),
+        Text(
+          tr('Hours of the year on each day.'),
+          textAlign: TextAlign.center,
+          style: roleStyle(context, TextRole.meta),
+        ),
+      ],
+    );
   }
 }
 
@@ -702,39 +716,42 @@ class YearEdges extends StatelessWidget {
       ],
     );
     final edges = [book.first!, book.last!];
-    return _Words(heading: over ? 'First and last' : 'First and latest', [
-      if (wide)
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            for (final edge in edges)
-              SizedBox(
-                width: 220,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _Cover(edge.title, width: 220),
-                    const SizedBox(height: KageSpace.s3),
-                    words(edge),
-                  ],
+    return _Words(
+      heading: over ? tr('First and last') : tr('First and latest'),
+      [
+        if (wide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final edge in edges)
+                SizedBox(
+                  width: 220,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _Cover(edge.title, width: 220),
+                      const SizedBox(height: KageSpace.s3),
+                      words(edge),
+                    ],
+                  ),
                 ),
+            ],
+          )
+        else
+          for (final (i, edge) in edges.indexed)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : KageSpace.s5),
+              child: Row(
+                children: [
+                  _Cover(edge.title, width: 170),
+                  const SizedBox(width: KageSpace.s4),
+                  Expanded(child: words(edge)),
+                ],
               ),
-          ],
-        )
-      else
-        for (final (i, edge) in edges.indexed)
-          Padding(
-            padding: EdgeInsets.only(top: i == 0 ? 0 : KageSpace.s5),
-            child: Row(
-              children: [
-                _Cover(edge.title, width: 170),
-                const SizedBox(width: KageSpace.s4),
-                Expanded(child: words(edge)),
-              ],
             ),
-          ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -770,7 +787,7 @@ class YearCard extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                '${yearOf(name)} on Otakase',
+                tr('{title} on Otakase', {'title': yearOf(name)}),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: _text(18, fgBright),
@@ -778,7 +795,7 @@ class YearCard extends StatelessWidget {
               const SizedBox(height: 16),
               Row(
                 children: [
-                  for (final (count, one, many) in _counts(book))
+                  for (final (count, what) in _counts(book))
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -786,15 +803,12 @@ class YearCard extends StatelessWidget {
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
-                              _digits(count),
+                              grouped(count),
                               style: _gold.copyWith(fontSize: 40),
                             ),
                           ),
                           const SizedBox(height: 2),
-                          Text(
-                            count == 1 ? one : many,
-                            style: _text(16, muted),
-                          ),
+                          Text(what, style: _text(16, muted)),
                         ],
                       ),
                     ),

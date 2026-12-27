@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import 'app_log.dart';
+import '../words/words.dart';
 
 const androidApk = 'otakase-android.apk';
 
@@ -161,7 +162,7 @@ class AppUpdate {
         size > 512 * 1024 * 1024 ||
         checksum == null ||
         !RegExp(r'^[a-f0-9]{64}$').hasMatch(checksum)) {
-      throw const FormatException('Invalid update metadata.');
+      throw FormatException(tr('Invalid update metadata.'));
     }
     final url = releaseAssetUri(
       asset['browser_download_url'],
@@ -169,7 +170,7 @@ class AppUpdate {
       host: host,
     );
     if (url.pathSegments[1] != tag) {
-      throw const FormatException('Release files do not match.');
+      throw FormatException(tr('Release files do not match.'));
     }
     return AppUpdate(
       name: name,
@@ -228,7 +229,7 @@ Uri releaseAssetUri(
       parts[0] != 'download' ||
       parts[1].isEmpty ||
       parts[2] != filename) {
-    throw const FormatException('Invalid release address.');
+    throw FormatException(tr('Invalid release address.'));
   }
   return uri;
 }
@@ -248,19 +249,23 @@ String unreachableText(Object error) {
   if (text.contains('host lookup') ||
       text.contains('no address associated') ||
       text.contains('nodename nor servname')) {
-    return 'Could not find the update site. Check your connection, or a DNS '
-        'or ad blocker that blocks $updateSite, and retry.';
+    return tr(
+      'Could not find the update site. Check your connection, or a DNS or ad blocker that blocks {site}, and retry.',
+      {'site': updateSite},
+    );
   }
   if (error is TlsException ||
       text.contains('handshake') ||
       text.contains('certificate')) {
-    return 'Could not open a secure connection to the update site. Check the '
-        'date and time on this device and retry.';
+    return tr(
+      'Could not open a secure connection to the update site. Check the '
+      'date and time on this device and retry.',
+    );
   }
   if (error is TimeoutException || text.contains('timed out')) {
-    return 'The update site did not answer in time. Retry later.';
+    return tr('The update site did not answer in time. Retry later.');
   }
-  return 'Unable to check for updates. Check your connection and retry.';
+  return tr('Unable to check for updates. Check your connection and retry.');
 }
 
 /// Where an update comes from and how it is installed on this kind of
@@ -297,17 +302,19 @@ class AndroidUpdatePlatform extends UpdatePlatform {
   @override
   String get fileName => androidApk;
   @override
-  String get idleText => 'Check for a new Android app version.';
+  String get idleText => tr('Check for a new Android app version.');
   @override
-  String get readyText => 'Update verified. Ready to install.';
+  String get readyText => tr('Update verified. Ready to install.');
   @override
-  String get installLabel => 'Install update';
+  String get installLabel => tr('Install update');
   @override
-  String get installingText =>
-      'Installing the update… Otakase closes when it is done. Open it again to use the new version.';
+  String get installingText => tr(
+    'Installing the update… Otakase closes when it is done. Open it again to use the new version.',
+  );
   @override
-  String get footnote =>
-      'Your profiles, accounts and watch progress stay on this device. Android may ask you to approve the installation; on Android 12 and later it usually asks only once.';
+  String get footnote => tr(
+    'Your profiles, accounts and watch progress stay on this device. Android may ask you to approve the installation; on Android 12 and later it usually asks only once.',
+  );
 
   @override
   Future<InstalledApp> installed() async {
@@ -423,8 +430,8 @@ class AppUpdates extends ChangeNotifier {
     if (response.statusCode != 200 && response.statusCode != 404) {
       throw HttpException(
         response.statusCode == 403 || response.statusCode == 429
-            ? 'Update checks are busy. Try again later.'
-            : 'Update request failed. Try again later.',
+            ? tr('Update checks are busy. Try again later.')
+            : tr('Update request failed. Try again later.'),
       );
     }
     return response;
@@ -439,7 +446,7 @@ class AppUpdates extends ChangeNotifier {
       const Duration(seconds: 30),
     )) {
       if (bytes.length + chunk.length > limit) {
-        throw const FormatException('Update metadata is too large.');
+        throw FormatException(tr('Update metadata is too large.'));
       }
       bytes.addAll(chunk);
     }
@@ -489,7 +496,7 @@ class AppUpdates extends ChangeNotifier {
     if (files.length != 1) return null;
     final offer = AppUpdate.parse(release, files.single, platform, host: host);
     if (offer.isDev != dev) {
-      throw const FormatException('Invalid update metadata.');
+      throw FormatException(tr('Invalid update metadata.'));
     }
     return offer;
   }
@@ -577,12 +584,15 @@ class AppUpdates extends ChangeNotifier {
       if (_active(generation)) {
         logCaught('app_updates', e);
         error = switch (e) {
-          MissingPluginException() =>
+          MissingPluginException() => tr(
             'Updates are available in the Android app.',
+          ),
           HttpException() => e.message,
           FormatException() => e.message,
           _Unreachable(:final error) => unreachableText(error),
-          _ => 'Unable to check for updates. Check your connection and retry.',
+          _ => tr(
+            'Unable to check for updates. Check your connection and retry.',
+          ),
         };
         _emit(UpdatePhase.failed);
       }
@@ -624,7 +634,7 @@ class AppUpdates extends ChangeNotifier {
       if (response.statusCode != 200 ||
           (response.contentLength != null &&
               response.contentLength != candidate.size)) {
-        throw const FormatException('Download size does not match.');
+        throw FormatException(tr('Download size does not match.'));
       }
       sink = await file.open(mode: FileMode.write);
       await for (final chunk in response.stream.timeout(
@@ -633,7 +643,7 @@ class AppUpdates extends ChangeNotifier {
         if (!_active(generation)) return;
         received += chunk.length;
         if (received > candidate.size) {
-          throw const FormatException('Download is too large.');
+          throw FormatException(tr('Download is too large.'));
         }
         await sink.writeFrom(chunk);
         if (!_active(generation)) return;
@@ -646,7 +656,7 @@ class AppUpdates extends ChangeNotifier {
       final checksum = await sha256.bind(file.openRead()).first;
       if (received != candidate.size ||
           checksum.toString() != candidate.checksum) {
-        throw const FormatException('Download verification failed.');
+        throw FormatException(tr('Download verification failed.'));
       }
       await platform.validate(file, candidate);
       if (!_active(generation)) return;
@@ -657,8 +667,10 @@ class AppUpdates extends ChangeNotifier {
       if (_active(generation)) {
         logCaught('app_updates', e);
         error = e is PlatformException
-            ? e.message
-            : 'Download failed verification or was interrupted. Please retry.';
+            ? trHeard(e.message ?? '')
+            : tr(
+                'Download failed verification or was interrupted. Please retry.',
+              );
         _emit(UpdatePhase.failed);
       }
     } finally {
@@ -682,7 +694,7 @@ class AppUpdates extends ChangeNotifier {
       }
     } on PlatformException catch (e) {
       if (_active(generation)) {
-        error = e.message ?? 'Unable to start the update.';
+        error = trHeard(e.message ?? tr('Unable to start the update.'));
         if (e.code == 'invalid_update') {
           final file = _download;
           _download = null;

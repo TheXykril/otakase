@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../desktop/desktop_core.dart' show isDesktop;
 import 'components.dart';
+import '../words/words.dart';
 
 /// A local visual cover only: watched state and playback remain unchanged.
 class SpoilerArt extends StatelessWidget {
@@ -133,7 +134,7 @@ class _EpisodeJumpState extends State<_EpisodeJump> {
   Widget build(BuildContext context) => Focus(
     onKeyEvent: key,
     child: AlertDialog(
-      title: const Text('Go to episode'),
+      title: Text(tr('Go to episode')),
       content: SizedBox(
         width: 440,
         child: SingleChildScrollView(
@@ -144,8 +145,10 @@ class _EpisodeJumpState extends State<_EpisodeJump> {
               if (widget.isTV) ...[
                 Text(
                   isDesktop
-                      ? 'Type it or use the keypad.'
-                      : 'Use the number buttons of the remote or the keypad.',
+                      ? tr('Type it or use the keypad.')
+                      : tr(
+                          'Use the number buttons of the remote or the keypad.',
+                        ),
                   style: uiStyle(context, color: muted),
                 ),
                 const SizedBox(height: 16),
@@ -159,43 +162,44 @@ class _EpisodeJumpState extends State<_EpisodeJump> {
                 canRequestFocus: false,
                 enableInteractiveSelection: false,
                 decoration: InputDecoration(
-                  labelText: 'Episode number',
+                  labelText: tr('Episode number'),
                   helperText: '1–${widget.total}',
                   errorText: input.text.isNotEmpty && selected == null
-                      ? 'Choose an episode from 1 to ${widget.total}.'
+                      ? tr('Choose an episode from 1 to {total}.', {
+                          'total': widget.total,
+                        })
                       : null,
                 ),
               ),
               const SizedBox(height: 16),
-              for (final row in const [
-                [('1', null), ('2', null), ('3', null)],
-                [('4', null), ('5', null), ('6', null)],
-                [('7', null), ('8', null), ('9', null)],
+              for (final row in [
+                for (final digits in ['123', '456', '789'])
+                  [
+                    for (final n in digits.split(''))
+                      (n, n, null, () => digit(n)),
+                  ],
                 [
-                  ('Clear', LucideIcons.x),
-                  ('0', null),
-                  ('Delete', LucideIcons.delete),
+                  (tr('Clear'), tr('Clear'), LucideIcons.x, () => edit('')),
+                  ('0', '0', null, () => digit('0')),
+                  (tr('Delete'), tr('Delete'), LucideIcons.delete, delete),
                 ],
               ])
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Row(
                     children: [
-                      for (final (i, (name, icon)) in row.indexed) ...[
+                      for (final (i, (name, label, icon, press))
+                          in row.indexed) ...[
                         if (i > 0) const SizedBox(width: 8),
                         Expanded(
                           child: AppButton(
                             key: ValueKey('episode-jump-$name'),
-                            label: name,
+                            label: label,
                             icon: icon,
                             iconOnly: icon != null,
                             isTV: widget.isTV,
                             autofocus: name == '1',
-                            onPressed: () => switch (name) {
-                              'Clear' => edit(''),
-                              'Delete' => delete(),
-                              _ => digit(name),
-                            },
+                            onPressed: press,
                           ),
                         ),
                       ],
@@ -205,8 +209,8 @@ class _EpisodeJumpState extends State<_EpisodeJump> {
               Wrap(
                 children: [
                   for (final (name, episode) in [
-                    ('Current', widget.current),
-                    ('Latest', widget.total),
+                    (tr('Current'), widget.current),
+                    (tr('Latest'), widget.total),
                   ])
                     AppButton(
                       label: '$name · $episode',
@@ -222,14 +226,14 @@ class _EpisodeJumpState extends State<_EpisodeJump> {
       ),
       actions: [
         AppButton(
-          label: 'Cancel',
+          label: tr('Cancel'),
           isTV: widget.isTV,
           onPressed: () => Navigator.pop(context),
         ),
         AppButton(
           key: const Key('episode-jump-confirm'),
           focusNode: confirmFocus,
-          label: 'Go',
+          label: tr('Go'),
           filled: true,
           isTV: widget.isTV,
           onPressed: selected == null
@@ -275,7 +279,11 @@ class EpisodeInfo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(heading.isNotEmpty ? heading : 'Episode $episode'),
+      title: Text(
+        heading.isNotEmpty
+            ? heading
+            : tr('Episode {episode}', {'episode': episode}),
+      ),
     ),
     body: ListView(
       padding: const EdgeInsets.all(24),
@@ -290,7 +298,7 @@ class EpisodeInfo extends StatelessWidget {
         const SizedBox(height: 20),
         Heading(
           child: Text(
-            hidden ? 'Episode $episode' : title,
+            hidden ? tr('Episode {episode}', {'episode': episode}) : title,
             style: uiStyle(context, size: 26, weight: FontWeight.w700),
           ),
         ),
@@ -298,13 +306,16 @@ class EpisodeInfo extends StatelessWidget {
         Text(
           [
             if (airdate.isNotEmpty) airdate,
-            if (duration > 0) '$duration min',
+            if (duration > 0) tr('{minutes} min', {'minutes': duration}),
             if (seen)
-              'Watched'
+              tr('Watched')
             else if (position > 0)
-              'Resume at ${position ~/ 60}m ${position % 60}s'
+              tr('Resume at {minutes}m {seconds}s', {
+                'minutes': position ~/ 60,
+                'seconds': position % 60,
+              })
             else
-              'Not watched',
+              tr('Not watched'),
           ].join(' · '),
           style: uiStyle(context, color: muted),
         ),
@@ -315,13 +326,13 @@ class EpisodeInfo extends StatelessWidget {
         const SizedBox(height: 24),
         if (hidden) ...[
           Text(
-            'Episode artwork and title are hidden by your spoiler setting.',
+            tr('Episode artwork and title are hidden by your spoiler setting.'),
             style: uiStyle(context, color: muted),
           ),
           const SizedBox(height: 16),
           FrameOutdent(
             child: AppButton(
-              label: 'Reveal this episode',
+              label: tr('Reveal this episode'),
               icon: LucideIcons.eye,
               isTV: isTV,
               autofocus: true,
@@ -333,8 +344,8 @@ class EpisodeInfo extends StatelessWidget {
         FrameOutdent(
           child: AppButton(
             label: position > 0
-                ? 'Resume episode $episode'
-                : 'Play episode $episode',
+                ? tr('Resume episode {episode}', {'episode': episode})
+                : tr('Play episode {episode}', {'episode': episode}),
             icon: LucideIcons.play,
             filled: true,
             isTV: isTV,
@@ -347,7 +358,7 @@ class EpisodeInfo extends StatelessWidget {
           FrameOutdent(
             child: AppButton(
               key: const Key('episode-watched'),
-              label: seen ? 'Mark unwatched' : 'Mark watched',
+              label: seen ? tr('Mark unwatched') : tr('Mark watched'),
               icon: seen ? LucideIcons.circleCheck : LucideIcons.circle,
               isTV: isTV,
               onPressed: onWatched,
@@ -359,7 +370,7 @@ class EpisodeInfo extends StatelessWidget {
           FrameOutdent(
             child: AppButton(
               key: const Key('episode-download'),
-              label: 'Download',
+              label: tr('Download'),
               icon: LucideIcons.download,
               isTV: isTV,
               onPressed: onDownload,

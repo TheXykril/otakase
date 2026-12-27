@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +8,8 @@ import 'package:otakase/data/profiles.dart';
 import 'package:otakase/data/models.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/settings.dart';
+import 'package:otakase/words/words.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_test.dart' show MemoryTokens;
@@ -117,6 +121,8 @@ void main() {
       await tester.scrollUntilVisible(find.text('Add profile'), 200);
       await tester.tap(find.text('Add profile'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('setup-language-en')));
+      await tester.pumpAndSettle();
       expect(find.text('Who is it for?'), findsOneWidget);
       await tester.tap(find.byKey(const Key('setup-guest')));
       await tester.pumpAndSettle();
@@ -183,4 +189,37 @@ void main() {
       await m.close();
     },
   );
+
+  testWidgets('another language changes the page that is open, and every page '
+      'under it', (tester) async {
+    addTearDown(() => appLanguage.value = AppLanguage.english);
+    final m = await prepare(tester);
+    await tester.pumpWidget(ProfileHost(manager: m));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('nav-More')));
+    await tester.pumpAndSettle();
+    unawaited(
+      openSettings(
+        tester.element(find.byKey(const Key('nav-More'))),
+        m.session!,
+        false,
+        section: 'Subtitles & languages',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('App language'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lietuvių'));
+    await tester.pumpAndSettle();
+    expect(find.text('Programos kalba'), findsOneWidget);
+    expect(find.text('Subtitrų kalba'), findsOneWidget);
+    expect(find.text('Subtitle language'), findsNothing);
+    await tester.tap(find.byType(AppBackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('HOME'), findsNothing);
+    expect(find.text('Daugiau'), findsWidgets);
+    expect(find.text('PRADŽIA'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await m.close();
+  });
 }

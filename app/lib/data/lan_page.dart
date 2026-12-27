@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import '../words/words.dart';
+
 bool privateAddress(InternetAddress a) {
   if (a.type != InternetAddressType.IPv4) return false;
   final b = a.rawAddress;
@@ -86,13 +88,13 @@ class LanPage {
     final address = await findAddress();
     if (address == null) {
       throw StateError(
-        'Connect the TV and phone to the same Wi-Fi, then try again.',
+        tr('Connect the TV and phone to the same Wi-Fi, then try again.'),
       );
     }
     final host = InternetAddress.tryParse(address);
     if (host == null ||
         !(privateAddress(host) || allowLoopback && host.isLoopback)) {
-      throw StateError('A local network address is required.');
+      throw StateError(tr('A local network address is required.'));
     }
     final server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
     _server = server;
@@ -144,26 +146,27 @@ class LanPage {
           await for (final chunk in r) {
             length += chunk.length;
             if (length > maxLength * 16 + 1024) {
-              throw const FormatException('Input too long');
+              throw FormatException(tr('Input too long'));
             }
             chunks.addAll(chunk);
           }
           final value =
               Uri.splitQueryString(utf8.decode(chunks))['text']?.trim() ?? '';
           if (value.runes.length > maxLength) {
-            throw const FormatException('Input too long');
+            throw FormatException(tr('Input too long'));
           }
           if (!_input.isClosed) _input.add(value);
-          body = '<p>Sent to your TV. You can return to Otakase.</p>';
+          body =
+              '<p>${htmlText(tr('Sent to your TV. You can return to Otakase.'))}</p>';
         } catch (_) {
           r.response.statusCode = 400;
-          body = '<p>Check your text and try again.</p>';
+          body = '<p>${htmlText(tr('Check your text and try again.'))}</p>';
         }
       } else if (r.method == 'GET' && picture != null) {
         body = '<img alt="" src="$path.png"><p>${htmlText(message)}</p>';
       } else if (r.method == 'GET') {
         body =
-            '<p>${htmlText(message)}</p>${textInput ? '<form method="post"><textarea name="text" rows="9" maxlength="$maxLength" autofocus>${htmlText(initial)}</textarea><button>Send to TV</button></form>' : '<a href="https://otakase.com/discord/">Open the Otakase Discord</a>'}';
+            '<p>${htmlText(message)}</p>${textInput ? '<form method="post"><textarea name="text" rows="9" maxlength="$maxLength" autofocus>${htmlText(initial)}</textarea><button>${htmlText(tr('Send to TV'))}</button></form>' : '<a href="https://otakase.com/discord/">${htmlText(tr('Open the Otakase Discord'))}</a>'}';
       } else {
         r.response.statusCode = 405;
         await r.response.close();
@@ -171,7 +174,7 @@ class LanPage {
       }
       r.response.headers.contentType = ContentType.html;
       r.response.write(
-        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Otakase · ${htmlText(title)}</title><style>body{background:#151411;color:#e9e2d4;font:18px system-ui;margin:0;padding:7vh 7vw;max-width:620px}h1{font-family:serif}p{line-height:1.6;white-space:pre-wrap}img{width:100%;border-radius:12px}a{color:#e78b71}textarea{box-sizing:border-box;width:100%;padding:14px;background:#211e19;color:inherit;font:inherit;border:1px solid #5f5144;border-radius:8px}button{margin-top:18px;background:#d2492f;color:white;border:0;padding:14px 24px;border-radius:8px;font:inherit}</style><small>OTAKASE</small><h1>${htmlText(title)}</h1>$body</html>',
+        '<!doctype html><html lang="${appLanguage.value.code}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Otakase · ${htmlText(title)}</title><style>body{background:#151411;color:#e9e2d4;font:18px system-ui;margin:0;padding:7vh 7vw;max-width:620px}h1{font-family:serif}p{line-height:1.6;white-space:pre-wrap}img{width:100%;border-radius:12px}a{color:#e78b71}textarea{box-sizing:border-box;width:100%;padding:14px;background:#211e19;color:inherit;font:inherit;border:1px solid #5f5144;border-radius:8px}button{margin-top:18px;background:#d2492f;color:white;border:0;padding:14px 24px;border-radius:8px;font:inherit}</style><small>OTAKASE</small><h1>${htmlText(title)}</h1>$body</html>',
       );
       await r.response.close();
     });

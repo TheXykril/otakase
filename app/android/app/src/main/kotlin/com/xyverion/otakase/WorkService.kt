@@ -23,7 +23,7 @@ class WorkService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val text = intent?.getStringExtra(extraText) ?: "Downloading"
+        val text = intent?.getStringExtra(extraText) ?: say(R.string.downloading)
         try {
             val notification = notification(text)
             if (Build.VERSION.SDK_INT >= 29) {
@@ -70,14 +70,12 @@ class WorkService : Service() {
         )
         val builder = if (Build.VERSION.SDK_INT >= 26) {
             val manager = getSystemService(NotificationManager::class.java)
-            if (manager.getNotificationChannel(channelId) == null) {
-                manager.createNotificationChannel(
-                    NotificationChannel(channelId, "Downloads", NotificationManager.IMPORTANCE_LOW).apply {
-                        description = "Shown while Otakase downloads in the background"
-                        setShowBadge(false)
-                    }
-                )
-            }
+            manager.createNotificationChannel(
+                NotificationChannel(channelId, say(R.string.downloads_channel), NotificationManager.IMPORTANCE_LOW).apply {
+                    description = say(R.string.downloads_channel_about)
+                    setShowBadge(false)
+                }
+            )
             Notification.Builder(this, channelId)
         } else {
             @Suppress("DEPRECATION")

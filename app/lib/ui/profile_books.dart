@@ -11,6 +11,7 @@ import 'device_status.dart';
 import 'gold.dart';
 import 'paper_seal.dart';
 import 'profiles_page.dart';
+import '../words/words.dart';
 
 /// How the shelf fills the screen. Null from [of] when the window is too
 /// small for one, such as the launcher.
@@ -48,7 +49,8 @@ class ShelfFit {
     final padding = MediaQuery.paddingOf(context);
     final margin = math.max(48.0, math.max(padding.left, padding.right));
     final floor = size.height * .14;
-    final question = _widthOf(context, 'watching?', shelfQuestion(context)) + 2;
+    final question =
+        widestWord(context, tr("Who's watching?"), shelfQuestion(context)) + 2;
     ShelfFit? fit({required bool beside}) {
       // Five and more share the shelf with the question on thinner books.
       final thin = beside && people > 4;
@@ -445,7 +447,7 @@ class LyingBook extends StatelessWidget {
       edge: Color(profile.color),
       gold: BoundInGold.of(context),
       title: profile.name,
-      caption: sealed ? 'Locked' : last?.title ?? 'Nothing watched yet',
+      caption: sealed ? tr('Locked') : last?.title ?? tr('Nothing watched yet'),
       lines: 1,
       trailing: sealed
           ? PaperSeal(width: tall * .42, height: tall * .68)
@@ -466,7 +468,7 @@ class _Caption extends StatelessWidget {
   final double size;
   @override
   Widget build(BuildContext context) => Text(
-    sealed ? 'Locked' : last?.title ?? 'Nothing watched yet',
+    sealed ? tr('Locked') : last?.title ?? tr('Nothing watched yet'),
     maxLines: 2,
     overflow: TextOverflow.ellipsis,
     style: uiStyle(context, size: size, weight: FontWeight.w600, height: 1.3),

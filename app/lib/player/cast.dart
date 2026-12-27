@@ -6,6 +6,7 @@ import '../core.dart';
 import '../data/external_subtitles.dart';
 import '../data/models.dart';
 import '../data/play_request.dart';
+import '../words/words.dart';
 
 /// The cast device the player sends to: which one, what it last reported,
 /// and the once-a-second status poll.
@@ -93,8 +94,10 @@ class PlayerCast {
     }
   }
 
-  void _stayAwake() =>
-      awake?.call('Casting to ${device!.name}', screen: !paused);
+  void _stayAwake() => awake?.call(
+    tr('Casting to {name}', {'name': device!.name}),
+    screen: !paused,
+  );
 
   /// Whether the device reports a load that ended, once per load.
   bool endedNow(CastStatus s) {
