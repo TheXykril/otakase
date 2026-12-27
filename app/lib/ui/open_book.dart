@@ -12,6 +12,7 @@ import 'book_spine.dart';
 import 'components.dart';
 import 'device_status.dart';
 import 'episode_controls.dart';
+import 'gold.dart';
 
 /// A length in minutes, as "2 h 49 min".
 String lengthText(int minutes) => minutes < 60
@@ -19,6 +20,28 @@ String lengthText(int minutes) => minutes < 60
     : minutes % 60 == 0
     ? '${minutes ~/ 60} h'
     : '${minutes ~/ 60} h ${minutes % 60} min';
+
+/// What the head of an [OpenBookPage] shows while it plays on another screen.
+class BookPlaying {
+  const BookPlaying({
+    required this.screen,
+    required this.controls,
+    this.episode,
+    this.still = '',
+  });
+
+  /// Which screen, in place of the facts.
+  final Widget screen;
+
+  /// Which episode, under the title; null for a film.
+  final Widget? episode;
+
+  /// In place of the buttons.
+  final Widget controls;
+
+  /// The picture of the episode behind the book, empty while it has none.
+  final String still;
+}
 
 /// The page of one anime, series or film: it stands there as a book, like on
 /// Home and in "Who's watching?", with what it is about and what to do with
@@ -40,6 +63,7 @@ class OpenBookPage extends StatelessWidget {
     this.state = '',
     this.story,
     this.heroTag,
+    this.playing,
   });
   final AppServices services;
   final bool isTV;
@@ -55,6 +79,9 @@ class OpenBookPage extends StatelessWidget {
   /// The cover a card on the page before turns into.
   final Object? heroTag;
   final Widget actions;
+
+  /// Set while it plays on another screen.
+  final BookPlaying? playing;
 
   /// The way to what happened so far, for someone who comes back. It stands
   /// in place of the overview, or under the actions on a phone.
@@ -147,6 +174,28 @@ class OpenBookPage extends StatelessWidget {
     heroTag: heroTag,
   );
 
+  /// The buttons, or the controls in their place.
+  Widget controls(BuildContext context) {
+    final child = playing?.controls ?? actions;
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return AnimatedSize(
+      duration: KageMotion.base,
+      curve: KageMotion.enter,
+      alignment: Alignment.topCenter,
+      clipBehavior: Clip.none,
+      child: child,
+    );
+  }
+
+  Widget backdrop({required bool wide}) => switch (playing?.still) {
+    final still? when still.isNotEmpty => _Backdrop(
+      banner: still,
+      cover: cover,
+      wide: wide,
+    ),
+    _ => _Backdrop(banner: banner, cover: cover, wide: wide),
+  };
+
   Widget phoneHeader(BuildContext context) {
     final top = math.max(25.0, MediaQuery.viewPaddingOf(context).top);
     final width = MediaQuery.sizeOf(context).width;
@@ -164,7 +213,7 @@ class OpenBookPage extends StatelessWidget {
           left: 0,
           right: 0,
           height: top + 56 + height + 60,
-          child: _Backdrop(banner: banner, cover: cover, wide: false),
+          child: backdrop(wide: false),
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(20, top + 56, 20, 0),
@@ -178,17 +227,20 @@ class OpenBookPage extends StatelessWidget {
                   if (beside) ...[
                     const SizedBox(width: 16),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (final fact in facts)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: _Facts([fact]),
-                            ),
-                          if (state.isNotEmpty) _Facts(const [], state: state),
-                        ],
-                      ),
+                      child:
+                          playing?.screen ??
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (final fact in facts)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 6),
+                                  child: _Facts([fact]),
+                                ),
+                              if (state.isNotEmpty)
+                                _Facts(const [], state: state),
+                            ],
+                          ),
                     ),
                   ],
                 ],
@@ -197,11 +249,15 @@ class OpenBookPage extends StatelessWidget {
               heading(context, 36),
               if (!beside) ...[
                 const SizedBox(height: 8),
-                _Facts(facts, state: state, maxLines: 4),
+                playing?.screen ?? _Facts(facts, state: state, maxLines: 4),
               ],
-              const SizedBox(height: 16),
-              actions,
-              if (story case final story?) ...[
+              if (playing?.episode case final episode?) ...[
+                const SizedBox(height: 6),
+                episode,
+              ],
+              SizedBox(height: playing == null ? 16 : 6),
+              controls(context),
+              if (story case final story? when playing == null) ...[
                 const SizedBox(height: KageSpace.s2),
                 story,
               ],
@@ -226,9 +282,7 @@ class OpenBookPage extends StatelessWidget {
     final height = isDesktop ? 450.0 : 380.0;
     return Stack(
       children: [
-        Positioned.fill(
-          child: _Backdrop(banner: banner, cover: cover, wide: true),
-        ),
+        Positioned.fill(child: backdrop(wide: true)),
         Padding(
           padding: EdgeInsets.fromLTRB(
             48,
@@ -247,14 +301,26 @@ class OpenBookPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (playing case final playing?) ...[
+                      playing.screen,
+                      const SizedBox(height: 6),
+                    ],
                     // Over the dark part of the picture only.
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 900),
                       child: heading(context, isDesktop ? 68 : 60),
                     ),
-                    const SizedBox(height: 14),
-                    _Facts(facts, state: state),
-                    if (story case final story?) ...[
+                    if (playing?.episode case final episode?) ...[
+                      const SizedBox(height: 10),
+                      episode,
+                    ],
+                    if (playing == null) ...[
+                      const SizedBox(height: 14),
+                      _Facts(facts, state: state),
+                    ],
+                    if (playing != null)
+                      const SizedBox.shrink()
+                    else if (story case final story?) ...[
                       const SizedBox(height: 14),
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 560),
@@ -272,8 +338,8 @@ class OpenBookPage extends StatelessWidget {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 22),
-                    actions,
+                    SizedBox(height: playing == null ? 22 : 12),
+                    controls(context),
                   ],
                 ),
               ),
@@ -435,11 +501,13 @@ class _Backdrop extends StatelessWidget {
                   ),
           ),
           if (wide)
-            const DecoratedBox(
+            DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [bg90, bg85, bg25],
-                  stops: [.2, .55, 1],
+                  colors: const [bg90, bg85, bg25],
+                  // The buttons of a computer can take two rows, which lifts
+                  // a long title to where the lower shade does not reach.
+                  stops: [.2, isDesktop ? .7 : .55, 1],
                 ),
               ),
             ),
@@ -827,6 +895,7 @@ class EpisodeStill extends StatelessWidget {
     this.current = false,
     this.resumed = false,
     this.hidden = false,
+    this.playing = false,
   });
   final int number;
 
@@ -838,6 +907,9 @@ class EpisodeStill extends StatelessWidget {
 
   /// The one to watch next, and whether it was already started.
   final bool current, resumed;
+
+  /// It plays on another screen now.
+  final bool playing;
   final bool seen, hidden, isTV;
   final FocusNode focusNode;
   final VoidCallback onPlay, onMore;
@@ -853,6 +925,23 @@ class EpisodeStill extends StatelessWidget {
       height: 1.3,
       color: current ? fgBright : fg,
     );
+    final picture = ClipRRect(
+      borderRadius: BorderRadius.circular(KageRadius.md),
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            SpoilerArt(hidden: hidden, child: art),
+            if (seen && !playing) ...[
+              ColoredBox(color: bgDeep.withValues(alpha: .6)),
+              Center(child: WatchedStamp(size: height * .36)),
+            ],
+          ],
+        ),
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -867,25 +956,13 @@ class EpisodeStill extends StatelessWidget {
                 lift: true,
                 radius: KageRadius.md,
                 semanticLabel:
-                    '$label\n${seen || resumed ? state : 'Not watched'}',
+                    '$label\n${seen || resumed || playing ? state : 'Not watched'}',
                 onPressed: onPlay,
                 onLongPress: onMore,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(KageRadius.md),
-                  child: SizedBox(
-                    width: width,
-                    height: height,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        SpoilerArt(hidden: hidden, child: art),
-                        if (seen) ...[
-                          ColoredBox(color: bgDeep.withValues(alpha: .6)),
-                          Center(child: WatchedStamp(size: height * .36)),
-                        ],
-                      ],
-                    ),
-                  ),
+                child: GoldFrame(
+                  corners: BorderRadius.circular(KageRadius.md),
+                  lit: playing,
+                  child: picture,
                 ),
               ),
             ),
@@ -953,7 +1030,7 @@ class EpisodeStill extends StatelessWidget {
                 style: uiStyle(
                   context,
                   size: 15,
-                  color: resumed ? sealGold : muted,
+                  color: resumed || playing ? sealGold : muted,
                 ),
               ),
             ],

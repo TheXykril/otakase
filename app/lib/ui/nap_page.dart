@@ -14,7 +14,8 @@ import '../data/watch_stats.dart' show nightOf;
 import '../desktop/desktop_core.dart' show isDesktop;
 import '../desktop/desktop_home.dart' show desktopSide;
 import '../desktop/player_bar.dart' show DesktopPlayerBar;
-import '../player.dart';
+import '../data/to_play.dart';
+import 'play.dart';
 import '../services.dart';
 import 'components.dart';
 import 'gold.dart';
@@ -63,13 +64,12 @@ Future<void> playFromNap(
   }
   if (!navigator.mounted) return;
   final startAt = nap.from(index);
-  final player = OtakaseRoute<void>(
-    builder: (_) => switch (nap.title) {
-      final title? => PlayerPage.title(
-        services: services,
-        isTV: isTV,
-        startAt: startAt,
-        request: titlePlay(
+  await startPlaying(
+    navigator.context,
+    services,
+    switch (nap.title) {
+      final title? => ToPlay.title(
+        titlePlay(
           services,
           title,
           episode: episodes.firstWhere(
@@ -79,18 +79,18 @@ Future<void> playFromNap(
           ),
           episodes: episodes,
         ),
-      ),
-      null => PlayerPage(
-        services: services,
-        anime: nap.anime!,
-        episode: spot.episode,
-        isTV: isTV,
         startAt: startAt,
+      ),
+      null => ToPlay(
+        nap.anime!,
+        spot.episode,
         mode: services.store.text('SubOrDub'),
+        startAt: startAt,
       ),
     },
+    isTV: isTV,
+    replace: replace,
   );
-  await (replace ? navigator.pushReplacement(player) : navigator.push(player));
 }
 
 /// "last night", as the evening it began in is called [now].

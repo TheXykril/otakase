@@ -5,30 +5,13 @@ import 'package:flutter/material.dart';
 import '../core.dart';
 import '../data/app_log.dart';
 import '../cast/cast.dart';
+import '../cast/screens.dart';
 import '../data/models.dart';
 import '../data/tv_remote.dart';
 import '../desktop/desktop_core.dart';
 import '../services.dart';
 import 'components.dart';
 import 'tv_remote_page.dart';
-
-/// Where to play: this screen, an Otakase TV or computer this phone
-/// controls fully, or a cast device with basic controls.
-sealed class PlayTarget {
-  const PlayTarget();
-}
-
-class PlayHere extends PlayTarget {
-  const PlayHere();
-}
-
-class PlayOnTV extends PlayTarget {
-  const PlayOnTV(this.tv, {this.queue = false});
-  final TVDevice tv;
-
-  /// Plays after what the TV plays now instead of in its place.
-  final bool queue;
-}
 
 /// Whether the TV this phone controls plays something and keeps a queue
 /// (older TVs have none).
@@ -65,11 +48,6 @@ Future<void> queueOnTV(
   messenger.showSnackBar(context.mounted ? placeNote(context, note) : note);
 }
 
-class PlayOnCast extends PlayTarget {
-  const PlayOnCast(this.device);
-  final CastDevice device;
-}
-
 /// One picker for every screen: paired Otakase TVs and computers first,
 /// then Chromecast, DLNA, Kodi and browser casting. [here] adds this
 /// device; [otakase] leaves out Otakase TVs where they cannot play it.
@@ -79,7 +57,6 @@ Future<PlayTarget?> pickPlayTarget(
   bool here = true,
   bool otakase = true,
   bool cast = true,
-  bool queue = false,
   CastClient? caster,
 }) => showModalBottomSheet<PlayTarget>(
   context: context,
@@ -91,7 +68,6 @@ Future<PlayTarget?> pickPlayTarget(
     here: here,
     otakase: otakase,
     cast: cast,
-    queue: queue,
     caster: caster ?? CastClient(services.core),
   ),
 );
@@ -103,16 +79,12 @@ class _PlayOnSheet extends StatefulWidget {
     required this.otakase,
     required this.cast,
     required this.caster,
-    this.queue = false,
   });
   final AppServices services;
 
   /// [cast] off leaves out cast devices, for a file on this device that
   /// only another Otakase can find again.
   final bool here, otakase, cast;
-
-  /// Offers Add to queue on the TV this phone controls.
-  final bool queue;
   final CastClient caster;
   @override
   State<_PlayOnSheet> createState() => _PlayOnSheetState();
@@ -245,20 +217,6 @@ class _PlayOnSheetState extends State<_PlayOnSheet> {
                       : 'Paired',
                   onTap: () => Navigator.pop(context, PlayOnTV(tv)),
                 ),
-              if (widget.queue &&
-                  remoteQueues(widget.services.remoteLink.value) &&
-                  widget.services.remoteLink.value!.tv.id == linked)
-                row(
-                  key: Key('play-on-queue-$linked'),
-                  icon: LucideIcons.listPlus,
-                  title: 'Add to queue',
-                  subtitle:
-                      'Plays on ${widget.services.remoteLink.value!.tv.name} after what is on now',
-                  onTap: () => Navigator.pop(
-                    context,
-                    PlayOnTV(widget.services.remoteLink.value!.tv, queue: true),
-                  ),
-                ),
               row(
                 key: const Key('play-on-pair'),
                 icon: LucideIcons.plus,
@@ -321,11 +279,9 @@ class _PlayOnSheetState extends State<_PlayOnSheet> {
             for (final device in casts)
               row(
                 key: Key('play-on-cast-${device.id}'),
-                icon: device.icon,
-                title: device.isBrowser ? 'Any browser' : device.name,
-                subtitle: device.isBrowser
-                    ? 'Link and QR code on your network'
-                    : device.kind,
+                icon: device.screenIcon,
+                title: device.screenName,
+                subtitle: device.screenKind,
                 onTap: () => Navigator.pop(context, PlayOnCast(device)),
               ),
           ],

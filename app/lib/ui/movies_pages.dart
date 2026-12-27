@@ -14,18 +14,21 @@ import '../data/store.dart';
 import '../data/story.dart';
 import '../data/trakt.dart';
 import '../desktop/desktop_core.dart';
+import '../player/cast_session.dart';
 import '../services.dart';
+import 'cast_controls.dart';
 import 'components.dart';
 import 'downloads_page.dart';
 import 'play_on.dart';
-import 'remote_now_playing.dart';
 import '../data/play_request.dart';
-import '../player.dart';
+import '../data/to_play.dart';
+import 'play.dart';
 import 'episode_controls.dart';
 import '../data/availability.dart';
 import 'more_page.dart' show openDetail;
 import 'open_book.dart';
 import 'rate_prompt.dart';
+import 'screen_menu.dart';
 import 'show_page.dart' show episodeName;
 import 'story_page.dart';
 import 'tour.dart';
@@ -129,20 +132,13 @@ Future<void> resumeTitle(
     if (!context.mounted) return;
     if (episode == null) return openTitle(context, services, title, isTV);
   }
-  await Navigator.push(
+  await startPlaying(
     context,
-    OtakaseRoute<void>(
-      builder: (_) => PlayerPage.title(
-        services: services,
-        isTV: isTV,
-        request: titlePlay(
-          services,
-          title,
-          episode: episode,
-          episodes: episodes,
-        ),
-      ),
+    services,
+    ToPlay.title(
+      titlePlay(services, title, episode: episode, episodes: episodes),
     ),
+    isTV: isTV,
   );
 }
 
@@ -477,85 +473,41 @@ class _TitlePageState extends State<TitlePage> {
     }
   }
 
-  Future<void> play([TitleEpisode? episode, int startAt = 0]) => Navigator.push(
-    context,
-    OtakaseRoute<void>(
-      builder: (_) => PlayerPage.title(
-        services: widget.services,
-        isTV: widget.isTV,
-        startAt: startAt,
-        request: titlePlay(
-          widget.services,
-          title,
-          episode: episode,
-          episodes: episodes,
-        ),
-      ),
-    ),
+  /// The cast that plays this film or series, and the episode it is at.
+  CastSession? get cast => switch (widget.services.casting.value) {
+    final cast? when onCast(cast) => cast,
+    _ => null,
+  };
+  bool onCast(CastSession cast) => cast.request?.item?.key == title.key;
+  TitleEpisode? castEpisode(CastSession cast) {
+    final remote = cast.request?.remote;
+    return episodes
+        .where(
+          (e) =>
+              e.season == remote?['season'] && e.number == remote?['episode'],
+        )
+        .firstOrNull;
+  }
+
+  ToPlay toPlay([TitleEpisode? episode, int startAt = 0]) => ToPlay.title(
+    titlePlay(widget.services, title, episode: episode, episodes: episodes),
+    startAt: startAt,
   );
 
-  /// Plays the film or [episode] where the viewer picks: here, on an
-  /// Otakase TV this phone then controls, or on a cast device.
-  Future<void> playOn([TitleEpisode? episode]) async {
-    final target = await pickPlayTarget(context, widget.services, queue: true);
-    if (target == null || !mounted) return;
-    final request = titlePlay(
-      widget.services,
-      title,
-      episode: episode,
-      episodes: episodes,
-    );
-    switch (target) {
-      case PlayHere():
-        await play(episode);
-      case PlayOnTV(:final tv, queue: true):
-        await queueOnTV(
-          context,
-          widget.services,
-          tv,
-          request.remote!,
-          [
-            request.title,
-            request.subtitle,
-          ].where((s) => s.isNotEmpty).join(' · '),
-        );
-      case PlayOnCast(:final device):
-        await Navigator.push(
-          context,
-          OtakaseRoute<void>(
-            builder: (_) => PlayerPage.title(
-              services: widget.services,
-              isTV: widget.isTV,
-              request: request,
-              castTo: device,
-            ),
-          ),
-        );
-      case PlayOnTV(:final tv):
-        final messenger = ScaffoldMessenger.of(context);
-        try {
-          final link = widget.services.controlTV(tv);
-          await link.ready();
-          await link.send('start', args: request.remote!);
-        } catch (e) {
-          final note = SnackBar(content: Text(errorMessage(e)));
-          messenger.showSnackBar(mounted ? placeNote(context, note) : note);
-          return;
-        }
-        if (!mounted) return;
-        await Navigator.push(
-          context,
-          OtakaseRoute<void>(
-            builder: (_) => RemoteNowPlaying(
-              services: widget.services,
-              starting: [
-                request.title,
-                request.subtitle,
-              ].where((s) => s.isNotEmpty).join(' · '),
-            ),
-          ),
-        );
+  Future<void> play([TitleEpisode? episode, int startAt = 0]) async {
+    final cast = this.cast;
+    if (cast != null &&
+        castEpisode(cast)?.code == episode?.code &&
+        startAt == 0) {
+      return cast.control('toggle');
     }
+    await startPlaying(
+      context,
+      widget.services,
+      toPlay(episode, startAt),
+      isTV: widget.isTV,
+      onPage: true,
+    );
   }
 
   /// The episode to carry on with: the one stopped in, else the one after
@@ -625,9 +577,13 @@ class _TitlePageState extends State<TitlePage> {
   bool seen(TitleEpisode e) =>
       movies.watched(title, season: e.season, episode: e.number);
 
-  /// The place on the shelf of the episode to carry on with.
+  /// The place on the shelf of the episode that plays on another screen, or
+  /// of the one to carry on with.
   int get startIndex {
-    final next = upNext;
+    final next = switch (cast) {
+      final cast? => castEpisode(cast),
+      null => upNext,
+    };
     return next == null
         ? 0
         : max(0, shown.indexWhere((e) => e.code == next.code));
@@ -675,17 +631,18 @@ class _TitlePageState extends State<TitlePage> {
         : episodeError.isNotEmpty
         ? 'Episode information is unavailable. Retry below.'
         : 'No aired episodes are available.';
-    final playLabel = title.isShow
-        ? next == null
-              ? (loadingEpisodes
-                    ? 'Loading episodes'
-                    : episodeError.isNotEmpty
-                    ? 'Episodes unavailable'
-                    : 'No episodes yet')
-              : '${resume ? 'Resume' : 'Play'} ${next.code}'
-        : resume
-        ? 'Resume'
-        : 'Play';
+    final verb = resume ? 'Resume' : 'Play';
+    final playLabel = title.isShow && next == null
+        ? loadingEpisodes
+              ? 'Loading episodes'
+              : episodeError.isNotEmpty
+              ? 'Episodes unavailable'
+              : 'No episodes yet'
+        : playLabelOn(
+            widget.services,
+            verb: verb,
+            here: next == null ? verb : '$verb ${next.code}',
+          );
     final controls = FrameOutdent(
       child: !widget.isTV
           ? phoneActions(playLabel, next, unavailable, watched)
@@ -710,6 +667,12 @@ class _TitlePageState extends State<TitlePage> {
                         ? null
                         : () => play(next),
                   ),
+                  if (isDesktop)
+                    ScreenButton(
+                      key: const Key('title-screen'),
+                      services: widget.services,
+                      isTV: widget.isTV,
+                    ),
                   NoteSpot(
                     'title-list',
                     child: AppButton(
@@ -811,10 +774,15 @@ class _TitlePageState extends State<TitlePage> {
       final rate = rated > 0 ? 'Rated $rated/10 · change' : 'Rate';
       final mark = watched ? 'Mark unwatched' : 'Mark watched';
       const save = 'Download';
+      final link = widget.services.remoteLink.value;
+      final queue = !noEpisode && remoteQueues(link)
+          ? 'Add to queue on ${link!.tv.name}'
+          : '';
       final choice = await chooseValue(context, title.title, [
         rate,
         if (!title.isShow) mark,
         if (!title.isShow) save,
+        if (queue.isNotEmpty) queue,
       ]);
       if (!mounted || choice == null) return;
       if (choice == rate) {
@@ -829,6 +797,15 @@ class _TitlePageState extends State<TitlePage> {
         await movies.markWatched(title, !watched);
       } else if (choice == save) {
         await download();
+      } else {
+        final what = toPlay(next);
+        await queueOnTV(
+          context,
+          widget.services,
+          link!.tv,
+          what.forTV!,
+          what.name,
+        );
       }
     }
 
@@ -845,42 +822,36 @@ class _TitlePageState extends State<TitlePage> {
           onPressed: noEpisode ? null : () => play(next),
         ),
         const SizedBox(height: KageSpace.s2),
-        Row(
-          children: [
-            Expanded(
-              child: NoteSpot(
-                'title-list',
-                child: AppButton(
-                  key: const Key('title-watchlist'),
-                  label: listed ? 'On watchlist' : 'Watchlist',
-                  icon: listed
-                      ? LucideIcons.bookmarkCheck
-                      : LucideIcons.bookmarkPlus,
-                  size: ButtonSize.sm,
-                  onPressed: () => movies.setWatchlist(title, !listed),
-                ),
-              ),
-            ),
-            const SizedBox(width: KageSpace.s2),
-            AppButton(
-              key: const Key('title-play-on'),
-              disabledReason: unavailable,
-              label: 'Play on…',
-              icon: LucideIcons.cast,
-              iconOnly: tightActions(context),
+        ActionRow(
+          screen: ScreenButton(
+            key: const Key('title-screen'),
+            services: widget.services,
+            inRow: true,
+          ),
+          list: NoteSpot(
+            'title-list',
+            child: AppButton(
+              key: const Key('title-watchlist'),
+              label: listed ? 'On watchlist' : 'Watchlist',
+              icon: tightActions(context)
+                  ? null
+                  : listed
+                  ? LucideIcons.bookmarkCheck
+                  : LucideIcons.bookmarkPlus,
               size: ButtonSize.sm,
-              onPressed: noEpisode ? null : () => playOn(next),
+              frameGap: ActionRow.frameGap,
+              onPressed: () => movies.setWatchlist(title, !listed),
             ),
-            const SizedBox(width: KageSpace.s2),
-            AppButton(
-              key: const Key('title-more'),
-              label: 'More actions',
-              icon: LucideIcons.ellipsis,
-              iconOnly: true,
-              size: ButtonSize.sm,
-              onPressed: () => unawaited(more()),
-            ),
-          ],
+          ),
+          more: AppButton(
+            key: const Key('title-more'),
+            label: 'More actions',
+            icon: LucideIcons.ellipsis,
+            iconOnly: true,
+            size: ButtonSize.sm,
+            frameGap: ActionRow.frameGap,
+            onPressed: () => unawaited(more()),
+          ),
         ),
       ],
     );
@@ -1039,11 +1010,15 @@ class _TitlePageState extends State<TitlePage> {
     final watched = seen(e), seconds = watched ? 0 : resumeOf(e);
     final length = seconds > 0 ? movies.entry(title)!.duration : 0;
     final minutes = e.runtime > 0 ? e.runtime : title.runtime;
+    final cast = this.cast;
+    final playing = cast != null && castEpisode(cast)?.code == e.code;
     return EpisodeStill(
       key: ValueKey('episode-${e.code}'),
       number: e.number,
       name: hiddenEpisode(e) ? '' : episodeName(e.title, e.number),
-      state: watched
+      state: playing
+          ? cast.device.playsNow
+          : watched
           ? 'Watched'
           : length > seconds
           ? '${max(1, (length - seconds) ~/ 60)} min left'
@@ -1058,7 +1033,8 @@ class _TitlePageState extends State<TitlePage> {
       focusNode: focusFor(e),
       seen: watched,
       resumed: seconds > 0,
-      current: started && e.code == upNext?.code,
+      current: cast == null ? started && e.code == upNext?.code : playing,
+      playing: playing,
       hidden: hiddenEpisode(e),
       onPlay: () => play(e),
       onMore: () => unawaited(episodeInfo(e)),
@@ -1103,94 +1079,116 @@ class _TitlePageState extends State<TitlePage> {
   Widget build(BuildContext context) => Scaffold(
     body: ListenableBuilder(
       listenable: movies,
-      builder: (context, _) {
-        final side = EdgeInsets.symmetric(horizontal: wide ? 48 : 20);
-        final all = shown;
-        return OpenBookPage(
-          services: widget.services,
-          isTV: widget.isTV,
-          backKey: const Key('title-back'),
-          title: title.title,
-          cover: title.poster,
-          banner: title.fanart,
-          overview: title.overview,
-          state: filmState,
-          facts: [
-            if (title.year > 0) '${title.year}',
-            if (title.isShow)
-              episodes.isEmpty ? 'Series' : '${episodes.length} episodes'
-            else if (title.runtime > 0)
-              lengthText(title.runtime),
-            if (title.certification.isNotEmpty) title.certification,
-            if (title.network.isNotEmpty) title.network,
-            if (title.rating > 0) '★ ${title.rating.toStringAsFixed(1)}',
-          ],
-          actions: actions(context),
-          story: switch (story) {
-            final story? => StoryStrip(story),
-            null => null,
-          },
-          sections: [
-            SizedBox(height: wide ? 24 : 16),
-            if (movies.lastError case final problem?)
-              Padding(
-                padding: side,
-                child: Text(
-                  problem,
-                  style: uiStyle(context, size: 15, color: warn),
-                ),
-              ),
-            if (title.isShow) ...[
-              EpisodesHeading(
-                isTV: widget.isTV,
-                count: all.isEmpty
-                    ? ''
-                    : '${all.where(seen).length} of ${all.length} watched',
-                tools: [
-                  if (!wide && all.length > 12) jumpButton(iconOnly: true),
-                ],
-              ),
-              if (loadingEpisodes && episodes.isEmpty)
+      builder: (context, _) => WithCast(
+        services: widget.services,
+        plays: onCast,
+        builder: (context, cast) {
+          final playing = cast == null ? null : castEpisode(cast);
+          final side = EdgeInsets.symmetric(horizontal: wide ? 48 : 20);
+          final all = shown;
+          return OpenBookPage(
+            services: widget.services,
+            isTV: widget.isTV,
+            backKey: const Key('title-back'),
+            title: title.title,
+            cover: title.poster,
+            banner: title.fanart,
+            overview: title.overview,
+            state: filmState,
+            facts: [
+              if (title.year > 0) '${title.year}',
+              if (title.isShow)
+                episodes.isEmpty ? 'Series' : '${episodes.length} episodes'
+              else if (title.runtime > 0)
+                lengthText(title.runtime),
+              if (title.certification.isNotEmpty) title.certification,
+              if (title.network.isNotEmpty) title.network,
+              if (title.rating > 0) '★ ${title.rating.toStringAsFixed(1)}',
+            ],
+            actions: actions(context),
+            playing: cast == null
+                ? null
+                : castHead(
+                    cast,
+                    isTV: widget.isTV,
+                    still: playing == null || hiddenEpisode(playing)
+                        ? ''
+                        : playing.thumbnail,
+                    episode: playing == null
+                        ? null
+                        : CastEpisode(
+                            playing.number,
+                            hiddenEpisode(playing)
+                                ? ''
+                                : episodeName(playing.title, playing.number),
+                          ),
+                  ),
+            story: switch (story) {
+              final story? => StoryStrip(story),
+              null => null,
+            },
+            sections: [
+              SizedBox(height: wide ? 24 : 16),
+              if (movies.lastError case final problem?)
                 Padding(
                   padding: side,
-                  child: const SkeletonList(rows: 2, height: 72),
-                )
-              else if (episodeError.isNotEmpty)
-                FailureView(
-                  message: episodeError,
-                  onRetry: () => load(preserveSeason: true),
+                  child: Text(
+                    problem,
+                    style: uiStyle(context, size: 15, color: warn),
+                  ),
+                ),
+              if (title.isShow) ...[
+                EpisodesHeading(
                   isTV: widget.isTV,
-                )
-              else if (all.isEmpty)
-                const EmptyState(
-                  message: 'No episodes to display yet.',
-                  action: Text('Check back after an episode airs.'),
-                )
-              else
-                episodeShelf(),
-            ],
-            if (!wide && !about.isEmpty) AboutSection(about),
-            // Films or shows like this one, from Trakt.
-            PosterRow(
-              title: 'More like this',
-              items: [
-                for (final t in widget.services.availability.visibleTitles(
-                  related,
-                ))
-                  cards.card(t),
+                  count: all.isEmpty
+                      ? ''
+                      : '${all.where(seen).length} of ${all.length} watched',
+                  tools: [
+                    if (!wide && all.length > 12) jumpButton(iconOnly: true),
+                  ],
+                ),
+                if (loadingEpisodes && episodes.isEmpty)
+                  Padding(
+                    padding: side,
+                    child: const SkeletonList(rows: 2, height: 72),
+                  )
+                else if (episodeError.isNotEmpty)
+                  FailureView(
+                    message: episodeError,
+                    onRetry: () => load(preserveSeason: true),
+                    isTV: widget.isTV,
+                  )
+                else if (all.isEmpty)
+                  const EmptyState(
+                    message: 'No episodes to display yet.',
+                    action: Text('Check back after an episode airs.'),
+                  )
+                else
+                  episodeShelf(),
               ],
-              isTV: widget.isTV,
-              onOpen: (a) {
-                if (cards.title(a) case final t?) {
-                  unawaited(
-                    openTitle(context, widget.services, t, widget.isTV),
-                  );
-                }
-              },
-            ),
-          ],
-        );
-      },
+              if (!wide && !about.isEmpty) AboutSection(about),
+              // Films or shows like this one, from Trakt.
+              PosterRow(
+                title: 'More like this',
+                items: [
+                  for (final t in widget.services.availability.visibleTitles(
+                    related,
+                  ))
+                    cards.card(t),
+                ],
+                isTV: widget.isTV,
+                onOpen: (a) {
+                  if (cards.title(a) case final t?) {
+                    unawaited(
+                      openTitle(context, widget.services, t, widget.isTV),
+                    );
+                  }
+                },
+              ),
+            ],
+          );
+        },
+      ),
     ),
   );
 }

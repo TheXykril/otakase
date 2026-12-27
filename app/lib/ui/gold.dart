@@ -118,6 +118,8 @@ class GoldFrame extends StatelessWidget {
                 BoxShadow(
                   color: sealGold.withValues(alpha: .45),
                   blurRadius: 18,
+                  // Nothing under a picture that is still fading in.
+                  blurStyle: BlurStyle.outer,
                 ),
               ],
             ),

@@ -9,8 +9,9 @@ import 'package:flutter/services.dart';
 import '../data/evening.dart';
 import '../services.dart';
 import 'components.dart';
-import 'evening_dishes.dart' show eveningPlayer;
+import 'evening_dishes.dart' show eveningPlay;
 import 'gold.dart';
+import 'play.dart';
 
 Route<void> kitchenClosedRoute(
   AppServices services,
@@ -113,15 +114,12 @@ class _KitchenClosedState extends State<KitchenClosed> {
       .firstOrNull;
 
   void more(Dish dish) => unawaited(
-    Navigator.pushReplacement(
+    startPlaying(
       context,
-      OtakaseRoute<void>(
-        builder: (_) => eveningPlayer(
-          widget.services,
-          widget.evening.more(dish),
-          widget.isTV,
-        ),
-      ),
+      widget.services,
+      eveningPlay(widget.services, widget.evening.more(dish)),
+      isTV: widget.isTV,
+      replace: true,
     ),
   );
 

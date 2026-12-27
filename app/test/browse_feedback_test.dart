@@ -712,7 +712,7 @@ void main() {
         if (!tv) {
           expect(
             tester
-                .widget<AppButton>(find.byKey(const Key('show-download')))
+                .widget<AppButton>(find.byKey(const Key('show-more')))
                 .disabledReason,
             play.disabledReason,
           );

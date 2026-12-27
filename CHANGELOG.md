@@ -250,6 +250,14 @@
 - **A TV player made for the TV.** The title, timebar, play buttons and
   tools now sit together along the bottom, so the middle of the picture
   stays clear.
+- **The TV plays, the show's page steers.** Pick your TV once beside Play, and
+  everything you play goes there. The page of the show or film turns into the
+  controls, with the episodes still below. Look at something else, search, or
+  put the phone away: the TV plays on and the next episode starts by itself. A
+  small card leads back to the controls. This goes for Chromecasts, DLNA TVs,
+  Kodi and the browser link, on phones and computers. You can change subtitles
+  on the way, move a video between screens at the same spot, and press Play or
+  Try another copy when the TV can't play one.
 
 ### Fixed
 
@@ -392,12 +400,6 @@
   browser saved the wrong spot after a resume or skip, and its page showed no
   length. An episode without subtitles no longer gets those of the one
   before it, and skipping while paused plays on everywhere.
-- **Casting no longer turns your phone sideways.** While a TV plays, the phone
-  shows the same upright screen as the phone remote, for anime, films and
-  shows: cover, seek bar, big buttons, volume, episodes, subtitles and audio.
-  You can change subtitles without stopping the cast. If the TV can't play a
-  video, Play tries again and Try another copy is right there. The end screens
-  fit an upright phone too.
 - **A paused video no longer burns into the screen.** After two minutes of
   pause without a touch the picture goes dark, on TVs, phones and computers.
   Fireflies draw a small shop on a break there in liquid gold, or one of the

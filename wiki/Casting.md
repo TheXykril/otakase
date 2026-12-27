@@ -1,16 +1,25 @@
 # Casting
 
-The cast button in the player sends the episode to a Chromecast, a DLNA TV
-or Kodi on the same network. Most smart TVs (LG, Samsung, Sony, Hisense,
-Philips) are DLNA renderers and show up in the list on their own. The last
-entry, **Any phone, TV or console on this network**, shows a link and a QR
-code: open it in any browser on the network and the episode plays there.
+Otakase plays on a Chromecast, a DLNA TV or Kodi on the same network. Most
+smart TVs (LG, Samsung, Sony, Hisense, Philips) are DLNA renderers and show up
+in the list on their own. The last entry, **Any phone, TV or console on this
+network**, shows a link and a QR code: open it in any browser on the network
+and the episode plays there.
 
-While casting, your phone turns into the TV's remote: play, skip, volume,
-episodes, subtitles and audio on one upright screen. The menu at the top right
-moves the cast to another device or tries another copy. **Stop casting**
-brings the video back to the phone. Leaving the screen ends the cast, so it
-asks for a second Back. On a computer the player's own controls drive the TV.
+Open a show or film and press the screen button beside **Play**. Pick your TV
+once, and everything you play goes there until you pick **This phone** (or
+**This computer**) again. While something plays in the player, its cast button
+moves it to the TV at the same spot.
+
+While it plays on the TV, the page of the show turns into the controls: seek
+bar, pause, skip, volume, subtitles, audio and stop, with the episodes below.
+Press another episode to play that one. The next episode starts by itself.
+
+You can leave the page, look around in the app or put the phone away. The TV
+plays on. A card above the tabs (on a computer in the corner) has a pause
+button and leads back to the controls. **Stop** ends it. So does playing
+something on this device. To move the video, press the name of the TV on the
+page and pick another screen.
 
 A picture that stands still can burn into a TV. So after five minutes of pause
 the TV goes back to its own screen. Press play and the episode goes on where

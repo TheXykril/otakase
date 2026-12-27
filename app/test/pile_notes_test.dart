@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/data/continuation.dart';
@@ -6,6 +8,7 @@ import 'package:otakase/data/models.dart';
 import 'package:otakase/data/tv_remote.dart';
 import 'package:otakase/desktop/popups.dart';
 import 'package:otakase/main.dart';
+import 'package:otakase/player/cast_session.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/downloads_page.dart';
@@ -19,6 +22,7 @@ import 'accessibility_test.dart' show check;
 import 'auth_test.dart' show MemoryTokens;
 import 'goldens/screens_golden_test.dart' show settle;
 import 'notices_test.dart' show FakePopups;
+import 'cast_fixture.dart' show tv;
 import 'site_fixture.dart';
 
 /// A TV that this phone controls, without a network.
@@ -197,6 +201,26 @@ void main() {
     expect(find.byKey(const Key('notice-dot')), findsNothing);
     expect(pile(tester), ['Severance']);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('what is cast lies on top too, and stays', (tester) async {
+    final app = await open(tester);
+    app.airs(show, 6);
+    final cast = CastSession(app, tv)
+      ..anime = shows[2]
+      ..episode = 7;
+    app.casting.value = cast;
+    await settle(tester);
+    expect(pile(tester), [shows[2].title, show.title]);
+    expect(find.text('Living room TV'), findsOneWidget);
+    await swipe(tester, aside);
+    expect(pile(tester).first, shows[2].title);
+    unawaited(cast.close());
+    await settle(tester);
+    expect(pile(tester), [show.title]);
+    await check(tester);
+    // No core answers here, so closing gives up on it after a while.
+    await tester.pump(const Duration(seconds: 6));
   });
 
   testWidgets('a cleared card stays away after a restart', (tester) async {

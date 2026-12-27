@@ -21,6 +21,7 @@ import '../data/search.dart' show Search;
 import '../data/notices.dart';
 import '../data/trakt.dart';
 import '../player.dart';
+import '../player/cast_session.dart';
 import '../services.dart';
 import 'community_extras_page.dart';
 import 'components.dart';
@@ -33,11 +34,13 @@ import 'show_page.dart';
 import 'tour.dart';
 import 'community_page.dart';
 import 'evening_dishes.dart';
+import 'play.dart';
 import 'fireworks.dart';
 import 'movie_page.dart';
 import 'movies_pages.dart';
 import 'note_pile.dart';
 import 'notices_page.dart';
+import 'kitchen_closed.dart' show kitchenClosedRoute;
 import 'page_builder.dart';
 import 'rate_prompt.dart';
 import 'red_thread_page.dart';
@@ -46,6 +49,7 @@ import 'remote_end_picks.dart';
 import 'remote_now_playing.dart';
 import 'opened_gate.dart';
 import 'pile_notes.dart';
+import 'playing_card.dart';
 import 'night_packing.dart';
 import 'ruler_message.dart';
 import 'search_page.dart';
@@ -55,6 +59,7 @@ import 'tv_remote_page.dart';
 import 'update_page.dart';
 import 'watch_party_page.dart';
 import '../data/tv_remote.dart';
+import '../data/to_play.dart';
 import '../data/world.dart';
 import '../desktop/desktop_core.dart';
 import '../desktop/desktop_home.dart' show DesktopHero;
@@ -172,6 +177,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       );
     }
     if (!widget.isTV) CarScreen.instance.play = playOnCar;
+    widget.services
+      ..castSays = castSays
+      ..castOver = castOver;
     widget.services.litWindows.start = startWithFriend;
     windowNews = widget.services.litWindows.notes.listen(fromWindow);
     if (widget.isTV) {
@@ -540,6 +548,30 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
   }
 
+  void castSays(String text) {
+    if (mounted) communityMessage(context, text);
+  }
+
+  /// What a player does as it closes, for a cast: the kitchen closes after
+  /// the last of an evening, and a show or film that is finished is scored.
+  void castOver(CastSession cast) {
+    if (!mounted || widget.services.playerStatus != null) return;
+    if (cast.evening case final evening?
+        when cast.finished && cast.afterThis == null) {
+      unawaited(
+        Navigator.push(
+          context,
+          kitchenClosedRoute(widget.services, evening, widget.isTV),
+        ),
+      );
+    }
+    askScoreDue(
+      widget.services,
+      () => mounted ? context : null,
+      isTV: widget.isTV,
+    );
+  }
+
   /// The app was started from an Android notification.
   Future<void> openedFromNotice() async {
     if (!Host.android) return;
@@ -694,7 +726,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     updateTimer?.cancel();
     updates.removeListener(updateFound);
     pile?.dispose();
-    widget.services.auth.remoteLink = null;
+    widget.services
+      ..castSays = null
+      ..castOver = null
+      ..auth.remoteLink = null;
     unawaited(remoteEvents?.cancel() ?? Future<void>.value());
     widget.services.selectRoot = null;
     if (desktopCloseHook == closeWindow) desktopCloseHook = null;
@@ -1101,10 +1136,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     unawaited(
       navigator.push(
         OtakaseRoute<void>(
-          builder: (_) => eveningPlayer(
+          builder: (_) => playerFor(
             services,
-            Evening(menu, began: eveningClock()),
-            widget.isTV,
+            eveningPlay(services, Evening(menu, began: eveningClock())),
+            isTV: widget.isTV,
           ),
         ),
       ),
@@ -1251,20 +1286,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final services = widget.services;
     await services.stopPlayback?.call();
     if (!mounted) return;
-    final navigator = Navigator.of(context);
-    navigator.popUntil((route) => route.isFirst);
+    Navigator.of(context).popUntil((route) => route.isFirst);
     unawaited(
-      navigator.push(
-        OtakaseRoute<void>(
-          builder: (_) => PlayerPage(
-            services: services,
-            anime: h.anime,
-            episode: h.episode,
-            isTV: false,
-            mode: services.store.text('SubOrDub'),
-            castTo: CarScreen.device,
-          ),
-        ),
+      CastSession.start(
+        services,
+        CarScreen.device,
+        ToPlay(h.anime, h.episode, mode: services.store.text('SubOrDub')),
       ),
     );
   }
@@ -1280,7 +1307,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
     if (show == null || !mounted) return;
     final entry = show.entry, title = show.title;
-    if (services.playerStatus?.call() case final playing?) {
+    if (services.nowPlaying case final playing?) {
       final same = title != null
           ? '${playing['title']}'.startsWith(title.title)
           : playing['title'] == entry.anime.title &&
@@ -1303,17 +1330,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       return;
     }
     unawaited(
-      Navigator.push(
+      startPlaying(
         context,
-        OtakaseRoute<void>(
-          builder: (_) => PlayerPage(
-            services: widget.services,
-            anime: h.anime,
-            episode: h.episode,
-            isTV: widget.isTV,
-            mode: widget.services.store.text('SubOrDub'),
-          ),
+        widget.services,
+        ToPlay(
+          h.anime,
+          h.episode,
+          mode: widget.services.store.text('SubOrDub'),
         ),
+        isTV: widget.isTV,
       ),
     );
   }
@@ -1724,6 +1749,37 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       ? DesktopHero.heightOf(context, remote: !isDesktop) + 80
       : phoneHeader + ResumeCard.heightOf(context) + 111;
 
+  /// How much of a page on a computer [castCard] covers.
+  double castRoom(BuildContext context) =>
+      isDesktop && widget.services.casting.value != null
+      ? NotePile.cardHeight(context)
+      : 0;
+
+  /// A computer has no pile: what it casts lies in a corner of its own.
+  Widget castCard() => ValueListenableBuilder(
+    valueListenable: widget.services.casting,
+    builder: (context, cast, _) => cast == null
+        ? const SizedBox.shrink()
+        : Positioned(
+            right: 48,
+            bottom: 24,
+            width: 420,
+            height: NotePile.cardHeight(context),
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                boxShadow: [
+                  BoxShadow(color: scrim, offset: Offset(0, 8), blurRadius: 24),
+                ],
+              ),
+              child: CastCard(
+                services: widget.services,
+                cast: cast,
+                isTV: widget.isTV,
+              ),
+            ),
+          ),
+  );
+
   // Floating plate: hairline, one soft shadow, flat tiles.
   Widget phoneNav() => Positioned(
     left: 40,
@@ -1853,13 +1909,17 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       if (!widget.isTV) header(),
                       Expanded(
                         child: ListenableBuilder(
-                          listenable: Listenable.merge([pile]),
+                          listenable: Listenable.merge([
+                            pile,
+                            if (isDesktop) widget.services.casting,
+                          ]),
                           builder: (context, child) => PageInsets(
                             bottom: widget.isTV
                                 ? math.max(
-                                    27,
-                                    MediaQuery.paddingOf(context).bottom,
-                                  )
+                                        27,
+                                        MediaQuery.paddingOf(context).bottom,
+                                      ) +
+                                      castRoom(context)
                                 : keyboard
                                 ? 16
                                 : _navHeight +
@@ -1961,6 +2021,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
+                  if (isDesktop) castCard(),
                   if (pile case final pile?) notePile(pile, hidden: keyboard),
                   if (!widget.isTV && !keyboard) phoneNav(),
                   if (selected == 0)

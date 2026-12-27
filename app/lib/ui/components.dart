@@ -1355,10 +1355,15 @@ class AppButton extends StatelessWidget {
     this.disabledReason,
     this.iconOnly = false,
     this.trailingIcon,
+    this.gold = false,
+    this.frameGap = 5,
   });
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
+
+  /// A gold edge and icon: what it stands for is on.
+  final bool gold;
 
   /// A square button that shows only [icon]; [label] becomes its tooltip and
   /// spoken name.
@@ -1375,6 +1380,10 @@ class AppButton extends StatelessWidget {
   final bool isTV, autofocus;
   final FocusNode? focusNode;
   final String? disabledReason;
+
+  /// Between the button and its focus ring. Buttons in a narrow row stand
+  /// closer together with less.
+  final double frameGap;
 
   ButtonVariant get kind =>
       variant ?? (filled ? ButtonVariant.primary : ButtonVariant.secondary);
@@ -1398,7 +1407,11 @@ class AppButton extends StatelessWidget {
               Colors.transparent,
               bgDeep,
             ),
-            ButtonVariant.secondary => (panelRaised, line, fg),
+            ButtonVariant.secondary => (
+              panelRaised,
+              gold ? sealGold : line,
+              fg,
+            ),
             ButtonVariant.text => (
               Colors.transparent,
               Colors.transparent,
@@ -1416,6 +1429,7 @@ class AppButton extends StatelessWidget {
       autofocus: autofocus,
       focusNode: focusNode,
       radius: KageRadius.button,
+      frameGap: frameGap,
       onPressed: onPressed,
       semanticLabel: iconOnly ? label : null,
       semanticHint: off ? disabledReason : null,
@@ -1435,8 +1449,20 @@ class AppButton extends StatelessWidget {
           border: Border.all(color: border),
         ),
         child: iconOnly && icon != null
-            ? Center(
-                child: Icon(icon, size: isTV ? 24 : 20, color: ink),
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    icon,
+                    size: isTV ? 24 : 20,
+                    color: gold && !off ? sealGold : ink,
+                  ),
+                  if (trailingIcon != null) ...[
+                    const SizedBox(width: 6),
+                    Icon(trailingIcon, size: isTV ? 20 : 16, color: muted),
+                  ],
+                ],
               )
             // A stretched button keeps its label in the middle; a loose
             // one stays as wide as its label.
@@ -1447,7 +1473,11 @@ class AppButton extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (icon != null) ...[
-                      Icon(icon, size: isTV ? 24 : 20, color: ink),
+                      Icon(
+                        icon,
+                        size: isTV ? 24 : 20,
+                        color: gold && !off ? sealGold : ink,
+                      ),
                       const SizedBox(width: 8),
                     ],
                     Flexible(

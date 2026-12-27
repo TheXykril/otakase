@@ -34,25 +34,29 @@ class RatingPrompt extends NavigatorObserver {
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     // Dialogs inside the player pop too; only the page itself counts.
     if (route is! PageRoute) return;
-    final title = services.titleRatingDue;
-    if (title != null) {
-      services.titleRatingDue = null;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final context = navigator?.context;
-        if (context == null || !context.mounted) return;
-        unawaited(askTitleRating(context, services, title, isTV));
-      });
-      return;
-    }
-    final anime = services.ratingDue;
-    if (anime == null) return;
-    services.ratingDue = null;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final context = navigator?.context;
-      if (context == null || !context.mounted) return;
-      unawaited(askRating(context, services, anime, isTV));
-    });
+    askScoreDue(services, () => navigator?.context, isTV: isTV);
   }
+}
+
+/// Asks for a score of the show or film that was just finished, if one is.
+/// It waits a frame, as what finished it may still be closing.
+void askScoreDue(
+  AppServices services,
+  BuildContext? Function() where, {
+  required bool isTV,
+}) {
+  final title = services.titleRatingDue, anime = services.ratingDue;
+  if (title == null && anime == null) return;
+  title == null ? services.ratingDue = null : services.titleRatingDue = null;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    final context = where();
+    if (context == null || !context.mounted) return;
+    unawaited(
+      title == null
+          ? askRating(context, services, anime!, isTV)
+          : askTitleRating(context, services, title, isTV),
+    );
+  });
 }
 
 /// The viewer's score for [anime] from 1 to 10, or 0 without one.

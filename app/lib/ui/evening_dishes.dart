@@ -1,14 +1,13 @@
-// What an evening can be made of, from the lists of the profile, and the
-// player for each course of it.
-import '../cast/cast.dart' show CastDevice;
+// What an evening can be made of, from the lists of the profile, and
+// what plays for each course of it.
 import '../data/app_log.dart';
 import '../data/availability.dart';
 import '../data/continuation.dart';
 import '../data/evening.dart';
 import '../data/models.dart';
 import '../data/movies.dart';
+import '../data/to_play.dart';
 import '../data/trakt.dart' show MediaTitle, TitleEpisode;
-import '../player.dart';
 import '../services.dart';
 import 'movies_pages.dart' show shelvesOf, titleCardsOf, titlePlay, titleUpNext;
 import 'taste.dart' show pickedForYou;
@@ -293,34 +292,21 @@ Future<Menu> menuFromPhone(AppServices services, Json sent) async {
   );
 }
 
-/// The player for what [evening] has on the table.
-PlayerPage eveningPlayer(
-  AppServices services,
-  Evening evening,
-  bool isTV, {
-  CastDevice? castTo,
-}) {
+/// What [evening] has on the table.
+ToPlay eveningPlay(AppServices services, Evening evening) {
   final dish = evening.dish, serving = evening.now;
   final title = dish.title;
   if (title == null) {
-    return PlayerPage(
-      services: services,
-      anime: dish.anime!,
-      episode: serving.episode,
-      isTV: isTV,
+    return ToPlay(
+      dish.anime!,
+      serving.episode,
       mode: services.store.text('SubOrDub'),
       startAt: serving.position,
-      castTo: castTo,
       evening: evening,
     );
   }
-  return PlayerPage.title(
-    services: services,
-    isTV: isTV,
-    startAt: serving.position,
-    castTo: castTo,
-    evening: evening,
-    request: titlePlay(
+  return ToPlay.title(
+    titlePlay(
       services,
       title,
       episode: serving.episode == 0
@@ -332,5 +318,7 @@ PlayerPage eveningPlayer(
             ),
       episodes: dish.episodes,
     ),
+    startAt: serving.position,
+    evening: evening,
   );
 }

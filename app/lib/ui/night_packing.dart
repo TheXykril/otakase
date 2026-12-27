@@ -153,7 +153,7 @@ class NightShift {
   /// False when it has to wait, because something plays.
   Future<bool> pack() async {
     if (!on) return true;
-    if (_busy || services.playerStatus != null) return false;
+    if (_busy || services.nowPlaying != null) return false;
     _busy = true;
     try {
       await packNight(services);

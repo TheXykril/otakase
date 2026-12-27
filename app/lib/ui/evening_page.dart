@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core.dart' show errorMessage;
+import '../cast/screens.dart';
 import '../data/evening.dart';
 import '../data/tv_remote.dart';
 import '../desktop/desktop_core.dart' show isDesktop;
@@ -13,6 +14,7 @@ import '../host.dart';
 import '../services.dart';
 import 'components.dart';
 import 'evening_dishes.dart';
+import 'play.dart';
 import 'gold.dart';
 import 'home_strip.dart';
 import 'movies_pages.dart' show openTitle;
@@ -162,11 +164,11 @@ class _EveningPageState extends State<EveningPage> {
     if (serving) return;
     setState(() => serving = true);
     final evening = Evening(menu!, began: eveningClock());
-    await Navigator.push(
+    await startPlaying(
       context,
-      OtakaseRoute<void>(
-        builder: (_) => eveningPlayer(services, evening, widget.isTV),
-      ),
+      services,
+      eveningPlay(services, evening),
+      isTV: widget.isTV,
     );
     // Somebody left in the middle: the rest of the evening starts from there.
     if (!mounted) return;

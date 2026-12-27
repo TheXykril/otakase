@@ -7,9 +7,8 @@ import '../data/models.dart';
 import '../data/tv_remote.dart';
 import '../services.dart';
 import 'components.dart';
-import 'gold.dart';
-import 'note_pile.dart';
 import 'now_playing.dart';
+import 'playing_card.dart';
 import 'screen_orientation.dart';
 
 /// Whether the phone may show what the TV plays: 18+ titles stay hidden
@@ -237,41 +236,20 @@ class _RemoteMiniBarState extends State<RemoteMiniBar> {
           duration = number(status['duration']),
           playing = status['playing'] == true,
           near = link.live && !link.away;
-      return PileCard(
+      return PlayingCard(
         key: const Key('remote-mini-bar'),
-        band: PileCover(
-          visible ? '${status['cover'] ?? ''}' : '',
-          icon: LucideIcons.tv,
-        ),
+        cover: visible ? '${status['cover'] ?? ''}' : '',
         title: visible ? '${status['title'] ?? ''}' : 'Playing',
-        tail: visible && episode > 0 ? episodeTail(context, episode) : '',
-        icon: LucideIcons.tv,
+        episode: visible ? episode : 0,
         caption: near
             ? link.tv.name
             : '${link.tv.name} · ${remoteStateText(link)}',
         captionColor: near ? sealGold : warn,
-        trailing: IconButton.filled(
-          key: const Key('remote-mini-play'),
-          style: IconButton.styleFrom(
-            backgroundColor: context.accent,
-            foregroundColor: bgDeep,
-            fixedSize: const Size.square(48),
-            shape: const CircleBorder(),
-          ),
-          tooltip: playing ? 'Pause' : 'Play',
-          icon: Icon(playing ? LucideIcons.pause : LucideIcons.play),
-          onPressed: () => unawaited(
-            link.send(playing ? 'pause' : 'play').catchError((Object _) {}),
-          ),
+        playing: playing,
+        progress: duration > 0 ? number(status['position']) / duration : null,
+        onToggle: () => unawaited(
+          link.send(playing ? 'pause' : 'play').catchError((Object _) {}),
         ),
-        progress: duration > 0
-            ? GoldBar(
-                number(status['position']) / duration,
-                height: 4,
-                track: trackRest,
-                burning: playing,
-              )
-            : null,
         onPressed: () => Navigator.push(
           context,
           OtakaseRoute<void>(

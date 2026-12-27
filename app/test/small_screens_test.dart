@@ -96,7 +96,7 @@ void main() {
     expect(find.byKey(const Key('episode-jump')), findsOneWidget);
     expect(whole(tester, 'Add to list'), isTrue);
     expect(whole(tester, 'Episodes'), isTrue);
-    expect(find.byTooltip('Play on…'), findsOneWidget);
+    expect(find.byTooltip('This phone'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }

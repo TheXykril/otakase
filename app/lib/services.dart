@@ -7,6 +7,7 @@ import 'data/remote_relay.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'cast/screens.dart';
 import 'core.dart';
 import 'data/auth.dart';
 import 'data/tracking.dart';
@@ -37,6 +38,7 @@ import 'data/presence.dart';
 import 'data/skip_times.dart';
 import 'desktop/desktop_core.dart';
 import 'desktop/desktop_updates.dart';
+import 'player/cast_session.dart';
 
 class AppServices {
   AppServices({
@@ -66,26 +68,22 @@ class AppServices {
     party = WatchParties(discord: discord, store: store);
     // A watch party follows anime only; a film playing is no party state.
     party.status = () {
-      final s = playerStatus?.call();
+      final s = nowPlaying;
       return s?['kind'] == 'movie' ? null : s;
     };
-    party.command = (action, args) async {
-      await playerCommand?.call(action, args);
-    };
+    party.command = steer;
     litWindows = LitWindows(
-      playing: () => atWindow?.call(),
-      command: (action, args) async => playerCommand?.call(action, args),
+      playing: () => atWindow?.call() ?? casting.value?.inWindow,
+      command: steer,
     );
     extras = CommunityExtras(discord: discord, store: store);
     tvRemote =
         remoteControl ??
         TVRemote(storage: this.auth.storage, lookupName: localDeviceName);
-    tvRemote.command = (action, args) async {
-      await playerCommand?.call(action, args);
-    };
+    tvRemote.command = steer;
     store.addListener(_relayCheck);
     tvRemote.status = () =>
-        playerStatus?.call() ?? {'has_player': false, 'playing': false};
+        nowPlaying ?? {'has_player': false, 'playing': false};
     resolver = SourceResolver(core, store, report: discord.reportProvider);
     skipTimes = SkipTimes(core, store);
     presence = DiscordPresence(core, store);
@@ -368,11 +366,33 @@ class AppServices {
 
   /// A film or show just finished, to ask a score for as the player closes.
   MediaTitle? titleRatingDue;
+
+  /// The player on this screen, null while none is open.
   Json Function()? playerStatus;
 
   /// What the open player shows at this profile's lit window.
   Playing Function()? atWindow;
   Future<void> Function(String action, Json args)? playerCommand;
+
+  /// What plays on a cast device, null while nothing does.
+  final casting = ValueNotifier<CastSession?>(null);
+
+  /// Where to play, picked once on the page of a show.
+  late final screens = Screens(this);
+
+  /// Tells the viewer what a cast has to say in a word.
+  void Function(String text)? castSays;
+
+  /// A cast came to its end or was stopped.
+  void Function(CastSession cast)? castOver;
+
+  /// What plays, on this screen or on a cast device.
+  Json? get nowPlaying => playerStatus?.call() ?? casting.value?.toJson();
+
+  /// Does what a phone remote or a watch party asks for.
+  Future<void> steer(String action, Json args) async =>
+      await (playerCommand ?? casting.value?.control)?.call(action, args);
+
   final ProfileManager? profiles;
   final String profileId;
   Future<void> Function()? stopPlayback;
@@ -381,6 +401,7 @@ class AppServices {
   Future<void> close() => _closing ??= _close();
   Future<void> _close() async {
     await stopPlayback?.call();
+    await casting.value?.close();
     episodeAlerts.dispose();
     notices.dispose();
     outside.dispose();
@@ -405,6 +426,8 @@ class AppServices {
       ..always = false;
     updates.dispose();
     _bento?.dispose();
+    screens.dispose();
+    casting.dispose();
     auth.removeListener(_adultPreference);
     listSync.dispose();
     availability.dispose();

@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/cast/cast.dart';
@@ -63,6 +62,7 @@ class FakeCore {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late FakeCore core;
   setUp(() {
     core = FakeCore()..install();
@@ -111,80 +111,5 @@ void main() {
     expect(status.playing, isTrue);
     expect(status.position, 61.5);
     expect(status.label, 'Playing on Browser');
-  });
-
-  testWidgets('panel shows the browser link and stops', (tester) async {
-    final status = await CastClient(CoreClient()).status();
-    var stopped = false;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: CastPanel(
-            status: status,
-            deviceName: 'Browser',
-            onStop: () => stopped = true,
-          ),
-        ),
-      ),
-    );
-    expect(find.text('http://192.168.1.5:8012/abcde'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('cast-stop')));
-    expect(stopped, isTrue);
-  });
-
-  testWidgets('panel offers to open the firewall when the TV was blocked', (
-    tester,
-  ) async {
-    final status = CastStatus.fromJson({
-      'active': true,
-      'device': 'Office TV',
-      'state': 'error',
-      'error': 'The device could not reach this computer.',
-      'blocked': true,
-      'can_allow': true,
-    });
-    var allowed = false;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: CastPanel(
-            status: status,
-            deviceName: 'Office TV',
-            onStop: () {},
-            onAllow: () => allowed = true,
-          ),
-        ),
-      ),
-    );
-    expect(
-      find.text('The device could not reach this computer.'),
-      findsOneWidget,
-    );
-    await tester.tap(find.byKey(const Key('cast-allow')));
-    expect(allowed, isTrue);
-  });
-
-  testWidgets('panel hides Allow casting without a firewall to open', (
-    tester,
-  ) async {
-    final status = CastStatus.fromJson({
-      'active': true,
-      'device': 'Office TV',
-      'state': 'error',
-      'blocked': true,
-    });
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: CastPanel(
-            status: status,
-            deviceName: 'Office TV',
-            onStop: () {},
-            onAllow: () {},
-          ),
-        ),
-      ),
-    );
-    expect(find.byKey(const Key('cast-allow')), findsNothing);
   });
 }

@@ -39,7 +39,6 @@ class DesktopPlayerBar extends StatelessWidget {
     required this.onQuality,
     required this.onFullscreen,
     this.playFocus,
-    this.casting = false,
     this.onCast,
     this.onSkipTimes,
     this.extras = const [],
@@ -67,7 +66,6 @@ class DesktopPlayerBar extends StatelessWidget {
 
   /// Opens the skip times panel; the anime player only.
   final VoidCallback? onSkipTimes;
-  final bool casting;
   final ValueChanged<int> onSeekBy;
 
   /// Left or Right on the focused timebar: 10 s either way, and whether
@@ -290,9 +288,8 @@ class DesktopPlayerBar extends StatelessWidget {
                         _BarIcon(
                           key: const Key('player-cast'),
                           icon: LucideIcons.cast,
-                          tooltip: casting ? 'Casting' : 'Cast to a TV',
+                          tooltip: 'Cast to a TV',
                           onPressed: onCast!,
-                          active: casting,
                         ),
                       for (final e in extras)
                         _BarIcon(
@@ -330,9 +327,7 @@ class _BarIcon extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     this.focusNode,
-    this.active = false,
   });
-  final bool active;
   final IconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
@@ -343,7 +338,7 @@ class _BarIcon extends StatelessWidget {
     focusNode: focusNode,
     onPressed: onPressed,
     iconSize: 20,
-    color: active ? context.accentText : fg,
+    color: fg,
     disabledColor: line,
     hoverColor: panelRaised,
     focusColor: panelRaised,

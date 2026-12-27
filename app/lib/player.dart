@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'data/tv_remote.dart';
 import 'ui/remote_now_playing.dart';
-import 'ui/cast_screen.dart';
 import 'ui/community_page.dart' show communityMessage;
 import 'ui/play_on.dart';
 
@@ -17,6 +16,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'cast/cast.dart';
+import 'cast/screens.dart';
 import 'core.dart';
 import 'data/app_log.dart';
 import 'data/episode_completion.dart';
@@ -28,6 +28,7 @@ import 'data/models.dart';
 import 'data/movies.dart' show languageTitle;
 import 'data/nap.dart';
 import 'data/play_request.dart';
+import 'data/to_play.dart';
 import 'data/trakt.dart' show MediaTitle;
 import 'desktop/desktop_core.dart';
 import 'desktop/player_bar.dart';
@@ -52,14 +53,15 @@ import 'host.dart';
 import 'data/watch_stats.dart';
 import 'data/whole_story.dart';
 import 'player/awake.dart';
-import 'player/cast.dart';
+import 'player/cast_session.dart';
 import 'player/copy_load.dart';
 import 'player/ending.dart';
 import 'ui/end_screen.dart';
-import 'ui/evening_dishes.dart' show eveningPlayer;
+import 'ui/evening_dishes.dart' show eveningPlay;
 import 'ui/kitchen_closed.dart' show kitchenClosedRoute;
 import 'ui/movies_pages.dart' show TitlePage;
 import 'ui/nap_page.dart' show napRoute;
+import 'ui/play.dart';
 import 'ui/rate_prompt.dart';
 import 'ui/settings.dart' show settingLabel, settingValue, settingValueNames;
 import 'ui/sharper_compare.dart';
@@ -68,12 +70,10 @@ import 'ui/small_player.dart';
 import 'ui/still_awake.dart';
 import 'ui/still_cover.dart';
 import 'ui/whole_story_page.dart';
-import 'player/next_up.dart';
 import 'player/openings.dart';
 import 'player/other_audio.dart';
 import 'player/resume_guard.dart';
 import 'player/playback_log.dart';
-import 'player/progress.dart';
 import 'player/second_subtitles.dart';
 import 'player/sharper.dart';
 import 'player/skips.dart';
@@ -81,6 +81,7 @@ import 'player/small_window.dart';
 import 'player/still_picture.dart';
 import 'player/system_volume.dart';
 import 'player/track_labels.dart';
+import 'player/watching.dart';
 
 /// The one player for everything: anime episodes, films, series episodes
 /// and downloads. What a title has no data for stays hidden: films have no
@@ -95,8 +96,8 @@ class PlayerPage extends StatefulWidget {
     required this.isTV,
     required this.mode,
     this.startAt = 0,
-    this.castTo,
     this.evening,
+    this.onPage = false,
   }) : request = null;
 
   /// A film, a series episode or a download: the request finds the copy and
@@ -107,8 +108,8 @@ class PlayerPage extends StatefulWidget {
     required PlayRequest this.request,
     required this.isTV,
     this.startAt = 0,
-    this.castTo,
     this.evening,
+    this.onPage = false,
   }) : anime = null,
        episode = 0,
        mode = 'sub';
@@ -118,8 +119,8 @@ class PlayerPage extends StatefulWidget {
   /// 0 resumes as usual.
   final int startAt;
 
-  /// A cast device picked before the player opened: it casts right away.
-  final CastDevice? castTo;
+  /// Whether this opened over the page of the show or film itself.
+  final bool onPage;
 
   /// The evening this is a course of: what comes after it is on its menu.
   final Evening? evening;
@@ -132,7 +133,15 @@ class PlayerPage extends StatefulWidget {
   State<PlayerPage> createState() => _PlayerPageState();
 }
 
-class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
+class _PlayerPageState extends State<PlayerPage>
+    with WidgetsBindingObserver, Watching {
+  @override
+  AppServices get services => widget.services;
+  @override
+  bool get gone => !mounted;
+  @override
+  void redraw() => setState(() {});
+
   /// The player opened last. One that closes slowly must not end the feed
   /// of the copy the next one already plays.
   static _PlayerPageState? latest;
@@ -140,25 +149,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   late final Player player;
   late final PlaybackLog playbackLog;
   late final VideoController video;
-  late int episode;
-  late Anime anime;
-  late final PlayerProgress watchProgress;
-
-  /// What plays when this is a film, series episode or download; null for
-  /// an anime episode. It changes as the next episode starts.
-  PlayRequest? request;
-  bool get isTitle => request != null;
-
-  /// The copy the request found.
-  PlayableMedia? media;
-
-  /// The mode an anime episode is played in: the one it opened with, or the
-  /// dub or sub the viewer switched to.
-  late String audioMode = widget.mode;
-
-  /// A copy found for an audio switch, opened in place of a new search.
-  PlayableMedia? pendingMedia;
-  PlaybackSource? pendingSource;
 
   /// The language last picked from another copy, picked first among the
   /// tracks while it plays.
@@ -168,18 +158,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// while it reconnects, on the same copy or another.
   String? reconnectAudio;
 
-  /// Audio other copies have, found in the background once playback
-  /// starts, and what they were looked up for.
-  List<OtherAudio> otherAudio = const [];
-  String otherAudioKey = '';
-  RequestScope otherAudioScope = RequestScope();
-  bool switchingAudio = false;
-
-  /// A title counted as watched (the percentage rule or its end), and
-  /// whether Trakt was told it stopped, so later events do not put it back
-  /// in Trakt's paused list.
-  bool started = false;
-
   /// Whether this copy has played far enough to tell Diagnostics its source
   /// works on this device.
   bool playedFromSource = false;
@@ -187,15 +165,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// Where the title's copy started; a spot saved from playing counts as
   /// watched up to it.
   Duration startedAt = Duration.zero;
-
-  /// The up-next countdown, and the title it leads to.
-  final upcoming = NextUp();
-
-  /// The evening as it goes on, null when this plays by itself.
-  Evening? evening;
-
-  /// The course the up-next countdown leads to, when another one is next.
-  Evening? nextCourse;
 
   /// The end screen of a film, a show's last episode or the newest episode
   /// out: what it shows now (null while playing) and what it says.
@@ -220,8 +189,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   /// The TV's own volume, which phone remotes show and move on Android.
   final systemVolume = SystemVolume();
-  PlayRequest? get upNext => upcoming.title;
-  int get countdownSeconds => upcoming.seconds.value;
 
   /// The audio and subtitles playing when the same copy is opened again
   /// (a quality change or a dropped stream), so they come back.
@@ -294,7 +261,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (isDesktop) {
       final window = DesktopSmallWindow.instance;
       if (small) return window.leave();
-      if (casting) return;
       return window.enter(pictureSize.aspectRatio);
     }
     if (await PhoneSmallWindow.instance.enter() || !mounted) return;
@@ -319,7 +285,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   void offerSmallWindow() {
     final window = PhoneSmallWindow.instance;
     if (!window.supported) return;
-    if (casting) return window.withdraw(this);
     final size = pictureSize;
     if (!small) {
       final screen =
@@ -372,10 +337,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     ..addListener(stillChanged);
 
   /// Paused, at the end or stopped by an error, with nothing about to change.
-  /// A phone that steers a cast shows no picture, and may turn its screen off.
   bool get stands =>
       mounted &&
-      !steering &&
       (!isPlaying || error.isNotEmpty) &&
       !busy &&
       !small &&
@@ -445,7 +408,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// Tells [night] that playback goes on, once a second.
   void nightTick() {
     final night = this.night;
-    if (night == null || !settle.ran || casting || together) return;
+    if (night == null || !settle.ran || together) return;
     if (playbackPosition.inSeconds == nightSecond) return;
     nightSecond = playbackPosition.inSeconds;
     final left = duration - playbackPosition;
@@ -487,7 +450,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// How loud it was before the fade.
   double? nightVolume;
   void fadeVolume(double share) {
-    if (profileStopped || casting) return;
+    if (profileStopped) return;
     final full = nightVolume ??= player.state.volume;
     if (share == 1) nightVolume = null;
     unawaited(player.setVolume(full * share));
@@ -516,16 +479,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     };
   }
 
-  bool profileStopped = false;
   late final Future<void> Function() profileStop;
   late final Future<void> Function(String, Json) commandHandler;
   late final Json Function() statusHandler;
   late final Playing Function() windowHandler;
   Timer? discordMeter;
-  int savedResume = 0;
-  var settle = SeekSettle();
   bool scrubbing = false;
-  PlaybackSource? source;
   RequestScope scope = RequestScope();
   final subscriptions = <StreamSubscription<dynamic>>[];
   final surface = FocusNode(debugLabel: 'Playback surface');
@@ -573,17 +532,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   /// An episode was ready while [away]: it starts once the app is back.
   bool playWhenBack = false;
-  int copy = 0, generation = 0;
+  int generation = 0;
   bool overlay = true,
       fullscreen = false,
-      busy = true,
       panelOpen = false,
-      finished = false,
       subSelected = false,
       audioSelected = false;
   String status = 'Finding an episode', _error = '';
 
   /// What the viewer is told went wrong, '' while nothing did.
+  @override
   String get error => _error;
   set error(String text) {
     if (text.isNotEmpty) appLog('player', 'shown to the viewer: $text');
@@ -591,21 +549,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (text.isNotEmpty) focusOnTV(errorFocus);
   }
 
-  final failedSources = <String>{};
   bool retrying = false, reopenedCopy = false, streamDropped = false;
 
   /// Shown instead of the search and loading steps while a dropped stream
   /// comes back.
   static const reconnecting = 'Reconnecting';
-  List<int> episodes = [];
   List<int> availableQualities = [];
-  late final skips = PlayerSkips(widget.services)
-    ..together = (() => together)
-    ..led = (() => led);
-
-  /// Whether this player follows a friend's or a watch party.
-  bool get together => led || !isTitle && widget.services.party.active;
-  bool get led => widget.services.litWindows.seat != null;
 
   /// Subtitles in a second language, over the first ones.
   late final secondSubtitles = SecondSubtitles(player, loadSecondFile);
@@ -613,27 +562,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// Sharper lines for drawn pictures; null for filmed ones and on TVs,
   /// whose chips are too slow for it.
   SharperPicture? sharper;
-  List<SkipSpan> get spans => skips.spans;
-  SkipSpan? get active => skips.active;
 
   /// The kind of span the viewer is marking, or null.
   String? marking;
   SkipSpan? markingExisting;
-  Duration duration = Duration.zero;
-
-  /// Where the seek bar is. Kept apart from the page state so a position
-  /// event redraws the controls, not the whole player.
-  final positionValue = ValueNotifier(Duration.zero);
-  Duration get position => positionValue.value;
-  set position(Duration value) => positionValue.value = value;
-  Duration playbackPosition = Duration.zero;
 
   /// The resume point the current open was asked for. A copy that fails
   /// before it plays keeps it, so the next copy starts there too.
   Duration? requestedResume;
-
-  /// Where the viewer last seeked to, till playback passes it.
-  Duration? seekRequest;
 
   /// Player track ids of subtitle files this copy loaded.
   final fileSubtitleIds = <String>{};
@@ -643,40 +579,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Duration? get resumePoint =>
       playbackPosition > Duration.zero ? playbackPosition : requestedResume;
 
-  /// The device the episode plays on instead of this screen.
-  late final cast = PlayerCast(
-    widget.services.core,
-    awake: (text, {screen = true}) =>
-        widget.services.awake.busy('cast', text, screen: screen),
-  );
-  CastDevice? get castDevice => cast.device;
-  CastStatus? get castStatus => cast.status;
-
-  /// The external subtitle track last picked, which a cast takes along.
-  Json? externalTrack;
   int subtitleRequest = 0;
   int? selectingTracks;
-  bool skipEpisodeSubtitles = false;
   ({String provider, int copy})? unsubtitledCopy;
-  bool get casting => cast.active;
-
-  /// Whether this is a phone whose video shows on the cast device: it is held
-  /// upright then and only steers.
-  bool get steering => casting && !widget.isTV && !isDesktop;
-  bool get isPlaying => casting ? !cast.paused : player.state.playing;
-  bool get canNext => afterThis != null || hasNext;
-
-  /// Whether the show itself goes on after this episode.
-  bool get hasNext => isTitle
-      ? upNext != null || request!.next != null
-      : episodes.isNotEmpty
-      ? episodes.any((e) => e > episode)
-      : anime.airedEpisodes > episode;
-
-  /// Whether an episode comes before this one: a series episode's request
-  /// knows, an anime episode is any after the first.
-  bool get canPrevious =>
-      isTitle ? request!.previous?.call() != null : episode > 1;
+  bool get isPlaying => player.state.playing;
   @override
   void initState() {
     super.initState();
@@ -698,19 +604,25 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     away = outOfSight(WidgetsBinding.instance.lifecycleState);
     request = widget.request;
+    audioMode = widget.mode;
     evening = widget.evening;
     anime = widget.anime ?? Anime(id: 0, title: request!.title);
     if (isTitle) status = 'Finding a copy';
     episode = widget.episode;
     if (!isTitle) widget.services.tracking.remember(anime);
-    watchProgress = PlayerProgress(widget.services);
     profileStop = stopForProfileSwitch;
     widget.services.stopPlayback = profileStop;
     commandHandler = control;
     widget.services.playerCommand = commandHandler;
     statusHandler = remoteStatus;
     widget.services.playerStatus = statusHandler;
-    windowHandler = atWindow;
+    // One thing plays at a time. Not at once: pages under this one hear of
+    // it, and they are being built.
+    if (widget.services.casting.value case final cast?) {
+      unawaited(Future(cast.letGo));
+    }
+    windowHandler = () =>
+        atWindow(playing: isPlaying, speed: player.state.rate);
     widget.services.atWindow = windowHandler;
     // Pictures of the pages below make room for the video.
     if (Host.android) PaintingBinding.instance.imageCache.clear();
@@ -774,23 +686,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             title: [r.title, r.subtitle].where((s) => s.isNotEmpty).join(' · '),
           ),
           0,
-          (casting ? position : player.state.position).inMilliseconds / 1000,
+          player.state.position.inMilliseconds / 1000,
         );
       } else if (!profileStopped && !busy && duration > Duration.zero) {
         unawaited(widget.services.party.playing(anime, episode));
         widget.services.discord.observe(
           anime,
           episode,
-          (casting ? position : player.state.position).inMilliseconds / 1000,
+          player.state.position.inMilliseconds / 1000,
         );
         unawaited(
           widget.services.presence.episode(
             anime,
             episode,
             paused: !isPlaying,
-            position:
-                (casting ? position : player.state.position).inMilliseconds /
-                1000,
+            position: player.state.position.inMilliseconds / 1000,
             duration: duration.inMilliseconds / 1000,
             joinUrl: widget.services.party.watchWithMe
                 ? widget.services.party.joinUrl ?? ''
@@ -802,17 +712,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     subscriptions.addAll([
       widget.services.litWindows.notes.listen(noteWindow),
       player.stream.position.listen((p) {
-        if (!casting) tick(p);
+        tick(p);
       }),
       player.stream.duration.listen((d) {
-        if (!mounted || d <= Duration.zero || casting) return;
+        if (!mounted || d <= Duration.zero) return;
         final changed = duration == Duration.zero;
         setState(() => duration = d);
         if (changed) tellLed();
         if (changed && !busy) unawaited(loadSkips(generation));
       }),
       player.stream.completed.listen((done) {
-        if (done && !casting) playbackEnded();
+        if (done) playbackEnded();
       }),
       player.stream.videoParams.map((_) => pictureSize).distinct().listen((
         size,
@@ -824,8 +734,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         }
       }),
       player.stream.error.listen((message) {
-        if (!casting &&
-            player.state.duration == Duration.zero &&
+        if (player.state.duration == Duration.zero &&
             !message.toLowerCase().contains('sub')) {
           unawaited(recoverPlayback(message, reopen: false));
         }
@@ -845,11 +754,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           if (playing) stillPicture.wake();
           if (!quiet) showControls();
           watchForStall();
-          if (isTitle && !busy && !casting && started) {
+          if (isTitle && !busy && started) {
             scrobble(playing ? 'start' : 'pause');
             showPresence();
           }
-          if (!playing && !busy && !casting) {
+          if (!playing && !busy) {
             unawaited(save().then((_) => watchProgress.flush()));
           }
         }
@@ -861,7 +770,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       const Duration(seconds: 5),
       () => unawaited(save(quiet: true)),
     );
-    if (widget.castTo case final CastDevice to) cast.begin(to);
     unawaited(
       open(
         resumeFrom: widget.startAt > 0
@@ -871,32 +779,22 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     );
   }
 
-  /// How the phone was last asked to be held.
-  bool? upright;
+  /// Whether the phone was asked to be held sideways already.
+  bool turned = false;
 
-  /// Turns the phone sideways for the picture, and upright while the video
-  /// shows on a cast device.
+  /// Turns the phone sideways for the picture.
   void turnScreen() {
-    if (upright == steering || !identical(latest, this)) return;
-    upright = steering;
+    if (turned || !identical(latest, this)) return;
+    turned = true;
     unawaited(
-      steering
-          ? SystemChrome.setEnabledSystemUIMode(
-              SystemUiMode.manual,
-              overlays: [SystemUiOverlay.bottom],
-            )
-          : SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
     );
     if (widget.isTV) return;
     unawaited(
-      SystemChrome.setPreferredOrientations(
-        steering
-            ? const [DeviceOrientation.portraitUp]
-            : const [
-                DeviceOrientation.landscapeLeft,
-                DeviceOrientation.landscapeRight,
-              ],
-      ),
+      SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]),
     );
   }
 
@@ -904,8 +802,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (now == away) return;
     away = now;
     if (now) {
-      // A cast goes on with the next episode while the phone sleeps.
-      if (!casting) upcoming.hold();
+      upcoming.hold();
       return;
     }
     upcoming.release();
@@ -925,25 +822,23 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         isTitle &&
         started &&
         !busy &&
-        !casting &&
         player.state.playing) {
       scrobble('start');
     }
     if (state != AppLifecycleState.resumed) {
       final leaving =
-          !casting &&
-          (state == AppLifecycleState.hidden ||
-              state == AppLifecycleState.paused);
+          state == AppLifecycleState.hidden ||
+          state == AppLifecycleState.paused;
       unawaited(save(leaving: leaving).then((_) => watchProgress.flush()));
-      // A cast plays on with this screen off. A computer window that only
+      // A computer window that only
       // lost focus (inactive) or was minimised keeps playing, as films do;
       // a phone or TV leaving the app pauses.
-      if (!casting && !isDesktop && leaving && !playWhenBack) {
+      if (!isDesktop && leaving && !playWhenBack) {
         unawaited(pausePlayback());
       }
       // A computer keeps playing, but another device should still be able
       // to pick a title up from here.
-      if (isTitle && leaving && isDesktop && !casting) scrobble('pause');
+      if (isTitle && leaving && isDesktop) scrobble('pause');
     }
   }
 
@@ -956,61 +851,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         r.title,
         r.subtitle,
         paused: !isPlaying,
-        position:
-            (casting ? position : player.state.position).inMilliseconds / 1000,
+        position: player.state.position.inMilliseconds / 1000,
         duration: duration.inMilliseconds / 1000,
       ),
     );
-  }
-
-  double get percent => duration.inMilliseconds <= 0
-      ? 0
-      : playbackPosition.inMilliseconds * 100 / duration.inMilliseconds;
-
-  /// Tells Trakt a title started, paused or stopped.
-  void scrobble(String action) =>
-      watchProgress.scrobble(request, action, playbackPosition, percent);
-
-  /// Tells Trakt the title is done, once.
-  void sendStop() => watchProgress.sendStop(request);
-
-  /// Starts [next] from its own beginning: nothing of the last title's
-  /// watch state carries over.
-  void startTitle(PlayRequest next) {
-    request = next;
-    anime = Anime(id: 0, title: next.title);
-    media = null;
-    watchProgress.reset();
-    started = false;
-    upcoming.reset();
-    savedResume = 0;
-    skipEpisodeSubtitles = false;
-    failedSources.clear();
-  }
-
-  /// Whether [m] is a file on this device. The core serves it to a cast
-  /// device from here.
-  static bool local(PlayableMedia m) => !m.url.startsWith('http');
-
-  /// Whether a download is playing, so its subtitle files can be cast too.
-  bool get castsFile => media != null && local(media!);
-
-  /// Whether the copy's own audio is already in the first subtitle language,
-  /// such as a Lithuanian dub, so no subtitles are wanted.
-  bool get dubbedTitle {
-    final m = media;
-    if (m == null || m.audioLanguage.isEmpty) return false;
-    final first = widget.services.store
-        .text('SubsLanguage')
-        .toLowerCase()
-        .split(',')
-        .map((v) => v.trim())
-        .where((v) => v.isNotEmpty)
-        .firstOrNull;
-    if (first == null) return false;
-    return m.audioLanguage
-        .split(',')
-        .any((code) => languageMatches(code.trim(), '', first));
   }
 
   bool? subsLifted;
@@ -1137,15 +981,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// Copies dropped in a row because they did not start in time.
   int startTimeouts = 0;
 
-  /// Time to find a copy, counted again each time the search moves on.
-  Duration get searchLimit => isTitle
-      // One film source may take 45 s to match and 95 s to resolve.
-      ? const Duration(minutes: 2, seconds: 30)
-      : widget.services.store.flag('TorrentSources')
-      // A torrent search waits on other viewers for up to three minutes.
-      ? const Duration(minutes: 3, seconds: 30)
-      : const Duration(seconds: 90);
-
   /// Time for a found copy to open, load its tracks and be ready to play.
   static const copyLimit = Duration(seconds: 60);
 
@@ -1166,7 +1001,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   Future<void> startTimedOut(int g, bool searching) async {
-    if (!mounted || g != generation || !busy || casting) return;
+    if (!mounted || g != generation || !busy) return;
     appLog(
       'player',
       'start timed out while ${searching ? 'looking for a copy' : 'opening copy $copy'}, time-outs so far $startTimeouts',
@@ -1273,36 +1108,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     subSelected = false;
     subtitleRequest++;
     audioSelected = false;
-    if (!isTitle &&
-        widget.services.auth.accounts.length > 1 &&
-        (anime.id <= 0 || anime.malId <= 0)) {
-      try {
-        anime = await widget.services.catalog
-            .detail(anime, adult: widget.services.store.adultAllowed)
-            .timeout(const Duration(seconds: 4));
-        widget.services.tracking.remember(anime);
-      } catch (caught) {
-        logCaught('player', caught);
-        widget.services.tracking.lastError = 'Unable to link this title to both trackers. Retry from Show details.';
-      }
-    }
+    await linkTrackers();
     if (resumeFrom != null) {
       savedResume = resumeFrom.inSeconds;
     } else if (isTitle) {
       // Known once the copy reports its length.
       savedResume = 0;
     } else {
-      final historyBeforeOpen = widget.services.store.entry(anime);
-      savedResume = math.max(
-        savedResume,
-        historyBeforeOpen?.resumeFor(episode) ?? 0,
-      );
-      final synced = await widget.services.tracking.resume(anime);
-      savedResume = math.max(savedResume, synced.forEpisode(episode));
-      if ((historyBeforeOpen?.watched.contains(episode) ?? false) ||
-          episode <= widget.services.tracking.progress(anime)) {
-        savedResume = 0;
-      }
+      await findEpisodeSpot();
     }
     if (!mounted || g != generation) return;
     try {
@@ -1330,11 +1143,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         }
         media = found;
         source = mediaSource(found);
-        if (casting && local(found)) {
-          // A download plays on this screen only.
-          await stopCast(resumeHere: false);
-          if (!mounted || g != generation) return;
-        }
       } else if (mirror == null || onlyProvider != null) {
         final picked = onlyProvider == null ? pendingSource : null;
         pendingSource = null;
@@ -1358,38 +1166,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       }
       if (!mounted || g != generation) return;
       copy = mirror != null && mirror < source!.streams.length ? mirror : 0;
-      final stream = source!.streams[copy];
-      if (casting) {
-        if (externalTrack != null &&
-            !externalSubtitleTracks(stream)
-                .any((t) => t['url'] == externalTrack!['url'])) {
-          externalTrack = null;
-        }
-        if (isTitle && resumeFrom == null) {
-          savedResume = widget.services.store.flag('ResumePlayback')
-              ? request!.resumeAt?.call(0) ?? 0
-              : 0;
-        }
-        await castCurrent(
-          start:
-              resumeFrom != null || widget.services.store.flag('ResumePlayback')
-              ? savedResume.toDouble()
-              : 0,
-        );
-        if (!mounted || g != generation) return;
-        // A device that refused it leaves the episode on this screen.
-        if (casting) {
-          playbackPosition = Duration(seconds: savedResume);
-          settle.seek(playbackPosition);
-          startedAt = playbackPosition;
-          started = true;
-          setState(() => busy = false);
-          unawaited(loadEpisodes(g));
-          unawaited(findOtherAudio());
-          showControls();
-          return;
-        }
-      }
       final initial = source!;
       final initialCopy = copy;
       final failure = await selectSubtitleCopy(
@@ -1474,7 +1250,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       startTimer?.cancel();
       startTimeouts = 0;
       setState(() => busy = false);
-      if (away && !casting) {
+      if (away) {
         playWhenBack = true;
       } else {
         await resumePlayback();
@@ -1616,15 +1392,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     });
   }
 
-  /// What the opening playing is known by: the show and its episode, or the
-  /// season of a series. A film has none.
-  ({String show, int episode})? get openingOf {
-    if (!isTitle) return (show: anime.key, episode: episode);
-    final show = statsKey, season = number(request!.remote?['season']);
-    final n = number(request!.remote?['episode']);
-    return show == null || n <= 0 ? null : (show: '$show:$season', episode: n);
-  }
-
   Future<SubtitleFailure?> preferredTracks(int g) async {
     if (!mounted || g != generation || selectingTracks == g) return null;
     selectingTracks = g;
@@ -1667,8 +1434,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         source == null ||
         !mounted ||
         g != generation ||
-        request != subtitleRequest ||
-        casting) {
+        request != subtitleRequest) {
       return null;
     }
     if (isTitle && dubbedTitle) {
@@ -1760,7 +1526,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// them, if any.
   Future<void> showSecondSubtitles() async {
     final from = source;
-    if (from == null || !mounted || casting || profileStopped) return;
+    if (from == null || !mounted || profileStopped) return;
     await secondSubtitles.show(
       widget.services.store.text('SecondSubtitle'),
       files: externalSubtitleTracks(from.streams[copy]),
@@ -1840,11 +1606,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     bool manual = true,
     void Function(SubtitleFailure)? onFailure,
   }) async {
-    if (casting) {
-      externalTrack = track;
-      if (manual) unawaited(castCurrent(start: position.inSeconds.toDouble()));
-      return true;
-    }
     Directory? temporary;
     bool current() => mounted && g == generation && request == subtitleRequest;
     try {
@@ -1944,14 +1705,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   void tick(Duration p) {
     if (profileStopped) return;
-    if (!mounted ||
-        busy ||
-        (p == Duration.zero && player.state.completed && !casting)) {
+    if (!mounted || busy || (p == Duration.zero && player.state.completed)) {
       return;
     }
     // A dropping stream reports zero: keep the real spot for the reconnect.
-    if (!casting && droppedToStart(p, playbackPosition, seekRequest)) return;
-    if (!casting && droppedToEnd(p, playbackPosition, duration, seekRequest)) {
+    if (droppedToStart(p, playbackPosition, seekRequest)) return;
+    if (droppedToEnd(p, playbackPosition, duration, seekRequest)) {
       appLog(
         'player',
         'nothing to play at ${playbackPosition.inSeconds} s, jump to the end ignored',
@@ -1969,7 +1728,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       watchForStall();
     }
     if (!playedFromSource &&
-        !casting &&
         settle.ran &&
         p > startedAt + const Duration(seconds: 3)) {
       playedFromSource = true;
@@ -2147,7 +1905,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         onPlay: playOpening,
       );
     }
-    if (!sharperOffered || casting) return null;
+    if (!sharperOffered) return null;
     return SharperNote(
       quality: sharper!.quality,
       isTV: widget.isTV,
@@ -2171,7 +1929,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       if (!mounted) return;
       final free =
           !busy &&
-          !casting &&
           !small &&
           !covered &&
           !panelOpen &&
@@ -2245,64 +2002,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       ..showSnackBar(placeNote(context, SnackBar(content: Text(text))));
   }
 
-  /// Marks what is playing watched as soon as leaving it would, once it has
-  /// played a moment there, instead of waiting for the player to close: an
-  /// app that is killed or crashes near the end loses nothing.
-  void markWatched(Duration p) {
-    final marked = isTitle
-        ? watchProgress.markedWatched
-        : watchProgress.completed.contains(episode);
-    if (marked ||
-        !copyLengthOk ||
-        !settle.playedFor(const Duration(seconds: 10)) ||
-        !leavingCounts(
-          p,
-          duration,
-          spans,
-          percent: watchedPercent,
-          nearEnd: isTitle,
-        )) {
-      return;
-    }
-    if (isTitle) watchProgress.markedWatched = true;
-    unawaited(save(completed: true));
-    if (isTitle) sendStop();
-  }
-
-  int get watchedPercent =>
-      widget.services.store.integer('PercentageToMarkComplete');
-
-  /// Whether playback stopped at the end: it played there, or the viewer
-  /// skipped there and the player ended before reporting where it landed.
-  /// A copy that never played has no end.
-  bool get atEnd =>
-      watchProgress.played &&
-      (reachedEpisodeEnd(playbackPosition, duration) ||
-          reachedEpisodeEnd(seekRequest ?? Duration.zero, duration));
-
-  /// Whether this copy is about as long as the title usually runs; a short
-  /// placeholder clip played to its end is no watched episode.
-  /// Episode lengths vary more than film lengths, so for anime only a copy
-  /// under a third of the usual length counts as cut short; for a film,
-  /// under half.
-  bool get copyLengthOk => copyLengthPlausible(
-    duration,
-    isTitle ? request!.length : anime.duration * 60 * 2 ~/ 3,
-  );
-
   void playbackEnded() {
     if (!mounted || profileStopped || busy || finished) return;
     if (!copyLengthOk || !atEnd) {
-      if (casting) {
-        unawaited(save());
-        scrobble('pause');
-        setState(() {
-          error = isTitle
-              ? 'The cast stopped before the end.'
-              : 'The cast stopped before the end of the episode.';
-          overlay = true;
-        });
-      } else if (!copyLengthOk) {
+      if (!copyLengthOk) {
         // A placeholder clip: the next copy starts the episode afresh.
         playbackPosition = Duration.zero;
         savedResume = 0;
@@ -2353,16 +2056,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     offerNext();
   }
 
-  /// What the evening has after this film or episode, or null at its end.
-  Evening? get afterThis => evening?.after(
-    season: number(request?.remote?['season']),
-    episode: isTitle ? number(request?.remote?['episode']) : episode,
-    at: eveningClock(),
-  );
-
-  /// Whether [next] is another course and not one more episode of this show.
-  bool isCourse(Evening next) => next.course != evening!.course || !hasNext;
-
   /// Offers what the evening has next. The kitchen closes after the last of
   /// it.
   void goOnEvening() {
@@ -2386,11 +2079,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     await save(leaving: true, toNext: true);
     await watchProgress.flush();
     if (!mounted || profileStopped) return;
-    final device = casting ? cast.device : null;
     replaceWith(
       OtakaseRoute<void>(
         builder: (_) =>
-            eveningPlayer(widget.services, next, widget.isTV, castTo: device),
+            playerFor(services, eveningPlay(services, next), isTV: widget.isTV),
       ),
     );
   }
@@ -2415,12 +2107,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   void watchForStall() {
     stall.cancel();
-    if (!mounted ||
-        busy ||
-        casting ||
-        !playRequested ||
-        finished ||
-        error.isNotEmpty) {
+    if (!mounted || busy || !playRequested || finished || error.isNotEmpty) {
       return;
     }
     stall.arm(() {
@@ -2435,7 +2122,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Future<void> recoverPlayback(String reason, {bool reopen = true}) async {
     if (!mounted ||
         profileStopped ||
-        casting ||
         busy ||
         retrying ||
         finished ||
@@ -2497,71 +2183,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
   }
 
-  /// Saves where playback is. A quiet save keeps the spot in memory only;
-  /// any other save writes the history and tells the app. When [leaving],
-  /// what is left may count as watched, [toNext] when it is left for the
-  /// episode after it (see [leavingCounts]).
-  Future<void> save({
-    bool completed = false,
-    bool leaving = false,
-    bool toNext = false,
-    bool quiet = false,
-  }) async {
-    if (profileStopped) return;
-    await saveSpot(
-      completed: completed,
-      leaving: leaving,
-      toNext: toNext,
-      quiet: quiet,
-    );
-    if (!quiet) await watchProgress.flushHistory();
-  }
-
-  Future<void> saveSpot({
-    required bool completed,
-    required bool leaving,
-    required bool toNext,
-    required bool quiet,
-  }) async {
-    if (busy || duration <= Duration.zero) return;
-    final at = playbackPosition;
-    final counts =
-        leaving &&
-        watchProgress.played &&
-        copyLengthOk &&
-        leavingCounts(
-          at,
-          duration,
-          spans,
-          percent: watchedPercent,
-          // Going on from a copy that failed says nothing about this one.
-          toNext: toNext && error.isEmpty,
-          nearEnd: isTitle,
-        );
-    if (isTitle) {
-      if (counts) watchProgress.markedWatched = true;
-      final saved = watchProgress.saveTitle(
-        request!,
-        at,
-        duration,
-        completed: completed,
-      );
-      if (counts) sendStop();
-      return saved;
-    }
-    await watchProgress.saveEpisode(
-      EpisodeSpot(
-        anime: anime,
-        episode: episode,
-        at: at,
-        length: duration,
-        counts: counts,
-      ),
-      completed: completed,
-      quiet: quiet,
-    );
-  }
-
   /// Till when a reconnect keeps the controls from showing by themselves.
   DateTime? quietUntil;
 
@@ -2583,7 +2204,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           active == null &&
           countdownSeconds == 0 &&
           marking == null &&
-          !casting &&
           // With a screen reader on they stay: finding a button by ear
           // takes longer than this.
           !MediaQuery.accessibleNavigationOf(context) &&
@@ -2679,7 +2299,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   void hold() {
     if (rateBefore != null ||
         !isPlaying ||
-        casting ||
         together ||
         busy ||
         error.isNotEmpty ||
@@ -2708,22 +2327,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   Future<void> pausePlayback() async {
     playWhenBack = false;
-    if (!casting) {
-      playRequested = false;
-      stall.cancel();
-      return player.pause();
-    }
-    await castControl('pause');
+    playRequested = false;
+    stall.cancel();
+    await player.pause();
   }
 
   Future<void> resumePlayback() async {
     playWhenBack = false;
-    if (!casting) {
-      playRequested = true;
-      watchForStall();
-      return player.play();
-    }
-    await castControl('play');
+    playRequested = true;
+    watchForStall();
+    await player.play();
   }
 
   Future<void> skipSpan(SkipSpan span) {
@@ -2738,62 +2351,41 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     return seekTo(Duration(milliseconds: (span.end * 1000).round()));
   }
 
-  /// Where this show's or film's watch stats are kept; null for a file.
-  String? get statsKey {
-    if (!isTitle) return anime.key;
-    final item = request!.item;
-    return item == null ? null : titleStatsKey(item.kind, item.trakt);
-  }
-
-  /// Moves playback here or on the cast device.
   Future<void> seekTo(Duration target) async {
     seekRequest = target;
     settle.seek(target);
-    if (!casting) {
-      await player.seek(target);
-      watchForStall();
-      return;
-    }
-    setState(() => position = target);
-    await castControl('seek', target.inMilliseconds / 1000);
+    await player.seek(target);
+    watchForStall();
   }
 
-  Future<void> castControl(String action, [double value = 0]) async {
-    try {
-      await cast.control(action, value);
-      await pollCast();
-    } catch (caught) {
-      logCaught('player', caught);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          placeNote(
-            context,
-            const SnackBar(content: Text('The cast device did not answer.')),
-          ),
+  /// What plays, for another screen to go on with.
+  ToPlay get playing => isTitle
+      ? ToPlay.title(request!, startAt: position.inSeconds, evening: evening)
+      : ToPlay(
+          anime,
+          episode,
+          mode: source?.mode ?? audioMode,
+          startAt: position.inSeconds,
+          evening: evening,
         );
-      }
-    }
-  }
 
-  /// Picks a device and moves the episode there, or offers to stop.
+  /// Picks another screen and moves what plays there, at the same spot.
   Future<void> castMenu() async {
-    // A download is cast from this device; another Otakase streams the
-    // same episode or film instead, when the download knows which it is.
+    // Another Otakase streams the same episode or film instead of a
+    // download, when the download knows which it is.
     panelOpen = true;
     showControls();
     final target = await pickPlayTarget(
       context,
-      widget.services,
+      services,
       here: false,
-      // Titles a TV cannot find stay on cast.
-      otakase: !widget.isTV && (!isTitle || request!.remote != null),
-      caster: cast.client,
+      otakase: !widget.isTV && playing.forTV != null,
     );
     panelOpen = false;
     if (!mounted) return;
     switch (target) {
       case PlayOnCast(:final device):
-        await startCast(device);
+        await castTo(device);
       case PlayOnTV(:final tv):
         await handOff(tv);
       case PlayHere() || null:
@@ -2801,219 +2393,56 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
   }
 
+  /// Another screen goes on with this from here: the player only closes.
+  bool handedOver = false;
+
+  Future<void> handOver(PlayTarget target) async {
+    services.screens.choose(target);
+    await save();
+    handedOver = true;
+    unhook();
+    watchProgress.cancel();
+    discordMeter?.cancel();
+    await pausePlayback();
+  }
+
+  /// Hands what plays over to [device]. The page of the show or film has the
+  /// controls from then on.
+  Future<void> castTo(CastDevice device) async {
+    await handOver(PlayOnCast(device));
+    if (!mounted) return;
+    unawaited(CastSession.start(services, device, playing, from: this));
+    if (widget.onPage) {
+      Navigator.pop(context);
+    } else {
+      unawaited(
+        openPlaying(context, services, isTV: widget.isTV, replace: true),
+      );
+    }
+  }
+
   /// Moves this episode to an Otakase TV at the same spot, then turns this
   /// screen into its remote.
   Future<void> handOff(TVDevice tv) async {
-    final at = position.inSeconds;
+    final what = playing;
     flash.show('Sending to ${tv.name}…');
     try {
-      final link = widget.services.controlTV(tv);
+      final link = services.controlTV(tv);
       await link.ready();
-      await link.send(
-        'start',
-        args: isTitle
-            ? {...request!.remote!, 'position': at}
-            : {
-                'anilist_id': anime.id,
-                'episode': episode,
-                'position': at,
-                'mode': source?.mode ?? audioMode,
-              },
-      );
+      await link.send('start', args: what.forTV!);
     } catch (e) {
       if (mounted) flash.show(errorMessage(e));
       return;
     }
     if (!mounted) return;
-    await save();
-    await player.pause();
-    if (casting) await stopCast(resumeHere: false);
+    await handOver(PlayOnTV(tv));
     if (!mounted) return;
-    final navigator = Navigator.of(context);
-    navigator.pop();
-    unawaited(
-      navigator.push(
-        OtakaseRoute<void>(
-          builder: (_) => RemoteNowPlaying(
-            services: widget.services,
-            starting: isTitle
-                ? [
-                    request!.title,
-                    request!.subtitle,
-                  ].where((s) => s.isNotEmpty).join(' · ')
-                : anime.airedEpisodes == 1
-                ? anime.title
-                : '${anime.title} · Episode $episode',
-          ),
-        ),
+    replaceWith(
+      OtakaseRoute<void>(
+        builder: (_) =>
+            RemoteNowPlaying(services: services, starting: what.name),
       ),
     );
-  }
-
-  Future<void> startCast(CastDevice device) async {
-    final at = position.inSeconds.toDouble();
-    await save();
-    cast.begin(device);
-    playRequested = false;
-    stall.cancel();
-    await player.pause();
-    if (!mounted) return;
-    setState(() => overlay = true);
-    if (source == null || busy) return; // open() casts once it resolves.
-    await castCurrent(start: at);
-  }
-
-  /// Keep an explicit external choice, otherwise prefer dialogue for casting.
-  String castSubtitle(ResolvedStream stream) => castSubtitleFor(
-    stream,
-    isTitle: isTitle,
-    mode: source?.mode ?? audioMode,
-    languages: widget.services.store.text('SubsLanguage'),
-    externalTrack: externalTrack,
-    skipEpisodeSubtitles: skipEpisodeSubtitles,
-    castsFile: castsFile,
-    subSelected: subSelected,
-    dubbedTitle: dubbedTitle,
-  );
-
-  /// The subtitle files a cast can take along, by the id they are picked
-  /// with.
-  Map<String, Json> get castSubtitles => {
-    if (source case final source?)
-      for (final (i, track) in externalSubtitleTracks(
-        source.streams[copy],
-      ).indexed)
-        if (!isTitle || castsFile || '${track['url']}'.startsWith('http'))
-          'file:$i': track,
-  };
-
-  /// [castSubtitles] as a phone lists them, with Off first.
-  List<Json> castSubtitleChoices() {
-    final tracks = castSubtitles;
-    if (tracks.isEmpty) return const [];
-    final sent = castSubtitle(source!.streams[copy]);
-    final labels = distinctLabels([
-      for (final t in tracks.values)
-        trackLabel(
-          '',
-          t['label'] as String?,
-          t['language'] as String?,
-          kind: 'Subtitles',
-        ),
-    ]);
-    return [
-      {'id': 'no', 'label': 'Off', 'on': sent.isEmpty},
-      for (final (i, MapEntry(key: id, value: t)) in tracks.entries.indexed)
-        {'id': id, 'label': labels[i], 'on': t['url'] == sent},
-    ];
-  }
-
-  /// Casts again from the same spot with the subtitles [id], or without any.
-  Future<void> pickCastSubtitle(String id) async {
-    final track = castSubtitles[id];
-    if (track == null && id != 'no') return;
-    setState(() {
-      externalTrack = track;
-      skipEpisodeSubtitles = track == null;
-    });
-    await castCurrent(start: position.inSeconds.toDouble());
-  }
-
-  /// Sends the current copy of the episode to the cast device.
-  Future<void> castCurrent({double start = 0}) async {
-    if (!casting || source == null) return;
-    final stream = source!.streams[copy];
-    try {
-      await cast.send(
-        stream: stream,
-        title: isTitle
-            ? [
-                request!.title,
-                request!.subtitle,
-              ].where((s) => s.isNotEmpty).join(' · ')
-            : '${anime.title} · Episode $episode',
-        subtitle: castSubtitle(stream),
-        audio: isTitle ? '' : animeAudioCode(source!.mode),
-        start: start,
-        duration: duration.inMilliseconds / 1000,
-        poll: () => unawaited(pollCast()),
-      );
-    } on CoreFailure catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(placeNote(context, SnackBar(content: Text(e.message))));
-      cast.drop();
-      setState(() {});
-    }
-  }
-
-  Future<void> pollCast() async {
-    if (!casting || !mounted) return;
-    try {
-      final s = await cast.read();
-      if (s == null || !mounted || !casting) return;
-      if (!s.active) {
-        // Stopped from the browser page.
-        await stopCast(remote: true);
-        return;
-      }
-      final hadDuration = duration > Duration.zero;
-      setState(() {
-        if (s.duration > 0) {
-          duration = Duration(milliseconds: (s.duration * 1000).round());
-        }
-      });
-      if (!hadDuration && duration > Duration.zero) {
-        unawaited(loadSkips(generation));
-      }
-      if (busy) return;
-      if (s.state == 'playing' || s.state == 'paused') {
-        tick(Duration(milliseconds: (s.position * 1000).round()));
-        final playing = s.state == 'playing';
-        if (isTitle && playing != cast.playing && started) {
-          scrobble(playing ? 'start' : 'pause');
-          showPresence();
-        }
-        cast.playing = playing;
-      }
-      if (cast.endedNow(s)) {
-        final at = Duration(milliseconds: (s.position * 1000).round());
-        if (at > Duration.zero) playbackPosition = at;
-        playbackEnded();
-      }
-    } catch (caught) {
-      logCaught('player', caught);
-      // A missed poll is retried in a second.
-    }
-  }
-
-  /// Opens this computer's firewall and starts the cast again where it was.
-  Future<void> allowCast() async {
-    final opened = await cast.allow();
-    if (!mounted || !casting) return;
-    if (!opened) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        placeNote(
-          context,
-          const SnackBar(content: Text('The firewall was not opened.')),
-        ),
-      );
-      return;
-    }
-    await castCurrent(start: position.inMilliseconds / 1000);
-  }
-
-  /// Ends the cast. Unless the screen is being left, the episode carries on
-  /// here from where the device was.
-  Future<void> stopCast({bool resumeHere = true, bool remote = false}) async {
-    await cast.stop(remote: remote);
-    if (!resumeHere || !mounted) return;
-    await save();
-    savedResume = position.inSeconds;
-    setState(() {});
-    if (source != null) {
-      await open(mirror: copy, resumeFrom: isTitle ? position : null);
-    }
   }
 
   Future<void> control(String action, Json args) async {
@@ -3076,12 +2505,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       case 'speed':
         letGo();
         final speed = (args['speed'] as num?)?.toDouble() ?? 1;
-        if (!casting) await player.setRate(speed.clamp(.25, 4));
+        await player.setRate(speed.clamp(.25, 4));
       case 'volume':
         final level = number(args['volume']).clamp(0, 100).toDouble();
-        if (casting) {
-          await castControl('volume', level / 100);
-        } else if (!await systemVolume.set(level.round())) {
+        if (!await systemVolume.set(level.round())) {
           await player.setVolume(level);
         }
       case 'next':
@@ -3106,10 +2533,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         }
       case 'subtitle':
         final id = '${args['id']}';
-        if (casting) {
-          if (!busy) await pickCastSubtitle(id);
-          break;
-        }
         for (final track in player.state.tracks.subtitle) {
           if (track.id != id) continue;
           subSelected = true;
@@ -3138,7 +2561,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         await save(leaving: true);
         if (!busy) scrobble('pause');
         await watchProgress.flush();
-        if (casting) await stopCast(resumeHere: false);
         await player.stop();
         if (mounted) {
           // A panel or a question may be open over the player.
@@ -3151,94 +2573,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (mounted && !quiet) showControls();
   }
 
-  Json remoteStatus() => {...baseStatus(), ...remoteExtras()};
-
-  Json baseStatus() => isTitle
-      ? {
-          'has_player': true,
-          'kind': 'movie',
-          'anilist_id': 0,
-          'loaded': !busy && duration > Duration.zero,
-          'position_ms':
-              (casting ? position : player.state.position).inMilliseconds,
-          'title': [
-            request!.title,
-            request!.subtitle,
-          ].where((s) => s.isNotEmpty).join(' · '),
-          'adult': false,
-          'episode': request!.number,
-          'episodes': request!.pick == null ? 0 : request!.count,
-          'position': position.inSeconds,
-          'duration': duration.inSeconds,
-          'playing': isPlaying,
-          'volume': remoteVolume(),
-        }
-      : animeStatus();
-
-  /// The level a phone remote shows: the cast device's, else this
-  /// device's own media volume on Android, else the player's.
-  int remoteVolume() => casting
-      ? volume.round()
-      : systemVolume.current() ?? player.state.volume.round();
-
-  /// What friends see at this profile's window, and where this player is.
-  Playing atWindow() {
-    final ready = !busy && duration > Duration.zero;
-    final at = (casting ? position : player.state.position).inMilliseconds;
-    final item = request?.item;
-    final sent = request?.remote ?? const {};
-    if (isTitle && item == null) {
-      return Playing(kind: '', id: 0, title: request!.title, secret: true);
-    }
-    return Playing(
-      kind: item?.kind ?? 'anime',
-      id: item?.trakt ?? anime.id,
-      title: item?.title ?? anime.title,
-      season: number(sent['season']),
-      episode: isTitle
-          ? number(sent['episode'])
-          : anime.format == 'MOVIE'
-          ? 0
-          : episode,
-      art: item != null
-          ? [
-              item.fanart,
-              item.poster,
-            ].firstWhere((p) => p.isNotEmpty, orElse: () => '')
-          : [
-              anime.banner,
-              anime.coverLarge,
-              anime.cover,
-            ].firstWhere((p) => p.isNotEmpty, orElse: () => ''),
-      year: item?.year ?? 0,
-      imdb: item?.imdb ?? '',
-      tmdb: item?.tmdb ?? 0,
-      playing: isPlaying,
-      speed: casting ? 1 : player.state.rate,
-      position: at / 1000,
-      duration: ready ? duration.inMilliseconds / 1000 : 0,
-      secret:
-          !isTitle &&
-          (anime.isAdult ||
-              (widget.services.tracking.mergedCached(anime)?.isPrivate ??
-                  false)),
-    );
-  }
-
-  Json animeStatus() => {
-    'has_player': true,
-    'anilist_id': anime.id,
-    'loaded': !busy && duration > Duration.zero,
-    'position_ms': (casting ? position : player.state.position).inMilliseconds,
-    'title': anime.title,
-    'adult': anime.isAdult,
-    'episode': episode,
-    'episodes': anime.airedEpisodes,
-    'position': position.inSeconds,
-    'duration': duration.inSeconds,
-    'playing': isPlaying,
-    'volume': remoteVolume(),
+  Json remoteStatus() => {
+    ...basicStatus(playing: isPlaying, volume: remoteVolume()),
+    'position_ms': player.state.position.inMilliseconds,
+    ...remoteExtras(),
   };
+
+  /// The level a phone remote shows: this device's own media volume on
+  /// Android, else the player's.
+  int remoteVolume() => systemVolume.current() ?? player.state.volume.round();
 
   /// Leaves this film or series episode for [target], keeping the spot of
   /// the one left, or counting it as watched when [target] is the one
@@ -3254,10 +2597,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     await open();
   }
 
-  /// The anime episode after this one.
-  int get episodeAfter =>
-      episodes.where((e) => e > episode).firstOrNull ?? episode + 1;
-
   Future<void> pickEpisode(int target) async {
     if (isTitle) return;
     if (target < 1 || anime.airedEpisodes > 0 && target > anime.airedEpisodes) {
@@ -3266,12 +2605,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     await save(leaving: true, toNext: target == episodeAfter);
     await watchProgress.flush();
     if (!mounted || profileStopped) return;
-    savedResume = 0;
-    upcoming.cancelled = false;
-    episode = target;
-    watchProgress.played = false;
-    skipEpisodeSubtitles = false;
-    failedSources.clear();
+    startEpisode(target);
     await open();
   }
 
@@ -3289,48 +2623,33 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     await save(leaving: true, toNext: true);
     var target = episodeAfter;
     if (automatic && finished && widget.services.store.flag('SkipFiller')) {
-      // A bounded lookup avoids runaway requests when metadata is incomplete.
-      for (var i = 0; i < 12 && target <= anime.airedEpisodes; i++) {
-        if (!await widget.services.catalog.isFiller(anime.malId, target)) {
-          break;
-        }
-        await widget.services.store.markWatched(anime, target, true);
-        target++;
-      }
-      if (anime.airedEpisodes > 0 && target > anime.airedEpisodes) {
+      final after = await pastFiller(target);
+      if (after == null) {
         // Only filler was left, so this was the end of the show.
         if (!mounted) return;
         setState(upcoming.hide);
         if (evening != null) {
-          episode = target - 1;
+          episode = anime.airedEpisodes;
           return goOnEvening();
         }
         endFor = endKey;
         endLoading = animeEnding(
           widget.services,
           anime,
-          target - 1,
+          anime.airedEpisodes,
           open: openAnimeAtEnd,
           play: playPartAtEnd,
           whole: openWholeAtEnd,
         );
         return showEnding();
       }
+      target = after;
     }
     if (!mounted) return;
     await watchProgress.flush();
-    savedResume = 0;
-    upcoming.cancelled = false;
-    episode = target;
-    watchProgress.played = false;
-    skipEpisodeSubtitles = false;
-    failedSources.clear();
+    startEpisode(target);
     await open();
   }
-
-  /// An evening was asked for as a whole, so it goes on by itself.
-  bool get asksBeforeNext =>
-      evening == null && widget.services.store.flag('NextEpisodePrompt');
 
   void offerNext() {
     if (!canNext) return;
@@ -3345,76 +2664,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (offered) setState(() => overlay = true);
   }
 
-  /// Looks for audio other copies have, quietly, once the episode or title
-  /// plays: other sources' languages for a film or series episode, the dub
-  /// (or sub) for an anime episode. Reopening the same copy (a quality
-  /// change) keeps what was found.
-  Future<void> findOtherAudio() async {
-    final String key;
-    if (isTitle) {
-      final playing = media?.language ?? '';
-      if (request!.otherLanguages == null || playing.isEmpty) {
-        otherAudioScope.cancel();
-        otherAudioKey = '';
-        otherAudio = const [];
-        return;
-      }
-      key = 'title:${identityHashCode(request)}:$playing';
-    } else {
-      final from = source;
-      if (from == null) return;
-      key = 'anime:${anime.key}:$episode:${from.mode}';
-    }
-    if (key == otherAudioKey) return;
-    otherAudioScope.cancel();
-    final lookup = otherAudioScope = RequestScope();
-    otherAudioKey = key;
-    if (mounted) setState(() => otherAudio = const []);
-    // The copy gets the connection to itself while it starts.
-    await Future<void>.delayed(otherAudioDelay);
-    if (!mounted || otherAudioKey != key) return;
-    try {
-      final List<OtherAudio> found;
-      if (isTitle) {
-        final playing = media!.language;
-        found = [
-          for (final language in await request!.otherLanguages!(
-            playing,
-            lookup,
-          ))
-            OtherAudio(language: language),
-        ];
-      } else {
-        final other = source!.mode == 'dub' ? 'sub' : 'dub';
-        final copy = await widget.services.resolver.resolve(
-          anime,
-          episode,
-          scope: lookup,
-          status: (_) {},
-          mode: other,
-          allowAudioFallback: false,
-          exclude: {...failedSources, ...torrentSources},
-        );
-        found = [
-          if (copy.mode == other)
-            OtherAudio(
-              language: animeAudioLanguage(other),
-              mode: other,
-              provider: copy.provider,
-            ),
-        ];
-      }
-      if (!mounted || otherAudioKey != key) return;
-      setState(() => otherAudio = found);
-    } catch (caught) {
-      logCaught('player', caught);
-      // Nothing else carries it, or the lookup was dropped: no choice shows.
-    }
-  }
-
-  /// How long a copy plays before other copies are looked for.
-  static const otherAudioDelay = Duration(seconds: 4);
-
   /// Plays [other]'s copy from where this one is. The copy is found while
   /// this one keeps playing; when none plays, this one stays.
   Future<void> switchAudio(OtherAudio other) async {
@@ -3424,28 +2673,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final name = languageTitle(other.language);
     tell('Switching to $name');
     try {
-      if (isTitle) {
-        final found = await request!.openLanguage!(
-          other.language,
-          requestScope,
-        );
-        if (!mounted || g != generation) return;
-        pendingMedia = found;
-      } else {
-        final found = await widget.services.resolver.resolve(
-          anime,
-          episode,
-          scope: requestScope,
-          status: (_) {},
-          mode: other.mode,
-          firstProvider: other.provider,
-          allowAudioFallback: false,
-          exclude: {...failedSources, ...torrentSources},
-        );
-        if (!mounted || g != generation) return;
-        pendingSource = found;
-        audioMode = other.mode;
-      }
+      final found = await findAudioCopy(
+        other,
+        requestScope,
+        wanted: () => mounted && g == generation,
+      );
+      if (!found) return;
       wantedAudio = other.language;
       await save();
       if (!mounted || g != generation) {
@@ -3489,20 +2722,18 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         ),
     ]);
     final wanted = widget.services.store.text('SecondSubtitle');
-    final second = casting
-        ? const <String, String>{}
-        : secondChoices([
-            for (final track in subtitleRows)
-              if (realTrackId(track.id) &&
-                  (fileSubtitleOn || track.id != chosen.subtitle.id))
-                (language: track.language, title: track.title),
-            for (final track in files)
-              if (!fileSubtitleOn || track['url'] != externalTrack?['url'])
-                (
-                  language: track['language'] as String?,
-                  title: track['label'] as String?,
-                ),
-          ]);
+    final second = secondChoices([
+      for (final track in subtitleRows)
+        if (realTrackId(track.id) &&
+            (fileSubtitleOn || track.id != chosen.subtitle.id))
+          (language: track.language, title: track.title),
+      for (final track in files)
+        if (!fileSubtitleOn || track['url'] != externalTrack?['url'])
+          (
+            language: track['language'] as String?,
+            title: track['label'] as String?,
+          ),
+    ]);
     // Turning the sound off is the mute key's job.
     final audioRows = [
       for (final track in player.state.tracks.audio)
@@ -3687,29 +2918,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     isTV: widget.isTV,
   );
 
-  /// Shown when every copy of a film or series episode failed to play.
-  static const noOtherTitleCopy =
-      'No copy of this title would play. Try again later.';
-
-  /// Records in Diagnostics what this device's player did with the source
-  /// of the current copy: a copy being found does not mean it plays here.
-  void noteSourceHealth(String status) {
-    appLog('player', 'source ${source?.provider ?? media?.copy}: $status');
-    final String key;
-    if (isTitle) {
-      final name = (media?.copy ?? '').split(':').first;
-      // A download has no source.
-      if (name.isEmpty) return;
-      key = 'movie:$name';
-      if (status == 'Working') request?.onPlaying?.call(name);
-    } else {
-      final provider = source?.provider ?? '';
-      if (provider.isEmpty) return;
-      key = provider;
-    }
-    widget.services.store.health(key, status);
-  }
-
   Future<void> tryAnotherCopy({
     bool automatic = false,
     Duration? resumeFrom,
@@ -3785,7 +2993,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     const another = 'Try another copy', sharp = 'Sharper picture';
     final values = [
       ...qualityChoices,
-      if (sharper != null && !casting && !busy) sharp,
+      if (sharper != null && !busy) sharp,
       if (hasOtherCopy) another,
     ];
     panelOpen = true;
@@ -3828,9 +3036,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
     if (mounted) showControls();
   }
-
-  /// Whether another copy may be tried; a download has none.
-  bool get hasOtherCopy => !isTitle || (media?.copy ?? '').isNotEmpty;
 
   List<String> get qualityChoices => [
     'best',
@@ -3888,55 +3093,27 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     };
   }
 
-  /// What a phone remote shows beyond the basics: art, skip marks, the
-  /// skip button and the track and quality choices.
+  /// What a phone remote shows beyond the basics: the end screen's picks and
+  /// the track and quality choices.
   Json remoteExtras() {
     final tracks = player.state.tracks, chosen = player.state.track;
     return {
       'end': endRemote(),
-      'cover': isTitle
-          ? request!.cover
-          : anime.coverLarge.isNotEmpty
-          ? anime.coverLarge
-          : anime.cover,
-      'spans': [
-        for (final s in spans) {'type': s.type, 'start': s.start, 'end': s.end},
-      ],
-      'skip': active?.label,
-      'can_next': canNext,
-      'can_previous': canPrevious,
-      'subtitles': casting
-          ? castSubtitleChoices()
-          : [
-              for (final t in tracks.subtitle)
-                {
-                  'id': t.id,
-                  'label': subtitleLabel(t),
-                  'on': t.id == chosen.subtitle.id,
-                },
-            ],
-      'audio': [
-        if (casting && otherAudio.isNotEmpty)
+      'subtitles': [
+        for (final t in tracks.subtitle)
           {
-            'id': 'playing',
-            'label': languageTitle(
-              isTitle
-                  ? media?.language ?? ''
-                  : animeAudioLanguage(source?.mode ?? audioMode),
-            ),
-            'on': true,
+            'id': t.id,
+            'label': subtitleLabel(t),
+            'on': t.id == chosen.subtitle.id,
           },
-        if (!casting)
-          for (final t in tracks.audio)
-            {'id': t.id, 'label': audioLabel(t), 'on': t.id == chosen.audio.id},
-        for (final other in offeredAudio(
-          otherAudio,
-          casting ? const [] : tracks.audio,
-        ))
+      ],
+      'audio': [
+        for (final t in tracks.audio)
+          {'id': t.id, 'label': audioLabel(t), 'on': t.id == chosen.audio.id},
+        for (final other in offeredAudio(otherAudio, tracks.audio))
           {'id': 'copy:${other.language}', 'label': other.label, 'on': false},
       ],
-      // A cast device always gets the best one.
-      if (!casting) 'qualities': qualityChoices,
+      'qualities': qualityChoices,
       'quality': widget.services.store.text('Quality'),
     };
   }
@@ -4236,10 +3413,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           action == PlayerAction.partyNext ? 'Voted next' : 'Voted skip',
         );
       default:
-        if (casting) {
-          flash.show('Not while casting');
-          return true;
-        }
         unawaited(mediaKey(action));
     }
     return true;
@@ -4332,11 +3505,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     flash.dispose();
     positionValue.dispose();
     discordMeter?.cancel();
-    unawaited(widget.services.discord.stopWatching());
-    unawaited(widget.services.presence.clear());
+    if (!handedOver) {
+      unawaited(widget.services.discord.stopWatching());
+      unawaited(widget.services.presence.clear());
+    }
     generation++;
     scope.cancel();
-    otherAudioScope.cancel();
+    stopLookingForAudio();
     hideTimer?.cancel();
     watchProgress.cancel();
     stall.cancel();
@@ -4344,8 +3519,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     endTimer?.cancel();
     loadingTimer?.cancel();
     startTimer?.cancel();
-    cast.dispose();
-    if (!profileStopped) {
+    if (!profileStopped && !handedOver) {
       unawaited(keepScore());
       final close = request?.onClose;
       // Saved first: a title left near its end is done, not paused.
@@ -4358,18 +3532,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         }),
       );
     }
-    if (identical(widget.services.stopPlayback, profileStop)) {
-      widget.services.stopPlayback = null;
-    }
-    if (identical(widget.services.playerCommand, commandHandler)) {
-      widget.services.playerCommand = null;
-    }
-    if (identical(widget.services.playerStatus, statusHandler)) {
-      widget.services.playerStatus = null;
-    }
-    if (identical(widget.services.atWindow, windowHandler)) {
-      widget.services.atWindow = null;
-    }
+    unhook();
     for (final subscription in subscriptions) {
       unawaited(subscription.cancel());
     }
@@ -4403,7 +3566,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       closePlayer()
           .then((_) async {
             await clearSubtitleFiles();
-            if (!profileStopped && identical(latest, this)) {
+            if (!profileStopped && !handedOver && identical(latest, this)) {
               await core.stopPlayback();
             }
           })
@@ -4424,6 +3587,22 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
     FullBleed.leave();
     super.dispose();
+  }
+
+  /// Nobody reaches this player through the app's services any more.
+  void unhook() {
+    if (identical(services.stopPlayback, profileStop)) {
+      services.stopPlayback = null;
+    }
+    if (identical(services.playerCommand, commandHandler)) {
+      services.playerCommand = null;
+    }
+    if (identical(services.playerStatus, statusHandler)) {
+      services.playerStatus = null;
+    }
+    if (identical(services.atWindow, windowHandler)) {
+      services.atWindow = null;
+    }
   }
 
   /// Closes the player. On Android its picture is let go first: the
@@ -4451,20 +3630,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     loadingTimer?.cancel();
     discordMeter?.cancel();
     await widget.services.discord.stopWatching();
-    if (identical(widget.services.playerCommand, commandHandler)) {
-      widget.services.playerCommand = null;
-    }
-    if (identical(widget.services.playerStatus, statusHandler)) {
-      widget.services.playerStatus = null;
-    }
-    if (identical(widget.services.atWindow, windowHandler)) {
-      widget.services.atWindow = null;
-    }
+    unhook();
     generation++;
     scope.cancel();
     playRequested = false;
     await player.pause();
-    if (casting) await stopCast(resumeHere: false);
     await keepScore();
     await save(leaving: true);
     if (!busy) scrobble('pause');
@@ -4479,17 +3649,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   double lastVolume = 100;
 
-  /// How loud it plays, 0 to 100, here or on the cast device.
-  double get volume =>
-      casting ? (castStatus?.volume ?? 1) * 100 : player.state.volume;
+  /// How loud it plays, 0 to 100.
+  double get volume => player.state.volume;
 
   void toggleMute() {
     final mute = volume > 0;
     if (mute) lastVolume = volume;
     final level = mute ? 0.0 : lastVolume;
-    unawaited(
-      casting ? castControl('volume', level / 100) : player.setVolume(level),
-    );
+    unawaited(player.setVolume(level));
     showControls();
   }
 
@@ -4521,10 +3688,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             duration: duration,
             buffered: player.state.buffer,
             playing: isPlaying,
-            buffering: casting
-                ? castStatus?.state == 'buffering' ||
-                      castStatus?.state == 'loading'
-                : player.state.buffering,
+            buffering: player.state.buffering,
             silent: volume == 0,
             fullscreen: fullscreen,
             trackLabel: isTitle
@@ -4538,7 +3702,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               unawaited(playPause());
               showControls();
             },
-            casting: casting,
             onCast: () => unawaited(castMenu()),
             onSeekBy: (seconds) => unawaited(skipBy(seconds)),
             onSeekKey: (seconds, held) =>
@@ -4566,13 +3729,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   tooltip: company,
                   onPressed: () => unawaited(companyPanel()),
                 ),
-              if (!casting)
-                (
-                  key: const Key('player-small'),
-                  icon: LucideIcons.pictureInPicture2,
-                  tooltip: 'Small window',
-                  onPressed: () => unawaited(toggleSmallWindow()),
-                ),
+              (
+                key: const Key('player-small'),
+                icon: LucideIcons.pictureInPicture2,
+                tooltip: 'Small window',
+                onPressed: () => unawaited(toggleSmallWindow()),
+              ),
             ],
             onFullscreen: () => unawaited(toggleFullscreen()),
           ),
@@ -4660,10 +3822,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   void cancelNext() => setState(upcoming.cancel);
 
-  String get nextName =>
-      nextCourse?.dish.name ??
-      (isTitle ? upNext?.subtitle ?? '' : 'Episode $episodeAfter');
-
   /// Phones get one slim line: a mono kicker with the countdown, what plays
   /// next, a small Play next and a close icon.
   Widget phoneNextCard(BuildContext context) {
@@ -4718,29 +3876,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       border: Border.all(color: line),
       borderRadius: BorderRadius.circular(KageRadius.md),
     );
-    if (steering) {
-      // A line of its own on the cast screen, two with large text.
-      return Container(
-        key: const Key('player-next'),
-        padding: const EdgeInsets.fromLTRB(12, 3, 4, 3),
-        decoration: look,
-        child: MediaQuery.textScalerOf(context).scale(10) > 13
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  words,
-                  Row(children: buttons),
-                ],
-              )
-            : Row(
-                children: [
-                  Expanded(child: words),
-                  const SizedBox(width: 10),
-                  ...buttons,
-                ],
-              ),
-      );
-    }
     return Align(
       alignment: Alignment.centerRight,
       child: Container(
@@ -4918,7 +4053,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (endStamped) return true;
     if (endStage != null ||
         creditsDismissed ||
-        casting ||
         !lastOne ||
         !copyLengthOk ||
         !finalCredits(p, duration, spans)) {
@@ -5334,31 +4468,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     );
   }
 
-  /// This phone while it steers a cast.
-  Widget castScreen() => ValueListenableBuilder<Duration>(
-    valueListenable: positionValue,
-    builder: (context, _, _) => CastScreen(
-      status: remoteStatus(),
-      device: castDevice!,
-      cast: castStatus,
-      // After an error nothing is left to resume, so Play casts again.
-      send: (action, {args = const {}}) =>
-          action == 'play' && castStatus?.state == 'error'
-          ? castCurrent(start: position.inSeconds.toDouble())
-          : control(action, args),
-      offer: sideNote() ?? (countdownSeconds > 0 ? nextCard(context) : null),
-      onBack: () => unawaited(Navigator.maybePop(context)),
-      onStop: () => unawaited(stopCast()),
-      onDevices: () => unawaited(castMenu()),
-      onOtherCopy: hasOtherCopy
-          ? () => unawaited(tryAnotherCopy(resumeFrom: resumePoint))
-          : null,
-      onSkipTimes: isTitle ? null : () => unawaited(skipPanel()),
-      company: company,
-      onCompany: company.isEmpty ? null : () => unawaited(companyPanel()),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     turnScreen();
@@ -5390,12 +4499,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       } else if (!popped) {
         setState(() => overlay = false);
         surface.requestFocus();
-        if (steering) {
-          // Leaving ends the cast, so it takes a second Back soon after.
-          flash.show('Go back again to stop casting', long: true);
-          hideTimer?.cancel();
-          hideTimer = Timer(const Duration(seconds: 4), showControls);
-        }
       }
     },
     child: Scaffold(
@@ -5462,7 +4565,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                               ),
                               if (secondSubtitles.id != null &&
                                   !busy &&
-                                  !casting &&
                                   endStage == null)
                                 secondLine(),
                             ],
@@ -5475,17 +4577,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 if (small)
                   smallPlayer()
                 else ...[
-                  if (steering) ...[
-                    if (!busy && error.isEmpty && endStage == null)
-                      BlockSemantics(child: castScreen()),
-                  ] else if (casting && !busy && error.isEmpty)
-                    CastPanel(
-                      status: castStatus,
-                      deviceName: castDevice!.name,
-                      isTV: widget.isTV,
-                      onStop: () => unawaited(stopCast()),
-                      onAllow: () => unawaited(allowCast()),
-                    ),
                   if (marking != null && !busy && error.isEmpty)
                     Positioned(
                       top: isDesktop ? 72 : 88,
@@ -5508,7 +4599,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   if (heldRate case final rate?)
                     HeldSpeed(rate, isTV: widget.isTV),
                   if (sideNote() case final note?
-                      when !overlay && !steering && !busy && endStage == null)
+                      when !overlay && !busy && endStage == null)
                     Positioned(
                       left: widget.isTV ? 48 : 16,
                       right: 16,
@@ -5645,7 +4736,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       !busy &&
                       error.isEmpty &&
                       !isDesktop &&
-                      !steering &&
                       endStage == null)
                     ValueListenableBuilder<Duration>(
                       valueListenable: positionValue,
@@ -5659,9 +4749,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         duration: duration,
                         spans: spans,
                         playing: isPlaying,
-                        buffering: casting
-                            ? castStatus?.state == 'buffering'
-                            : player.state.buffering,
+                        buffering: player.state.buffering,
                         playFocus: playFocus,
                         onBack: () => Navigator.pop(context),
                         onPlayPause: () {
@@ -5683,7 +4771,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                           showControls();
                         },
                         topActions: [
-                          if (!casting && PhoneSmallWindow.instance.supported)
+                          if (PhoneSmallWindow.instance.supported)
                             IconButton(
                               key: const Key('player-small'),
                               tooltip: 'Small window',

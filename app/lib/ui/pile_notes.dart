@@ -8,13 +8,15 @@ import '../data/downloads.dart';
 import '../data/episode_alerts.dart';
 import '../data/notices.dart';
 import '../data/tv_remote.dart';
-import '../player.dart';
+import '../data/to_play.dart';
+import 'play.dart';
 import '../services.dart';
 import 'components.dart';
 import 'downloads_page.dart';
 import 'lit_windows_page.dart';
 import 'note_pile.dart';
 import 'notices_page.dart';
+import 'playing_card.dart';
 import 'remote_now_playing.dart';
 import 'show_page.dart';
 import 'year_page.dart' show TryingBar;
@@ -33,6 +35,7 @@ class Pile extends ChangeNotifier {
       services.litWindows,
     ])..addListener(look);
     services.remoteLink.addListener(_follow);
+    services.casting.addListener(look);
     _follow();
   }
   final AppServices services;
@@ -111,6 +114,12 @@ class Pile extends ChangeNotifier {
           id: 'trying',
           headline: 'Only you see this',
           child: TryingBar(days, onBack: onStopTrying),
+        ),
+      if (services.casting.value case final cast?)
+        PileNote(
+          id: 'cast',
+          headline: 'Playing on ${cast.device.screenName}',
+          child: CastCard(services: services, cast: cast, isTV: false),
         ),
       if (link != null && link.status['has_player'] == true)
         PileNote(
@@ -226,6 +235,7 @@ class Pile extends ChangeNotifier {
   void dispose() {
     _sources.removeListener(look);
     services.remoteLink.removeListener(_follow);
+    services.casting.removeListener(look);
     _link?.removeListener(look);
     super.dispose();
   }
@@ -282,13 +292,28 @@ class _EpisodeCard extends StatelessWidget {
   const _EpisodeCard(this.pile, this.out);
   final Pile pile;
   final EpisodeOut out;
+  AppServices get services => pile.services;
 
-  void open(BuildContext context, Widget Function(AppServices) page) {
-    final services = pile.services;
+  void open(BuildContext context) {
     unawaited(
       Navigator.push(
         context,
-        OtakaseRoute<void>(builder: (_) => page(services)),
+        OtakaseRoute<void>(
+          builder: (_) =>
+              ShowPage(services: services, anime: out.anime, isTV: false),
+        ),
+      ),
+    );
+    services.episodeAlerts.markRead(out.id);
+  }
+
+  void play(BuildContext context) {
+    unawaited(
+      startPlaying(
+        context,
+        services,
+        ToPlay(out.anime, out.episode, mode: services.store.text('SubOrDub')),
+        isTV: false,
       ),
     );
     services.episodeAlerts.markRead(out.id);
@@ -313,25 +338,12 @@ class _EpisodeCard extends StatelessWidget {
       title: out.anime.title,
       caption: '${large ? 'Ep' : 'Episode'} $number is out',
       captionColor: sealGold,
-      onPressed: () => open(
-        context,
-        (services) =>
-            ShowPage(services: services, anime: out.anime, isTV: false),
-      ),
+      onPressed: () => open(context),
       trailing: IconButton(
         key: ValueKey('pile-play-${out.id}'),
         tooltip: 'Play episode $number',
         icon: Icon(LucideIcons.play, color: context.accentText),
-        onPressed: () => open(
-          context,
-          (services) => PlayerPage(
-            services: services,
-            anime: out.anime,
-            episode: out.episode,
-            isTV: false,
-            mode: services.store.text('SubOrDub'),
-          ),
-        ),
+        onPressed: () => play(context),
       ),
     );
   }

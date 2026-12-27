@@ -10,7 +10,8 @@ import '../data/models.dart';
 import '../data/whole_story.dart';
 import '../desktop/desktop_core.dart' show isDesktop;
 import '../desktop/desktop_home.dart' show desktopSide;
-import '../player.dart';
+import '../data/to_play.dart';
+import 'play.dart';
 import '../services.dart';
 import 'components.dart';
 import 'open_book.dart' show lengthText;
@@ -128,17 +129,11 @@ class _WholeStoryPageState extends State<WholeStoryPage> {
   void open(StoryPart part) => widget.onOpen(part.anime);
 
   void play(StoryPart part, int episode) => unawaited(
-    Navigator.push(
+    startPlaying(
       context,
-      OtakaseRoute<void>(
-        builder: (_) => PlayerPage(
-          services: services,
-          anime: part.anime,
-          episode: episode,
-          isTV: widget.isTV,
-          mode: services.store.text('SubOrDub'),
-        ),
-      ),
+      services,
+      ToPlay(part.anime, episode, mode: services.store.text('SubOrDub')),
+      isTV: widget.isTV,
     ),
   );
 

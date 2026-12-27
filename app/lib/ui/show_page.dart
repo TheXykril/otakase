@@ -3,28 +3,30 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../core.dart';
 import '../data/app_log.dart';
 import '../data/episode_metadata.dart';
 import '../data/models.dart';
 import '../data/story.dart';
 import '../data/synced_resume.dart';
+import '../data/to_play.dart';
 import '../data/tracking.dart';
 import '../data/whole_story.dart';
-import '../player.dart';
+import '../player/cast_session.dart';
 import '../services.dart';
 import 'book_spine.dart';
+import 'cast_controls.dart';
 import 'components.dart';
 import 'downloads_page.dart';
 import 'episode_controls.dart';
 import 'more_page.dart' show openDetail;
 import 'open_book.dart';
+import 'play.dart';
+import 'screen_menu.dart';
 import 'status_editor.dart';
 import 'story_page.dart';
 import 'tour.dart';
 import 'whole_story_page.dart';
 import 'play_on.dart';
-import 'remote_now_playing.dart';
 import '../desktop/desktop_core.dart';
 
 /// An episode's own name without the "Episode 3 - " that some sources put
@@ -262,20 +264,25 @@ class _ShowPageState extends State<ShowPage> {
     super.dispose();
   }
 
-  Future<void> play(int ep, {int startAt = 0}) {
+  /// The cast that plays this show.
+  CastSession? get cast => switch (widget.services.casting.value) {
+    final cast? when onCast(cast) => cast,
+    _ => null,
+  };
+  bool onCast(CastSession cast) => !cast.isTitle && cast.anime.key == anime.key;
+
+  Future<void> play(int ep, {int startAt = 0}) async {
     askedEpisode = null;
-    return Navigator.push(
+    final cast = this.cast;
+    if (cast != null && cast.episode == ep && startAt == 0) {
+      return cast.control('toggle');
+    }
+    await startPlaying(
       context,
-      OtakaseRoute<void>(
-        builder: (_) => PlayerPage(
-          services: widget.services,
-          anime: anime,
-          episode: ep,
-          isTV: widget.isTV,
-          mode: mode,
-          startAt: startAt,
-        ),
-      ),
+      widget.services,
+      ToPlay(anime, ep, mode: mode, startAt: startAt),
+      isTV: widget.isTV,
+      onPage: true,
     );
   }
 
@@ -327,66 +334,21 @@ class _ShowPageState extends State<ShowPage> {
     );
   }
 
-  /// Plays [ep] where the viewer picks: here, on an Otakase TV this phone
-  /// then controls, or on a cast device.
-  Future<void> playOn(int ep) async {
-    final target = await pickPlayTarget(context, widget.services, queue: true);
-    if (target == null || !mounted) return;
-    askedEpisode = null;
-    switch (target) {
-      case PlayHere():
-        await play(ep);
-      case PlayOnTV(:final tv, queue: true):
-        await queueOnTV(
-          context,
-          widget.services,
-          tv,
-          {'anilist_id': anime.id, 'episode': ep, 'mode': mode},
-          anime.airedEpisodes == 1
-              ? anime.title
-              : '${anime.title} · Episode $ep',
-        );
-      case PlayOnCast(:final device):
-        await Navigator.push(
-          context,
-          OtakaseRoute<void>(
-            builder: (_) => PlayerPage(
-              services: widget.services,
-              anime: anime,
-              episode: ep,
-              isTV: widget.isTV,
-              mode: mode,
-              castTo: device,
-            ),
-          ),
-        );
-      case PlayOnTV(:final tv):
-        final messenger = ScaffoldMessenger.of(context);
-        try {
-          final link = widget.services.controlTV(tv);
-          await link.ready();
-          await link.send(
-            'start',
-            args: {'anilist_id': anime.id, 'episode': ep, 'mode': mode},
-          );
-        } catch (e) {
-          final note = SnackBar(content: Text(errorMessage(e)));
-          messenger.showSnackBar(mounted ? placeNote(context, note) : note);
-          return;
-        }
-        if (!mounted) return;
-        await Navigator.push(
-          context,
-          OtakaseRoute<void>(
-            builder: (_) => RemoteNowPlaying(
-              services: widget.services,
-              starting: anime.airedEpisodes == 1
-                  ? anime.title
-                  : '${anime.title} · Episode $ep',
-            ),
-          ),
-        );
+  /// What else there is to do with [ep], behind the button with the dots.
+  Future<void> more(int ep) async {
+    final services = widget.services, link = services.remoteLink.value;
+    final save = 'Download episode $ep';
+    final queue = remoteQueues(link) ? 'Add to queue on ${link!.tv.name}' : '';
+    final picked = await chooseValue(context, anime.title, [
+      save,
+      if (queue.isNotEmpty) queue,
+    ]);
+    if (picked == null || !mounted) return;
+    if (picked == save) {
+      return downloadAnimeEpisode(context, services, anime, ep, mode);
     }
+    final what = ToPlay(anime, ep, mode: mode);
+    await queueOnTV(context, services, link!.tv, what.forTV!, what.name);
   }
 
   int get nextEpisode {
@@ -462,8 +424,12 @@ class _ShowPageState extends State<ShowPage> {
         : (anilistStatuses[entry.status] ??
               malStatuses[entry.status] ??
               'List status');
-    final playLabel =
-        '${resumeEpisode(last) > 0 ? 'Resume' : 'Play'} episode $last';
+    final verb = resumeEpisode(last) > 0 ? 'Resume' : 'Play';
+    final playLabel = playLabelOn(
+      widget.services,
+      verb: verb,
+      here: '$verb episode $last',
+    );
     final controls = FrameOutdent(
       child: !wide
           ? phoneActions(last, playLabel, label, unavailable)
@@ -488,6 +454,12 @@ class _ShowPageState extends State<ShowPage> {
                     focusNode: playFocus,
                     onPressed: soon ? null : () => play(last),
                   ),
+                  if (isDesktop)
+                    ScreenButton(
+                      key: const Key('show-screen'),
+                      services: widget.services,
+                      isTV: widget.isTV,
+                    ),
                   NoteSpot(
                     'title-list',
                     child: AppButton(
@@ -572,54 +544,34 @@ class _ShowPageState extends State<ShowPage> {
         onPressed: soon ? null : () => play(last),
       ),
       const SizedBox(height: KageSpace.s2),
-      Row(
-        children: [
-          Expanded(
-            child: NoteSpot(
-              'title-list',
-              child: AppButton(
-                key: const Key('show-status'),
-                label: listLabel,
-                trailingIcon: LucideIcons.chevronDown,
-                size: ButtonSize.sm,
-                onPressed: () => editListStatus(
-                  context,
-                  widget.services,
-                  anime,
-                  widget.isTV,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: KageSpace.s2),
-          AppButton(
-            key: const Key('show-play-on'),
-            disabledReason: unavailable,
-            label: 'Play on…',
-            icon: LucideIcons.cast,
-            iconOnly: tightActions(context),
+      ActionRow(
+        screen: ScreenButton(
+          key: const Key('show-screen'),
+          services: widget.services,
+          inRow: true,
+        ),
+        list: NoteSpot(
+          'title-list',
+          child: AppButton(
+            key: const Key('show-status'),
+            label: listLabel,
+            trailingIcon: LucideIcons.chevronDown,
             size: ButtonSize.sm,
-            onPressed: soon ? null : () => playOn(last),
+            frameGap: ActionRow.frameGap,
+            onPressed: () =>
+                editListStatus(context, widget.services, anime, widget.isTV),
           ),
-          const SizedBox(width: KageSpace.s2),
-          AppButton(
-            key: const Key('show-download'),
-            disabledReason: unavailable,
-            label: 'Download episode $last',
-            icon: LucideIcons.download,
-            iconOnly: true,
-            size: ButtonSize.sm,
-            onPressed: soon
-                ? null
-                : () => downloadAnimeEpisode(
-                    context,
-                    widget.services,
-                    anime,
-                    last,
-                    mode,
-                  ),
-          ),
-        ],
+        ),
+        more: AppButton(
+          key: const Key('show-more'),
+          disabledReason: unavailable,
+          label: 'More actions',
+          icon: LucideIcons.ellipsis,
+          iconOnly: true,
+          size: ButtonSize.sm,
+          frameGap: ActionRow.frameGap,
+          onPressed: soon ? null : () => unawaited(more(last)),
+        ),
       ),
     ],
   );
@@ -650,6 +602,7 @@ class _ShowPageState extends State<ShowPage> {
 
   Widget still(int ep, double width) {
     final seen = seenEpisode(ep), seconds = resumeEpisode(ep);
+    final cast = this.cast, playing = cast?.episode == ep;
     final entry = widget.services.store.entry(anime);
     final length = entry?.episode == ep && (entry?.duration ?? 0) > 0
         ? entry!.duration
@@ -658,7 +611,9 @@ class _ShowPageState extends State<ShowPage> {
       key: ValueKey('episode-$ep'),
       number: ep,
       name: episodeTitle(ep),
-      state: seen
+      state: playing
+          ? cast!.device.playsNow
+          : seen
           ? 'Watched'
           : seconds > 0 && length > seconds
           ? '${max(1, (length - seconds) ~/ 60)} min left'
@@ -673,7 +628,8 @@ class _ShowPageState extends State<ShowPage> {
       focusNode: focusForEpisode(ep),
       seen: seen,
       resumed: !seen && seconds > 0,
-      current: started && ep == nextEpisode,
+      current: cast == null ? started && ep == nextEpisode : playing,
+      playing: playing,
       hidden: hiddenEpisode(ep),
       onPlay: () => play(ep),
       onMore: () => unawaited(episodeInfo(ep)),
@@ -705,129 +661,148 @@ class _ShowPageState extends State<ShowPage> {
           widget.services.store,
           widget.services.tracking,
         ]),
-        builder: (context, _) {
-          if (!widget.services.store.visible(anime)) {
-            return SafeArea(
-              child: Center(
-                child: AppButton(
-                  label: 'This title is unavailable · Back',
+        builder: (context, _) => WithCast(
+          services: widget.services,
+          plays: onCast,
+          builder: (context, cast) {
+            if (!widget.services.store.visible(anime)) {
+              return SafeArea(
+                child: Center(
+                  child: AppButton(
+                    label: 'This title is unavailable · Back',
+                    isTV: widget.isTV,
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ),
+              );
+            }
+            final next = nextEpisode, aired = anime.airedEpisodes;
+            final side = EdgeInsets.symmetric(horizontal: wide ? 48 : 20);
+            return OpenBookPage(
+              services: widget.services,
+              isTV: widget.isTV,
+              backKey: const Key('show-back'),
+              heroTag: widget.heroTag,
+              title: anime.title,
+              nativeTitle: anime.nativeTitle,
+              cover: cover,
+              banner: anime.banner,
+              overview: anime.description,
+              facts: [
+                if (anime.year > 0) '${anime.year}',
+                if (anime.episodes == 1)
+                  anime.formatLabel
+                else if (anime.episodes > 0)
+                  '${anime.episodes} episodes',
+                if (anime.studio.isNotEmpty) anime.studio,
+                if (anime.score > 0) '★ ${anime.score.toStringAsFixed(1)}',
+              ],
+              actions: actions(next),
+              playing: cast == null
+                  ? null
+                  : castHead(
+                      cast,
+                      isTV: widget.isTV,
+                      still: hiddenEpisode(cast.episode)
+                          ? ''
+                          : art(cast.episode)?['thumbnail'] as String? ?? '',
+                      episode: anime.episodes == 1
+                          ? null
+                          : CastEpisode(
+                              cast.episode,
+                              episodeTitle(cast.episode),
+                            ),
+                    ),
+              story: switch (story(next)) {
+                final story? => StoryStrip(story),
+                null => null,
+              },
+              sections: [
+                SizedBox(height: wide ? 24 : 16),
+                if (loading)
+                  Padding(padding: side, child: const SkeletonBlock(height: 3)),
+                if (error != null)
+                  Padding(
+                    padding: side,
+                    child: Text(error!, style: uiStyle(context, color: muted)),
+                  ),
+                EpisodesHeading(
                   isTV: widget.isTV,
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ),
-            );
-          }
-          final next = nextEpisode, aired = anime.airedEpisodes;
-          final side = EdgeInsets.symmetric(horizontal: wide ? 48 : 20);
-          return OpenBookPage(
-            services: widget.services,
-            isTV: widget.isTV,
-            backKey: const Key('show-back'),
-            heroTag: widget.heroTag,
-            title: anime.title,
-            nativeTitle: anime.nativeTitle,
-            cover: cover,
-            banner: anime.banner,
-            overview: anime.description,
-            facts: [
-              if (anime.year > 0) '${anime.year}',
-              if (anime.episodes == 1)
-                anime.formatLabel
-              else if (anime.episodes > 0)
-                '${anime.episodes} episodes',
-              if (anime.studio.isNotEmpty) anime.studio,
-              if (anime.score > 0) '★ ${anime.score.toStringAsFixed(1)}',
-            ],
-            actions: actions(next),
-            story: switch (story(next)) {
-              final story? => StoryStrip(story),
-              null => null,
-            },
-            sections: [
-              SizedBox(height: wide ? 24 : 16),
-              if (loading)
-                Padding(padding: side, child: const SkeletonBlock(height: 3)),
-              if (error != null)
-                Padding(
-                  padding: side,
-                  child: Text(error!, style: uiStyle(context, color: muted)),
-                ),
-              EpisodesHeading(
-                isTV: widget.isTV,
-                count: aired > 0
-                    ? '$watched of $aired watched'
-                    : '$watched watched',
-                tools: [
-                  if (!wide) ...[
-                    if (aired > 12) ...[
-                      jumpButton(iconOnly: true),
-                      const SizedBox(width: KageSpace.s2),
+                  count: aired > 0
+                      ? '$watched of $aired watched'
+                      : '$watched watched',
+                  tools: [
+                    if (!wide) ...[
+                      if (aired > 12) ...[
+                        jumpButton(iconOnly: true),
+                        const SizedBox(width: KageSpace.s2),
+                      ],
+                      subOrDub(),
                     ],
-                    subOrDub(),
                   ],
-                ],
-              ),
-              if (aired == 0)
-                Padding(
-                  padding: side,
-                  child: Text(
-                    'Episode availability is checked when you press Play.',
-                    style: uiStyle(context, color: muted),
-                  ),
-                )
-              else
-                EpisodeShelf(
-                  key: shelf,
-                  isTV: widget.isTV,
-                  id: anime.key,
-                  count: aired,
-                  start: next - 1,
-                  spine: (height) => BookSpine(
-                    kanji: '話',
-                    name: 'Episodes',
-                    letters: 'Episodes'.length,
-                    height: height,
-                  ),
-                  still: (i, width) => still(i + 1, width),
                 ),
-              if (whole case final story?)
-                Padding(
-                  padding: side.copyWith(top: KageSpace.s5),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 680),
-                      child: WholeStoryStrip(
-                        story: story,
-                        from: anime,
-                        onOpen: () => openWhole(story),
+                if (aired == 0)
+                  Padding(
+                    padding: side,
+                    child: Text(
+                      'Episode availability is checked when you press Play.',
+                      style: uiStyle(context, color: muted),
+                    ),
+                  )
+                else
+                  EpisodeShelf(
+                    key: shelf,
+                    isTV: widget.isTV,
+                    id: anime.key,
+                    count: aired,
+                    start: (cast?.episode ?? next) - 1,
+                    spine: (height) => BookSpine(
+                      kanji: '話',
+                      name: 'Episodes',
+                      letters: 'Episodes'.length,
+                      height: height,
+                    ),
+                    still: (i, width) => still(i + 1, width),
+                  ),
+                if (whole case final story?)
+                  Padding(
+                    padding: side.copyWith(top: KageSpace.s5),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 680),
+                        child: WholeStoryStrip(
+                          story: story,
+                          from: anime,
+                          onOpen: () => openWhole(story),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              if (!wide && !about.isEmpty) AboutSection(about),
-              for (final (title, items) in [
-                (
-                  'Related',
-                  [
-                    for (final a in anime.related)
-                      if (whole?.part(a) == null) a,
-                  ],
-                ),
-                (
-                  'More like this',
-                  widget.services.availability.visible(anime.recommended),
-                ),
-              ])
-                PosterRow(
-                  title: title,
-                  items: items.where(widget.services.store.visible).toList(),
-                  isTV: widget.isTV,
-                  onOpen: openShow,
-                ),
-            ],
-          );
-        },
+                if (!wide && !about.isEmpty) AboutSection(about),
+                for (final (title, items) in [
+                  (
+                    'Related',
+                    [
+                      for (final a in anime.related)
+                        if (whole?.part(a) == null) a,
+                    ],
+                  ),
+                  (
+                    'More like this',
+                    widget.services.availability.visible(anime.recommended),
+                  ),
+                ])
+                  PosterRow(
+                    title: title,
+                    items: items.where(widget.services.store.visible).toList(),
+                    isTV: widget.isTV,
+                    onOpen: openShow,
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     ),
   );

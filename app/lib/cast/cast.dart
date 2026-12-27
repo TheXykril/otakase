@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 import '../data/app_log.dart';
 import '../core.dart';
@@ -20,14 +19,35 @@ class CastDevice {
       address = json['address'] as String? ?? '';
   final String id, name, kind, address;
 
+  Json toJson() => {'id': id, 'name': name, 'kind': kind, 'address': address};
+
+  /// What it is called where one screen is picked. The browser entry stands
+  /// for whichever one opens its link.
+  String get screenName => isBrowser ? 'Any browser' : name;
+
   bool get isBrowser => kind.toLowerCase() == 'browser';
 
-  IconData get icon => switch (kind.toLowerCase()) {
+  /// What it is, under [screenName].
+  String get screenKind => switch (kind.toLowerCase()) {
+    'browser' => 'Opens with a link or a code',
+    'car' => 'Android Auto, plays while parked',
+    'dlna' => 'Smart TV',
+    'kodi' => 'Kodi',
+    _ => 'Chromecast',
+  };
+
+  /// The same in every place that lists screens: a TV is a TV, however it is
+  /// reached.
+  IconData get screenIcon => switch (kind.toLowerCase()) {
     'browser' => LucideIcons.globe,
     'car' => LucideIcons.car,
-    'kodi' => LucideIcons.monitorPlay,
-    'dlna' => LucideIcons.tv,
-    _ => LucideIcons.cast,
+    _ => LucideIcons.tv,
+  };
+
+  /// What the episode that plays there says under its name.
+  String get playsNow => switch (kind.toLowerCase()) {
+    'browser' || 'car' => 'Playing now',
+    _ => 'On the TV now',
   };
 
   String get description => switch (kind.toLowerCase()) {
@@ -234,120 +254,4 @@ class CoreFirewall implements RemoteFirewall {
   Future<bool> canAllow() => client.canAllow();
   @override
   Future<bool> allow() => client.allow();
-}
-
-/// Shown in place of the picture on a computer while an episode plays on
-/// another screen. A phone shows CastScreen instead.
-class CastPanel extends StatelessWidget {
-  const CastPanel({
-    super.key,
-    required this.status,
-    required this.deviceName,
-    required this.onStop,
-    this.onAllow,
-    this.isTV = false,
-  });
-  final CastStatus? status;
-  final String deviceName;
-  final VoidCallback onStop;
-
-  /// Opens the firewall and casts again, offered when the device could not
-  /// reach this computer.
-  final VoidCallback? onAllow;
-  final bool isTV;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = status;
-    final label = s?.label ?? 'Connecting to $deviceName';
-    final link = s?.link ?? '';
-    return ColoredBox(
-      color: bgDeep,
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 96, 24, 200),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(LucideIcons.cast, size: 56, color: context.accentText),
-              const SizedBox(height: 16),
-              Text(
-                label,
-                key: const Key('cast-label'),
-                textAlign: TextAlign.center,
-                style: uiStyle(context, size: 22, weight: FontWeight.w600),
-              ),
-              if (s != null && s.error.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
-                  child: Text(
-                    s.error,
-                    textAlign: TextAlign.center,
-                    style: uiStyle(context, color: context.accentText),
-                  ),
-                ),
-              ],
-              if (s != null && s.note.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: Text(
-                    s.note,
-                    textAlign: TextAlign.center,
-                    style: uiStyle(context, color: muted),
-                  ),
-                ),
-              ],
-              if (link.isNotEmpty) ...[
-                const SizedBox(height: 20),
-                Container(
-                  color: qrPaper,
-                  padding: const EdgeInsets.all(10),
-                  child: QrImageView(
-                    data: link,
-                    size: 180,
-                    backgroundColor: qrPaper,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SelectableText(
-                  link,
-                  key: const Key('cast-link'),
-                  style: mono.copyWith(fontSize: 18, color: fgBright),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  s!.viewers == 0
-                      ? 'Open this link or scan the code on the screen to '
-                            'watch on. It must be on the same network.'
-                      : '${s.viewers} ${s.viewers == 1 ? 'screen' : 'screens'} watching',
-                  textAlign: TextAlign.center,
-                  style: uiStyle(context, size: 14, color: muted),
-                ),
-              ],
-              if (s != null && s.blocked && s.canAllow && onAllow != null) ...[
-                const SizedBox(height: 20),
-                AppButton(
-                  key: const Key('cast-allow'),
-                  label: 'Allow casting',
-                  icon: LucideIcons.shieldCheck,
-                  onPressed: onAllow!,
-                  isTV: isTV,
-                ),
-              ],
-              const SizedBox(height: 20),
-              AppButton(
-                key: const Key('cast-stop'),
-                label: 'Stop casting',
-                icon: LucideIcons.x,
-                onPressed: onStop,
-                isTV: isTV,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
