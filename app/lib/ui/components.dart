@@ -20,6 +20,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../data/availability.dart';
+import '../data/connection.dart';
 import '../data/models.dart';
 import '../data/picture_cache.dart';
 import 'focus_glide.dart';
@@ -2841,42 +2842,6 @@ double tvHeaderExtent(BuildContext context) =>
     14 +
     12;
 
-class TVHomeHero extends StatelessWidget {
-  const TVHomeHero({super.key, this.anime, required this.child});
-  final Anime? anime;
-  final Widget child;
-  @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      if (anime != null)
-        Positioned.fill(
-          child: IgnorePointer(
-            child: LayoutBuilder(
-              builder: (context, box) => Stack(
-                fit: StackFit.expand,
-                children: [
-                  HeroArt(anime!, height: box.maxHeight),
-                  const DecoratedBox(
-                    key: Key('home-top-vignette'),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [bg85, bg25, bgClear],
-                        stops: [0, .38, .7],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      child,
-    ],
-  );
-}
-
 /// Art for an episode with no still of its own and a show with no banner:
 /// the cover as a soft colour wash with the episode number on it, so a row
 /// of episodes doesn't repeat one cropped poster.
@@ -3865,21 +3830,60 @@ class CardMenu extends StatelessWidget {
   }
 }
 
-class FailureView extends StatelessWidget {
+/// What went wrong, with a way to try again. Without internet it says so, and
+/// tries by itself when the connection is back.
+class FailureView extends StatefulWidget {
   const FailureView({
     super.key,
     required this.message,
     required this.onRetry,
     this.isTV = false,
+    this.connection,
   });
   final String message;
   final VoidCallback onRetry;
   final bool isTV;
+
+  /// Another connection than the app's own, in tests.
+  final Connection? connection;
+
+  @override
+  State<FailureView> createState() => _FailureViewState();
+}
+
+class _FailureViewState extends State<FailureView> {
+  late final connection = widget.connection ?? Connection.instance;
+  late bool offline = connection.offline;
+
+  @override
+  void initState() {
+    super.initState();
+    connection.addListener(changed);
+  }
+
+  @override
+  void dispose() {
+    connection.removeListener(changed);
+    super.dispose();
+  }
+
+  void changed() {
+    if (!mounted || offline == connection.offline) return;
+    setState(() => offline = connection.offline);
+    if (!offline) widget.onRetry();
+  }
+
   @override
   Widget build(BuildContext context) => EmptyState(
     error: true,
-    message: message,
-    action: AppButton(label: tr('Retry'), onPressed: onRetry, isTV: isTV),
+    message: offline
+        ? tr('No internet. This loads by itself when it is back.')
+        : widget.message,
+    action: AppButton(
+      label: tr('Retry'),
+      onPressed: widget.onRetry,
+      isTV: widget.isTV,
+    ),
   );
 }
 

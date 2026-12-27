@@ -45,7 +45,7 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowLeft);
     expect(find.byKey(const Key('catalog-search')), findsOneWidget);
     await key(tester, LogicalKeyboardKey.arrowLeft);
-    expect(find.text('Find your next story'), findsOneWidget);
+    expect(find.byKey(const Key('desktop-hero')), findsOneWidget);
     expect(services.root, 0);
     expect(navigation(tester, 'Home').hasPrimaryFocus, isTrue);
     await key(tester, LogicalKeyboardKey.arrowDown);
@@ -129,7 +129,7 @@ void main() {
     );
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(navigation(tester, 'Search').hasPrimaryFocus, isTrue);
+    expect(navigation(tester, 'Home').hasPrimaryFocus, isTrue);
     await tester.pumpWidget(const SizedBox());
   });
 

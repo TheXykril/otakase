@@ -24,7 +24,7 @@ Map<String, String> get anilistStatuses => {
   'COMPLETED': tr('Completed'),
   'PAUSED': tr('Paused'),
   'DROPPED': tr('Dropped'),
-  'REPEATING': tr('Repeating'),
+  'REPEATING': tr('Rewatching'),
 };
 Map<String, String> get malStatuses => {
   'ALL': tr('All titles'),
@@ -210,10 +210,14 @@ class TrackingService extends ChangeNotifier {
       return null;
     }
     try {
-      final rows = (data['entries'] as List)
-          .map((e) => ListEntry.fromJson((e as Map).cast<String, dynamic>()))
-          .where((e) => !filterAdult || adult || !e.anime.isAdult)
-          .toList();
+      final rows = [
+        for (final e in readRows(
+          data['entries'],
+          ListEntry.fromJson,
+          area: 'tracking',
+        ))
+          if (!filterAdult || adult || !e.anime.isAdult) e,
+      ];
       for (final e in rows) {
         _entries[_entryKey(service, e.anime)] = e;
       }
@@ -242,11 +246,10 @@ class TrackingService extends ChangeNotifier {
       );
       for (final group
           in (d['MediaListCollection'] as Map?)?['lists'] as List? ?? []) {
-        for (final e in (group as Map)['entries'] as List? ?? []) {
-          final a = Anime.fromJson((e['media'] as Map).cast<String, dynamic>());
-          if (filterAdult && !adult && a.isAdult) continue;
-          final entry = ListEntry(
-            a,
+        for (final entry in readRows(
+          (group as Map?)?['entries'],
+          (e) => ListEntry(
+            Anime.fromJson((e['media'] as Map).cast<String, dynamic>()),
             e['status'] as String,
             number(e['progress']),
             notes: e['notes'] as String? ?? '',
@@ -261,7 +264,11 @@ class TrackingService extends ChangeNotifier {
             repeat: number(e['repeat']),
             startedAt: FuzzyDate.fromJson(e['startedAt']),
             completedAt: FuzzyDate.fromJson(e['completedAt']),
-          );
+          ),
+          area: 'tracking',
+        )) {
+          final a = entry.anime;
+          if (filterAdult && !adult && a.isAdult) continue;
           rows[a.key] = entry;
         }
       }
@@ -274,12 +281,10 @@ class TrackingService extends ChangeNotifier {
           'nsfw': '$adult',
           'fields': 'list_status{comments,score,is_rewatching,updated_at,num_times_rewatched,start_date,finish_date},num_episodes,media_type,mean,average_episode_duration,start_season,nsfw,rating,alternative_titles,synopsis,status,genres',
         });
-        for (final e in d['data'] as List? ?? []) {
-          final a = Anime.fromMal((e['node'] as Map).cast<String, dynamic>());
-          if (filterAdult && !adult && a.isAdult) continue;
+        for (final entry in readRows(d['data'], (e) {
           final s = (e['list_status'] as Map?) ?? {};
-          final entry = ListEntry(
-            a,
+          return ListEntry(
+            Anime.fromMal((e['node'] as Map).cast<String, dynamic>()),
             s['status'] as String? ?? 'watching',
             number(s['num_episodes_watched']),
             notes: s['comments'] as String? ?? '',
@@ -290,6 +295,9 @@ class TrackingService extends ChangeNotifier {
             startedAt: FuzzyDate.parse(s['start_date'] as String?),
             completedAt: FuzzyDate.parse(s['finish_date'] as String?),
           );
+        }, area: 'tracking')) {
+          final a = entry.anime;
+          if (filterAdult && !adult && a.isAdult) continue;
           rows[a.key] = entry;
         }
         if ((d['paging'] as Map?)?['next'] == null) break;

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
@@ -8,6 +7,7 @@ import '../core.dart' show CoreFailure, RequestScope, errorMessage;
 import '../services.dart';
 import 'app_log.dart';
 import 'bento.dart';
+import 'connection.dart';
 import 'downloads.dart';
 import 'picture_cache.dart';
 import 'save.dart';
@@ -376,18 +376,7 @@ class BentoKitchen extends ChangeNotifier {
   }
 
   /// Whether the internet can be reached.
-  static Future<bool> Function() online = _online;
-  static Future<bool> _online() async {
-    try {
-      return (await InternetAddress.lookup('graphql.anilist.co')
-              .timeout(const Duration(seconds: 6)))
-          .isNotEmpty;
-    } on SocketException {
-      return false;
-    } on TimeoutException {
-      return false;
-    }
-  }
+  static Future<bool> Function() online = Connection.reachable;
 
   /// Finds out whether there is internet.
   Future<void> look() async {

@@ -348,8 +348,8 @@ void main() {
     navigation(tester, 'Home').requestFocus();
     await tester.pump();
     await key(tester, LogicalKeyboardKey.arrowDown);
-    final poster = find.byKey(const ValueKey('AniList-COMPLETED-al:2'));
-    for (var i = 0; i < 12 && !focusedWithin(spine('Completed')); i++) {
+    final poster = find.byKey(const ValueKey('AniList-CURRENT-al:52991'));
+    for (var i = 0; i < 12 && !focusedWithin(spine('Watching')); i++) {
       await key(tester, LogicalKeyboardKey.arrowDown);
     }
     await key(tester, LogicalKeyboardKey.arrowRight);

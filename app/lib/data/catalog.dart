@@ -127,23 +127,24 @@ class Catalog {
     return data;
   }
 
-  List<Anime> _media(dynamic items, bool adult) => (items as List? ?? [])
-      .whereType<Map>()
-      .map((e) => Anime.fromJson(e.cast<String, dynamic>()))
-      .where((m) => adult || !m.isAdult)
-      .toList();
-  List<Airing> _airing(dynamic items, bool adult) => (items as List? ?? [])
-      .whereType<Map>()
-      .where((e) => e['media'] is Map)
-      .map(
-        (e) => Airing(
-          Anime.fromJson((e['media'] as Map).cast<String, dynamic>()),
-          number(e['episode']),
-          DateTime.fromMillisecondsSinceEpoch(number(e['airingAt']) * 1000),
-        ),
-      )
-      .where((e) => adult || !e.anime.isAdult)
-      .toList();
+  List<Anime> _media(dynamic items, bool adult) => [
+    for (final anime in readRows(items, Anime.fromJson, area: 'catalog'))
+      if (adult || !anime.isAdult) anime,
+  ];
+  List<Airing> _airing(dynamic items, bool adult) => [
+    for (final airing in readRows(
+      items,
+      (e) => e['media'] is! Map
+          ? null
+          : Airing(
+              Anime.fromJson((e['media'] as Map).cast<String, dynamic>()),
+              number(e['episode']),
+              DateTime.fromMillisecondsSinceEpoch(number(e['airingAt']) * 1000),
+            ),
+      area: 'catalog',
+    ))
+      if (adult || !airing.anime.isAdult) airing,
+  ];
   Future<HomeData> home({required bool adult}) async {
     final now = DateTime.now();
     final season = ['WINTER', 'SPRING', 'SUMMER', 'FALL'][(now.month - 1) ~/ 3];
@@ -302,8 +303,11 @@ class Catalog {
         ttl: const Duration(hours: 6),
       );
       final found = data['Page'] as Map? ?? const {};
-      for (final m in (found['media'] as List? ?? []).whereType<Map>()) {
-        final show = SeasonShow.fromJson(m.cast<String, dynamic>());
+      for (final show in readRows(
+        found['media'],
+        SeasonShow.fromJson,
+        area: 'catalog',
+      )) {
         if (!show.anime.isAdult) shows.putIfAbsent(show.anime.id, () => show);
       }
       if ((found['pageInfo'] as Map?)?['hasNextPage'] != true) break;

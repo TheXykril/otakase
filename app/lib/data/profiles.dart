@@ -19,6 +19,7 @@ import 'models.dart';
 import 'movies.dart';
 import 'store.dart';
 import '../words/words.dart';
+import 'steady_client.dart';
 
 /// The most profiles on a device, and in an account: the account Worker has
 /// the same limit in sync.js.
@@ -106,6 +107,7 @@ class Profile {
     this.mark = '',
     this.mask = '',
     this.picture = false,
+    this.plain = false,
     this.avatar = '',
     this.lockHash = '',
     this.lockSalt = '',
@@ -125,6 +127,10 @@ class Profile {
   /// Shows the Discord or Google picture of [account] rather than [mark]. A
   /// tracker's picture goes before both.
   final bool picture;
+
+  /// Keeps the book in [color] where it could be golden; see
+  /// [ProfileManager.gilded].
+  final bool plain;
 
   /// The Otakase account this profile syncs with, '' for this device only.
   final String account;
@@ -146,6 +152,7 @@ class Profile {
     String? mark,
     String? mask,
     bool? picture,
+    bool? plain,
     String? avatar,
     String? lockHash,
     String? lockSalt,
@@ -159,6 +166,7 @@ class Profile {
     mark: mark ?? this.mark,
     mask: mask ?? this.mask,
     picture: picture ?? this.picture,
+    plain: plain ?? this.plain,
     avatar: avatar ?? this.avatar,
     lockHash: lockHash ?? this.lockHash,
     lockSalt: lockSalt ?? this.lockSalt,
@@ -174,6 +182,7 @@ class Profile {
     'mark': mark,
     if (mask.isNotEmpty) 'mask': mask,
     if (picture) 'picture': true,
+    if (plain) 'plain': true,
     'avatar': avatar,
     'lockHash': lockHash,
     'lockSalt': lockSalt,
@@ -189,6 +198,7 @@ class Profile {
     mark: j['mark'] as String? ?? '',
     mask: j['mask'] as String? ?? '',
     picture: j['picture'] == true,
+    plain: j['plain'] == true,
     avatar: j['avatar'] as String? ?? '',
     lockHash: j['lockHash'] as String? ?? '',
     lockSalt: j['lockSalt'] as String? ?? '',
@@ -306,7 +316,8 @@ class ProfileManager extends ChangeNotifier {
     Future<String> Function(String, String)? hashLock,
     this.platformCallbacks = true,
     this.setsUp = false,
-  }) : clientFactory = clientFactory ?? (() => LoggedClient('http')),
+  }) : clientFactory =
+           clientFactory ?? (() => SteadyClient(LoggedClient('http'))),
        now = now ?? DateTime.now,
        hashLock = hashLock ?? deriveProfileLock;
   final SharedPreferences preferences;
@@ -570,6 +581,7 @@ class ProfileManager extends ChangeNotifier {
     required int color,
     String? mark,
     bool? picture,
+    bool? plain,
     ProfileUnlock? unlock,
   }) async {
     final p = profile(id);
@@ -578,7 +590,7 @@ class ProfileManager extends ChangeNotifier {
       _withPicture(
         p,
         picture,
-      ).copyWith(name: _name(name), color: color, mark: mark),
+      ).copyWith(name: _name(name), color: color, mark: mark, plain: plain),
     );
     _avatarChanged();
     await _save();
@@ -776,9 +788,13 @@ class ProfileManager extends ChangeNotifier {
     session = null;
   }
 
-  /// Whether [p] is the owner of Otakase: the first profile in their account.
-  /// It hangs on the login, so a newly made account has it again.
-  bool golden(Profile p) =>
+  /// Whether the book of [p] is golden.
+  bool golden(Profile p) => gilded(p) && !p.plain;
+
+  /// Whether it can be: [p] is the owner of Otakase, the first profile in
+  /// their account. It hangs on the login, so a newly made account has it
+  /// again.
+  bool gilded(Profile p) =>
       (accounts?.manager.account(p.account)?.owner ?? false) &&
       boundTo(p.account).first.id == p.id;
 
@@ -964,7 +980,7 @@ class ProfileManager extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// A profile's kanji, picture and mask from the account. A kanji this version
+  /// A profile's kanji, picture, mask and gold from the account. A kanji this version
   /// cannot draw is left out.
   Future<void> applyLook(String id, Json look) async {
     final p = profile(id), mark = look['mark'];
@@ -976,6 +992,7 @@ class ProfileManager extends ChangeNotifier {
         mark: profileMarks.containsKey(mark) ? mark as String : null,
         // One that only a newer app has stays, and is not drawn.
         mask: look.containsKey('mask') ? look['mask'] as String? ?? '' : null,
+        plain: look.containsKey('plain') ? look['plain'] == true : null,
       ),
     );
     _avatarChanged();

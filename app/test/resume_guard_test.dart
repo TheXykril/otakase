@@ -67,4 +67,22 @@ void main() {
     expect(languageMatches(null, 'Lithuanian dub', named), isTrue);
     expect(audioLanguageKey('und', ''), isNull);
   });
+
+  test('a stream that falls back keeps the spot until it plays there', () {
+    const at = Duration(minutes: 1), low = Duration(seconds: 5);
+    final fall = Fall()..sample(low, before: at, asked: false);
+    expect(fall.from, at);
+    fall.sample(low, before: low, asked: false);
+    expect(fall.from, at);
+    fall.sample(const Duration(seconds: 9), before: low, asked: false);
+    expect(fall.from, isNull);
+  });
+
+  test('a step back by the viewer or to a keyframe is no fall', () {
+    const at = Duration(minutes: 1);
+    final fall = Fall()
+      ..sample(const Duration(seconds: 5), before: at, asked: true)
+      ..sample(const Duration(seconds: 50), before: at, asked: false);
+    expect(fall.from, isNull);
+  });
 }

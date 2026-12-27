@@ -21,8 +21,11 @@ it switches to a layout made for the remote.
 - Two minutes after you pause, the picture goes dark so that it does not burn
   into the screen. **OK** or play plays on, any other button shows the picture
   again.
+- The number buttons jump: **5** goes to the middle, **0** to the start. Some
+  TVs keep them for themselves.
 - Hold **OK** while something plays and it runs twice as fast until you let go.
-- **Back** on Home asks whether to leave, with Exit already selected.
+- **Back** closes what is open, then goes to the page before, then to Home.
+  On Home, press it twice within two seconds to leave Otakase.
 
 Menus scale to your screen by themselves, and Android's larger text setting
 still applies.

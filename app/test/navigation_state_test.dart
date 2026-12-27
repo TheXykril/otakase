@@ -101,7 +101,6 @@ void main() {
       );
       await tester.pumpAndSettle();
       final home = tester.widget<HomePage>(find.byType(HomePage));
-      // The one being watched is on the banner, not on the shelf as well.
       expect(find.byKey(const Key('resume-card')), findsOneWidget);
       Future<void> tapSpine(String name) async {
         await tester.ensureVisible(spine(name));
@@ -114,20 +113,28 @@ void main() {
       for (final label in [
         'Planning',
         'Watching',
+        'Rewatching',
         'Paused',
         'Completed',
         'Dropped',
       ]) {
         expect(menuEntry(label), findsOneWidget);
       }
-      expect(find.byType(PopupMenuItem<int>), findsNWidgets(5));
+      expect(find.byType(PopupMenuItem<int>), findsNWidgets(6));
       await tester.tap(menuEntry('Watching'));
       await tester.pumpAndSettle();
-      for (final id in [2, 3]) {
+      // The one on the banner is on the list as well.
+      for (final id in [1, 2]) {
         expect(find.byKey(ValueKey('AniList-CURRENT-al:$id')), findsOneWidget);
       }
-      expect(find.byKey(const ValueKey('AniList-CURRENT-al:1')), findsNothing);
       await tapSpine('Watching');
+      await tester.tap(menuEntry('Rewatching'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('AniList-REPEATING-al:3')),
+        findsOneWidget,
+      );
+      await tapSpine('Rewatching');
       await tester.tap(menuEntry('Dropped'));
       await tester.pumpAndSettle();
       expect(

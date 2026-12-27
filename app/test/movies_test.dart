@@ -1155,7 +1155,8 @@ void main() {
       expect(find.byKey(const ValueKey('nav-Movies')), findsNothing);
       // The guest home browses films and series too; no watchlist row
       // without Trakt.
-      expect(find.text('Trending movies', skipOffstage: false), findsOneWidget);
+      expect(find.byKey(const Key('discovery-featured')), findsOneWidget);
+      expect(find.text('Trending', skipOffstage: false), findsOneWidget);
       expect(
         find.byKey(const Key('home-title-watchlist'), skipOffstage: false),
         findsNothing,
@@ -1339,8 +1340,9 @@ void main() {
     testWidgets('movies only has the same Home, without anime', (tester) async {
       final services = await launchWith(tester, 'movies');
       expect(find.byType(HomePage), findsOneWidget);
-      expect(find.text('Find your next story'), findsOneWidget);
-      expect(find.byKey(const Key('movies-trakt')), findsOneWidget);
+      expect(find.byKey(const Key('discovery-featured')), findsOneWidget);
+      // Nothing on Home asks for a sign-in.
+      expect(find.textContaining('Trakt', skipOffstage: false), findsNothing);
       expect(find.textContaining('nime'), findsNothing);
       expect(
         find.text('Popular this season', skipOffstage: false),
@@ -1371,6 +1373,21 @@ void main() {
       expect(find.text('Cowboy Bebop', skipOffstage: false), findsNothing);
       expect(find.byType(ListShelf, skipOffstage: false), findsOneWidget);
       expect(find.text('Arrival', skipOffstage: false), findsOneWidget);
+      List<String> lists() => [
+        for (final l
+            in tester
+                .widget<ListShelf>(find.byType(ListShelf, skipOffstage: false))
+                .lists)
+          '${l.name}: ${l.titles.map((t) => t.anime.title).join(', ')}',
+      ];
+      expect(lists(), ['Planning: Arrival', 'Watching: Interstellar']);
+      // Watched to the end, then started again.
+      await services.movies.progress(film, 6000, 6000, completed: true);
+      await tester.pumpAndSettle();
+      expect(lists(), ['Planning: Arrival', 'Completed: Interstellar']);
+      await services.movies.progress(film, 600, 6000);
+      await tester.pumpAndSettle();
+      expect(lists(), ['Planning: Arrival', 'Rewatching: Interstellar']);
       await tester.pumpWidget(const SizedBox());
       shellContent = ContentMode.anime;
     });

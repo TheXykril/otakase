@@ -71,6 +71,21 @@ Future<AppServices> launchHome(
   return services;
 }
 
+/// Scrolls Home to [what].
+Future<void> reach(WidgetTester tester, Finder what, {bool up = false}) async {
+  await tester.scrollUntilVisible(
+    what,
+    up ? -200 : 200,
+    scrollable: find
+        .descendant(
+          of: find.byKey(const PageStorageKey('home-scroll')),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+}
+
 /// Home thinks [away] has gone by.
 void later(Duration away) => HomePage.clock = () => DateTime.now().add(away);
 
@@ -113,18 +128,19 @@ void main() {
     ) async {
       final catalog = HomeCatalog();
       await launchHome(tester, tv: tv, catalog: catalog);
-      expect(find.text('Find your next story'), findsOneWidget);
-      expect(find.byKey(const Key('discovery-featured')), findsOneWidget);
+      final banner = find.byKey(
+        Key(tv ? 'desktop-hero' : 'discovery-featured'),
+      );
+      expect(banner, findsOneWidget);
       expect(find.byKey(const Key('home-refresh')), findsNothing);
       expect(find.byTooltip('Refresh lists'), findsNothing);
       expect(find.byType(AccountBlock), findsNothing);
       expect(find.text('Back to your story'), findsNothing);
       expect(find.text('Restricted story'), findsNothing);
       expect(catalog.adultFlags, [false]);
-      await tester.ensureVisible(find.text('Trending'));
-      expect(find.text('Trending'), findsOneWidget);
-      await tester.ensureVisible(find.text('Popular this season'));
-      expect(find.text('Popular this season'), findsOneWidget);
+      expect(find.text('Accounts'), findsNothing);
+      await reach(tester, find.text('Trending'));
+      await reach(tester, find.text('Popular this season'));
       final poster = find.byKey(const ValueKey('Popular this season-al:2'));
       await tester.ensureVisible(poster);
       await tester.pumpAndSettle();
@@ -136,7 +152,7 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(catalog.calls, 2);
-      expect(find.byKey(const Key('discovery-featured')), findsOneWidget);
+      await reach(tester, banner, up: true);
       expect(tester.takeException(), isNull);
     });
   }
@@ -146,8 +162,14 @@ void main() {
       tester,
     ) async {
       final services = await launchHome(tester, tv: tv, catalog: HomeCatalog());
-      final feature = find.byKey(const Key('discovery-featured'));
-      await tester.tapAt(tester.getTopRight(feature) + const Offset(-24, 24));
+      final feature = find.byKey(
+        Key(tv ? 'desktop-hero' : 'discovery-featured'),
+      );
+      await tester.tapAt(
+        tv
+            ? tester.getRect(feature).centerRight - const Offset(80, 0)
+            : tester.getTopRight(feature) + const Offset(-24, 24),
+      );
       await tester.pumpAndSettle();
       expect(find.byType(ShowPage), findsOneWidget);
       await tester.binding.handlePopRoute();
@@ -210,8 +232,9 @@ void main() {
     expect(find.text('EP 05 · 12 MIN LEFT'), findsOneWidget);
     expect(find.byKey(const Key('discovery-featured')), findsNothing);
     expect(find.byKey(const Key('home-refresh')), findsNothing);
-    await tester.ensureVisible(find.text('Trending'));
-    expect(find.text('Trending'), findsOneWidget);
+    await reach(tester, find.text('Popular this season'));
+    // What is being watched is no news.
+    expect(find.text('Trending'), findsNothing);
   });
 
   testWidgets(
@@ -337,30 +360,23 @@ void main() {
     expect(requests, 2);
   });
 
-  testWidgets(
-    'discovery failure keeps Search and Accounts and supports Retry',
-    (tester) async {
-      final catalog = HomeCatalog()
-        ..error = const CatalogFailure('Catalog unavailable');
-      await launchHome(tester, catalog: catalog);
-      expect(find.text('Catalog unavailable'), findsOneWidget);
-      expect(find.text('Search anime'), findsOneWidget);
-      expect(find.text('Accounts'), findsOneWidget);
-      catalog.error = null;
-      await tester.ensureVisible(find.text('Retry'));
-      await tester.tap(find.text('Retry'));
-      await tester.pumpAndSettle();
-      expect(catalog.calls, 2);
-      expect(find.text('Catalog unavailable'), findsNothing);
-      expect(find.byKey(const Key('discovery-featured')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
+  testWidgets('discovery failure says so and supports Retry', (tester) async {
+    final catalog = HomeCatalog()
+      ..error = const CatalogFailure('Catalog unavailable');
+    await launchHome(tester, catalog: catalog);
+    expect(find.text('Catalog unavailable'), findsOneWidget);
+    catalog.error = null;
+    await tester.ensureVisible(find.text('Retry'));
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(catalog.calls, 2);
+    expect(find.text('Catalog unavailable'), findsNothing);
+    expect(find.byKey(const Key('discovery-featured')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
-  testWidgets('empty discovery keeps useful guest actions', (tester) async {
+  testWidgets('empty discovery says where to look', (tester) async {
     await launchHome(tester, catalog: HomeCatalog()..data = const HomeData());
-    expect(find.text('Search anime'), findsOneWidget);
-    expect(find.text('Accounts'), findsOneWidget);
     expect(
       find.text(
         'No featured anime right now. Search for a title to start watching.',
@@ -507,7 +523,7 @@ void main() {
       // Only the banner's trending picks, never 18+; no discovery rows.
       expect(catalog.calls, 1);
       expect(catalog.adultFlags, [false]);
-      expect(find.text('Find your next story'), findsNothing);
+      expect(find.byKey(const Key('discovery-featured')), findsNothing);
       expect(requests, 1);
       expect(find.byKey(const Key('home-refresh')), findsNothing);
       expect(find.byTooltip('Refresh lists'), findsNothing);
@@ -526,6 +542,7 @@ void main() {
       }
       expect(focusedWithin(spine('Planning')), isTrue);
       await key(tester, LogicalKeyboardKey.select);
+      await key(tester, LogicalKeyboardKey.arrowDown);
       await key(tester, LogicalKeyboardKey.arrowDown);
       await key(tester, LogicalKeyboardKey.select);
       expect(requests, 2);

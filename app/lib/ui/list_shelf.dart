@@ -29,10 +29,22 @@ class ShelfList {
   static const names = {
     'PLANNING': ('Planning', '予'),
     'CURRENT': ('Watching', '観'),
+    'REPEATING': ('Rewatching', '再'),
     'PAUSED': ('Paused', '休'),
     'COMPLETED': ('Completed', '済'),
     'DROPPED': ('Dropped', '棄'),
   };
+
+  /// The lists that hold something, those of [a] and [b] taking turns.
+  static List<ShelfList> of(
+    Map<String, List<ShelfTitle>> a, [
+    Map<String, List<ShelfTitle>> b = const {},
+  ]) => [
+    for (final status in names.keys)
+      if (dealt<ShelfTitle>([a[status] ?? [], b[status] ?? []])
+          case final titles when titles.isNotEmpty)
+        ShelfList(status, titles),
+  ];
 
   /// The letters of the longest name.
   static int get longest =>

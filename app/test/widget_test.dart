@@ -84,7 +84,7 @@ void main() {
     'phone personal Home, More accounts and Schedule, Back and exit',
     (tester) async {
       await launch(tester);
-      expect(find.text('Find your next story'), findsOneWidget);
+      expect(find.byKey(const Key('discovery-featured')), findsOneWidget);
       expect(find.text('Trending'), findsOneWidget);
       expect(find.byKey(const Key('resume-card')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('nav-More')));
@@ -123,12 +123,11 @@ void main() {
       expect(find.byKey(const Key('more-Schedule')), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Find your next story'), findsOneWidget);
+      expect(find.byKey(const Key('discovery-featured')), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Exit Otakase?'), findsNothing);
       expect(find.text('Press Back again to exit'), findsOneWidget);
-      expect(find.text('Find your next story'), findsOneWidget);
+      expect(find.byKey(const Key('discovery-featured')), findsOneWidget);
       expect(find.byType(Drawer), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },

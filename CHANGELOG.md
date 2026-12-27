@@ -153,8 +153,8 @@
   Every answer is a gate, and the votes push it open. You can change your vote
   or write your own answer. Votes and answers are sent without your name.
 - **A tidier Home.** Continue watching, Next episodes, your lists and Trending
-  each have their own shape and a big kanji, and shows no longer repeat from
-  row to row. Your lists stand on one shelf like books: press a spine and jump
+  each have their own shape and a big kanji, and Trending shows only what is new
+  to you. Your lists stand on one shelf like books: press a spine and jump
   to Planning, Paused or any other list. Next episodes shows the day and time
   in place of a countdown, and on the last day how long is left.
 - **A new page for anime, series and films.** Each one stands there as an open
@@ -177,8 +177,13 @@
   on the corner, and your numbers stand beside it. Your score is one golden
   number with − and +. When you are caught up, the time to the next episode
   stands there in flowing gold.
-- **The same Home if you only watch films and series.** It has the tidy
-  shelves too.
+- **The same Home for everybody.** Anime only, films and series only, with or
+  without an account: a big banner, then your shelves, then what is popular.
+  Home no longer asks you to link AniList, MyAnimeList or Trakt. Signing in is
+  under More, Accounts.
+- **Watching and Rewatching on your shelf.** Watching holds all you watch now,
+  also what stands in Continue watching. What you watch again has a list of its
+  own. Films and series have these lists too, and Completed.
 - **One Search for everything.** Anime, movies and series come in one list,
   and every filter works for all three. Search opens on 32 categories,
   each with its own kanji and a picture that changes weekly. The ones you
@@ -293,9 +298,28 @@
 - **TVs tell about new episodes.** A small card slides in at the top right for a
   few seconds, never over a video. Turn New episode alerts on in Settings,
   Notifications, which TVs now have.
+- **Otakase says when the internet is gone.** Pages no longer blame a service
+  for it. When the connection is back, they load by themselves.
+- **Number buttons jump in a video on TVs.** 5 goes to the middle, 0 to the
+  start.
+- **Clear saved pictures.** More, About & updates shows how much room covers
+  and banners take, and gives it back. Good for a TV that is nearly full.
 
 ### Fixed
 
+- **Leaving Otakase on a TV asks nothing any more.** Back closes what is open,
+  then goes to the page before, then to Home. On Home, press it twice within
+  two seconds to leave.
+- **Your spot in an episode survives a broken stream.** When a video could not
+  go on from where you were, its first seconds could be saved as your spot.
+- **No more endless loading.** Every request has a time limit now and is tried
+  again after a short break in the connection. Trakt could keep a page loading
+  for ever, and so could an episode whose list of sources did not arrive.
+- **One damaged entry no longer empties a list.** Your history, lists,
+  downloads and watchlist skip what they cannot read and show the rest.
+- **Less memory after many videos on Linux.** Each one left some behind.
+- **Home screen widgets cannot close the app.** A picture too large for one
+  did.
 - **Nothing starts to play after you left the app.** An episode that was still
   loading, or the next one in a countdown, could start with the app closed on
   a phone or TV. Both wait for you to come back now.

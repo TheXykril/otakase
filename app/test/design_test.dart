@@ -180,7 +180,7 @@ void main() {
       expect(home.style!.fontSize, 12);
       expect(home.style!.fontFamily, 'JetBrainsMono');
       expect(find.text('Trending'), findsOneWidget);
-      expect(find.text('Find your next story'), findsOneWidget);
+      expect(find.byKey(const Key('discovery-featured')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );

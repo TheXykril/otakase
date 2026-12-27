@@ -11,10 +11,12 @@ import '../services.dart';
 import '../data/crash_reports.dart';
 import '../data/movies.dart';
 import '../data/outside.dart';
+import '../data/picture_cache.dart';
 import '../data/store.dart';
 import 'community_extras_page.dart';
 import 'components.dart';
 import 'device_status.dart';
+import 'downloads_page.dart' show fileSize;
 import 'app_updates.dart';
 import 'genre_grid.dart';
 import 'sky_town.dart';
@@ -988,6 +990,10 @@ class _SettingsPageState extends State<SettingsPage> {
               },
             ),
           ),
+        Padding(
+          padding: rowPadding,
+          child: PictureSpace(isTV: widget.isTV),
+        ),
         AppUpdatePanel(
           updates: widget.services.updates,
           isTV: widget.isTV,
@@ -996,6 +1002,69 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       ]),
     ],
+  );
+}
+
+/// How much room the kept covers and banners take, and a way to get it back
+/// on a TV that is nearly full.
+class PictureSpace extends StatefulWidget {
+  const PictureSpace({
+    super.key,
+    required this.isTV,
+    this.measure = picturesSize,
+    this.clear = clearPictures,
+  });
+  final bool isTV;
+  final Future<int> Function() measure;
+  final Future<void> Function() clear;
+
+  @override
+  State<PictureSpace> createState() => _PictureSpaceState();
+}
+
+class _PictureSpaceState extends State<PictureSpace> {
+  int? bytes;
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(measure());
+  }
+
+  Future<void> measure() async {
+    int? found;
+    try {
+      found = await widget.measure();
+    } catch (caught) {
+      logCaught('settings', caught);
+    }
+    if (mounted) setState(() => bytes = found);
+  }
+
+  Future<void> clear() async {
+    if (busy) return;
+    busy = true;
+    try {
+      await widget.clear();
+    } catch (caught) {
+      logCaught('settings', caught);
+    }
+    await measure();
+    busy = false;
+  }
+
+  @override
+  Widget build(BuildContext context) => AppRow(
+    key: const Key('clear-pictures'),
+    isTV: widget.isTV,
+    title: tr('Clear saved pictures'),
+    subtitle: tr('Covers and banners load again when you need them.'),
+    value: switch (bytes) {
+      final bytes? => fileSize(bytes),
+      null => null,
+    },
+    onTap: () => unawaited(clear()),
   );
 }
 

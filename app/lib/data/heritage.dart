@@ -126,12 +126,24 @@ class Heritage {
   final StatsRepository stats;
   bool progressWritten = false, closed = false;
 
+  Future<int>? _total;
+
+  /// Asks for the number of episodes ahead of [milestoneOnExit].
+  void prepareExit() {
+    if (!progressWritten || !stats.auth.hasAccounts || closed) return;
+    _total = stats.totalEpisodes().timeout(const Duration(seconds: 4))
+      ..ignore();
+  }
+
+  /// The milestone to celebrate. Without an answer within a second there is
+  /// none this time: leaving comes first, and the next exit catches up.
   Future<int> milestoneOnExit() async {
     if (!progressWritten || !stats.auth.hasAccounts || closed) return 0;
+    if (_total == null) prepareExit();
+    final asked = _total!;
+    _total = null;
     try {
-      final total = await stats.totalEpisodes().timeout(
-        const Duration(seconds: 4),
-      );
+      final total = await asked.timeout(const Duration(seconds: 1));
       if (closed) return 0;
       final old = store.value('Milestone');
       final decision = milestoneToCelebrate(total, number(old), old is int);

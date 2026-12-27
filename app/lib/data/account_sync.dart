@@ -186,12 +186,11 @@ class AccountSync extends ChangeNotifier {
     final store = profiles.storeOf(p.id);
     if (store != null) return store.allHistory;
     try {
-      return [
-        for (final e in jsonDecode(
-          preferences.getString('profile.${p.id}.history.v1') ?? '[]',
-        ) as List)
-          WatchEntry.fromJson((e as Map).cast<String, dynamic>()),
-      ];
+      return readRows(
+        jsonDecode(preferences.getString('profile.${p.id}.history.v1') ?? '[]'),
+        WatchEntry.fromJson,
+        area: 'account_sync',
+      );
     } catch (caught) {
       logCaught('account_sync', caught);
       return [];
@@ -218,6 +217,7 @@ class AccountSync extends ChangeNotifier {
           'mark': p.mark,
           if (p.mask.isNotEmpty) 'mask': p.mask,
           if (p.picture) 'picture': true,
+          if (p.plain) 'plain': true,
         };
       case 'settings':
       case 'shows':
@@ -429,10 +429,14 @@ class AccountSync extends ChangeNotifier {
       case 'shows':
         await profiles.applySettings(here!.id, take);
       case 'resume':
-        await profiles.applyResume(here!.id, [
-          for (final v in take.values)
-            if (v is Map) WatchEntry.fromJson(v.cast<String, dynamic>()),
-        ]);
+        await profiles.applyResume(
+          here!.id,
+          readRows(
+            take.values.toList(),
+            WatchEntry.fromJson,
+            area: 'account_sync',
+          ),
+        );
     }
     await _remember(profile, kind, sent, known);
   }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/app_log.dart';
 import '../desktop/desktop_core.dart';
 import 'components.dart';
 import 'player_notes.dart';
@@ -69,7 +70,13 @@ class _SharperCompareState extends State<SharperCompare>
   }
 
   Future<void> prepare() async {
-    final picture = await widget.prepare();
+    Uint8List? picture;
+    try {
+      picture = await widget.prepare();
+    } catch (caught) {
+      // Without the first picture, holding OK or a finger shows it instead.
+      logCaught('player', caught);
+    }
     if (!mounted) return;
     if (picture != null) await precacheImage(MemoryImage(picture), context);
     if (!mounted) return;

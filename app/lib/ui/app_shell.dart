@@ -11,6 +11,7 @@ import '../data/app_log.dart';
 import '../data/app_updates.dart';
 import '../data/auth.dart';
 import '../data/catalog.dart';
+import '../data/connection.dart';
 import '../data/evening.dart';
 import '../data/lit_windows.dart';
 import '../cast/car_screen.dart';
@@ -155,6 +156,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    Connection.instance.addListener(connectionChanged);
     widget.services.selectRoot = choose;
     widget.services.startTour = () => unawaited(tour());
     widget.services.availability.titleOf = (card) =>
@@ -761,8 +763,25 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
   }
 
+  /// Says once that the internet is gone, and once that it is back.
+  void connectionChanged() {
+    if (!mounted || widget.services.playerStatus != null) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        shellNote(
+          Text(
+            Connection.instance.offline
+                ? tr('No internet. Saved episodes still play.')
+                : tr('Back online'),
+          ),
+        ),
+      );
+  }
+
   @override
   void dispose() {
+    Connection.instance.removeListener(connectionChanged);
     night?.close();
     lockScreen.dispose();
     catalogRead?.cancel();
@@ -1381,30 +1400,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
-  /// Runs for two seconds after the first Back on Home on a phone.
+  /// Runs for two seconds after the first Back on Home.
   Timer? exitArmed;
 
   /// Reads a source's catalog once the app has settled.
   Timer? catalogRead;
-
-  Future<bool?> _askExit() => showDialog<bool>(
-    context: context,
-    builder: (c) => AlertDialog(
-      title: Text(tr('Exit Otakase?')),
-      actions: [
-        TextButton(
-          autofocus: !widget.isTV,
-          onPressed: () => Navigator.pop(c, false),
-          child: Text(tr('Stay')),
-        ),
-        TextButton(
-          autofocus: widget.isTV,
-          onPressed: () => Navigator.pop(c, true),
-          child: Text(tr('Exit')),
-        ),
-      ],
-    ),
-  );
 
   Future<void> back() async {
     if (MediaQuery.viewInsetsOf(context).bottom > 0) {
@@ -1413,7 +1413,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
     if (widget.isTV && BackTo.handle()) return;
     if (selected == 1 && (searchPage.currentState?.leave() ?? false)) return;
-    if (widget.isTV && scopes[selected].hasFocus) {
+    // Esc on a computer first leaves the page for the tabs above it.
+    if (isDesktop && scopes[selected].hasFocus) {
       navFocus[selected].requestFocus();
       return;
     }
@@ -1422,72 +1423,80 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       return;
     }
     // Esc on Home leaves the window open; the close button closes it.
-    if (isDesktop) return;
-    // A phone leaves on a second Back within two seconds, the usual Android
-    // way, instead of asking. A TV remote asks, since Back is pressed a lot.
-    final bool? exit;
-    if (!widget.isTV) {
-      final again = exitArmed?.isActive ?? false;
-      exitArmed?.cancel();
+    if (isDesktop || leaving) return;
+    // Leaves on a second Back within two seconds, the usual Android way.
+    final again = exitArmed?.isActive ?? false;
+    exitArmed?.cancel();
+    if (!again) {
       exitArmed = Timer(const Duration(seconds: 2), () {});
-      if (!again) {
-        ScaffoldMessenger.maybeOf(context)
-          ?..hideCurrentSnackBar()
-          ..showSnackBar(
-            shellNote(
-              Text(tr('Press Back again to exit')),
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        return;
-      }
-      ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
-      exit = true;
-    } else {
-      exit = await _askExit();
+      // Asked for now, so that the second Back does not wait for it.
+      if (otakaseMovieEnabled) widget.services.heritage.prepareExit();
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          shellNote(
+            Text(tr('Press Back again to exit')),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      return;
     }
-    if (exit == true && mounted) {
-      final milestone = otakaseMovieEnabled
-          ? await widget.services.heritage.milestoneOnExit()
-          : 0;
-      if (!mounted) return;
-      if (milestone > 0) {
-        await Navigator.push(
-          context,
-          OtakaseRoute<void>(
-            builder: (_) => OtakaseMovie(
-              services: widget.services,
-              isTV: widget.isTV,
-              milestone: milestone,
-            ),
-          ),
-        );
-      }
-      if (!mounted) return;
-      final greeting = await widget.services.discord.exitGreeting();
-      if (!mounted) return;
-      if (!widget.isTV) {
-        await showDialog<void>(
-          context: context,
-          builder: (c) => AlertDialog(
-            content: Text(greeting),
-            actions: [
-              TextButton(
-                autofocus: true,
-                onPressed: () => Navigator.pop(c),
-                child: Text(tr('Close')),
-              ),
-            ],
-          ),
-        );
-      }
-      await widget.services.discord.stopWatching();
-      await SystemNavigator.pop();
+    ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+    leaving = true;
+    try {
+      await leave();
+    } finally {
+      leaving = false;
     }
   }
 
-  /// The desktop close button: no "Exit Otakase?" question, the click is
-  /// the answer.
+  /// The second Back was pressed and the app is on its way out.
+  bool leaving = false;
+
+  Future<void> leave() async {
+    final milestone = otakaseMovieEnabled
+        ? await widget.services.heritage.milestoneOnExit()
+        : 0;
+    if (!mounted) return;
+    if (milestone > 0) {
+      await Navigator.push(
+        context,
+        OtakaseRoute<void>(
+          builder: (_) => OtakaseMovie(
+            services: widget.services,
+            isTV: widget.isTV,
+            milestone: milestone,
+          ),
+        ),
+      );
+      if (!mounted) return;
+    }
+    if (!widget.isTV) {
+      final greeting = await widget.services.discord.exitGreeting();
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          content: Text(greeting),
+          actions: [
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(c),
+              child: Text(tr('Close')),
+            ),
+          ],
+        ),
+      );
+    }
+    // Discord hears of it if it can; the app does not stay open for it.
+    await widget.services.discord
+        .stopWatching()
+        .timeout(const Duration(milliseconds: 500))
+        .catchError((Object caught) => logCaught('discord', caught));
+    await SystemNavigator.pop();
+  }
+
+  /// The desktop close button.
   /// Saves playback, signs out of Discord presence and closes the window.
   Future<void> closeWindow() async {
     await hideDesktopWindow();
@@ -1890,8 +1899,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             onOpen: open,
             onResume: resume,
             onSearch: () => choose(1),
-            onAccounts: () =>
-                openAccounts(context, widget.services, widget.isTV),
           ),
         ),
         SearchPage(

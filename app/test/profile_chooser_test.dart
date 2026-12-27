@@ -122,6 +122,42 @@ void main() {
     }
   });
 
+  testWidgets('the owner picks between gold and a colour', (tester) async {
+    Finder gold() =>
+        find.descendant(of: book(1), matching: find.byType(GoldCloth));
+    Future<void> pick(ProfileManager m, Finder colour) async {
+      await tester.tap(find.text('Edit profiles'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('edit-profile-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(colour);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(AppBackButton));
+      await tester.pumpAndSettle();
+    }
+
+    final swatch = find.byKey(const Key('colour-gold'));
+    final m = await show(tester, Device.phone, ruler: true);
+    expect(gold(), findsWidgets);
+    await pick(m, find.bySemanticsLabel('Profile colour 2'));
+    expect(m.profile('1').color, profileColors[1]);
+    expect(gold(), findsNothing);
+    expect(Profile.fromJson(m.profile('1').toJson()).plain, isTrue);
+    await pick(m, swatch);
+    expect(gold(), findsWidgets);
+    await leave(tester, m);
+
+    final anyone = await show(tester, Device.phone);
+    await tester.tap(find.text('Edit profiles'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('edit-profile-1')));
+    await tester.pumpAndSettle();
+    expect(swatch, findsNothing);
+    await leave(tester, anyone);
+  });
+
   testWidgets('a golden book is locked like any other', (tester) async {
     for (final device in Device.values) {
       final m = await show(tester, device, people: 1, ruler: true);

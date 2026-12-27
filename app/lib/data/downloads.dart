@@ -185,10 +185,11 @@ class DownloadManager extends ChangeNotifier {
 
   void _read() {
     try {
-      for (final j in (jsonDecode(
-        preferences.getString(key) ?? '[]',
-      ) as List).whereType<Map>()) {
-        final item = DownloadItem.fromJson(j.cast<String, dynamic>());
+      for (final item in readRows(
+        jsonDecode(preferences.getString(key) ?? '[]'),
+        DownloadItem.fromJson,
+        area: 'downloads',
+      )) {
         // A download the app was closed during stops there; the part file
         // is kept, so starting it again resumes where it can.
         if (item.running) {

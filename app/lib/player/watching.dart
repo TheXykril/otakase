@@ -16,6 +16,7 @@ import '../services.dart';
 import 'next_up.dart';
 import 'other_audio.dart';
 import 'progress.dart';
+import 'resume_guard.dart';
 import 'skips.dart';
 import '../words/words.dart';
 
@@ -118,6 +119,9 @@ mixin Watching {
   Duration get position => positionValue.value;
   set position(Duration value) => positionValue.value = value;
   Duration playbackPosition = Duration.zero;
+
+  /// Where the viewer really is while the picture fell back by itself.
+  final fall = Fall();
 
   /// Where the viewer last seeked to, till playback passes it.
   Duration? seekRequest;
@@ -373,7 +377,7 @@ mixin Watching {
     required bool quiet,
   }) async {
     if (busy || duration <= Duration.zero) return;
-    final at = playbackPosition;
+    final at = fall.from ?? playbackPosition;
     final counts =
         leaving &&
         watchProgress.played &&

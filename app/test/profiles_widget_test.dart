@@ -7,6 +7,7 @@ import 'package:otakase/core.dart';
 import 'package:otakase/data/profiles.dart';
 import 'package:otakase/data/models.dart';
 import 'package:otakase/main.dart';
+import 'package:otakase/ui/home_page.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/settings.dart';
 import 'package:otakase/words/words.dart';
@@ -92,7 +93,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
       expect(startup.activeId, second.id);
-      expect(find.text('Find your next story'), findsOneWidget);
+      expect(find.byType(HomePage), findsOneWidget);
       expect(startup.session!.auth.accounts, isEmpty);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
@@ -178,7 +179,7 @@ void main() {
       await tester.tap(find.byKey(ValueKey('profile-${second.id}')));
       await tester.pumpAndSettle();
       expect(m.activeId, second.id);
-      expect(find.text('Find your next story'), findsOneWidget);
+      expect(find.byType(HomePage), findsOneWidget);
       expect(find.text('old-viewer'), findsNothing);
       expect(find.text('Private history'), findsNothing);
       expect(m.session!.store.history, isEmpty);

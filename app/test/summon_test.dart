@@ -145,7 +145,6 @@ void main() {
                     onOpen: opened.add,
                     onResume: played.add,
                     onSearch: () {},
-                    onAccounts: () {},
                   ),
                 ),
               ),

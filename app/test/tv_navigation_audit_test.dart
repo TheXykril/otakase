@@ -90,7 +90,7 @@ Future<void> home(WidgetTester tester) async {
   }
   expect(navigation(tester, 'Home').hasPrimaryFocus, isTrue);
   await key(tester, LogicalKeyboardKey.arrowDown);
-  expect(find.text('Find your next story'), findsOneWidget);
+  expect(find.byKey(const Key('desktop-hero')), findsOneWidget);
 }
 
 Future<void> moreRow(WidgetTester tester, String title) async {
@@ -181,7 +181,7 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowLeft);
     expect(navigation(tester, 'Home').hasPrimaryFocus, isTrue);
     await key(tester, LogicalKeyboardKey.select);
-    expect(find.text('Find your next story'), findsOneWidget);
+    expect(find.byKey(const Key('desktop-hero')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -189,7 +189,7 @@ void main() {
     tester,
   ) async {
     await launchAudit(tester);
-    final context = tester.element(find.text('Find your next story'));
+    final context = tester.element(find.byKey(const Key('desktop-hero')));
     final result = chooseValue(
       context,
       'Year',
@@ -213,7 +213,7 @@ void main() {
     tester,
   ) async {
     await launchAudit(tester);
-    final context = tester.element(find.text('Find your next story'));
+    final context = tester.element(find.byKey(const Key('desktop-hero')));
     final result = communityText(context, title: 'Your letter', isTV: true);
     await tester.pumpAndSettle();
     final field = find.byKey(const Key('community-text'));

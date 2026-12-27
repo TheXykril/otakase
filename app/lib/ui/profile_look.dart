@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/profiles.dart';
 import 'components.dart';
+import 'gold.dart';
 import 'profiles_page.dart';
 import '../words/words.dart';
 
@@ -17,6 +18,8 @@ class ProfileLook extends StatelessWidget {
     this.picture = '',
     this.pictured = false,
     this.onPicture,
+    this.golden = false,
+    this.onGold,
     this.note,
     this.alignment = WrapAlignment.start,
   });
@@ -31,6 +34,11 @@ class ProfileLook extends StatelessWidget {
   final String picture;
   final bool pictured;
   final VoidCallback? onPicture;
+
+  /// Whether the book is of molten gold, and what picks that before the
+  /// colours. Null for everybody but the owner.
+  final bool golden;
+  final VoidCallback? onGold;
 
   /// Said over the kanji instead of what the picked one means.
   final String? note;
@@ -50,27 +58,24 @@ class ProfileLook extends StatelessWidget {
           spacing: 8,
           alignment: alignment,
           children: [
+            if (onGold case final gild?)
+              _colour(
+                key: const Key('colour-gold'),
+                label: tr('Molten gold'),
+                chosen: golden,
+                onPressed: gild,
+                fill: const ClipOval(child: GoldCloth()),
+              ),
             for (final (i, value) in profileColors.indexed)
-              FocusBox(
-                isTV: isTV,
+              _colour(
+                label: tr('Profile colour {number}', {'number': i + 1}),
+                chosen: !golden && color == value,
                 onPressed: () => onColor(value),
-                radius: KageRadius.full,
-                selected: color == value,
-                semanticLabel: tr('Profile colour {number}', {'number': i + 1}),
-                child: Container(
-                  width: 44,
-                  height: 44,
+                fill: DecoratedBox(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: Color(value),
-                    border: Border.all(
-                      color: color == value ? fgBright : Colors.transparent,
-                      width: 3,
-                    ),
                   ),
-                  child: color == value
-                      ? const Icon(LucideIcons.check, color: bgDeep)
-                      : null,
                 ),
               ),
           ],
@@ -133,6 +138,39 @@ class ProfileLook extends StatelessWidget {
       ],
     );
   }
+
+  Widget _colour({
+    Key? key,
+    required String label,
+    required bool chosen,
+    required VoidCallback onPressed,
+    required Widget fill,
+  }) => FocusBox(
+    key: key,
+    isTV: isTV,
+    onPressed: onPressed,
+    radius: KageRadius.full,
+    selected: chosen,
+    semanticLabel: label,
+    child: Container(
+      width: 44,
+      height: 44,
+      foregroundDecoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: chosen ? fgBright : Colors.transparent,
+          width: 3,
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          fill,
+          if (chosen) const Icon(LucideIcons.check, color: bgDeep),
+        ],
+      ),
+    ),
+  );
 
   Widget _tile({
     required Key key,

@@ -161,6 +161,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
       builder: (_) => _EditProfileDialog(
         profile: profile,
         picture: widget.manager.accountPicture(profile),
+        gilded: widget.manager.gilded(profile),
         isTV: widget.manager.isTV,
       ),
     );
@@ -171,6 +172,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
       color: value.color,
       mark: value.mark,
       picture: value.picture,
+      plain: value.plain,
       unlock: unlock,
     );
     if (!value.masked) await widget.manager.wear(profile.id, null);
@@ -430,6 +432,7 @@ typedef _ProfileEdit = ({
   int color,
   String mark,
   bool picture,
+  bool plain,
   bool masked,
 });
 
@@ -437,9 +440,13 @@ class _EditProfileDialog extends StatefulWidget {
   const _EditProfileDialog({
     required this.profile,
     required this.picture,
+    required this.gilded,
     required this.isTV,
   });
   final Profile profile;
+
+  /// Whether its book can be golden.
+  final bool gilded;
 
   /// The Discord or Google picture of the profile's account.
   final String picture;
@@ -453,6 +460,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
   late int color = widget.profile.color;
   late String mark = widget.profile.mark;
   late bool picture = widget.profile.picture;
+  late bool plain = widget.profile.plain;
   late final mask = Mask.named(widget.profile.mask);
   bool masked = true;
 
@@ -490,7 +498,12 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
             note: widget.profile.avatar.isNotEmpty && !widget.profile.picture
                 ? tr('Your AniList or MAL picture shows instead of the kanji.')
                 : null,
-            onColor: (value) => setState(() => color = value),
+            golden: widget.gilded && !plain,
+            onGold: widget.gilded ? () => setState(() => plain = false) : null,
+            onColor: (value) => setState(() {
+              color = value;
+              if (widget.gilded) plain = true;
+            }),
             onMark: (value) => setState(() {
               mark = value;
               picture = false;
@@ -532,6 +545,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
               color: color,
               mark: mark,
               picture: picture,
+              plain: plain,
               masked: masked,
             ));
           }

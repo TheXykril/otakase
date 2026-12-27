@@ -14,6 +14,7 @@ import 'data/account_center.dart';
 import 'data/app_links.dart';
 import 'data/app_log.dart';
 import 'data/auth.dart';
+import 'data/connection.dart';
 import 'data/discord.dart' show appVersion;
 import 'data/sounds.dart';
 import 'data/tv_remote.dart' show localDeviceName;
@@ -56,6 +57,7 @@ Future<void> main([List<String> args = const []]) async {
       binding.platformDispatcher.accessibilityFeatures.disableAnimations;
   final wayland = launcherFadesContent;
   logUncaughtErrors();
+  Connection.instance.watch();
   binding.addObserver(LifecycleLog());
   MediaKit.ensureInitialized();
   unawaited(MoltenGold.load());

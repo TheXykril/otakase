@@ -399,8 +399,13 @@ class MainActivity : FlutterActivity() {
                                 val sheet = Pictures.share(applicationContext, name, png)
                                 main.post {
                                     if (!detached) {
-                                        startActivity(sheet)
-                                        result.success(null)
+                                        try {
+                                            startActivity(sheet)
+                                            result.success(null)
+                                        } catch (_: ActivityNotFoundException) {
+                                            // Some TVs have no share sheet.
+                                            result.error("unavailable", "Nothing to share with", null)
+                                        }
                                     }
                                 }
                             }

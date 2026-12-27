@@ -106,7 +106,6 @@ Widget moviesHome(AppServices app) => Material(
     onOpen: (_) {},
     onResume: (_) {},
     onSearch: () {},
-    onAccounts: () {},
   ),
 );
 

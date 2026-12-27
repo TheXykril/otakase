@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../data/app_log.dart';
 import '../data/availability.dart' show upcomingTitle;
+import '../data/connection.dart';
 import '../cast/car_screen.dart';
 import '../core.dart';
 import '../data/models.dart';
@@ -227,6 +228,82 @@ class ResumeCard extends StatelessWidget {
   }
 }
 
+/// The phone's banner while there is nothing to carry on with: a trending
+/// pick.
+class FeaturedCard extends StatelessWidget {
+  const FeaturedCard(this.pick, {super.key});
+  final HeroPick pick;
+
+  /// On a short phone the full height pushes the button under the floating
+  /// tab bar on first view, so the card gives some up there.
+  static double heightOf(BuildContext context) => math.min(
+    math.max(292.0, 292 * MediaQuery.textScalerOf(context).scale(1)),
+    math.max(
+      MediaQuery.textScalerOf(context).scale(220),
+      MediaQuery.sizeOf(context).height * .4,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final height = heightOf(context);
+    return SizedBox(
+      key: const Key('discovery-featured'),
+      height: height,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(KageRadius.panel),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          // The button on the card does the same for a screen reader.
+          excludeFromSemantics: true,
+          onTap: pick.onDetails,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              HeroArt(pick.anime, height: height),
+              Align(
+                alignment: Alignment.bottomLeft,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 24, 18, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(pick.kicker, style: uiStyle(context, color: muted)),
+                      const SizedBox(height: 8),
+                      Text(
+                        pick.anime.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: uiStyle(
+                          context,
+                          size: 28,
+                          weight: FontWeight.w700,
+                          height: 1.2,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      FrameOutdent(
+                        child: AppButton(
+                          key: const Key('discovery-open'),
+                          label: tr('Details'),
+                          icon: LucideIcons.info,
+                          filled: true,
+                          onPressed: pick.onDetails,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -235,7 +312,6 @@ class HomePage extends StatefulWidget {
     required this.onOpen,
     required this.onResume,
     required this.onSearch,
-    required this.onAccounts,
     this.active = true,
     this.topInset = 0,
   });
@@ -254,7 +330,7 @@ class HomePage extends StatefulWidget {
   final double topInset;
   final void Function(Anime) onOpen;
   final void Function(WatchEntry) onResume;
-  final VoidCallback onSearch, onAccounts;
+  final VoidCallback onSearch;
   @override
   State<HomePage> createState() => _HomePageState();
 }
@@ -269,7 +345,6 @@ class _HomePageState extends State<HomePage>
   String identity = '';
   final snapshots = <String, List<ListEntry>>{};
   final blocks = <String, GlobalKey<_AccountBlockState>>{};
-  final discovery = GlobalKey<DiscoveryHomeState>();
   bool refreshScheduled = false;
   HomeData? featured;
   late final AppLifecycleListener lifecycle = AppLifecycleListener(
@@ -303,7 +378,12 @@ class _HomePageState extends State<HomePage>
   int banner = 0;
   void moveBanner(int step) => setState(() => banner += step);
 
+  /// The films and series watched to the end; null until they are asked for
+  /// again. There can be thousands.
+  List<Anime>? finished;
+
   void titlesChanged() {
+    finished = null;
     if (mounted && showsTitles && heard) setState(() {});
   }
 
@@ -496,7 +576,6 @@ class _HomePageState extends State<HomePage>
     marketStamp = market.stamp;
     widget.services.world.addListener(worldChanged);
     widget.services.store.addListener(storeChanged);
-    if (isDesktop) unawaited(loadFeatured());
     lookOnline();
     clock = Timer.periodic(const Duration(minutes: 1), (_) {
       if (!mounted) return;
@@ -539,8 +618,6 @@ class _HomePageState extends State<HomePage>
     }
     await Future.wait([
       if (showsTitles) widget.services.movies.syncIfStale(),
-      if (discovery.currentState case final page? when page.incomplete)
-        page.load(refresh: true),
       for (final block in blocks.values) ?block.currentState?.loadIfDue(),
     ]);
   }
@@ -549,46 +626,68 @@ class _HomePageState extends State<HomePage>
   /// not come.
   DateTime? loadedAt = HomePage.clock();
 
-  /// Trending films and series, alternating.
-  List<MediaTitle> featuredTitles = [];
+  /// The lists of films and series from Trakt, by name.
+  Map<String, List<MediaTitle>> featuredTitles = {};
+
+  /// Why trending did not come, and whether it is still on its way.
+  String? featuredError;
+  bool featuring = true;
+  int featuredRequest = 0;
 
   /// Shows, films and series in the genres the profile likes.
   List<Anime> picked = [];
 
-  /// Whether trending picks were asked for: always on computers, and once
-  /// signed in on phones and TVs.
   bool featureRequested = false;
 
-  Future<void> loadFeatured() async {
+  Future<void> loadFeatured({bool refresh = false}) async {
     featureRequested = true;
+    final request = ++featuredRequest;
+    // Signed in, trending may stay as it is for as long as it is kept.
+    final guest =
+        !showsAnime || !['AniList', 'MAL'].any(widget.services.auth.signedIn);
     unawaited(
       pickedForYou(widget.services).then((found) {
         if (mounted) setState(() => picked = found);
       }),
     );
-    if (showsTitles) {
-      unawaited(
-        shelvesOf(widget.services)
-            .load()
-            .then((rows) {
-              final films = rows['Trending movies'] ?? const <MediaTitle>[];
-              final shows = rows['Trending shows'] ?? const <MediaTitle>[];
-              if (mounted) {
-                setState(() => featuredTitles = dealt([films, shows]));
-              }
-            })
-            .catchError((Object _) => loadedAt = null),
-      );
-    }
-    if (!showsAnime) return;
+    setState(() {
+      featuring = true;
+      featuredError = null;
+    });
+    final titles = showsTitles
+        ? shelvesOf(widget.services)
+              .load(refresh: refresh && guest)
+              .then((rows) {
+                if (mounted) setState(() => featuredTitles = rows);
+              })
+        : Future<void>.value();
     try {
+      if (!showsAnime) {
+        await titles;
+        return;
+      }
+      // Anime still shows without them; they come back on the next refresh.
+      unawaited(titles.catchError((Object _) => loadedAt = null));
+      if (refresh && guest) widget.services.catalog.clear();
       // Home never shows 18+ titles, whatever the account allows.
       final data = await widget.services.catalog.home(adult: false);
-      if (mounted) setState(() => featured = data);
+      if (mounted && request == featuredRequest) {
+        setState(() => featured = data);
+      }
     } catch (caught) {
       logCaught('home_page', caught);
       loadedAt = null;
-      // The hero falls back to what you are watching.
+      if (mounted && request == featuredRequest) {
+        setState(
+          () => featuredError = showsAnime
+              ? errorMessage(caught)
+              : tr('Movies and shows could not be loaded.'),
+        );
+      }
+    } finally {
+      if (mounted && request == featuredRequest) {
+        setState(() => featuring = false);
+      }
     }
   }
 
@@ -601,7 +700,7 @@ class _HomePageState extends State<HomePage>
   ) {
     if (continuing.isEmpty) {
       return [
-        for (final a in trending().take(5))
+        for (final a in trending().take(widget.isTV ? 1 : 5))
           HeroPick(
             anime: a,
             kicker: switch (titleCardsOf(widget.services).title(a)) {
@@ -725,7 +824,11 @@ class _HomePageState extends State<HomePage>
     ];
     final films = [
       if (showsTitles)
-        for (final t in featuredTitles) cards.card(t),
+        for (final t in dealt([
+          featuredTitles['Trending movies'] ?? const <MediaTitle>[],
+          featuredTitles['Trending shows'] ?? const <MediaTitle>[],
+        ]))
+          cards.card(t),
     ];
     return widget.services.availability.visible(dealt([anime, films]));
   }
@@ -751,10 +854,9 @@ class _HomePageState extends State<HomePage>
 
   Future<void> refresh({bool forceSync = false}) async {
     loadedAt = HomePage.clock();
-    if (isDesktop || featureRequested) unawaited(loadFeatured());
+    unawaited(loadFeatured(refresh: true));
     await Future.wait([
       if (showsTitles) syncTitles(force: forceSync),
-      if (discovery.currentState case final page?) page.load(refresh: true),
       ...blocks.values.map(
         (key) =>
             key.currentState?.load(forceSync: forceSync) ??
@@ -833,6 +935,7 @@ class _HomePageState extends State<HomePage>
     }
     if (content != contentModeOf(store)) {
       if (content != null) featureRequested = titlesSynced = false;
+      finished = null;
       content = contentModeOf(store);
     }
     final continuation = continuationNow();
@@ -920,8 +1023,7 @@ class _HomePageState extends State<HomePage>
     // watching cards. The phone keeps its banner and smaller cards.
     final wide = isDesktop || widget.isTV;
     final street = market.on(context);
-    if ((isDesktop || configured.isNotEmpty || street != null) &&
-        !featureRequested) {
+    if (!featureRequested) {
       featureRequested = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(loadFeatured());
@@ -932,12 +1034,11 @@ class _HomePageState extends State<HomePage>
     final rest = continuing.where((e) => other(e.anime)).toList();
     final picks = [
       ?summoned,
-      if (rest.isNotEmpty || isDesktop)
-        ...heroPicks(
-          rest,
-          titleProgress,
-          (a) => unawaited(removeContinue(a)),
-        ).where((p) => other(p.anime)),
+      ...heroPicks(
+        rest,
+        titleProgress,
+        (a) => unawaited(removeContinue(a)),
+      ).where((p) => other(p.anime)),
     ];
     // What the ruler asks comes before them all until it is answered.
     final question = asking, asks = question == null ? 0 : 1;
@@ -951,21 +1052,67 @@ class _HomePageState extends State<HomePage>
               .where((e) => pick == null || !sameShow(e.anime, pick.anime))
               .toList()
         : continuing;
-    final watchlist =
-        titles && (s.trakt.signedIn || !anime && s.movies.watchlist.isNotEmpty)
-        ? s.movies.watchlist
-        : null;
-    // Without AniList or MAL, shows added to the list on this device wait
-    // on the same shelf.
-    final planned = [
-      for (final t in watchlist ?? const <MediaTitle>[])
-        if (!titleProgress.containsKey(cards.card(t).key))
-          ShelfTitle(cards.card(t)),
+    // Films, series and what a profile without AniList or MAL keeps on this
+    // device, on the same lists as everything else.
+    final seenThrough = finished ??= [
+      if (titles)
+        for (final t in s.movies.finished) cards.card(t),
     ];
-    final onDevice = [
-      if (anime && configured.isEmpty)
-        for (final a in store.localList('PLANNING')) ShelfTitle(a),
+    final done = {for (final a in seenThrough) a.key};
+    ShelfTitle inProgress(WatchEntry e) => ShelfTitle(
+      e.anime,
+      caption: titleCaption(titleProgress[e.anime.key]!),
+      progress: e.duration > 0 ? e.position / e.duration : null,
+    );
+    final guest = anime && configured.isEmpty;
+    final again = guest ? store.localList('REPEATING') : const <Anime>[];
+    final going = [
+      for (final e in continuing)
+        if (!titleProgress.containsKey(e.anime.key) &&
+            !again.any((a) => sameShow(a, e.anime)))
+          e,
     ];
+    final own = {
+      for (final status in ShelfList.names.keys)
+        status: dealt([
+          [
+            if (guest) ...[
+              if (status == 'CURRENT')
+                for (final e in going)
+                  ShelfTitle(
+                    e.anime,
+                    caption: episodeCaption(e),
+                    progress: e.duration > 0 ? e.position / e.duration : null,
+                  ),
+              for (final a in store.localList(status))
+                if (status != 'PLANNING' && status != 'CURRENT' ||
+                    !going.any((e) => sameShow(e.anime, a)))
+                  ShelfTitle(a),
+            ],
+          ],
+          switch (status) {
+            'PLANNING' => [
+              if (titles)
+                for (final t in s.movies.watchlist)
+                  if (!titleProgress.containsKey(cards.card(t).key))
+                    ShelfTitle(cards.card(t)),
+            ],
+            'CURRENT' => [
+              for (final e in titleEntries)
+                if (!done.contains(e.anime.key)) inProgress(e),
+            ],
+            'REPEATING' => [
+              for (final e in titleEntries)
+                if (done.contains(e.anime.key)) inProgress(e),
+            ],
+            'COMPLETED' => [
+              for (final a in seenThrough)
+                if (!titleProgress.containsKey(a.key)) ShelfTitle(a),
+            ],
+            _ => const <ShelfTitle>[],
+          },
+        ]),
+    }..removeWhere((_, titles) => titles.isEmpty);
     final led = pick?.entry != null || question != null || street != null;
     // Trending shows what is new to you: nothing from the rows above it.
     final known = <String>{
@@ -974,18 +1121,19 @@ class _HomePageState extends State<HomePage>
         e.anime.key,
         if (e.anime.malId > 0) 'mal:${e.anime.malId}',
       ],
-      for (final t in watchlist ?? const <MediaTitle>[]) cards.card(t).key,
-      for (final p in picks) p.anime.key,
+      for (final t in own.values.expand((t) => t)) t.anime.key,
+      // A phone's or TV's banner is one trending pick: the row still counts
+      // from the first.
+      for (final p in picks)
+        if (isDesktop || p.entry != null || p.summoned) p.anime.key,
     };
-    final trendingNow = configured.isEmpty
-        ? const <Anime>[]
-        : trending()
-              .where(
-                (a) =>
-                    !known.contains(a.key) && !known.contains('mal:${a.malId}'),
-              )
-              .take(10)
-              .toList();
+    final trendingNow = trending()
+        .where(
+          (a) => !known.contains(a.key) && !known.contains('mal:${a.malId}'),
+        )
+        // Without a list of their own there is less below it.
+        .take(configured.isEmpty ? 50 : 10)
+        .toList();
     String caption(WatchEntry e) => switch (titleProgress[e.anime.key]) {
       final t? => titleCaption(t),
       _ => episodeCaption(e),
@@ -1041,8 +1189,10 @@ class _HomePageState extends State<HomePage>
       const margin = EdgeInsets.symmetric(horizontal: 20);
       final card = pick == null
           ? QuestionCard(question: question!, onAnswer: answerQuestion)
+          : entry == null
+          ? FeaturedCard(pick)
           : ResumeCard(
-              entry: entry!,
+              entry: entry,
               kicker: pick.kicker,
               action:
                   pick.summoned || titleProgress.containsKey(entry.anime.key)
@@ -1076,7 +1226,7 @@ class _HomePageState extends State<HomePage>
                       child: Rising(arrival: arrival, child: card),
                     )
                   : NoteSpot(
-                      'continue',
+                      pick?.entry == null ? 'covers' : 'continue',
                       child: Padding(padding: margin, child: card),
                     ),
             ),
@@ -1161,9 +1311,8 @@ class _HomePageState extends State<HomePage>
               ),
             )
           // The TV hero shows what the remote rests on, or what you are
-          // watching; a guest with nothing yet gets the discovery intro
-          // below instead.
-          else if (widget.isTV && (led || configured.isNotEmpty))
+          // watching.
+          else if (widget.isTV)
             Rising(
               arrival: arrival,
               child: ValueListenableBuilder(
@@ -1190,6 +1339,22 @@ class _HomePageState extends State<HomePage>
                         : null,
                   );
                 },
+              ),
+            ),
+          if (banners == 0 && featuring && nap == null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                wide ? desktopSide : 20,
+                12,
+                wide ? desktopSide : 20,
+                0,
+              ),
+              child: SkeletonBlock(
+                height: wide
+                    ? DesktopHero.heightOf(context, remote: widget.isTV) -
+                          widget.topInset -
+                          12
+                    : FeaturedCard.heightOf(context),
               ),
             ),
           if (nap != null)
@@ -1337,11 +1502,7 @@ class _HomePageState extends State<HomePage>
               services: s,
               isTV: widget.isTV,
               known: snapshots[combined ? 'Combined' : service] ?? const [],
-              planned: planned,
-              above: {
-                for (final e in continuing) e.anime.key,
-                for (final e in continuation.upNext) e.anime.key,
-              },
+              own: own,
               onOpen: widget.onOpen,
               onSearch: widget.onSearch,
               onFocused: focusEntry,
@@ -1355,27 +1516,24 @@ class _HomePageState extends State<HomePage>
               },
               autofocus: !led && service == lists.first,
             ),
-          if (configured.isEmpty && (watchlist != null || onDevice.isNotEmpty))
+          if (configured.isEmpty &&
+              (own.isNotEmpty || titles && s.trakt.signedIn))
             _ListSection(
               isTV: widget.isTV,
               child: _shelfOrHint(
                 context,
                 id: 'device',
-                lists: [
-                  if (onDevice.isNotEmpty || planned.isNotEmpty)
-                    ShelfList('PLANNING', dealt([onDevice, planned])),
-                ],
+                lists: ShelfList.of(own),
                 isTV: widget.isTV,
                 onOpen: widget.onOpen,
               ),
             ),
-          if (configured.isNotEmpty)
-            PickedRow(
-              items: s.availability.visible(picked),
-              known: {...known, for (final a in trendingNow) a.key},
-              isTV: widget.isTV,
-              onOpen: widget.onOpen,
-            ),
+          PickedRow(
+            items: s.availability.visible(picked),
+            known: {...known, for (final a in trendingNow) a.key},
+            isTV: widget.isTV,
+            onOpen: widget.onOpen,
+          ),
           PosterRow(
             title: tr('Trending'),
             kanji: '熱',
@@ -1387,17 +1545,22 @@ class _HomePageState extends State<HomePage>
           ),
           if (configured.isEmpty)
             DiscoveryHome(
-              key: discovery,
               services: s,
               content: content!,
-              known: known,
+              data: featured,
+              titles: featuredTitles,
+              error: featuredError,
+              busy: featuring,
+              // With lists of your own, films end where anime does.
+              rows: anime || !s.trakt.signedIn,
+              known: {
+                ...known,
+                for (final a in trendingNow) a.key,
+                for (final a in picked) a.key,
+              },
               isTV: widget.isTV,
-              hasResume: led,
-              showIntro: !isDesktop,
-              topInset: !led && !isDesktop ? widget.topInset : 0,
+              onRetry: () => unawaited(loadFeatured(refresh: true)),
               onOpen: widget.onOpen,
-              onSearch: widget.onSearch,
-              onAccounts: widget.onAccounts,
             ),
         ],
       ),
@@ -1467,8 +1630,7 @@ class AccountBlock extends StatefulWidget {
     required this.onOpen,
     required this.onSearch,
     this.known = const [],
-    this.planned = const [],
-    this.above = const {},
+    this.own = const {},
     this.onFocused,
     this.onLoaded,
     this.autofocus = false,
@@ -1488,11 +1650,8 @@ class AccountBlock extends StatefulWidget {
   /// The list as it last loaded, to show until it has loaded again.
   final List<ListEntry> known;
 
-  /// Films and series planned on Trakt, for the Planning list.
-  final List<ShelfTitle> planned;
-
-  /// Shows that Home already has further up. They stay off the shelf.
-  final Set<String> above;
+  /// Films and series for each list, by its status.
+  final Map<String, List<ShelfTitle>> own;
   final void Function(Anime) onOpen;
   final VoidCallback onSearch;
   final void Function(ListEntry)? onFocused;
@@ -1516,7 +1675,21 @@ class _AccountBlockState extends State<AccountBlock> {
   @override
   void initState() {
     super.initState();
+    Connection.instance.addListener(connectionChanged);
     unawaited(load());
+  }
+
+  @override
+  void dispose() {
+    Connection.instance.removeListener(connectionChanged);
+    super.dispose();
+  }
+
+  /// A list shown as it was last time is asked for again.
+  void connectionChanged() {
+    if (!Connection.instance.offline && notLoaded.isNotEmpty && !busy) {
+      unawaited(load());
+    }
   }
 
   @override
@@ -1596,9 +1769,7 @@ class _AccountBlockState extends State<AccountBlock> {
     final titles = <String, List<ShelfTitle>>{};
     for (final raw in entries) {
       final e = normalizeTrackerEntry(raw);
-      final watching = e.status == 'CURRENT' || e.status == 'REPEATING';
-      if (watching && widget.above.contains(e.anime.key)) continue;
-      final status = watching ? 'CURRENT' : e.status;
+      final status = e.status;
       titles
           .putIfAbsent(status, () => [])
           .add(
@@ -1622,12 +1793,7 @@ class _AccountBlockState extends State<AccountBlock> {
             ),
           );
     }
-    titles['PLANNING'] = dealt([titles['PLANNING'] ?? [], widget.planned]);
-    return [
-      for (final status in ShelfList.names.keys)
-        if (titles[status] case final t? when t.isNotEmpty)
-          ShelfList(status, t),
-    ];
+    return ShelfList.of(titles, widget.own);
   }
 
   @override
@@ -1669,7 +1835,10 @@ class _AccountBlockState extends State<AccountBlock> {
               onPicked: (status) => unawaited(
                 store.set(
                   'ListCategory.$listKey',
-                  widget.service == 'MAL' ? malStatus(status) : status,
+                  // MyAnimeList has no word for a rewatch.
+                  widget.service == 'MAL' && status != 'REPEATING'
+                      ? malStatus(status)
+                      : status,
                 ),
               ),
             ),

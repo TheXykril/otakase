@@ -47,8 +47,8 @@ Each profile has its own language. Change it in **More > Subtitles & languages
   left.
 - **Your lists**: all of them on one shelf, each behind a spine with its name,
   like a book. Press a spine to pick another list, or scroll along the shelf.
-  It opens at the list you picked last. What stands higher up on Home is left
-  out of Watching.
+  It opens at the list you picked last. What you watch again has a list of its
+  own, **Rewatching**. Films and series stand on the same lists.
 - **Picked for you**: what is popular now in the genres you like. Choose them in
   **More > Look & sound > Genres you like**.
 - **Trending**: what is popular now, without the shows you already have.

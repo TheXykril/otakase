@@ -251,4 +251,12 @@ void main() {
       );
     }
   });
+
+  test('the number buttons of a TV remote stand for tenths', () {
+    expect(tenthFor(LogicalKeyboardKey.digit0), 0);
+    expect(tenthFor(LogicalKeyboardKey.digit5), 5);
+    expect(tenthFor(LogicalKeyboardKey.numpad9), 9);
+    expect(tenthFor(LogicalKeyboardKey.keyK), isNull);
+    expect(tenthFor(LogicalKeyboardKey.select), isNull);
+  });
 }

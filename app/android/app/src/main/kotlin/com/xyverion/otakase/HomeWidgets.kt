@@ -22,6 +22,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.text.format.DateFormat
+import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONArray
@@ -66,18 +67,30 @@ object HomeWidgets {
     fun update(context: Context, data: Map<*, *>) {
         context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
             .edit().putString("data", JSONObject(data).toString()).apply()
-        Thread { draw(context) }.start()
+        Thread { tryDraw(context) }.start()
     }
 
     fun redraw(receiver: BroadcastReceiver, context: Context) {
         val work = receiver.goAsync()
         Thread {
             try {
-                draw(context.applicationContext)
+                tryDraw(context.applicationContext)
             } finally {
                 work?.finish()
             }
         }.start()
+    }
+
+    /// Android refuses a widget whose pictures take too much memory, and what a
+    /// thread throws closes the whole app. The widget stays as it was then.
+    private fun tryDraw(context: Context) {
+        try {
+            draw(context)
+        } catch (e: Exception) {
+            Log.w("Otakase", "Widgets not drawn", e)
+        } catch (e: OutOfMemoryError) {
+            Log.w("Otakase", "Widgets not drawn", e)
+        }
     }
 
     @Synchronized

@@ -11,6 +11,7 @@ import '../data/auth.dart';
 import '../data/bento.dart';
 import '../data/bento_kitchen.dart';
 import '../data/catalog.dart';
+import '../data/steady_client.dart';
 import '../data/profiles.dart' show ProfileTokens;
 import '../data/store.dart';
 import '../desktop/desktop_core.dart' show isDesktop;
@@ -73,7 +74,7 @@ Future<void> packWhileClosed() async {
   final preferences = await SharedPreferences.getInstance();
   final core = LoggedCore(), tokens = platformTokenStore();
   for (final id in _wanted(preferences)) {
-    final client = LoggedClient('http');
+    final client = SteadyClient(LoggedClient('http'));
     final auth = AuthService(
       client: client,
       storage: ProfileTokens(tokens, preferences, id),

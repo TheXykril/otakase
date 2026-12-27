@@ -383,7 +383,7 @@ class Trakt extends ChangeNotifier {
       if (body != null) request.body = jsonEncode(body);
       return http.Response.fromStream(
         await client.send(request).timeout(const Duration(seconds: 20)),
-      );
+      ).timeout(const Duration(seconds: 20));
     }
 
     var bearer = auth ? await _bearer() : null;

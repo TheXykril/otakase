@@ -1,6 +1,7 @@
 import 'package:html/parser.dart' as html;
 
 import '../words/words.dart';
+import 'app_log.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -22,6 +23,26 @@ String plainText(String? value) {
 }
 
 int number(dynamic value) => value is num ? value.toInt() : 0;
+
+/// Reads every row of [rows] that can be read. A damaged one is left out and
+/// noted for [area], instead of taking the rows after it along.
+List<T> readRows<T extends Object>(
+  dynamic rows,
+  T? Function(Json row) read, {
+  required String area,
+}) {
+  final found = <T>[];
+  for (final row in rows is List ? rows : const <dynamic>[]) {
+    try {
+      if (row is! Map) continue;
+      final value = read(row.cast<String, dynamic>());
+      if (value != null) found.add(value);
+    } catch (caught) {
+      logCaught(area, caught);
+    }
+  }
+  return found;
+}
 
 class Anime {
   const Anime({

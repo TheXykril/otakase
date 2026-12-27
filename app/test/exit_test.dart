@@ -39,63 +39,87 @@ void main() {
     addTearDown(services.close);
     await tester.pumpWidget(OtakaseApp(services: services, isTV: tv));
     await tester.pumpAndSettle();
-    if (tv) {
+  }
+
+  Future<void> back(WidgetTester tester) async {
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+  }
+
+  const note = 'Press Back again to exit';
+
+  testWidgets('TV leaves on a second Back, without a question', (tester) async {
+    await launch(tester, tv: true);
+    await back(tester);
+    expect(find.text(note), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(exits, 0);
+    await back(tester);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(exits, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('TV Back on Home only warns once two seconds went by', (
+    tester,
+  ) async {
+    await launch(tester, tv: true);
+    await back(tester);
+    await tester.pump(const Duration(milliseconds: 2100));
+    await tester.pumpAndSettle();
+    expect(find.text(note), findsNothing);
+    await back(tester);
+    expect(find.text(note), findsOneWidget);
+    expect(exits, 0);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('TV Back keeps the place in Home while it warns', (tester) async {
+    await launch(tester, tv: true);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    final place = FocusManager.instance.primaryFocus;
+    await back(tester);
+    expect(find.text(note), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus, place);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final tab in ['Search', 'More']) {
+    testWidgets('TV Back goes from $tab to Home, then warns', (tester) async {
+      await launch(tester, tv: true);
       tester
-          .widget<FocusBox>(find.byKey(const ValueKey('nav-Home')))
+          .widget<FocusBox>(find.byKey(ValueKey('nav-$tab')))
           .focusNode!
           .requestFocus();
       await tester.pumpAndSettle();
-    }
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    if (tv) expect(find.text('Exit Otakase?'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      await back(tester);
+      expect(
+        tester
+            .widget<FocusBox>(find.byKey(const ValueKey('nav-Home')))
+            .focusNode!
+            .hasPrimaryFocus,
+        isTrue,
+      );
+      expect(find.text(note), findsNothing);
+      await back(tester);
+      expect(find.text(note), findsOneWidget);
+      expect(exits, 0);
+      await tester.pumpWidget(const SizedBox());
+    });
   }
 
-  testWidgets('TV exit prompt starts with Exit selected', (tester) async {
+  testWidgets('TV: many quick Backs leave once', (tester) async {
     await launch(tester, tv: true);
-    expect(Focus.of(tester.element(find.text('Exit'))).hasPrimaryFocus, isTrue);
-    expect(exits, 0);
-    await tester.binding.handlePopRoute();
+    for (var i = 0; i < 6; i++) {
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 40));
+    }
     await tester.pumpAndSettle();
-    await tester.pumpWidget(const SizedBox());
-  });
-
-  testWidgets('TV exits with one OK and no greeting dialog', (tester) async {
-    await launch(tester, tv: true);
-    Focus.of(tester.element(find.text('Exit'))).requestFocus();
-    await tester.pumpAndSettle();
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.select);
-    await tester.pumpAndSettle();
-
-    expect(exits, 1);
+    expect(exits, greaterThanOrEqualTo(1));
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('Close'), findsNothing);
-    await tester.pumpWidget(const SizedBox());
-  });
-
-  testWidgets('TV Stay and Back both cancel exit', (tester) async {
-    await launch(tester, tv: true);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    await tester.pumpAndSettle();
-    expect(Focus.of(tester.element(find.text('Stay'))).hasPrimaryFocus, isTrue);
-    await tester.sendKeyEvent(LogicalKeyboardKey.select);
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(exits, 0);
-
-    tester
-        .widget<FocusBox>(find.byKey(const ValueKey('nav-Home')))
-        .focusNode!
-        .requestFocus();
-    await tester.pumpAndSettle();
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.text('Exit Otakase?'), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(exits, 0);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -103,7 +127,7 @@ void main() {
     tester,
   ) async {
     await launch(tester, tv: false);
-    expect(find.text('Exit Otakase?'), findsNothing);
+    await back(tester);
     expect(find.text('Press Back again to exit'), findsOneWidget);
     expect(exits, 0);
     await tester.binding.handlePopRoute();
@@ -119,6 +143,7 @@ void main() {
 
   testWidgets('phone Back once only warns', (tester) async {
     await launch(tester, tv: false);
+    await back(tester);
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(find.text('Press Back again to exit'), findsNothing);

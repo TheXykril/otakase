@@ -66,6 +66,10 @@ Future<void> expectReadable(
   }))!;
   final faint = <String>[];
   final under = bar == null ? Rect.zero : tester.getRect(bar).inflate(16);
+  final onBar = {
+    if (bar != null)
+      ...find.descendant(of: bar, matching: find.byType(RichText)).evaluate(),
+  };
   for (final e in find.byType(RichText).hitTestable().evaluate()) {
     final text = e.renderObject! as RenderParagraph;
     TextStyle? style;
@@ -79,7 +83,7 @@ Future<void> expectReadable(
       Offset.zero & text.size,
     );
     if (color == null || text.size.isEmpty) continue;
-    if (box.overlaps(under) && box.top < under.top + 16) continue;
+    if (box.overlaps(under) && !onBar.contains(e)) continue;
     final large =
         style!.fontSize! >= 24 ||
         (style!.fontFamily ?? '').contains('Lucide') ||
@@ -207,12 +211,12 @@ void main() {
         art(OtakaseApp(services: app, isTV: device != Device.phone)),
       );
       await tester.pump(const Duration(milliseconds: 300));
-      for (var note = 1; note <= 3; note++) {
+      for (var note = 1; note <= 4; note++) {
         await settle(tester);
-        expect(find.text('$note of 3'), findsOneWidget);
+        expect(find.text('$note of 4'), findsOneWidget);
         await check(tester);
         await expectReadable(tester);
-        if (note == 3) break;
+        if (note == 4) break;
         device == Device.tv
             ? await tester.sendKeyEvent(LogicalKeyboardKey.select)
             : await tester.tap(find.byKey(const Key('note-next')));

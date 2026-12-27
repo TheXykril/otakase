@@ -142,13 +142,11 @@ void main() {
         if (tv) {
           expect(
             tester
-                .widget<FocusBox>(find.byKey(const Key('nav-More')))
+                .widget<FocusBox>(find.byKey(const Key('nav-Home')))
                 .focusNode!
                 .hasPrimaryFocus,
             isTrue,
           );
-          await tester.binding.handlePopRoute();
-          await tester.pumpAndSettle();
         }
         expect(spine('Paused'), findsOneWidget);
         expect(find.byType(AccountBlock), findsOneWidget);

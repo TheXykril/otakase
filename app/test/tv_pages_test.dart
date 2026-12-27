@@ -349,7 +349,7 @@ void main() {
       paired: [],
     );
     expect(remote.asked, ['tv1 ask']);
-    expect(find.bySemanticsLabel(RegExp('47')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'(?<!:)47')), findsOneWidget);
     expect(find.text('Living room TV'), findsOneWidget);
     remote.answer.complete();
     await settle(tester);

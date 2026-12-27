@@ -13,6 +13,7 @@ import 'auth.dart';
 import 'login_page.dart';
 import 'models.dart';
 import '../words/words.dart';
+import 'steady_client.dart';
 
 /// The account server, then the address on the older domain for networks
 /// whose DNS filter still blocks the new one.
@@ -275,7 +276,7 @@ class AccountManager extends ChangeNotifier {
     this.keys,
     DateTime Function()? now,
     this.hosts = accountHosts,
-  }) : client = client ?? LoggedClient('account'),
+  }) : client = client ?? SteadyClient(LoggedClient('account'), retries: 1),
        now = now ?? DateTime.now;
   final TokenStore tokens;
   DeviceInfo device;

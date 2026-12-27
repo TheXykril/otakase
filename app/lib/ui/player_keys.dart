@@ -553,6 +553,22 @@ extension PlayerKeyOps on Player {
   }
 }
 
+/// The tenth of a video that a number button of a TV remote stands for: 0 is
+/// the start, 5 the middle. Null for every other key.
+int? tenthFor(LogicalKeyboardKey key) => switch (key) {
+  LogicalKeyboardKey.digit0 || LogicalKeyboardKey.numpad0 => 0,
+  LogicalKeyboardKey.digit1 || LogicalKeyboardKey.numpad1 => 1,
+  LogicalKeyboardKey.digit2 || LogicalKeyboardKey.numpad2 => 2,
+  LogicalKeyboardKey.digit3 || LogicalKeyboardKey.numpad3 => 3,
+  LogicalKeyboardKey.digit4 || LogicalKeyboardKey.numpad4 => 4,
+  LogicalKeyboardKey.digit5 || LogicalKeyboardKey.numpad5 => 5,
+  LogicalKeyboardKey.digit6 || LogicalKeyboardKey.numpad6 => 6,
+  LogicalKeyboardKey.digit7 || LogicalKeyboardKey.numpad7 => 7,
+  LogicalKeyboardKey.digit8 || LogicalKeyboardKey.numpad8 => 8,
+  LogicalKeyboardKey.digit9 || LogicalKeyboardKey.numpad9 => 9,
+  _ => null,
+};
+
 /// Phone remote and watch party actions that only move the playback spot.
 const remoteSeekActions = {'skip', 'seek', 'seek_to', 'party_skip'};
 

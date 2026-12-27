@@ -362,21 +362,26 @@ class MovieService extends ChangeNotifier {
       final data = (jsonDecode(
         store.preferences.getString(_key) ?? '{}',
       ) as Map).cast<String, dynamic>();
-      for (final e in (data['entries'] as List? ?? []).whereType<Map>()) {
-        final entry = MovieEntry.fromJson(e.cast<String, dynamic>());
+      for (final entry in readRows(
+        data['entries'],
+        MovieEntry.fromJson,
+        area: 'movies',
+      )) {
         _entries[entry.title.key] = entry;
       }
-      watchlist = [
-        for (final t in (data['watchlist'] as List? ?? []).whereType<Map>())
-          MediaTitle.fromJson(t.cast<String, dynamic>()),
-      ];
-      _unsent.addAll([
-        for (final u in (data['unsent'] as List? ?? []).whereType<Map>())
-          UnsentWatch.fromJson(u.cast<String, dynamic>()),
-      ]);
-      for (final w
-          in (data['watchlist_edits'] as List? ?? []).whereType<Map>()) {
-        final edit = WatchlistEdit.fromJson(w.cast<String, dynamic>());
+      watchlist = readRows(
+        data['watchlist'],
+        MediaTitle.fromJson,
+        area: 'movies',
+      );
+      _unsent.addAll(
+        readRows(data['unsent'], UnsentWatch.fromJson, area: 'movies'),
+      );
+      for (final edit in readRows(
+        data['watchlist_edits'],
+        WatchlistEdit.fromJson,
+        area: 'movies',
+      )) {
         _watchlistEdits[edit.title.key] = edit;
       }
       // 'activity' was saved by pulls that missed every watched episode
@@ -742,6 +747,13 @@ class MovieService extends ChangeNotifier {
     final seen = e.watched.where((c) => !c.startsWith('S0E')).length;
     return title.airedEpisodes > 0 && seen >= title.airedEpisodes;
   }
+
+  /// Every film and series watched to its end, newest first.
+  List<MediaTitle> get finished =>
+      (_entries.values.where((e) => completed(e.title)).toList()
+            ..sort((a, b) => b.updated.compareTo(a.updated)))
+          .map((e) => e.title)
+          .toList();
 
   /// Every film and series with something watched.
   Iterable<MediaTitle> get started => [

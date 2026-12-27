@@ -5,12 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otakase/core.dart';
+import 'package:otakase/data/store.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/burning_note.dart';
 import 'package:otakase/ui/show_page.dart';
 import 'package:otakase/ui/tour.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'goldens/screens_golden_test.dart' show framed;
 import 'site_fixture.dart';
@@ -208,17 +211,22 @@ void main() {
 
   testWidgets('it leaves out lists a viewer does not have, and can be '
       'stopped', (tester) async {
-    final app = await services(shows.first);
+    SharedPreferences.setMockInitialValues({});
+    final app = AppServices(
+      catalog: SiteCatalog(shows.first),
+      store: AppStore(await SharedPreferences.getInstance()),
+      core: CoreClient(),
+    );
     await app.store.bringNotes();
     await app.store.set('Tour', true);
     await open(tester, app, false);
-    expect(note(tester), 'Continue watching');
+    expect(note(tester), 'Start with any cover');
     expect(find.text('1 of 3'), findsOneWidget);
     await press(tester, 'note-stop');
     expect(note(tester), isNull);
     expect(app.store.flag('Tour'), isFalse);
     // What it did not get to still says what it is when it turns up.
-    expect(app.store.noteWaits('continue'), isFalse);
+    expect(app.store.noteWaits('continue'), isTrue);
     expect(app.store.noteWaits('lists'), isTrue);
     await tester.pumpWidget(const SizedBox());
   });

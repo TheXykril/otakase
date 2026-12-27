@@ -242,7 +242,13 @@ class _OtakaseAccountSectionState extends State<OtakaseAccountSection> {
               padding: const EdgeInsets.only(right: 12),
               child: CircleAvatar(
                 radius: 18,
-                backgroundImage: NetworkImage(s.avatar),
+                backgroundImage: ResizeImage.resizeIfNeeded(
+                  (36 * MediaQuery.devicePixelRatioOf(context)).round(),
+                  null,
+                  NetworkImage(s.avatar),
+                ),
+                onBackgroundImageError: (caught, _) =>
+                    logCaught('account', caught),
               ),
             ),
           Expanded(child: Text(s.name, style: uiStyle(context))),

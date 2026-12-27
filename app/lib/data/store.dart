@@ -194,10 +194,11 @@ class AppStore extends ChangeNotifier {
       );
     }
     try {
-      for (final e in (jsonDecode(
-        preferences.getString('${namespace}history.v1') ?? '[]',
-      ) as List)) {
-        final entry = WatchEntry.fromJson((e as Map).cast<String, dynamic>());
+      for (final entry in readRows(
+        jsonDecode(preferences.getString('${namespace}history.v1') ?? '[]'),
+        WatchEntry.fromJson,
+        area: 'store',
+      )) {
         _history[entry.anime.key] = entry;
       }
     } catch (caught) {

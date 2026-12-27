@@ -581,7 +581,8 @@ class _PlayerPageState extends State<PlayerPage>
   /// Where a reopen continues: the played position, else the point the
   /// failed open was going to resume from. Null lets [open] work it out.
   Duration? get resumePoint =>
-      playbackPosition > Duration.zero ? playbackPosition : requestedResume;
+      fall.from ??
+      (playbackPosition > Duration.zero ? playbackPosition : requestedResume);
 
   int subtitleRequest = 0;
   int? selectingTracks;
@@ -1097,6 +1098,7 @@ class _PlayerPageState extends State<PlayerPage>
         ? resumeFrom
         : null;
     playbackPosition = Duration.zero;
+    fall.over();
     seekRequest = null;
     settle = SeekSettle();
     setState(() {
@@ -1736,6 +1738,7 @@ class _PlayerPageState extends State<PlayerPage>
     if (asked != null && p > asked + const Duration(seconds: 5)) {
       seekRequest = null;
     }
+    fall.sample(p, before: playbackPosition, asked: seekRequest != null);
     settle.sample(p);
     if (settle.ran) watchProgress.played = true;
     if (p != playbackPosition) {
@@ -2023,6 +2026,7 @@ class _PlayerPageState extends State<PlayerPage>
       if (!copyLengthOk) {
         // A placeholder clip: the next copy starts the episode afresh.
         playbackPosition = Duration.zero;
+        fall.over();
         savedResume = 0;
         unawaited(
           recoverPlayback(tr('This copy is far shorter than the episode')),
@@ -2283,6 +2287,17 @@ class _PlayerPageState extends State<PlayerPage>
     );
   }
 
+  /// A number button of the remote: 5 goes to the middle.
+  Future<void> jumpToTenth(int tenth) async {
+    final target = duration * (tenth / 10);
+    if (quietSkips) {
+      skipNote('${tenth * 10} %', target);
+    } else {
+      showControls();
+    }
+    await seekTo(target);
+  }
+
   Future<void> seek(int seconds) async {
     final target = Duration(
       milliseconds: (position.inMilliseconds + seconds * 1000).clamp(
@@ -2370,6 +2385,7 @@ class _PlayerPageState extends State<PlayerPage>
 
   Future<void> seekTo(Duration target) async {
     seekRequest = target;
+    fall.over();
     settle.seek(target);
     await player.seek(target);
     watchForStall();
@@ -2993,8 +3009,22 @@ class _PlayerPageState extends State<PlayerPage>
     }
     if (automatic && !playedFromSource) noteSourceHealth('Unavailable');
     if (source != null) failedSources.add(source!.provider);
-    if (failedSources.length >=
-        (await widget.services.resolver.sourcesFor(anime)).length) {
+    final int sources;
+    try {
+      sources = (await widget.services.resolver.sourcesFor(anime)).length;
+    } catch (caught) {
+      // Without this the page would keep loading: nobody waits for the answer.
+      logCaught('player', caught);
+      if (mounted && g == generation) {
+        setState(() {
+          busy = false;
+          error = errorMessage(caught);
+          overlay = true;
+        });
+      }
+      return;
+    }
+    if (failedSources.length >= sources) {
       if (automatic) {
         if (mounted && g == generation) {
           setState(() {
@@ -3254,6 +3284,12 @@ class _PlayerPageState extends State<PlayerPage>
     }
     if (key == LogicalKeyboardKey.mediaFastForward) {
       unawaited(skipBy(10, held: held));
+      return KeyEventResult.handled;
+    }
+    if (tenthFor(key) case final tenth? when hasRemote) {
+      if (!held && duration > Duration.zero && error.isEmpty) {
+        unawaited(jumpToTenth(tenth));
+      }
       return KeyEventResult.handled;
     }
     final hinted = !overlay && noteFocus.hasPrimaryFocus;
@@ -3599,6 +3635,7 @@ class _PlayerPageState extends State<PlayerPage>
               await core.stopPlayback();
             }
           })
+          .catchError((Object caught) => logCaught('player', caught))
           .whenComplete(() {
             if (identical(latest, this)) latest = null;
           }),

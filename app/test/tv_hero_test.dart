@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/data/models.dart';
 import 'package:otakase/ui/components.dart';
 
-import 'home_discovery_test.dart' show HomeCatalog, launchHome;
+import 'home_discovery_test.dart' show HomeCatalog, launchHome, reach;
 import 'tv_focus_test.dart' show focusPoster, key, navigation;
 import 'tv_navigation_audit_test.dart' show focusedWithin;
 import 'widget_test.dart' as fixture;
@@ -35,18 +35,11 @@ void main() {
           rect.contains(tester.getCenter(find.byKey(const Key('nav-Home')))),
           isTrue,
         );
-        if (personal) {
-          // The resume hero is the desktop one: its art fills it.
-          expect(rect.bottom, closeTo(tester.getRect(region).bottom, .01));
-          expect(
-            focusedWithin(find.byKey(const Key('desktop-hero-play'))),
-            isTrue,
-          );
-        } else {
-          final hero = find.byKey(const Key('discovery-featured'));
-          expect(rect.bottom, closeTo(tester.getRect(hero).bottom, .01));
-          expect(find.byKey(const Key('home-top-vignette')), findsOneWidget);
-        }
+        expect(rect.bottom, closeTo(tester.getRect(region).bottom, .01));
+        expect(
+          focusedWithin(find.byKey(const Key('desktop-hero-play'))),
+          isTrue,
+        );
         navigation(tester, 'Home').requestFocus();
         await tester.pumpAndSettle();
         await key(tester, LogicalKeyboardKey.arrowRight);
@@ -103,9 +96,19 @@ void main() {
     await launchHome(tester, tv: true, catalog: catalog);
     Finder poster(String title) =>
         find.ancestor(of: find.text(title), matching: find.byType(PosterCard));
-    final open = find.byKey(const Key('discovery-open'));
+    final open = find.byKey(const Key('desktop-hero-play'));
     // Scrollable replaces its position when its dependencies change.
-    ScrollPosition page() => Scrollable.of(tester.element(open)).position;
+    ScrollPosition page() => tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byKey(const PageStorageKey('home-scroll')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position;
+    await reach(tester, poster('Season 2'));
     await focusPoster(tester, poster('Season 2'));
     expect(page().pixels, greaterThan(0));
     await key(tester, LogicalKeyboardKey.arrowUp);
@@ -113,15 +116,12 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowUp);
     expect(focusedWithin(open), isTrue);
     expect(page().pixels, 0);
-    expect(
-      tester.getRect(find.text('Find your next story')).top,
-      greaterThan(tester.getRect(find.byKey(const Key('nav-Home'))).bottom),
-    );
-    await key(tester, LogicalKeyboardKey.arrowUp);
     await key(tester, LogicalKeyboardKey.arrowRight);
-    expect(focusedWithin(find.text('Accounts')), isTrue);
+    expect(focusedWithin(find.text('Details')), isTrue);
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    expect(navigation(tester, 'Home').hasPrimaryFocus, isTrue);
     await key(tester, LogicalKeyboardKey.arrowDown);
-    expect(focusedWithin(open), isTrue);
+    expect(focusedWithin(find.text('Details')), isTrue);
   });
   testWidgets('TV guest Home shows the whole last row with its titles', (
     tester,
@@ -138,7 +138,7 @@ void main() {
         ],
       );
     await launchHome(tester, tv: true, catalog: catalog);
-    final open = find.byKey(const Key('discovery-open'));
+    final open = find.byKey(const Key('desktop-hero-play'));
     for (var i = 0; i < 8 && !focusedWithin(open); i++) {
       await key(tester, LogicalKeyboardKey.arrowDown);
     }

@@ -124,7 +124,8 @@ void main() {
     services.store.set('Content', 'movies');
     await tester.pumpWidget(OtakaseApp(services: services, isTV: true));
     await tester.pumpAndSettle();
-    final heading = find.text('Find your next story');
+    // Without anything trending the page starts with what it has to say.
+    final heading = find.byType(EmptyState);
     expect(heading, findsOneWidget);
     final bar = tester.getRect(find.byKey(const Key('tv-header-scrim')));
     expect(tester.getRect(heading).top, greaterThanOrEqualTo(bar.bottom));
