@@ -1002,6 +1002,7 @@ const lithuanianWords = <String, String>{
   'Loading': 'Kraunama',
   'Loading episodes': 'Įkeliamos serijos',
   'Loading more…': 'Įkeliama daugiau…',
+  'Loudness': 'Garsumas',
   'Loading profiles': 'Įkeliami profiliai',
   'Loading trending titles': 'Įkeliama, kas dabar populiaru',
   'Loading · {size} MB': 'Kraunama · {size} MB',

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/data/sounds.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/rate_prompt.dart';
+import 'package:otakase/ui/settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -21,6 +22,7 @@ void main() {
   tearDown(() {
     sounds
       ..on = true
+      ..level = 40
       ..output = null;
   });
 
@@ -48,6 +50,22 @@ void main() {
       ..play(Sound.tap);
     expect(heard, ['tap_1']);
     expect((Sounds()..remember(preferences)).on, isFalse);
+  });
+
+  test('the loudness turns every sound down and is kept', () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final volumes = <double>[];
+    final sounds = Sounds(output: (_, volume) async => volumes.add(volume))
+      ..remember(preferences);
+    for (final level in [100, 50, 0]) {
+      sounds
+        ..level = level
+        ..play(Sound.tap);
+    }
+    expect(volumes, [Sound.tap.volume, Sound.tap.volume / 4]);
+    sounds.level = 25;
+    expect((Sounds()..remember(preferences)).level, 25);
   });
 
   test('silent while a video has the room', () {
@@ -201,5 +219,20 @@ void main() {
       await tester.tap(find.text('Go'));
     }
     expect(heard.toSet(), {'tap_1', 'tap_2', 'tap_3'});
+  });
+
+  testWidgets('a remote sets the loudness and hears it', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: SoundLevel())),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(find.text('35%'), findsOneWidget);
+    expect(heard, hasLength(1));
+    await tester.drag(find.byType(Slider), const Offset(-900, 0));
+    await tester.pump();
+    expect(find.text('0%'), findsOneWidget);
   });
 }

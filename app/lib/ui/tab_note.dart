@@ -6,14 +6,31 @@ import 'components.dart';
 
 /// Where a phone's tabs end, for a [TabNote] to come out of.
 class TabsEdge extends InheritedWidget {
-  const TabsEdge({super.key, required this.bottom, required super.child});
+  const TabsEdge({
+    super.key,
+    required this.bottom,
+    this.side = 0,
+    this.lying,
+    required super.child,
+  });
 
   /// From the bottom of the page up to the top of its tabs, 0 without any.
   final double bottom;
-  static double of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<TabsEdge>()?.bottom ?? 0;
+
+  /// From the side of the page to the tabs.
+  final double side;
+
+  /// The snow or leaves on the tabs, which stay in front of a note.
+  final CustomPainter? lying;
+  static TabsEdge? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<TabsEdge>();
   @override
-  bool updateShouldNotify(TabsEdge old) => old.bottom != bottom;
+  bool updateShouldNotify(TabsEdge old) =>
+      old.bottom != bottom ||
+      old.side != side ||
+      (lying == null
+          ? old.lying != null
+          : old.lying == null || lying!.shouldRepaint(old.lying!));
 }
 
 /// The app's small message: a plate that slides up from behind a phone's
@@ -86,13 +103,15 @@ class _TabNoteState extends State<SnackBar> {
   Widget build(BuildContext context) {
     final note = widget as TabNote;
     final tv = AppLayout.tvOf(context);
-    final tabs = TabsEdge.of(context);
+    final edge = TabsEdge.of(context);
+    final tabs = edge?.bottom ?? 0.0;
     final still =
         MediaQuery.accessibleNavigationOf(context) ||
         MediaQuery.disableAnimationsOf(context);
     // The edge of a TV's picture can be cut off.
     final under = tabs > 0
-        ? 0.0
+        // Room for the snow in front of it.
+        ? (edge?.lying == null ? 0.0 : 8.0)
         : tv && !isDesktop
         ? 27.0
         : MediaQuery.paddingOf(context).bottom;
@@ -141,26 +160,38 @@ class _TabNoteState extends State<SnackBar> {
         heightFactor: 1,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
-          child: ClipRect(
-            child: AnimatedBuilder(
-              animation: rise,
-              builder: (context, child) => FractionalTranslation(
-                translation: Offset(0, still ? 0 : 1 - rise.value),
-                child: child,
+          child: CustomPaint(
+            key: const Key('before-note'),
+            foregroundPainter: switch (edge?.lying) {
+              final lying? => _Front(
+                lying,
+                still ? kAlwaysCompleteAnimation : rise,
+                page: MediaQuery.sizeOf(context).width,
+                side: edge!.side,
               ),
-              child: Semantics(
-                container: true,
-                liveRegion: true,
-                onDismiss: () => gone(SnackBarClosedReason.dismiss),
-                child: Dismissible(
-                  key: swiped,
-                  direction: DismissDirection.down,
-                  resizeDuration: null,
-                  behavior: HitTestBehavior.deferToChild,
-                  onDismissed: (_) => gone(SnackBarClosedReason.swipe),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: plate,
+              null => null,
+            },
+            child: ClipRect(
+              child: AnimatedBuilder(
+                animation: rise,
+                builder: (context, child) => FractionalTranslation(
+                  translation: Offset(0, still ? 0 : 1 - rise.value),
+                  child: child,
+                ),
+                child: Semantics(
+                  container: true,
+                  liveRegion: true,
+                  onDismiss: () => gone(SnackBarClosedReason.dismiss),
+                  child: Dismissible(
+                    key: swiped,
+                    direction: DismissDirection.down,
+                    resizeDuration: null,
+                    behavior: HitTestBehavior.deferToChild,
+                    onDismissed: (_) => gone(SnackBarClosedReason.swipe),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: plate,
+                    ),
                   ),
                 ),
               ),
@@ -170,4 +201,37 @@ class _TabNoteState extends State<SnackBar> {
       ),
     );
   }
+}
+
+/// What lies on the tabs, once more over the foot of a note, so that the note
+/// comes up behind it.
+class _Front extends CustomPainter {
+  _Front(this.lying, this.rise, {required this.page, required this.side})
+    : super(repaint: rise);
+  final CustomPainter lying;
+  final Animation<double> rise;
+  final double page, side;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..save()
+      ..clipRect(
+        Rect.fromLTRB(
+          0,
+          size.height * (1 - rise.value),
+          size.width,
+          size.height,
+        ),
+      )
+      // A note lies in the middle of the page and ends a line below the top of
+      // the tabs.
+      ..translate(side - (page - size.width) / 2, size.height - 1);
+    lying.paint(canvas, Size(page - side * 2, 0));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_Front old) =>
+      old.page != page || old.side != side || lying.shouldRepaint(old.lying);
 }

@@ -75,7 +75,8 @@ with the sky turned off too.
 
 Buttons, a profile's seal, scores, finished shows and more have a soft sound.
 They stay out of the way while a video plays, and a phone on silent stays
-silent. **More > Look & sound > Sounds** turns them off for everybody on this device.
+silent. **More > Look & sound > Sounds** turns them off for everybody on this device. **Loudness** under it
+makes them quieter or louder.
 
 ## Tonight's menu
 

@@ -14,6 +14,7 @@ class KageSeekSlider extends StatefulWidget {
     required this.onChangeStart,
     required this.onChangeEnd,
     this.onStep,
+    this.spoken,
     this.inactiveColor = trackRest,
   });
   final double value, max;
@@ -27,6 +28,9 @@ class KageSeekSlider extends StatefulWidget {
   /// is held. Without it they move the slider by a twentieth of the
   /// length, minutes in a film.
   final void Function(int direction, bool held)? onStep;
+
+  /// What a screen reader says for a value, instead of a time.
+  final String Function(double value)? spoken;
   @override
   State<KageSeekSlider> createState() => _KageSeekSliderState();
 }
@@ -79,12 +83,16 @@ class _KageSeekSliderState extends State<KageSeekSlider> {
         onChangeEnd: widget.onChangeEnd,
         // In steps of ten seconds: a screen reader resting here would read
         // out every second otherwise.
-        semanticFormatterCallback: (value) => tr('Position {time} of {total}', {
-          'time': DesktopPlayerBar.time(Duration(seconds: value ~/ 10000 * 10)),
-          'total': DesktopPlayerBar.time(
-            Duration(milliseconds: widget.max.round()),
-          ),
-        }),
+        semanticFormatterCallback:
+            widget.spoken ??
+            (value) => tr('Position {time} of {total}', {
+              'time': DesktopPlayerBar.time(
+                Duration(seconds: value ~/ 10000 * 10),
+              ),
+              'total': DesktopPlayerBar.time(
+                Duration(milliseconds: widget.max.round()),
+              ),
+            }),
       ),
     ),
   );

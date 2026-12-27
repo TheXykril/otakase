@@ -8,6 +8,7 @@ import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/look_sky.dart';
 import 'package:otakase/ui/look_stage.dart';
 import 'package:otakase/ui/look_winter.dart';
+import 'package:otakase/ui/tab_note.dart';
 
 import 'accessibility_test.dart' show expectReadable;
 import 'looks_test.dart' show days, hour;
@@ -56,6 +57,24 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   readShows();
   setUpAll(loadArt);
+
+  for (final (look, lies) in [('winter', true), ('summer', false)]) {
+    testWidgets('a note comes up behind what lies on the tabs in $look', (
+      tester,
+    ) async {
+      final app = await home(tester, look: look);
+      ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first))
+          .showSnackBar(const TabNote(content: Text('Hello')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<CustomPaint>(find.byKey(const Key('before-note')))
+            .foregroundPainter,
+        lies ? isNotNull : isNull,
+      );
+      await leave(tester, app);
+    });
+  }
 
   testWidgets('the page is plain while no sky is known', (tester) async {
     final app = await home(tester);

@@ -9,7 +9,8 @@
   through the notes or finish a show. They stay quiet, and each fits what you
   did: a page opening goes up, going back comes down. A phone buzzes with the
   big ones. Never over a video, and a phone on silent stays silent. More,
-  Look & sound, Sounds turns them off.
+  Look & sound, Sounds turns them off, and Loudness
+  under it makes them quieter or louder.
 - **See where Back goes.** On Android 14 and newer, swipe back slowly: the page
   shrinks under your finger and shows the one below. Let go to go there, or
   move back to stay.

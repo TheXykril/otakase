@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/app_log.dart';
 import '../core.dart';
 import '../data/sounds.dart';
+import 'progress_thread.dart';
 import '../diagnostics.dart';
 import '../services.dart';
 import '../data/crash_reports.dart';
@@ -554,6 +555,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ),
           ),
+        if (Sounds.instance.output != null) const SoundLevel(),
         if (outside.on)
           row(
             'Your town',
@@ -1429,5 +1431,52 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
         ],
       ),
     ),
+  );
+}
+
+/// How loud the app's sounds are. Each new place on it is heard at once.
+class SoundLevel extends StatelessWidget {
+  const SoundLevel({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Sounds.instance,
+    builder: (context, _) {
+      final sounds = Sounds.instance;
+      if (!sounds.on) return const SizedBox.shrink();
+      void hear(int level) {
+        sounds
+          ..level = level
+          ..play(Sound.tap);
+      }
+
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+        child: Row(
+          children: [
+            Text(tr('Loudness'), style: uiStyle(context, size: 15)),
+            Expanded(
+              child: KageSeekSlider(
+                key: const Key('sound-level'),
+                value: sounds.level.toDouble(),
+                max: 100,
+                onChangeStart: (_) {},
+                onChanged: (value) => sounds.level = value.round(),
+                onChangeEnd: (value) => hear(value.round()),
+                onStep: (direction, held) => hear(sounds.level + direction * 5),
+                spoken: (value) => '${value.round()}%',
+              ),
+            ),
+            SizedBox(
+              width: 48,
+              child: Text(
+                '${sounds.level}%',
+                textAlign: TextAlign.end,
+                style: uiStyle(context, size: 15),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
   );
 }

@@ -225,6 +225,10 @@ class Scenery {
   static Scenery of(BuildContext context) =>
       Scenery._(AppLook.of(context), LookStage.of(context)?.sky);
 
+  /// The same for what is not on the [LookStage] itself, under [sky].
+  static Scenery under(BuildContext context, SkyNow? sky) =>
+      Scenery._(AppLook.of(context), sky);
+
   PrintScene? get _print => sky == null ? null : PrintScene(sky!);
 
   /// What is behind the page, or null for the plain one.
@@ -519,19 +523,17 @@ class LookLies extends StatelessWidget {
       child: CustomPaint(
         foregroundPainter: lying == null
             ? null
-            : _Lying(
-                lying,
-                lying is PrintScene ? deep : deep * AppLook.gathered,
-                seed % 997,
-              ),
+            : LyingPainter(lying, deep, seed % 997),
         child: child,
       ),
     );
   }
 }
 
-class _Lying extends CustomPainter {
-  const _Lying(this.scene, this.deep, this.seed);
+/// Draws what lies on the top edge of a card, up to [deep] in the evening.
+class LyingPainter extends CustomPainter {
+  LyingPainter(this.scene, double deep, this.seed)
+    : deep = scene is PrintScene ? deep : deep * AppLook.gathered;
   final LookScene scene;
   final double deep;
   final int seed;
@@ -541,7 +543,7 @@ class _Lying extends CustomPainter {
       scene.lie(canvas, size.width, deep, seed);
 
   @override
-  bool shouldRepaint(_Lying old) =>
+  bool shouldRepaint(LyingPainter old) =>
       old.scene != scene || old.deep != deep || old.seed != seed;
 }
 

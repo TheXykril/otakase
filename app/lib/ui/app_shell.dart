@@ -99,6 +99,7 @@ bool askContentOnFirstRun = false;
 
 /// Most tabs any content setting gives.
 const _maxTabs = 3;
+const _navSide = 40.0, _navDeep = 12.0, _navSeed = 5;
 const _navPad = 4.0, _navGap = 4.0, _navHeight = 64.0, _navBottom = 16.0;
 
 class AppShell extends StatefulWidget {
@@ -1826,8 +1827,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   // Floating plate: hairline, one soft shadow, flat tiles.
   Widget phoneNav() => Positioned(
-    left: 40,
-    right: 40,
+    left: _navSide,
+    right: _navSide,
     bottom:
         math.max(
           MediaQuery.viewPaddingOf(context).bottom,
@@ -1837,8 +1838,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     child: NoteSpot(
       'tabs',
       child: LookLies(
-        deep: 12,
-        seed: 5,
+        deep: _navDeep,
+        seed: _navSeed,
         radius: KageRadius.navBar,
         bar: true,
         child: Container(
@@ -1944,9 +1945,21 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             if (!popped) unawaited(back());
           },
           child: ListenableBuilder(
-            listenable: pile ?? const AlwaysStoppedAnimation(0),
+            listenable: Listenable.merge([pile, widget.services.outside]),
             builder: (context, child) => TabsEdge(
               bottom: widget.isTV || keyboard ? 0 : tabsRoom(context),
+              side: _navSide,
+              lying: switch (Scenery.under(
+                context,
+                widget.services.outside.now,
+              ).lying) {
+                final scene? when pileRoom(context) == 0 => LyingPainter(
+                  scene,
+                  _navDeep,
+                  _navSeed,
+                ),
+                _ => null,
+              },
               child: child!,
             ),
             child: Scaffold(

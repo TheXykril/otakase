@@ -110,7 +110,7 @@ class Sounds extends ChangeNotifier {
   Sounds({this.output});
 
   static final instance = Sounds();
-  static const _key = 'Sounds';
+  static const _key = 'Sounds', _levelKey = 'SoundLevel';
 
   /// Plays a file of assets/sounds at a volume from 0 to 1. Without one, as in
   /// tests and on the website, everything is silent.
@@ -118,6 +118,7 @@ class Sounds extends ChangeNotifier {
 
   SharedPreferences? _preferences;
   bool _on = true;
+  int _level = 40;
   int _taps = 0;
   bool _pressing = false, _answered = false;
   final Map<Object, bool Function()> _hushed = {};
@@ -132,9 +133,21 @@ class Sounds extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// How loud they are, from 0 to 100. Ears hear half the number as about half
+  /// as loud.
+  int get level => _level;
+  set level(int value) {
+    value = value.clamp(0, 100);
+    if (value == _level) return;
+    _level = value;
+    unawaited(_preferences?.setInt(_levelKey, value));
+    notifyListeners();
+  }
+
   void remember(SharedPreferences preferences) {
     _preferences = preferences;
     _on = preferences.getBool(_key) ?? true;
+    _level = (preferences.getInt(_levelKey) ?? 40).clamp(0, 100);
   }
 
   /// Nothing sounds while [when] says so, until [unhush].
@@ -154,12 +167,12 @@ class Sounds extends ChangeNotifier {
   void play(Sound sound, [int take = 0]) {
     _answered = true;
     final output = this.output;
-    if (output == null || _quiet) return;
+    if (output == null || _level == 0 || _quiet) return;
     // A device without a working speaker is no reason to stop anything.
     unawaited(
       output(
         sound.file(take % sound.takes),
-        sound.volume,
+        sound.volume * _level * _level / 10000,
       ).catchError((Object _) {}),
     );
   }
