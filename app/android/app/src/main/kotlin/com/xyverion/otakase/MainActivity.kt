@@ -50,6 +50,7 @@ class MainActivity : FlutterActivity() {
     private var smallWindow: SmallWindow? = null
     private var playingOn: PlayingOn? = null
     private var playingHere: PlayingHere? = null
+    private var screenReader: ScreenReader? = null
     private var sounds: Sounds? = null
     private var deviceChannel: MethodChannel? = null
     private var statusEvents: EventChannel.EventSink? = null
@@ -260,6 +261,7 @@ class MainActivity : FlutterActivity() {
     }
     override fun onResume() {
         super.onResume()
+        inFront = true
         if (Build.VERSION.SDK_INT >= 30) {
             window.insetsController?.apply {
                 hide(WindowInsets.Type.statusBars())
@@ -267,6 +269,12 @@ class MainActivity : FlutterActivity() {
             }
         }
         statusEvents?.success(deviceStatus())
+        screenReader?.tell()
+    }
+
+    override fun onPause() {
+        inFront = false
+        super.onPause()
     }
 
     override fun onUserLeaveHint() {
@@ -296,6 +304,7 @@ class MainActivity : FlutterActivity() {
         WorkService.pressed = { deviceChannel?.invokeMethod("open", "downloads:$it") }
         playingOn = PlayingOn(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         playingHere = PlayingHere(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        screenReader = ScreenReader(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         CarPlayer.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         pendingLogin = pendingLogin ?: loginUri(intent)
         pendingRemote = pendingRemote ?: remoteUri(intent)
@@ -334,6 +343,13 @@ class MainActivity : FlutterActivity() {
                         stills = call.argument<Boolean>("stills") == true,
                         shows = shows,
                     )
+                    result.success(null)
+                }
+                "episodesShown" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val episodes = call.arguments as? Map<Int, Int> ?: emptyMap()
+                    // One that came while nobody looks still needs Android's.
+                    if (inFront) EpisodeAlerts.shown(applicationContext, episodes)
                     result.success(null)
                 }
                 "widgets" -> {
@@ -521,6 +537,8 @@ class MainActivity : FlutterActivity() {
         playingOn = null
         playingHere?.close()
         playingHere = null
+        screenReader?.close()
+        screenReader = null
         sounds?.close()
         sounds = null
         CarPlayer.detach(flutterEngine.dartExecutor.binaryMessenger)
@@ -549,6 +567,10 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
+        /** Whether the app is on the screen. A small window over other apps does not count. */
+        @Volatile var inFront = false
+            private set
+
         /** What the engine starts with, from the Screen drawing setting. */
         fun drawing(context: Context): List<String> {
             val saved = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)

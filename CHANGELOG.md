@@ -354,6 +354,16 @@
 
 - **Closing the app closes it.** On a phone the second Back no longer asks you
   to close a goodbye message, and Otakase leaves the list of recent apps.
+- **The player's controls go away again.** On a TV with an app that watches
+  the screen, such as one for the remote's buttons, they stayed up for good, and
+  a locked profile opened with large arrows and without the others. An opening
+  could leave them up too. Now only the skip button comes for it, and it goes
+  when the opening ends.
+- **No notification for what you see in the app.** While Otakase is on an
+  Android phone's screen, news and new episodes show only there. Android's own
+  notifications are for when it is closed or behind another app.
+- **A film's name comes first** where a phone shows what plays. The year took
+  the large line.
 - **No green frame around the app** when you use a remote or a keyboard.
 - **Leaving Otakase on a TV asks nothing any more.** Back closes what is open,
   then goes to the page before, then to Home. On Home, press it twice within

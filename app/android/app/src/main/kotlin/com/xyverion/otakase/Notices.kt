@@ -16,8 +16,8 @@ import java.net.URL
 /// Notifications from Otakase and new versions. About once an hour Android
 /// runs this job, which asks the account server for the list; the open app
 /// hands over the list it got too. Both go through [show], which remembers
-/// what it handled, so each one pops up once at most. No sign-in, no push
-/// service.
+/// what it handled, so each one pops up once at most. While the app is on the
+/// screen it shows them itself and none pops up. No sign-in, no push service.
 class Notices : JobService() {
     override fun onStartJob(params: JobParameters?): Boolean {
         Thread {
@@ -73,6 +73,8 @@ class Notices : JobService() {
         private fun check(context: Context) {
             val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
             if (!prefs.getBoolean("on", false)) return
+            // The open app asks by itself and shows them.
+            if (MainActivity.inFront) return
             var query = "os=android&v=" + Uri.encode(version(context))
             if (prefs.getBoolean("updates", false)) query += "&updates=1"
             if (prefs.getBoolean("dev", false)) query += "&dev=1"
@@ -117,7 +119,7 @@ class Notices : JobService() {
             // Saved before anything shows, and at once: being closed in
             // between may lose one, never repeat one.
             if (!prefs.edit().putStringSet("handled", seen).putString("version", version).commit()) return
-            if (!prefs.getBoolean("on", false)) return
+            if (!prefs.getBoolean("on", false) || MainActivity.inFront) return
             for (n in fresh.takeLast(atOnce)) notify(context, n)
         }
 

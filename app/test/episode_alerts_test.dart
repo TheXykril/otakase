@@ -75,6 +75,8 @@ void main() {
     // Another profile has its own.
     expect(start(profile: 'two.').out, isEmpty);
 
+    expect(second.newest, {2: 9, 1: 4});
+
     second.markRead('2:9');
     expect(start().unread, 1);
     second.markRead();

@@ -879,6 +879,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       tvLookup?.cancel();
       unawaited(widget.services.findPlayingTV());
       widget.services.notices.resumed();
+      widget.services.episodeAlerts.resumed();
       lookForSeries();
       lookForUpdate();
     } else if (state == AppLifecycleState.paused) {

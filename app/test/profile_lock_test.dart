@@ -14,6 +14,7 @@ import 'package:otakase/ui/forgot_code.dart';
 import 'package:otakase/ui/gold_fire.dart';
 import 'package:otakase/ui/paper_seal.dart';
 import 'package:otakase/ui/profile_lock.dart';
+import 'package:otakase/ui/screen_reader.dart';
 
 import 'accessibility_test.dart' as a11y;
 import 'account_test.dart' show FakeServer, device;
@@ -355,6 +356,31 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       }
     }
+  });
+
+  testWidgets('a service that only looks at the screen changes nothing', (
+    tester,
+  ) async {
+    final reader = StreamController<bool>();
+    ReadersOnly.debugReader = reader.stream;
+    addTearDown(() => ReadersOnly.debugReader = null);
+    final m = await show(tester, Device.tv);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    reader.add(false);
+    await tester.pumpAndSettle();
+    await tester.arrows('RR');
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('code-U')), findsNothing);
+    expect(find.text('Mika'), findsWidgets);
+    reader.add(true);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('code-U')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    unawaited(reader.close());
+    await m.close();
   });
 
   testWidgets('a screen reader gets buttons and all the time it needs', (

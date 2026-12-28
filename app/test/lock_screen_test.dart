@@ -67,6 +67,21 @@ Future<void> press(WidgetTester tester, String action, [int? value]) async {
 }
 
 void main() {
+  test('a film stands under its own name, an episode under its show', () {
+    (Object?, Object?) lines(String title) {
+      final note = playingNote({'kind': 'movie', 'title': title});
+      return (note['title'], note['text']);
+    }
+
+    expect(lines('Fatman · 2020'), ('Fatman', '2020'));
+    expect(lines('2012 · 2009'), ('2012', '2009'));
+    expect(lines('Fatman'), ('Fatman', ''));
+    expect(lines('Dark · S2 E4 · The Travelers'), (
+      'S2 E4 · The Travelers',
+      'Dark',
+    ));
+  });
+
   readShows();
   setUp(() {
     LockScreen.debugPhone = true;

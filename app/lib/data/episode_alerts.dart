@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -14,9 +15,10 @@ import '../words/words.dart';
 
 // New episode alerts for shows being watched. Android checks AniList's
 // public airing times in the background, with no sign-in and no push
-// service. Computers say so in the app while it is open. On every device
-// the ones that came out also wait behind the bell, and on a phone in the
-// pile above the tabs, until they were seen or watched.
+// service, and says so while the app is not on the screen. Computers say so
+// in the app while it is open. On every device the ones that came out also
+// wait behind the bell, and on a phone in the pile above the tabs, until they
+// were seen or watched.
 
 /// An episode of a followed anime or series that came out.
 class EpisodeOut {
@@ -199,6 +201,7 @@ class EpisodeAlerts extends ChangeNotifier {
     // A TV shows no notifications, so nothing has to look while it is closed.
     if (Host.android) {
       _handOver(shows, on: on && !Host.tv, tv: tv, stills: stills);
+      _shown();
     }
     _timer?.cancel();
     _timer = null;
@@ -291,6 +294,38 @@ class EpisodeAlerts extends ChangeNotifier {
     );
   }
 
+  /// The newest episode here of each anime, by its AniList id.
+  @visibleForTesting
+  Map<int, int> get newest {
+    final episodes = <int, int>{};
+    for (final e in _out) {
+      if (e.anime case final anime?) {
+        episodes[anime.id] = math.max(e.episode, episodes[anime.id] ?? 0);
+      }
+    }
+    return episodes;
+  }
+
+  /// Tells Android which episodes wait in the app, so it does not announce
+  /// them once more after the app was closed. It does not count them while
+  /// the app is in the background.
+  void _shown() {
+    if (!Host.android || Host.tv) return;
+    final episodes = newest;
+    if (episodes.isEmpty) return;
+    unawaited(
+      _channel
+          .invokeMethod<void>('episodesShown', episodes)
+          .catchError((Object _) {}),
+    );
+  }
+
+  /// The app is back on the screen.
+  void resumed() {
+    check();
+    _shown();
+  }
+
   /// Looks which followed episodes came out since the last look, and says so
   /// on a TV or a computer.
   void check() {
@@ -312,6 +347,7 @@ class EpisodeAlerts extends ChangeNotifier {
         ..sort((a, b) => b.at.compareTo(a.at));
       _save(_outKey, _out);
       notifyListeners();
+      _shown();
     }
     // A phone has the pile above its tabs, and Android's own notification.
     if (!Host.android || Host.tv) _say(aired);

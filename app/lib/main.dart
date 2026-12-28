@@ -46,6 +46,7 @@ import 'ui/small_player.dart';
 import 'ui/theme.dart';
 import 'ui/profile_chooser.dart';
 import 'ui/ruler_editor.dart' show RulerEditor;
+import 'ui/screen_reader.dart';
 import 'words/words.dart';
 
 Future<void> main([List<String> args = const []]) async {
@@ -380,10 +381,12 @@ class _ProfileHostState extends State<ProfileHost>
             debugShowCheckedModeBanner: false,
             builder: (context, child) => desktopLauncher.value
                 ? child!
-                : DesktopFrame(
-                    child: widget.manager.isTV
-                        ? TVViewport(child: child!)
-                        : CutoutInset(child: child!),
+                : ReadersOnly(
+                    child: DesktopFrame(
+                      child: widget.manager.isTV
+                          ? TVViewport(child: child!)
+                          : CutoutInset(child: child!),
+                    ),
                   ),
             theme: buildOtakaseTheme(isTV: widget.manager.isTV),
             home: widget.manager.profiles.isEmpty || !widget.manager.initialized
@@ -562,12 +565,14 @@ class _OtakaseAppState extends State<OtakaseApp> {
         debugShowCheckedModeBanner: false,
         builder: (context, child) => desktopLauncher.value
             ? child!
-            : DesktopFrame(
-                child: widget.isTV
-                    ? TVViewport(child: desktopFocusTheme(picture(child!)))
-                    : SmallWindowCover(
-                        child: CutoutInset(child: picture(child!)),
-                      ),
+            : ReadersOnly(
+                child: DesktopFrame(
+                  child: widget.isTV
+                      ? TVViewport(child: desktopFocusTheme(picture(child!)))
+                      : SmallWindowCover(
+                          child: CutoutInset(child: picture(child!)),
+                        ),
+                ),
               ),
         // Built once: switching between touch, mouse and keys no longer
         // rebuilds the whole app.

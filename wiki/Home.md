@@ -244,8 +244,9 @@ has a gold 済 stamp. Swipe an entry sideways to remove it, or press **Remove
 all**; on a TV, hold OK on it. A dot on **More** or the bell marks something you have not read.
 Hold or open **More**, and the same dot shows where it is.
 
-- **Android phones** show each one once as a notification, even with Otakase
-  closed. News is checked about once an hour, new episodes of anime every three
+- **Android phones** show each one once as a notification while Otakase is
+  closed or behind another app. While it is open, you only see it in the app.
+  News is checked about once an hour, new episodes of anime every three
   hours. Series are only checked while Otakase is open.
 - **Computers** show a pop-up while Otakase is open.
 - **TVs** show a small card at the top right for a new episode, while Otakase

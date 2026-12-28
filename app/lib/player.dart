@@ -1794,7 +1794,11 @@ class _PlayerPageState extends State<PlayerPage>
   void skipCue(Duration p) {
     final skip = skips.at(p.inMilliseconds / 1000);
     if (!scrubbing) position = p;
-    if (skip.changed) setState(() {});
+    if (skip.changed) {
+      final left = active == null && skipFocus.hasFocus;
+      setState(() {});
+      if (left) (overlay ? playFocus : surface).requestFocus();
+    }
     if (lastOne && p > const Duration(seconds: 5)) unawaited(ending());
     // The credits of the last one play under the stats, never skipped.
     if (creditsMoment(p)) return;
@@ -1804,7 +1808,7 @@ class _PlayerPageState extends State<PlayerPage>
         unawaited(skipSpan(span));
         if (known != null) noteOpening(span, known);
       case SkipCue.offer when !panelOpen && !scrubbing && !covered:
-        setState(() => overlay = true);
+        // The button comes alone, without the other controls.
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && active != null) skipFocus.requestFocus();
         });
@@ -2230,11 +2234,15 @@ class _PlayerPageState extends State<PlayerPage>
     // On a computer it waits for its button, which a mouse has to reach.
     if (!isDesktop) closeJumpNote();
     setState(() => overlay = true);
+    hideLater();
+  }
+
+  void hideLater() {
+    hideTimer?.cancel();
     hideTimer = Timer(const Duration(seconds: 5), () {
-      if (mounted &&
-          !panelOpen &&
+      if (!mounted || !overlay) return;
+      if (!panelOpen &&
           !scrubbing &&
-          active == null &&
           countdownSeconds == 0 &&
           marking == null &&
           // With a screen reader on they stay: finding a button by ear
@@ -2246,9 +2254,17 @@ class _PlayerPageState extends State<PlayerPage>
           jumpNote = !small && widget.services.store.noteWaits('player');
         });
         // Loading and error buttons stay on screen and keep the remote.
-        if (!busy && error.isEmpty) surface.requestFocus();
+        if (!busy && error.isEmpty) focusPicture();
+      } else if (isPlaying) {
+        hideLater();
       }
     });
+  }
+
+  /// The remote goes to the picture, or to the skip button that stays on it.
+  void focusPicture() {
+    surface.requestFocus();
+    if (active != null) focusOnTV(skipFocus);
   }
 
   /// The first video says how to jump in it once its controls are gone.
@@ -2708,7 +2724,7 @@ class _PlayerPageState extends State<PlayerPage>
         unawaited(next(automatic: true));
       },
     );
-    if (offered) setState(() => overlay = true);
+    if (offered) showControls();
   }
 
   /// Plays [other]'s copy from where this one is. The copy is found while
@@ -3306,7 +3322,8 @@ class _PlayerPageState extends State<PlayerPage>
       }
       return KeyEventResult.handled;
     }
-    final hinted = !overlay && noteFocus.hasPrimaryFocus;
+    final hinted =
+        !overlay && (noteFocus.hasPrimaryFocus || skipFocus.hasPrimaryFocus);
     if (hinted && _okKeys.contains(key)) return KeyEventResult.ignored;
     if (surface.hasPrimaryFocus || hinted) {
       // Nothing plays behind an error: every key goes to its buttons.
@@ -4704,6 +4721,17 @@ class _PlayerPageState extends State<PlayerPage>
                           child: note,
                         ),
                       ),
+                    ),
+                  if (active != null &&
+                      !overlay &&
+                      !busy &&
+                      error.isEmpty &&
+                      !covered &&
+                      endStage == null)
+                    Positioned(
+                      right: widget.isTV ? 32 : 0,
+                      bottom: widget.isTV ? 32 : 0,
+                      child: SafeArea(top: false, child: skipButton()),
                     ),
                 ],
                 ValueListenableBuilder<String>(

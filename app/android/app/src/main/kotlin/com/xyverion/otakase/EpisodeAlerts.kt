@@ -92,6 +92,23 @@ class EpisodeAlerts : JobService() {
             )
         }
 
+        /// The app showed these episodes of these shows to the viewer, so they
+        /// are not announced again once it is closed.
+        @Synchronized
+        fun shown(context: Context, episodes: Map<Int, Int>) {
+            val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+            val shows = JSONArray(prefs.getString("shows", "[]"))
+            var changed = false
+            for (i in 0 until shows.length()) {
+                val s = shows.getJSONObject(i)
+                val episode = episodes[s.getInt("id")] ?: continue
+                if (episode < s.getInt("episode")) continue
+                s.put("episode", episode + 1)
+                changed = true
+            }
+            if (changed) prefs.edit().putString("shows", shows.toString()).apply()
+        }
+
         private fun known(text: String?): Map<Int, Int> {
             if (text == null) return emptyMap()
             return try {
@@ -111,6 +128,9 @@ class EpisodeAlerts : JobService() {
             val ids = known(prefs.getString("shows", null)).keys
             val media = mutableMapOf<Int, JSONObject>()
             for (some in ids.chunked(pageSize)) media += ask(some) ?: return
+            // The open app shows them itself. What it missed waits for the
+            // next run.
+            if (MainActivity.inFront) return
             for ((show, episode) in unannounced(prefs, media.mapValues { latest(it.value) })) {
                 // What is for adults shows no picture where anyone can see it.
                 val picture = if (show.optBoolean("adult")) null

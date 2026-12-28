@@ -156,18 +156,19 @@ class LockScreen {
   }
 }
 
-/// What Android is told of a [status]: "7. Like a Fairy Tale" of "Frieren".
-/// Anyone can read it there, so what is for adults has no name.
+final _year = RegExp(r'^\d{4}$');
+
+/// What Android is told of a [status]: "7. Like a Fairy Tale" of "Frieren",
+/// or "Fatman" of 2020. Anyone can read it there, so what is for adults has no name.
 Json playingNote(Json status) {
   final adult = status['adult'] == true;
-  final (title, episode) = playingWords(status);
+  final (name, more) = playingWords(status);
+  // A film has its year there, which says less than its name.
+  final film = _year.hasMatch(more);
+  final (title, text) = more.isEmpty || film ? (name, more) : (more, name);
   return {
-    'title': adult
-        ? tr('Playing')
-        : episode.isEmpty
-        ? title
-        : episode,
-    'text': adult || episode.isEmpty ? '' : title,
+    'title': adult ? tr('Playing') : title,
+    'text': adult ? '' : text,
     'picture': adult
         ? ''
         : [
@@ -206,7 +207,7 @@ bool ranOn(Json? now, Json? told, int passed) {
 
 /// What plays by the [status] of a TV or a cast: the show or film, and its
 /// episode as far as it is known, "7. Like a Fairy Tale", "Episode 7" or
-/// "S2 E4".
+/// "S2 E4". Of a film it is the year.
 (String, String) playingWords(Json status) {
   final title = '${status['title'] ?? ''}';
   if (status['kind'] == 'movie') {
