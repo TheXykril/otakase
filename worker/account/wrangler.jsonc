@@ -24,6 +24,7 @@
       { "name": "WORLD", "class_name": "World" }
     ]
   },
+  "ai": { "binding": "TRANSLATOR" },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["AccountHub"] },
     { "tag": "v2", "new_sqlite_classes": ["World"] }

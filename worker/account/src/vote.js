@@ -2,7 +2,8 @@
 // code in place of a name; the owner sees counts and wishes, never the codes.
 
 import { HttpError, RateLimit, clientIP, clip, json, readJSON } from './util.js';
-import { maxBody, requireOwner, standsFor, world } from './world.js';
+import { readSaid } from './translate.js';
+import { maxBody, readFinish, requireOwner, standsFor, world } from './world.js';
 
 export const maxAsked = 80;
 export const maxAnswer = 24;
@@ -28,9 +29,9 @@ function readQuestion(body) {
     if (!name) throw new HttpError(400, 'An answer has no name.');
     if (letters(name) > maxAnswer) throw new HttpError(400, `An answer has at most ${maxAnswer} letters.`);
     if (!matches(answer.kanji, /^\p{Script=Han}$/u)) throw new HttpError(400, 'An answer has no kanji.');
-    return { kanji: answer.kanji, name, ...(answer.own === true ? { own: true } : {}) };
+    return { kanji: answer.kanji, name, ...readSaid(answer.said, 2 * maxAnswer), ...(answer.own === true ? { own: true } : {}) };
   });
-  return { text, answers };
+  return { text, ...readSaid(body.said, 2 * maxAsked), answers, ...readFinish(body.finish) };
 }
 
 /** POST /world/vote: an app's vote, or its change of mind. */

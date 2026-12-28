@@ -2,7 +2,7 @@ import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { call, callJSON, fakeOutside, signedIn } from './helpers.js';
-import { maxNumbers, maxStrokes, maxText } from '../src/world.js';
+import { keptHouses, maxNumbers, maxStrokes, maxText } from '../src/world.js';
 
 const users = {
   boss: { id: '111111111111111111', username: 'boss' },
@@ -85,6 +85,25 @@ describe('the world', () => {
     const drawing = { brush: 80, strokes: [[10, 20, 500, 900], [40, 40]] };
     expect((await owner('POST', { drawing })).status).toBe(200);
     expect((await a.next()).message).toMatchObject({ text: '', drawing });
+  });
+
+  it('carries how the owner dressed what is sent', async () => {
+    const a = await app();
+    await a.next();
+    const finish = { ground: '#102030', ink: '#40e0ff', effect: { shape: 'heart', n: 12 }, words: { en: 'Look up', lt: 'Žiūrėk aukštyn' } };
+    expect((await owner('POST', { text: 'Hi', finish })).status).toBe(200);
+    expect((await a.next()).message.finish).toEqual(finish);
+    const answers = [{ kanji: '茶', name: 'Tea' }, { kanji: '珈', name: 'Coffee' }];
+    const asked = await callJSON('/owner/world/question', { method: 'POST', body: { text: 'Tea?', answers, finish }, token: boss.access_token });
+    expect(asked.body.question.finish).toEqual(finish);
+    const days = { from: Date.now() + 1000, until: Date.now() + 60000, finish };
+    const lit = await callJSON('/owner/world/looks/fireworks', { method: 'POST', body: days, token: boss.access_token });
+    expect(lit.body.looks[0].finish).toEqual(finish);
+
+    expect((await owner('POST', { text: 'Hi' })).body.message.finish).toBeUndefined();
+    expect((await owner('POST', { text: 'Hi', finish: [] })).status).toBe(400);
+    const huge = { colors: Array(300).fill('x'.repeat(40)) };
+    expect((await owner('POST', { text: 'Hi', finish: huge })).status).toBe(400);
   });
 
   it('takes a message back', async () => {
@@ -262,5 +281,58 @@ describe('the world', () => {
     expect((await (await app()).next()).t).toBe('world');
     const alice = await signedIn('discord', 'alice');
     expect((await strike(alice.access_token)).status).toBe(403);
+  });
+
+  const house = (method, body, token = boss.access_token) => callJSON('/owner/world/house', { method, body, token });
+  const shelf = (shows) => ({ home: [{ id: 'a', kind: 'shelf', o: { title: { en: 'Mine' }, size: 1.5, shows } }] });
+
+  it('arranges every app at once, and apps opened later', async () => {
+    const first = await app();
+    await first.next();
+    const sent = await house('POST', { ...shelf([{ anime: { ...anime, more: 'x' } }, { title: film }]), menu: ['Playback'], later: { deep: [true, null] } });
+    expect(sent.status).toBe(200);
+    const heard = await first.next();
+    expect(heard).toEqual({ t: 'house', house: sent.body.house });
+    const { shows, ...others } = heard.house.home[0].o;
+    expect(others).toEqual({ title: { en: 'Mine' }, size: 1.5 });
+    expect(shows[0].anime.id).toBe(anime.id);
+    expect(shows[0].anime.more).toBeUndefined();
+    expect(shows[1].title.trakt).toBe(film.trakt);
+    expect(heard.house.later).toEqual({ deep: [true, null] });
+    const later = await app();
+    expect((await later.next()).t).toBe('world');
+    expect(await later.next()).toEqual(heard);
+  });
+
+  it('keeps the arrangements before, the last one first', async () => {
+    expect((await house('GET')).body).toEqual({ house: null, before: [] });
+    for (let i = 0; i < keptHouses + 4; i++) await house('POST', { menu: [String(i)] });
+    const { body } = await house('GET');
+    expect(body.house.menu).toEqual([String(keptHouses + 3)]);
+    expect(body.before).toHaveLength(keptHouses);
+    expect(body.before[0].house.menu).toEqual([String(keptHouses + 2)]);
+    expect(body.before[0].at).toBeGreaterThan(body.before[1].at);
+    await house('POST', {});
+    const later = await app();
+    await later.next();
+    expect(await later.next()).toEqual({ t: 'house', house: {} });
+  });
+
+  it('refuses an arrangement no app should show', async () => {
+    const refused = [
+      [],
+      shelf([{ anime: { ...anime, isAdult: true } }]),
+      shelf([{}]),
+      { looks: [{ name: 'my look' }] },
+      { looks: [{ name: 'mine', picture: 'https://example.com/a.jpg' }] },
+      { home: [{ id: 'b', kind: 'button', o: { link: 'javascript:alert(1)' } }] },
+      { home: [{ id: 'b', kind: 'button', o: { link: { en: 'http://example.com' } } }] },
+      { words: { a: { en: 'x'.repeat(5000) } } },
+    ];
+    for (const body of refused) expect((await house('POST', body)).status, JSON.stringify(body).slice(0, 80)).toBe(400);
+    const alice = await signedIn('discord', 'alice');
+    expect((await house('POST', {}, alice.access_token)).status).toBe(403);
+    expect((await house('GET', undefined, alice.access_token)).status).toBe(403);
+    expect((await house('GET')).body.house).toBeNull();
   });
 });

@@ -11,7 +11,8 @@ import { getVault, putKeys, putCheck, restoreKey, putServerKey, putBlob, deleteB
 import { notices } from './notices.js';
 import { relay, relayRoute, news, botRoutes, backup } from './bot.js';
 import { takeReport } from './report.js';
-import { World, joinWorld, ownerLook, ownerSky, ownerWorld } from './world.js';
+import { ownerTranslate } from './translate.js';
+import { World, joinWorld, ownerHouse, ownerLook, ownerSky, ownerWorld } from './world.js';
 import { skyHere, skyTowns } from './sky.js';
 import { castVote, ownerGate, ownerQuestion, ownerWishes } from './vote.js';
 import { dropWindows, exportWindows, hubOf, windows } from './windows.js';
@@ -128,6 +129,8 @@ async function route(request, env, ctx, url, path, base) {
   if (path === '/owner/world') return ownerWorld(request, env);
   if (path === '/owner/world/summon') return ownerWorld(request, env, 'summon');
   if (path.startsWith('/owner/world/looks/')) return ownerLook(request, env, path.slice('/owner/world/looks/'.length));
+  if (path === '/owner/world/house') return ownerHouse(request, env);
+  if (path === '/owner/world/translate' && method === 'POST') return ownerTranslate(request, env);
   if (path === '/owner/world/sky') return ownerSky(request, env);
   if (path === '/owner/world/sky/strike' && method === 'POST') return ownerSky(request, env, true);
   if (path === '/owner/world/question') return ownerQuestion(request, env);

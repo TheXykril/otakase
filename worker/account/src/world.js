@@ -8,6 +8,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { isOwner } from './owner.js';
 import { authorize } from './sessions.js';
 import { skyKinds } from './sky.js';
+import { readSaid } from './translate.js';
 import { HttpError, clip, json, errorResponse, readJSON, now, RateLimit, clientIP } from './util.js';
 
 const hour = 60 * 60 * 1000;
@@ -31,6 +32,13 @@ const maxWishes = 500;
 const maxApps = 30000;
 export const maxBody = 48 * 1024;
 
+/** The looks of one thing the owner sends, with an effect of its own. */
+export const maxFinish = 8 * 1024;
+
+/** The arrangement of the whole app, and how many earlier ones are kept. */
+export const maxHouse = 96 * 1024;
+export const keptHouses = 20;
+
 // People behind one mobile network share an address, so this is wide.
 const connectLimit = new RateLimit(120, 10 * 60 * 1000);
 
@@ -49,6 +57,8 @@ export class World extends DurableObject {
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     server.send(await this.frame());
+    const [house] = await this.houses(1);
+    if (house) server.send(houseFrame(house.house));
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -135,8 +145,8 @@ export class World extends DurableObject {
     const { storage } = this.ctx;
     const asked = await this.question();
     if (!asked?.answers[answer] || asked.opened !== undefined) return null;
-    const { kanji, name } = asked.answers[answer];
-    const gate = { id: asked.id, answer, kanji, name, ready: false, at: now(), until: now() + openedDays * day };
+    const { kanji, name, said } = asked.answers[answer];
+    const gate = { id: asked.id, answer, kanji, name, ...(said && { said }), ready: false, at: now(), until: now() + openedDays * day };
     await storage.put({ question: { ...asked, opened: answer }, gates: [gate, ...(await this.gates())].slice(0, maxGates) });
     return this.tell();
   }
@@ -149,6 +159,28 @@ export class World extends DurableObject {
       ? gates.map((gate) => (gate.id === id ? { ...gate, ready: true, until: now() + readyDays * day } : gate))
       : gates.filter((gate) => gate.id !== id));
     return this.tell();
+  }
+
+  /** How the app was arranged, the last time first. Empty until the owner does it once. */
+  async houses(limit = keptHouses + 1) {
+    return [...(await this.ctx.storage.list({ prefix: 'house:', reverse: true, limit })).values()];
+  }
+
+  /** Arranges every app, and keeps how it was before. */
+  async arrange(house) {
+    const { storage } = this.ctx;
+    const [last] = await this.houses(1);
+    const at = Math.max(now(), (last?.at ?? 0) + 1);
+    await storage.put(`house:${String(at).padStart(15, '0')}`, { at, house });
+    const all = [...(await storage.list({ prefix: 'house:' })).keys()];
+    await storage.delete(all.slice(0, -(keptHouses + 1)));
+    this.send(houseFrame(house));
+    return this.arrangement();
+  }
+
+  async arrangement() {
+    const [last, ...before] = await this.houses();
+    return { house: last?.house ?? null, before };
   }
 
   async state() {
@@ -197,6 +229,8 @@ export class World extends DurableObject {
     ws.close(1008, 'listen only');
   }
 }
+
+const houseFrame = (house) => JSON.stringify({ t: 'house', house });
 
 export const world = (env) => env.WORLD.get(env.WORLD.idFromName('world'));
 
@@ -307,7 +341,7 @@ function readMessage(body) {
   if ([...text].length > maxText) throw new HttpError(400, `A message has at most ${maxText} letters.`);
   const drawing = readDrawing(body.drawing);
   if (!text && !drawing) throw new HttpError(400, 'Write or draw something first.');
-  return { text, ...(drawing ? { drawing } : {}) };
+  return { text, ...readSaid(body.said, 2 * maxText), ...(drawing ? { drawing } : {}), ...readFinish(body.finish) };
 }
 
 /** The title the owner puts on top of every Home. */
@@ -318,12 +352,12 @@ function readSummon(body) {
 }
 
 /** The days of a look, in milliseconds. */
-function readDates({ from, until }) {
+function readDates({ from, until, finish }) {
   const last = now() + maxDays * day;
   if (!whole(from) || !whole(until) || until <= from || until <= now() || until > last) {
     throw new HttpError(400, 'Pick days that are still to come.');
   }
-  return { from, until };
+  return { from, until, ...readFinish(finish) };
 }
 
 /**
@@ -332,7 +366,7 @@ function readDates({ from, until }) {
  */
 export async function ownerLook(request, env, name) {
   await requireOwner(request, env);
-  if (!/^[a-z]{3,20}$/.test(name)) throw new HttpError(404, 'not found');
+  if (!lookName.test(name)) throw new HttpError(404, 'not found');
   if (request.method === 'DELETE') return json(await world(env).plan(name, null));
   if (request.method !== 'POST') throw new HttpError(404, 'not found');
   return json(await world(env).plan(name, readDates(await readJSON(request, maxBody))));
@@ -377,4 +411,56 @@ export async function ownerWorld(request, env, kind = 'message') {
   const body = await readJSON(request, maxBody);
   const thing = kind === 'summon' ? readSummon(body) : readMessage(body);
   return json(await world(env).put(kind, standsFor(body.hours, thing)));
+}
+
+const lookName = /^[a-z]{3,20}$/;
+const tooMuch = () => new HttpError(400, 'That is more than an app can show.');
+
+/**
+ * An arrangement as the owner's app sends it. Apps skip what they don't know,
+ * so a new kind of block or setting needs nothing here: only its size is
+ * checked, and what could come from somewhere else, as titles, pictures and
+ * links.
+ */
+function readHouse(value, key = '', depth = 0) {
+  if (depth > 12) throw tooMuch();
+  if (value === null || typeof value === 'boolean' || typeof value === 'number') return value;
+  if (typeof value === 'string') {
+    const text = value.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '');
+    if (text.length > 4000) throw tooMuch();
+    if (key === 'picture' && text && !picture(text)) throw new HttpError(400, 'Pictures come from the catalogs only.');
+    if (key === 'link' && text && URL.parse(text)?.protocol !== 'https:') throw new HttpError(400, 'A link starts with https://');
+    return text;
+  }
+  if (Array.isArray(value)) {
+    if (value.length > 400) throw tooMuch();
+    if (key === 'shows') return value.map((show) => readSummon(show ?? {}));
+    return value.map((one) => readHouse(one, key, depth + 1));
+  }
+  const entries = Object.entries(value);
+  if (entries.length > 1000 || entries.some(([name]) => name.length > 400)) throw tooMuch();
+  // The words of a link are by language, and are links still.
+  return Object.fromEntries(entries.map(([name, one]) => [name, readHouse(one, key === 'link' ? key : name, depth + 1)]));
+}
+
+/** How the owner dressed what is sent: its colours, an effect and a line. */
+export function readFinish(finish) {
+  if (finish === undefined || finish === null) return {};
+  if (typeof finish !== 'object' || Array.isArray(finish)) throw new HttpError(400, 'bad finish');
+  if (JSON.stringify(finish).length > maxFinish) throw tooMuch();
+  return { finish: readHouse(finish) };
+}
+
+/**
+ * /owner/world/house: GET shows how every app is arranged and how it was
+ * before, POST arranges them.
+ */
+export async function ownerHouse(request, env) {
+  await requireOwner(request, env);
+  if (request.method === 'GET') return json(await world(env).arrangement());
+  if (request.method !== 'POST') throw new HttpError(404, 'not found');
+  const house = readHouse(await readJSON(request, maxHouse));
+  if (house === null || typeof house !== 'object' || Array.isArray(house)) throw new HttpError(400, 'bad arrangement');
+  if (Array.isArray(house.looks) && house.looks.some((look) => !lookName.test(look?.name))) throw new HttpError(400, 'A look is named with 3 to 20 small letters.');
+  return json(await world(env).arrange(house));
 }
