@@ -1,8 +1,9 @@
 // Where the ruler takes the sky over every app. The weathers stand on the
-// ring around the island: turned to the front one comes over it, held it goes
-// out to everybody. From then on every turn is felt at once.
+// ring around an app: turned to the front one comes over it, held it goes out
+// to everybody. From then on every turn is felt at once.
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -12,12 +13,11 @@ import '../data/sky.dart';
 import '../data/sounds.dart';
 import '../desktop/desktop_core.dart' show isDesktop;
 import 'components.dart';
-import 'floating_world.dart';
 import 'gold_fire.dart';
-import 'isle_sky.dart';
 import 'look_scenes.dart' show drawStars;
 import 'look_sky.dart';
 import 'ruler_parts.dart';
+import 'ruler_ring.dart';
 import 'world_windows.dart';
 import '../words/words.dart';
 
@@ -61,11 +61,8 @@ List<(double?, String)> get _hours => [
 const _night = 23.0;
 
 class SkyPage extends StatefulWidget {
-  const SkyPage(this.reign, {super.key, this.kind});
+  const SkyPage(this.reign, {super.key});
   final Reign reign;
-
-  /// The one to begin with, unless a sky stands already.
-  final SkyKind? kind;
   @override
   State<SkyPage> createState() => _SkyPageState();
 }
@@ -74,7 +71,7 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
   Reign get reign => widget.reign;
   RuledSky? get standing => reign.ruled;
 
-  late SkyKind? kind = widget.kind ?? standing?.kind;
+  late SkyKind? kind = standing?.kind;
   late double? hour = standing?.hour;
   late _Stay? stay = switch (standing) {
     null => _Stay.hour,
@@ -107,7 +104,7 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
     vsync: this,
     duration: KageMotion.windows,
   );
-  final island = GlobalKey();
+  final app = GlobalKey();
   Decree? decree;
   bool landed = false;
 
@@ -190,7 +187,7 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
   }
 
   void land() {
-    if (landed || strike.value < FloatingWorld.hit) return;
+    if (landed || strike.value < RulerRing.hit) return;
     landed = true;
     unawaited(HapticFeedback.heavyImpact());
     Sounds.instance.play(Sound.seal);
@@ -240,7 +237,7 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
     if (send) changed();
   }
 
-  /// Lightning on the island, and in every app once the storm is theirs.
+  /// Lightning over the app, and in every app once the storm is theirs.
   void thunder() {
     if (kind != SkyKind.thunder || lightning.isAnimating) return;
     unawaited(HapticFeedback.mediumImpact());
@@ -252,13 +249,16 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
     }
   }
 
-  IsleWeather get weather {
-    final low = ring.value.floor(), part = ring.value - low;
-    return IsleWeather.lerp(
-      IsleWeather.of(_ring[low % _ring.length]),
-      IsleWeather.of(_ring[(low + 1) % _ring.length]),
-      part * part * (3 - 2 * part),
-    );
+  /// How much of the sky is covered while the ring turns.
+  double get cloud {
+    double of(int place) => switch (_ring[place % _ring.length]) {
+      null || SkyKind.clear => 0,
+      SkyKind.snow => .75,
+      SkyKind.fog => .6,
+      _ => 1,
+    };
+    final low = ring.value.floor();
+    return lerpDouble(of(low), of(low + 1), ring.value - low)!;
   }
 
   double get shownHour {
@@ -294,7 +294,7 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
             builder: (context, _) => CustomPaint(
               painter: _Ground(
                 shownHour,
-                weather.cloud,
+                cloud,
                 boltLight(
                   lightning.value,
                   still: MediaQuery.disableAnimationsOf(context),
@@ -307,7 +307,7 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
             way: windows,
             decree: decree,
             wearing: AppLook.of(context),
-            around: island,
+            around: app,
           ),
           if (wide) const _Aside(),
         ],
@@ -331,14 +331,14 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
           over
               ? trn(apps, 'Over {n} app{value}', 'Over {n} apps{value}', {
                   'value': storm
-                      ? tr('. {press} the island for lightning.', {
+                      ? tr('. {press} the screen for lightning.', {
                           'press': press,
                         })
                       : '',
                 })
               : wanted == null
               ? tr('Every app has its own sky. Turn the ring.')
-              : tr('Only you see it. Hold the island to send it.'),
+              : tr('Only you see it. Hold the screen to send it.'),
           textAlign: TextAlign.center,
           style: uiStyle(context, color: over ? sealGold : fg),
         ),
@@ -427,9 +427,9 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
       const above = 24.0;
       final size = Size(box.maxWidth, box.maxHeight - above);
       Offset at(Offset finger) => finger.translate(0, -above);
-      final middle = FloatingWorld.middleOf(size);
-      final around = FloatingWorld.ringOf(size);
-      final body = FloatingWorld.bodyAt(size, shownHour);
+      final middle = RulerRing.middleOf(size);
+      final around = RulerRing.ringOf(size);
+      final body = RulerRing.bodyAt(size, shownHour);
       final night = skyHourLabel(shownHour) == skyHourLabel(_night);
       // How far a finger goes from one weather to the next.
       final step = around.width / 2 * (2 * math.pi / _ring.length);
@@ -451,11 +451,7 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
                 ..takes = ((finger) => (at(finger) - body).distance < 34)
                 ..dragStartBehavior = DragStartBehavior.down
                 ..onUpdate = ((it) => setHour(
-                  FloatingWorld.hourUnder(
-                    size,
-                    at(it.localPosition),
-                    night: night,
-                  ),
+                  RulerRing.hourUnder(size, at(it.localPosition), night: night),
                   send: false,
                 ))
                 ..onEnd = ((_) => changed()),
@@ -489,14 +485,15 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
                 top: above,
                 child: AnimatedBuilder(
                   animation: ring,
-                  builder: (context, _) => FloatingWorld(
-                    key: island,
+                  builder: (context, _) => RulerRing(
+                    key: app,
                     lights: reign.world?.apps ?? 0,
                     hour: shownHour,
                     rise: kAlwaysCompleteAnimation,
                     strike: strike,
                     windows: windows,
-                    weather: weather,
+                    skies: _ring,
+                    turned: ring.value,
                     lightning: lightning,
                     bolt: bolt,
                     marks: _Marks(ring.value).paint,
@@ -518,7 +515,7 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
                   onIncrease: () => turnTo(front + 1, send: true),
                   onDecrease: () => turnTo(front - 1, send: true),
                   child: HoldToFill(
-                    key: const Key('sky-island'),
+                    key: const Key('sky-app'),
                     focusable: true,
                     autofocus: isTV && !isDesktop,
                     canHold: () =>
@@ -555,14 +552,14 @@ class _SkyPageState extends State<SkyPage> with TickerProviderStateMixin {
     }
   }
 
-  /// Left and right turn the ring. What stands beside the island is under it
+  /// Left and right turn the ring. What stands beside the ring is under it
   /// for a remote.
   KeyEventResult turned(FocusNode _, KeyEvent event) {
     if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-      final island = FocusManager.instance.primaryFocus;
-      if (event is! KeyUpEvent && island != null) {
-        island.focusInDirection(TraversalDirection.down) ||
-            island.focusInDirection(TraversalDirection.right);
+      final held = FocusManager.instance.primaryFocus;
+      if (event is! KeyUpEvent && held != null) {
+        held.focusInDirection(TraversalDirection.down) ||
+            held.focusInDirection(TraversalDirection.right);
       }
       return KeyEventResult.handled;
     }
@@ -608,7 +605,7 @@ class _Named extends StatelessWidget {
   );
 }
 
-/// The kanji of the weathers on their way around the island.
+/// The kanji of the weathers on their way around the ring.
 class _Marks {
   const _Marks(this.turned);
 
@@ -617,7 +614,7 @@ class _Marks {
 
   static final _letters = [
     for (final kind in _ring)
-      for (final color in const [sealGold, muted])
+      for (final color in [sealGold, muted])
         TextPainter(
           text: TextSpan(
             text: _kanji(kind),
@@ -702,7 +699,7 @@ class _Marks {
   }
 }
 
-/// Gold that closes around the island while it is held.
+/// Gold that closes around the app while it is held.
 class _Held extends CustomPainter {
   const _Held(this.filled, {required this.focused});
   final double filled;
@@ -753,7 +750,7 @@ class _Held extends CustomPainter {
       old.filled != filled || old.focused != focused;
 }
 
-/// The sky that is over the island, and night below it for the words.
+/// The sky behind the ring, and night below it for the words.
 class _Ground extends CustomPainter {
   const _Ground(this.hour, this.cloud, this.flash, {required this.wide});
   final double hour, cloud, flash;
@@ -800,12 +797,12 @@ class _Ground extends CustomPainter {
       old.wide != wide;
 }
 
-/// Night behind the words beside the island, also while windows pass.
+/// Night behind the words beside the ring, also while windows pass.
 class _Aside extends StatelessWidget {
   const _Aside();
 
   @override
-  Widget build(BuildContext context) => const DecoratedBox(
+  Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       gradient: LinearGradient(
         colors: [bgDeepClear, bgDeepClear, bgDeep80, bgDeep90],

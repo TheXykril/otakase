@@ -4,67 +4,53 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import 'look_scenes.dart';
+import 'look_town.dart';
 import 'tokens.dart';
 
 // The looks of the cold months: winter, Christmas and New Year.
 
-class WinterScene extends LookScene {
+class WinterScene extends TownScene {
   const WinterScene();
 
   @override
-  void back(Canvas canvas, LookPage page) {
-    final wide = page.wide, h = page.height, z = page.scale;
+  List<Color> get evening => WinterColors.evening;
+
+  @override
+  double get snow => 1;
+
+  @override
+  void above(Canvas canvas, LookPage page) {
     drawStars(
       canvas,
-      Size(page.width, h * .55),
-      wide ? 150 : 90,
+      Size(page.width, page.ground * .9),
+      page.wide ? 150 : 70,
       WinterColors.star,
       seed: 5,
     );
-    _ridge(
+    drawMoon(
       canvas,
-      page,
-      y: h * (wide ? .97 : .54),
-      rise: (wide ? 128 : 92) * z,
-      seed: wide ? 23 : 14,
-      color: WinterColors.farRidge,
-      snow: WinterColors.ridgeSnow,
-    );
-    _ridge(
-      canvas,
-      page,
-      y: h * (wide ? 1.01 : .79),
-      rise: (wide ? 100 : 62) * z,
-      seed: 9,
-      color: WinterColors.nearRidge,
+      lowMoon(page),
+      (page.wide ? 44 : 23) * page.scale,
+      face: WinterColors.moon,
+      light: WinterColors.moonGlow,
     );
   }
 
-  /// Icicles along the top.
   @override
-  void hang(Canvas canvas, LookPage page) {
-    final random = math.Random(4), z = page.scale, wide = page.wide;
-    // On a phone they end above the logo and the clock.
-    final longest = wide ? 50 * z : math.max(20.0, page.header - 50);
-    for (
-      var x = wide ? 0.0 : 4.0;
-      x < page.width;
-      x += (7 + random.nextDouble() * 15) * z
-    ) {
-      final length = 6 * z + math.pow(random.nextDouble(), 2.4) * longest,
-          half = (2.2 + random.nextDouble() * 3) * z;
-      canvas.drawPath(
-        Path()
-          ..moveTo(x - half, -1)
-          ..quadraticBezierTo(x - half * .35, length * .5, x, length)
-          ..quadraticBezierTo(x + half * .35, length * .5, x + half, -1)
-          ..close(),
-        Paint()
-          ..shader = ui.Gradient.linear(
-            Offset.zero,
-            Offset(0, length),
-            WinterColors.ice,
-          ),
+  void among(Canvas canvas, LookPage page) {
+    for (final (x, up, high) in const [
+      (.05, 24.0, 52.0),
+      (.14, 26.0, 38.0),
+      (.5, 26.0, 46.0),
+      (.66, 24.0, 40.0),
+      (.98, 24.0, 56.0),
+    ]) {
+      drawFir(
+        canvas,
+        Offset(x * page.width, page.ground - up * page.scale),
+        high * page.scale,
+        WinterColors.fir,
+        WinterColors.firSnow,
       );
     }
   }
@@ -77,68 +63,89 @@ class WinterScene extends LookScene {
   bool get lies => true;
 
   @override
-  void lie(Canvas canvas, double width, double deep, int seed) =>
-      _snowOn(canvas, width, deep, seed);
+  void lie(Canvas canvas, TopEdge edge, double deep, int seed) =>
+      _snowOn(canvas, edge, deep, seed);
 }
 
-class ChristmasScene extends LookScene {
+class ChristmasScene extends TownScene {
   const ChristmasScene();
 
   @override
-  void back(Canvas canvas, LookPage page) {
-    drawStars(
+  List<Color> get evening => ChristmasColors.evening;
+
+  @override
+  double get snow => .8;
+
+  @override
+  void above(Canvas canvas, LookPage page) => drawStars(
+    canvas,
+    Size(page.width, page.ground * .9),
+    page.wide ? 140 : 70,
+    ChristmasColors.star,
+    seed: 5,
+  );
+
+  /// The town's tree, with its star.
+  @override
+  void among(Canvas canvas, LookPage page) {
+    final z = page.scale, high = 74 * z;
+    final foot = Offset(
+      page.width * (page.wide ? .47 : .7),
+      page.ground - 22 * z,
+    );
+    final random = math.Random(8);
+    drawGlow(
       canvas,
-      Size(page.width, page.height * .7),
-      page.wide ? 140 : 90,
-      ChristmasColors.star,
-      seed: 5,
+      foot.translate(0, -high * .5),
+      high * .9,
+      ChristmasColors.bulbs[1],
+      .26,
     );
-    // The light of a hearth below the banner.
-    final hearth = Offset(
-      page.width / 2,
-      page.height * (page.wide ? .66 : .42),
-    );
-    final reach = page.width * (page.wide ? .5 : .75);
-    canvas.drawCircle(
-      hearth,
-      reach,
-      Paint()
-        ..shader = ui.Gradient.radial(hearth, reach, [
-          ChristmasColors.hearth.withValues(alpha: .16),
-          ChristmasColors.hearth.withValues(alpha: 0),
-        ]),
+    drawFir(canvas, foot, high, ChristmasColors.fir, ChristmasColors.firSnow);
+    for (var i = 0; i < 22; i++) {
+      final down = .14 + i / 22 * .8;
+      drawBulb(
+        canvas,
+        foot +
+            Offset(
+              (random.nextDouble() - .5) * high * .5 * down,
+              -high * (1 - down),
+            ),
+        1.25 * z,
+        ChristmasColors.bulbs[i % ChristmasColors.bulbs.length],
+      );
+    }
+    final top = foot.translate(0, -high - 2 * z);
+    drawGlow(canvas, top, 15 * z, ChristmasColors.star, .7);
+    canvas.drawPath(
+      Path()..addPolygon([
+        for (var i = 0; i < 10; i++)
+          top +
+              Offset.fromDirection(
+                (i / 5 - .5) * math.pi,
+                (i.isEven ? 5 : 2.1) * z,
+              ),
+      ], true),
+      Paint()..color = ChristmasColors.star,
     );
   }
 
-  /// Fir garlands with lights and baubles.
+  /// Strings of lights from roof to roof.
   @override
-  void hang(Canvas canvas, LookPage page) {
-    final z = page.scale, width = page.width;
-    if (page.wide) {
-      for (final (i, (from, to)) in const [(.1, .43), (.57, .95)].indexed) {
-        Offset at(double along) =>
-            _garlandAt(width * from, width * to, -8 * z, 54 * z, along);
-        _garland(canvas, at, width * (to - from), z, seed: 3 + i * 5);
-        _bauble(canvas, at(.5), 15 * z, i, kanji: i == 0 ? '任' : null);
-        _bauble(canvas, at(.24), 9 * z, 1 + i);
-        _bauble(canvas, at(.75), 10 * z, 2 - i);
+  void before(Canvas canvas, LookPage page) {
+    const bulbs = ChristmasColors.bulbs;
+    for (final (i, line) in ropes(page, up: 40).indexed) {
+      drawRope(canvas, line);
+      final many = (line.width / (15 * page.scale)).round();
+      for (var k = 1; k < many; k++) {
+        drawBulb(
+          canvas,
+          line.at(k / many).translate(0, 2.4 * page.scale),
+          1.8 * page.scale,
+          bulbs[(k + i) % bulbs.length],
+        );
       }
-      return;
     }
-    final top = page.header - 2;
-    for (var i = 0; i < 2; i++) {
-      Offset at(double along) => _garlandAt(
-        width / 2 * i - 4,
-        width / 2 * (i + 1) + 4,
-        top,
-        15,
-        along,
-      );
-      _garland(canvas, at, width / 2, z * .92, seed: 3 + i * 5);
-    }
-    _bauble(canvas, Offset(width / 2, top + 4), 14 * z, 0, kanji: '任');
-    _bauble(canvas, Offset(24 * z, top + 7), 9 * z, 1);
-    _bauble(canvas, Offset(width - 24 * z, top + 7), 9 * z, 2);
   }
 
   @override
@@ -149,113 +156,34 @@ class ChristmasScene extends LookScene {
   bool get lies => true;
 
   @override
-  void lie(Canvas canvas, double width, double deep, int seed) =>
-      _snowOn(canvas, width, deep * .62, seed);
+  void lie(Canvas canvas, TopEdge edge, double deep, int seed) =>
+      _snowOn(canvas, edge, deep * .62, seed);
 }
 
-class NewYearScene extends LookScene {
+class NewYearScene extends TownScene {
   const NewYearScene();
 
   @override
-  void back(Canvas canvas, LookPage page) {
-    final wide = page.wide, z = page.scale;
-    final middle = Offset(
-      page.width / 2,
-      wide ? page.height * .71 : page.header + 24 * z,
-    );
-    final radius = (wide ? 108 : 66) * z;
-    final reach = math.max(page.width, page.height);
-    final light = Paint()
-      ..blendMode = BlendMode.plus
-      // Fainter where they go behind the banner's words.
-      ..color = Colors.black.withValues(alpha: wide ? .5 : 1)
-      ..shader = ui.Gradient.radial(middle, reach * .95, NewYearColors.ray, [
-        radius / reach,
-        .5,
-        1,
-      ]);
-    const rays = 26;
-    for (var i = 0; i < rays; i++) {
-      final turn = (i + .5) / rays * 2 * math.pi;
-      Offset at(double turn) =>
-          middle + Offset(math.cos(turn), math.sin(turn)) * reach * 1.6;
-      canvas.drawPath(
-        Path()..addPolygon([middle, at(turn - .055), at(turn + .055)], true),
-        light,
-      );
-    }
-    canvas
-      ..drawCircle(
-        middle,
-        radius * 2,
-        Paint()
-          ..shader = ui.Gradient.radial(
-            middle,
-            radius * 2,
-            [
-              NewYearColors.sunGlow.withValues(alpha: .5),
-              NewYearColors.sunGlow.withValues(alpha: 0),
-            ],
-            [.4, 1],
-          ),
-      )
-      ..drawCircle(
-        middle,
-        radius,
-        Paint()
-          ..shader = ui.Gradient.linear(
-            middle.translate(0, -radius),
-            middle.translate(0, radius),
-            NewYearColors.sun,
-            [0, .55, 1],
-          ),
-      );
-    // Below the sun the words of the page need a quieter ground.
-    final ground = Rect.fromLTRB(
-      0,
-      page.height * (wide ? .72 : .4),
-      page.width,
-      page.height,
-    );
-    canvas.drawRect(
-      ground,
-      Paint()
-        ..shader = ui.Gradient.linear(
-          ground.topCenter,
-          ground.bottomCenter,
-          [
-            NewYearColors.sky.first.withValues(alpha: 0),
-            NewYearColors.sky.first.withValues(alpha: .65),
-          ],
-          const [0, .5],
-        ),
-    );
-  }
+  List<Color> get evening => NewYearColors.evening;
 
-  /// A shrine rope with paper streamers.
   @override
-  void hang(Canvas canvas, LookPage page) {
-    final z = page.scale, wide = page.wide, middle = page.width / 2;
-    if (wide) {
-      _shrineRope(
-        canvas,
-        Offset(middle - 520 * z, -16 * z),
-        Offset(middle + 520 * z, -16 * z),
-        sag: 86 * z,
-        thick: 20 * z,
-        scale: z,
-      );
-    } else {
-      _shrineRope(
-        canvas,
-        Offset(-6, page.header - 2),
-        Offset(page.width + 6, page.header - 2),
-        sag: 16 * z,
-        thick: 13 * z,
-        scale: .86 * z,
-      );
-    }
-  }
+  void above(Canvas canvas, LookPage page) => drawStars(
+    canvas,
+    Size(page.width, page.ground * .9),
+    page.wide ? 150 : 70,
+    NewYearColors.star,
+    seed: 5,
+  );
+
+  /// The gate of the shrine people go to on the first night.
+  @override
+  void among(Canvas canvas, LookPage page) => drawGate(
+    canvas,
+    Offset(page.width * (page.wide ? .47 : .7), page.ground - 16 * page.scale),
+    62 * page.scale,
+    NewYearColors.gate,
+    NewYearColors.gateDark,
+  );
 
   static final _leaf = Drift(
     count: 34,
@@ -294,27 +222,40 @@ class NewYearScene extends LookScene {
     alpha: (.45, .95),
   );
 
+  /// Where they open, how big they are and how long until the next.
+  static const _phoneFires = [
+        (.5, .08, 52.0, 3.9),
+        (.8, .07, 50.0, 5.3),
+        (.4, .84, 44.0, 4.7),
+        (.93, .82, 32.0, 6.1),
+      ],
+      _wideFires = [
+        (.84, .42, 132.0, 5.2),
+        (.655, .3, 88.0, 7.1),
+        (.93, .2, 70.0, 9.4),
+      ];
+
   @override
   void move(Canvas canvas, LookPage page, double seconds, double strength) {
-    if (page.wide) {
-      for (final (i, (x, y, size, every)) in const [
-        (.84, .27, 132.0, 5.2),
-        (.655, .2, 88.0, 7.1),
-        (.93, .14, 70.0, 9.4),
-      ].indexed) {
-        final time = seconds + i * 2.6, round = (time / every).floor();
-        _firework(
-          canvas,
-          Offset(x * page.width, y * page.height) +
-              Offset(math.sin(round * 2.4) * 46, math.cos(round * 1.7) * 22),
-          size * page.scale,
-          time % every,
-          NewYearColors.sparks[(round + i) % 3],
-          strength,
-          seed: round * 7 + i,
-        );
-      }
+    canvas
+      ..save()
+      ..clipPath(besideCards(page));
+    for (final (i, (x, y, size, every))
+        in (page.wide ? _wideFires : _phoneFires).indexed) {
+      final time = seconds + i * 1.7, round = (time / every).floor();
+      final aside = page.wide ? 46.0 : 22.0;
+      _firework(
+        canvas,
+        Offset(x * page.width, y * page.ground) +
+            Offset(math.sin(round * 2.4), math.cos(round * 1.7) * .5) * aside,
+        size * page.scale,
+        time % every,
+        NewYearColors.sparks[(round + i) % NewYearColors.sparks.length],
+        math.min(1, strength),
+        seed: round * 7 + i,
+      );
     }
+    canvas.restore();
     _leaf.paint(canvas, page, seconds, strength);
   }
 }
@@ -347,52 +288,54 @@ final _snowfall = Drift(
   alpha: (.35, .9),
 );
 
-/// Snow in soft lumps that hang over the edge a little.
-void _snowOn(Canvas canvas, double width, double deep, int seed) {
+/// Snow in soft lumps that hang over the edge a little. It follows the round
+/// corners and thins out where they get steep.
+void _snowOn(Canvas canvas, TopEdge edge, double deep, int seed) {
   final random = math.Random(seed * 97 + 5);
-  final humps = math.max(5, (width / 16).round());
-  double end(double along) =>
-      math.sin(math.pi * (along * width / (deep * 1.6)).clamp(0, .5));
-  final top = [
-    for (var i = 0; i <= humps; i++)
-      Offset(
-        i / humps * width,
-        -deep *
-            (.55 + random.nextDouble() * .4) *
-            end(i / humps) *
-            end(1 - i / humps),
-      ),
+  final from = edge.from, to = edge.to, long = to - from;
+  // From 0 at either end to 1 where it lies as deep as it gets.
+  double full(double x) => math.sin(
+    math.pi / 2 * (math.min(x - from, to - x) / (deep * 1.6)).clamp(0, 1),
+  );
+  final humps = math.max(5, (long / 16).round());
+  final heights = [
+    for (var i = 0; i <= humps; i++) .55 + random.nextDouble() * .4,
   ];
-  final path = Path()..moveTo(-2, 2);
-  for (var i = 0; i < top.length - 1; i++) {
-    final middle = (top[i] + top[i + 1]) / 2;
-    path.quadraticBezierTo(top[i].dx, top[i].dy, middle.dx, middle.dy);
+  double height(double x) {
+    final at = (x - from) / long * humps;
+    final i = at.floor().clamp(0, humps - 1);
+    final part = (1 - math.cos((at - i) * math.pi)) / 2;
+    return deep * full(x) * ui.lerpDouble(heights[i], heights[i + 1], part)!;
   }
-  path
-    ..lineTo(width + 1, -deep * .05)
-    ..quadraticBezierTo(width + 4, deep * .2, width - 2, deep * .3);
-  var x = width - 3;
-  while (x > 4) {
+
+  final path = Path()..moveTo(from, edge.down(from));
+  final steps = math.max(12, (long / 3).round());
+  for (var i = 1; i <= steps; i++) {
+    final x = from + long * i / steps;
+    path.lineTo(x, edge.down(x) - height(x));
+  }
+  var x = to;
+  while (x > from) {
     final step = (8 + random.nextDouble() * 20) * math.max(1, deep / 14);
     final hang =
         deep *
         (random.nextDouble() < .24
             ? .6 + random.nextDouble() * .5
             : .12 + random.nextDouble() * .3);
-    final next = math.max(0.0, x - step);
+    var next = x - step;
+    if (next < from + 6) next = from;
+    final near = x - (x - next) * .12, far = next + (x - next) * .12;
     path.cubicTo(
-      x - step * .12,
-      hang * 1.25,
-      next + step * .12,
-      hang * 1.25,
+      near,
+      edge.down(near) + hang * 1.25 * (.3 + .7 * full(near)),
+      far,
+      edge.down(far) + hang * 1.25 * (.3 + .7 * full(far)),
       next,
-      deep * .13,
+      edge.down(next) + deep * .13 * full(next),
     );
     x = next;
   }
-  path
-    ..quadraticBezierTo(-4, deep * .25, -2, 2)
-    ..close();
+  path.close();
   canvas.drawPath(
     path.shift(Offset(0, math.max(1.5, deep * .16))),
     Paint()..color = shade40,
@@ -407,157 +350,6 @@ void _snowOn(Canvas canvas, double width, double deep, int seed) {
         const [0, .45, .75, 1],
       ),
   );
-}
-
-/// A line of mountains with everything below it, and snow on the high ones.
-void _ridge(
-  Canvas canvas,
-  LookPage page, {
-  required double y,
-  required double rise,
-  required int seed,
-  required Color color,
-  Color? snow,
-}) {
-  final random = math.Random(seed), width = page.width;
-  final peaks = page.wide ? 9 : 7;
-  final line = [
-    Offset(-10, y),
-    for (var i = 0; i <= peaks; i++)
-      Offset(
-        width * (i + (random.nextDouble() - .5) * .5) / peaks,
-        y - rise * (i.isOdd ? 1 : .35) * (.6 + random.nextDouble() * .6),
-      ),
-    Offset(width + 10, y),
-  ];
-  final ground = page.height + LookPage.slide;
-  final hill = Path()
-    ..addPolygon([
-      Offset(-10, ground),
-      ...line,
-      Offset(width + 10, ground),
-    ], true);
-  canvas.drawPath(hill, Paint()..color = color);
-  if (snow == null) return;
-  canvas
-    ..save()
-    ..clipPath(hill);
-  for (final top in line.skip(1).take(line.length - 2)) {
-    if (top.dy > y - rise * .45) continue;
-    final deep = rise * .42;
-    canvas.drawPath(
-      Path()..addPolygon([
-        top.translate(0, -4),
-        top.translate(deep * 1.5, deep),
-        for (var k = 0; k < 7; k++)
-          top.translate(
-            deep * (1.4 - (k + .5) * 2.8 / 7),
-            deep * (k.isOdd ? 1.05 : .55),
-          ),
-        top.translate(-deep * 1.5, deep),
-      ], true),
-      Paint()..color = snow,
-    );
-  }
-  canvas.restore();
-}
-
-void _shrineRope(
-  Canvas canvas,
-  Offset from,
-  Offset to, {
-  required double sag,
-  required double thick,
-  required double scale,
-}) {
-  final long = to.dx - from.dx;
-  Offset at(double along) => Offset(
-    ui.lerpDouble(from.dx, to.dx, along)!,
-    ui.lerpDouble(from.dy, to.dy, along)! + sag * 4 * along * (1 - along),
-  );
-  // Thickest in the middle, as such ropes are laid.
-  double girth(double along) => thick * (.62 + .5 * math.sin(math.pi * along));
-
-  final rope = Path(), under = <Offset>[];
-  const steps = 48;
-  for (var i = 0; i <= steps; i++) {
-    final p = at(i / steps), half = girth(i / steps) / 2;
-    i == 0 ? rope.moveTo(p.dx, p.dy - half) : rope.lineTo(p.dx, p.dy - half);
-    under.add(p.translate(0, half));
-  }
-  for (final p in under.reversed) {
-    rope.lineTo(p.dx, p.dy);
-  }
-  rope.close();
-  canvas
-    ..drawPath(
-      rope.shift(Offset(0, 5 * scale)),
-      Paint()
-        ..color = scrim
-        ..maskFilter = ui.MaskFilter.blur(BlurStyle.normal, 5 * scale),
-    )
-    ..drawPath(rope, Paint()..color = NewYearColors.ropeCore)
-    ..save()
-    ..clipPath(rope);
-  final strand = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeCap = StrokeCap.round;
-  final turns = (long / (5.4 * scale)).round();
-  for (var i = 0; i <= turns; i++) {
-    final p = at(i / turns), half = girth(i / turns) * .56;
-    for (var k = 0; k < 4; k++) {
-      final x = p.dx + k * 1.4 * scale;
-      canvas.drawPath(
-        Path()
-          ..moveTo(x - 5 * scale, p.dy + half)
-          ..cubicTo(
-            x - scale,
-            p.dy + half * .5,
-            x + scale,
-            p.dy - half * .5,
-            x + 5 * scale,
-            p.dy - half,
-          ),
-        strand
-          ..color = NewYearColors.rope[k]
-          ..strokeWidth = (k == 0 ? 1.8 : 1.25) * scale,
-      );
-    }
-  }
-  canvas.restore();
-
-  final papers = math.max(3, (long / (86 * scale)).round());
-  final side = 11 * scale;
-  for (var i = 1; i < papers; i++) {
-    final along = i / papers, top = at(along);
-    final mirror = i.isOdd ? 1.0 : -1.0;
-    final fold = Rect.fromLTWH(-side * .6, 0, side * 1.2, side * 1.02);
-    for (final shadow in [true, false]) {
-      for (var k = 0; k < 4; k++) {
-        final lean = (k.isOdd ? .55 : -.55) * mirror;
-        canvas
-          ..save()
-          ..translate(
-            top.dx + side * lean,
-            top.dy +
-                girth(along) * .4 +
-                k * side * .92 +
-                (shadow ? 3 * scale : 0),
-          )
-          ..skew(0, (k.isOdd ? -.32 : .32) * mirror)
-          ..drawRect(
-            fold,
-            Paint()
-              ..color = shadow
-                  ? shade40
-                  : k.isOdd
-                  ? NewYearColors.paperShade
-                  : NewYearColors.paper,
-          )
-          ..restore();
-      }
-    }
-  }
 }
 
 /// One firework, [age] seconds after it was lit.
@@ -628,134 +420,4 @@ void _firework(
         );
     }
   }
-}
-
-/// A point of a garland that sags [sag] in the middle.
-Offset _garlandAt(
-  double from,
-  double to,
-  double top,
-  double sag,
-  double along,
-) => Offset(
-  ui.lerpDouble(from, to, along)!,
-  top + sag * 4 * along * (1 - along),
-);
-
-void _garland(
-  Canvas canvas,
-  Offset Function(double along) at,
-  double long,
-  double scale, {
-  required int seed,
-}) {
-  final random = math.Random(seed);
-  final needle = Paint()..strokeCap = StrokeCap.round;
-  final steps = (long / (2.1 * scale)).round();
-  // From the dark inside to the lit tips.
-  for (var layer = 0; layer < 3; layer++) {
-    needle.strokeWidth = (1.7 - layer * .35) * scale;
-    for (var i = 0; i <= steps; i++) {
-      final from = at(i / steps), way = at(math.min(1, (i + 1) / steps)) - from;
-      final along = way == Offset.zero ? 0.0 : way.direction;
-      for (var k = 0; k < 3; k++) {
-        final turn =
-            along +
-            (random.nextBool() ? 0 : math.pi) +
-            (random.nextBool() ? -1 : 1) * (.5 + random.nextDouble() * .75);
-        final length =
-            (6 + random.nextDouble() * 8) * scale * (1 - layer * .16);
-        canvas.drawLine(
-          from,
-          from + Offset(math.cos(turn), math.sin(turn)) * length,
-          needle..color = ChristmasColors.fir[layer][k % 2],
-        );
-      }
-    }
-  }
-  final lights = math.max(2, (long / (30 * scale)).round());
-  for (var i = 0; i < lights; i++) {
-    final light = at((i + .5) / lights)
-        .translate(0, (i.isOdd ? 5 : -3) * scale);
-    final glow = 17 * scale;
-    canvas
-      ..drawCircle(
-        light,
-        glow,
-        Paint()
-          ..shader = ui.Gradient.radial(
-            light,
-            glow,
-            [
-              ChristmasColors.bulbLight.withValues(alpha: .75),
-              ChristmasColors.bulbLight.withValues(alpha: .26),
-              ChristmasColors.bulbLight.withValues(alpha: 0),
-            ],
-            const [0, .35, 1],
-          ),
-      )
-      ..drawCircle(light, 2.7 * scale, Paint()..color = ChristmasColors.bulb);
-  }
-}
-
-/// A glass ball hung from [from], with a [kanji] on it or without.
-void _bauble(
-  Canvas canvas,
-  Offset from,
-  double radius,
-  int color, {
-  String? kanji,
-}) {
-  final colors = ChristmasColors.baubles[color],
-      middle = from.translate(0, radius * 2.2);
-  final ball = Rect.fromCircle(center: middle, radius: radius);
-  final shine = middle.translate(-radius * .35, -radius * .4);
-  canvas
-    ..drawLine(
-      from,
-      middle.translate(0, -radius),
-      Paint()
-        ..color = ChristmasColors.hook
-        ..strokeWidth = radius * .09,
-    )
-    ..drawCircle(
-      middle.translate(0, radius * .3),
-      radius,
-      Paint()
-        ..color = scrim
-        ..maskFilter = ui.MaskFilter.blur(BlurStyle.normal, radius * .35),
-    )
-    ..drawOval(
-      ball,
-      Paint()
-        ..shader = ui.Gradient.radial(shine, radius * 1.4, colors, const [
-          .02,
-          .4,
-          1,
-        ]),
-    )
-    ..drawRect(
-      Rect.fromCenter(
-        center: middle.translate(0, -radius * 1.04),
-        width: radius * .4,
-        height: radius * .24,
-      ),
-      Paint()..color = ChristmasColors.hook,
-    );
-  if (kanji != null) {
-    drawKanji(canvas, kanji, middle, radius * 1.05, ChristmasColors.ink);
-  }
-  canvas
-    ..save()
-    ..translate(shine.dx, shine.dy)
-    ..rotate(-.7)
-    ..drawOval(
-      Rect.fromCenter(
-        center: Offset.zero,
-        width: radius * .4,
-        height: radius * .22,
-      ),
-      Paint()..color = Colors.white.withValues(alpha: .4),
-    )
-    ..restore();
 }

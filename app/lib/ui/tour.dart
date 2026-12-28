@@ -101,9 +101,10 @@ List<Note> tourNotes(
           '操',
           tr('This phone is a TV remote'),
           tr(
-            'Press here to find your TV. Then play, pause and pick titles from '
-            'the sofa.',
+            'Hold More, and Your screens comes up. Find your TV there, then '
+            'play, pause and pick titles from the sofa.',
           ),
+          spot: 'more',
         );
   return [
     if (there(home, continueNote))
@@ -267,7 +268,7 @@ class _NoteLayerState extends State<_NoteLayer> {
       canRequestFocus: remote,
       onKeyEvent: onKey,
       child: moving || at < 0
-          ? const ColoredBox(color: bgDeep90, child: SizedBox.expand())
+          ? ColoredBox(color: bgDeep90, child: SizedBox.expand())
           : note(widget.notes[at]),
     );
   }
@@ -347,11 +348,7 @@ class JumpNote extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(
-                        LucideIcons.fastForward,
-                        size: 36,
-                        color: fgBright,
-                      ),
+                      Icon(LucideIcons.fastForward, size: 36, color: fgBright),
                       MediaQuery.withNoTextScaling(
                         child: Text(
                           '10 s',

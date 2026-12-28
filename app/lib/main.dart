@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -31,6 +32,7 @@ import 'desktop/tiling.dart';
 import 'desktop/window_frame.dart';
 import 'host.dart';
 import 'player/sound_player.dart';
+import 'playback/tizen.dart';
 import 'services.dart';
 import 'ui/rate_prompt.dart';
 import 'ui/app_keys.dart';
@@ -43,7 +45,7 @@ import 'ui/night_packing.dart';
 import 'ui/small_player.dart';
 import 'ui/theme.dart';
 import 'ui/profile_chooser.dart';
-import 'ui/throne_room.dart' show ThroneRoom;
+import 'ui/ruler_editor.dart' show RulerEditor;
 import 'words/words.dart';
 
 Future<void> main([List<String> args = const []]) async {
@@ -59,7 +61,11 @@ Future<void> main([List<String> args = const []]) async {
   logUncaughtErrors();
   Connection.instance.watch();
   binding.addObserver(LifecycleLog());
-  MediaKit.ensureInitialized();
+  if (Host.tizen) {
+    readTizenArguments(args);
+  } else {
+    MediaKit.ensureInitialized();
+  }
   unawaited(MoltenGold.load());
   LauncherToggle? toggle;
   LauncherPlayback? playback;
@@ -103,7 +109,7 @@ Future<void> main([List<String> args = const []]) async {
   final core = LoggedCore();
   final androidTV = !isDesktop && await core.isTV();
   Host.tv = androidTV;
-  if (Host.android) limitImageMemory(tv: androidTV);
+  if (Host.smallDevice) limitImageMemory(tv: androidTV);
   if (androidTV) {
     // Material's own focus colours follow the highlight mode, which starts
     // as touch until a key arrives.
@@ -178,6 +184,7 @@ Future<void> main([List<String> args = const []]) async {
             child: app,
           ),
   );
+  if (Host.tizen) confirmTizenStart();
   if (isDesktop && desktopLauncher.value) {
     await binding.waitUntilFirstFrameRasterized;
     await revealLauncherWindow(
@@ -297,16 +304,8 @@ class _ProfileHostState extends State<ProfileHost>
     appLanguage.addListener(sayAnew);
   }
 
-  /// Puts every text on screen into the language picked just now. The pages
-  /// and what they hold stay as they are.
   void sayAnew() {
-    void visit(Element element) {
-      element
-        ..markNeedsBuild()
-        ..visitChildren(visit);
-    }
-
-    if (mounted) context.visitChildElements(visit);
+    if (mounted) _drawAnew(context);
   }
 
   @override
@@ -348,11 +347,11 @@ class _ProfileHostState extends State<ProfileHost>
           children: [
             now,
             if (manager.busy && !manager.staying)
-              const ColoredBox(color: bg, child: PageSkeleton(hero: true)),
+              ColoredBox(color: bg, child: PageSkeleton(hero: true)),
             IgnorePointer(
               child: FadeTransition(
                 opacity: dark,
-                child: const ColoredBox(color: bg),
+                child: ColoredBox(color: bg),
               ),
             ),
           ],
@@ -437,13 +436,28 @@ class OtakaseApp extends StatefulWidget {
   State<OtakaseApp> createState() => _OtakaseAppState();
 }
 
+/// Puts every text on screen into the language picked just now or the ruler's
+/// words, and everything into their colours. The pages and what they hold stay
+/// as they are.
+void _drawAnew(BuildContext context) {
+  void visit(Element element) {
+    element
+      ..markNeedsBuild()
+      ..visitChildren(visit);
+    if (element is RenderObjectElement) element.renderObject.markNeedsPaint();
+  }
+
+  context.visitChildElements(visit);
+}
+
 class _OtakaseAppState extends State<OtakaseApp> {
   late final ratingPrompt = RatingPrompt(widget.services, isTV: widget.isTV);
   bool _openingFullApp = false;
 
   /// What the app wears today. The world says so much more that only a change
   /// of look builds everything again.
-  String? _look;
+  AppLook? _look;
+  String? _name;
 
   /// The one the ruler tries here, and when the one of all apps began.
   String? _tried;
@@ -458,24 +472,38 @@ class _OtakaseAppState extends State<OtakaseApp> {
     final starts = trying != null || (_tried == null && began > _began);
     _tried = trying;
     _began = began;
-    final name = world.look;
-    if (name == _look) return;
-    final look = AppLook.named(name), navigator = ratingPrompt.navigator;
-    if (look == null || navigator == null || !starts || !_mayArrive) {
-      setState(() => _look = name);
+    final look = AppLook.worn(world), navigator = ratingPrompt.navigator;
+    if (look == _look) return;
+    // The ruler's own changes to what it wears already come in quietly.
+    final same = _name == world.look;
+    _name = world.look;
+    if (same ||
+        look?.name != _name ||
+        navigator == null ||
+        !starts ||
+        !_mayArrive) {
+      _wear(look);
     } else {
-      unawaited(_arrive(look, navigator));
+      unawaited(_arrive(look!, navigator));
     }
   }
 
-  /// Not over a video, the launcher, the first questions or the ruler, who
-  /// sees it from their own room.
+  void _wear(AppLook? look) {
+    final before = _look?.recipe?.colors, after = look?.recipe?.colors;
+    setState(() => _look = look);
+    if (mapEquals(before ?? const {}, after ?? const {})) return;
+    Palette.now = AppLook.paletteOf(look?.recipe);
+    _drawAnew(context);
+  }
+
+  /// Not over a video, the launcher, the first questions or the ruler's
+  /// editor, which plays one only when asked.
   bool get _mayArrive {
     final services = widget.services, profiles = services.profiles;
     return services.playerStatus == null &&
         widget.playback == null &&
         !desktopLauncher.value &&
-        (world.trying != null || !ThroneRoom.taken) &&
+        !RulerEditor.taken &&
         profiles?.setupStep(services.profileId) == null;
   }
 
@@ -485,7 +513,7 @@ class _OtakaseAppState extends State<OtakaseApp> {
       navigator,
       look,
       onCovered: () {
-        if (mounted) setState(() => _look = look.name);
+        if (mounted) _wear(look);
       },
     );
     _arriving = false;
@@ -496,7 +524,9 @@ class _OtakaseAppState extends State<OtakaseApp> {
   @override
   void initState() {
     super.initState();
-    _look = world.look;
+    _look = AppLook.worn(world);
+    Palette.now = AppLook.paletteOf(_look?.recipe);
+    _name = world.look;
     _tried = world.trying;
     _began = world.lookOn?.from ?? 0;
     world.addListener(_dress);
@@ -505,6 +535,7 @@ class _OtakaseAppState extends State<OtakaseApp> {
   @override
   void dispose() {
     world.removeListener(_dress);
+    Palette.now = const Palette();
     super.dispose();
   }
 
@@ -533,12 +564,14 @@ class _OtakaseAppState extends State<OtakaseApp> {
             ? child!
             : DesktopFrame(
                 child: widget.isTV
-                    ? TVViewport(child: desktopFocusTheme(child!))
-                    : SmallWindowCover(child: CutoutInset(child: child!)),
+                    ? TVViewport(child: desktopFocusTheme(picture(child!)))
+                    : SmallWindowCover(
+                        child: CutoutInset(child: picture(child!)),
+                      ),
               ),
         // Built once: switching between touch, mouse and keys no longer
         // rebuilds the whole app.
-        theme: buildOtakaseTheme(isTV: widget.isTV, look: AppLook.named(_look)),
+        theme: buildOtakaseTheme(isTV: widget.isTV, look: _look),
         themeAnimationDuration: KageMotion.hero,
         home: widget.playback != null
             ? LauncherPlayerWindow(
@@ -551,6 +584,8 @@ class _OtakaseAppState extends State<OtakaseApp> {
       ),
     );
   }
+
+  Widget picture(Widget app) => RepaintBoundary(key: appPicture, child: app);
 
   /// The app, or the questions its profile still has to answer first.
   Widget home(AppServices services) {

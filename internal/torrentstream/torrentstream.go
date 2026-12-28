@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -24,6 +23,7 @@ import (
 	"github.com/anacrolix/torrent"
 	"github.com/anacrolix/torrent/metainfo"
 	"github.com/anacrolix/torrent/storage"
+	"github.com/thexykril/otakase/internal/localserve"
 	"golang.org/x/time/rate"
 )
 
@@ -158,11 +158,11 @@ func Open(ctx context.Context, infoHash, dir string) (_ *Stream, err error) {
 		return nil, fmt.Errorf("torrent contains no video")
 	}
 	s.download(t)
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, address, err := localserve.Listen()
 	if err != nil {
 		return nil, err
 	}
-	s.URL = fmt.Sprintf("http://127.0.0.1:%d%s", listener.Addr().(*net.TCPAddr).Port, s.path())
+	s.URL = "http://" + address + s.path()
 	s.server = &http.Server{Handler: http.HandlerFunc(s.serve), ReadHeaderTimeout: 5 * time.Second}
 	go s.server.Serve(listener)
 	return s, nil

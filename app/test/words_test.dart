@@ -2,7 +2,11 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otakase/data/blocks.dart';
+import 'package:otakase/data/effects.dart';
+import 'package:otakase/data/house.dart';
 import 'package:otakase/data/movies.dart' show languageListLabel;
+import 'package:otakase/data/ready_looks.dart';
 import 'package:otakase/words/dates.dart';
 import 'package:otakase/words/lithuanian.dart';
 import 'package:otakase/words/words.dart';
@@ -63,6 +67,32 @@ void main() {
         if (!(counted ? lithuanianCounts : lithuanianWords).containsKey(text))
           '$file: $text',
     ], isEmpty);
+  });
+
+  test('every name the ruler picks from is there in Lithuanian', () {
+    final asked = <String>{
+      for (final group in BlockGroup.values) group.label,
+      for (final kind in blockKinds.values) ...[
+        kind.label,
+        for (final setting in kind.all) ...[
+          setting.label,
+          ...switch (setting) {
+            ChoiceSetting(:final choices) ||
+            SeveralSetting(:final choices) => choices.values,
+            _ => const <String>[],
+          },
+        ],
+      ],
+      ...effectLibrary.keys,
+      ...readyEffects.keys,
+      ...shapeNames.values,
+      ...motionNames.values,
+      ...lightNames.values,
+      ...LookRecipe.colorParts.values,
+      for (final look in readyLooks) look.name,
+    }..remove('');
+    expect(asked.length, greaterThan(200));
+    expect(asked.difference(lithuanianWords.keys.toSet()), isEmpty);
   });
 
   test('a translation has the same places to fill in', () {

@@ -43,7 +43,7 @@ void main() {
         ),
       );
       await settle();
-      final sign = find.byKey(Key(tv ? 'nav-update' : 'update-dot'));
+      final sign = find.byKey(Key(tv ? 'nav-update' : 'more-dot'));
       final banner = find.byKey(const Key('update-banner'));
       expect(sign, findsNothing);
       expect(banner, findsNothing);

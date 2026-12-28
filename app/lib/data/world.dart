@@ -12,6 +12,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'account.dart' show AccountSession, accountHosts;
 import 'app_log.dart';
 import 'festival.dart';
+import 'finish.dart';
+import 'house.dart';
 import 'live_socket.dart';
 import 'models.dart';
 import 'question.dart';
@@ -78,9 +80,10 @@ class Drawing {
 class RulerMessage {
   const RulerMessage({
     required this.id,
-    this.text = '',
+    this.said = Said.none,
     this.drawing,
     this.until = 0,
+    this.finish = Finish.plain,
   });
 
   /// Null for one without words or a drawing.
@@ -88,15 +91,19 @@ class RulerMessage {
     if (json is! Map || json['id'] is! String) return null;
     final message = RulerMessage(
       id: json['id'] as String,
-      text: json['text'] as String? ?? '',
+      said: Said.sent(json['text'], json['said']),
       drawing: Drawing.read(json['drawing']),
       until: number(json['until']),
+      finish: Finish.read(json['finish']),
     );
     return message.empty ? null : message;
   }
 
-  final String id, text;
+  final String id;
+  final Said said;
+  String get text => said.now;
   final Drawing? drawing;
+  final Finish finish;
 
   /// When apps opened later stop getting it, in milliseconds.
   final int until;
@@ -128,7 +135,12 @@ class Summoned {
 
 /// The days a look is on, in milliseconds. The app knows looks by name.
 class LookDays {
-  const LookDays(this.name, {required this.from, required this.until});
+  const LookDays(
+    this.name, {
+    required this.from,
+    required this.until,
+    this.finish = Finish.plain,
+  });
 
   /// Null for what holds no days.
   static LookDays? read(Object? json) => switch (json) {
@@ -138,7 +150,12 @@ class LookDays {
       'until': final num until,
     }
         when until > from =>
-      LookDays(name, from: from.toInt(), until: until.toInt()),
+      LookDays(
+        name,
+        from: from.toInt(),
+        until: until.toInt(),
+        finish: Finish.read(json['finish']),
+      ),
     _ => null,
   };
 
@@ -149,9 +166,17 @@ class LookDays {
 
   final String name;
   final int from, until;
+
+  /// Only the night market and the fireworks have one.
+  final Finish finish;
   bool onAt(int now) => from <= now && now < until;
 
-  Json toJson() => {'name': name, 'from': from, 'until': until};
+  Json toJson() => {
+    'name': name,
+    'from': from,
+    'until': until,
+    if (!finish.empty) 'finish': finish.toJson(),
+  };
 }
 
 /// The looks of the year apart from what belongs to the night market.
@@ -216,7 +241,8 @@ class World extends ChangeNotifier {
       _votesKey = 'World.votes',
       _voterKey = 'World.voter',
       _gatesKey = 'World.gates',
-      _skyKey = 'World.sky';
+      _skyKey = 'World.sky',
+      _houseKey = 'World.house';
 
   late final _socket = KeptSocket(
     open: _open,
@@ -277,6 +303,20 @@ class World extends ChangeNotifier {
   /// The sky the ruler put over every app, or null for each its own.
   RuledSky? get ruled => _ruled?.onAt(_now) ?? false ? _ruled : null;
 
+  /// How the ruler arranged the app.
+  late House _house = House.read(_kept(_houseKey)) ?? House.plain;
+
+  /// The arrangement only this app has, while the ruler works on it.
+  House? _draft;
+  House? get draft => _draft;
+  set draft(House? house) {
+    _draft = house;
+    notifyListeners();
+    _awaitTurn();
+  }
+
+  House get house => _draft ?? _house;
+
   /// When lightning last struck in every app, by the server's clock.
   final struck = ValueNotifier(0);
 
@@ -318,6 +358,7 @@ class World extends ChangeNotifier {
         fireworks.from - countdown.inMilliseconds,
       ?question?.until,
       ?_ruled?.until,
+      ?house.turn(now),
     ].where((turn) => turn > now);
     if (turns.isEmpty || _life == null) return;
     _turn = Timer(Duration(milliseconds: turns.reduce(min) - now + 1), () {
@@ -458,6 +499,9 @@ class World extends ChangeNotifier {
       if (said case {'t': 'strike', 'at': final num at}) {
         struck.value = at.toInt();
       }
+      if (said case {'t': 'house'} && final Map frame) {
+        _arrange(frame['house']);
+      }
       if (said case {'t': 'world'} && final Map frame) {
         message = RulerMessage.read(frame['message']);
         final summon = frame['summon'], was = _summoned?.id;
@@ -498,6 +542,18 @@ class World extends ChangeNotifier {
     }
   }
 
+  void _arrange(Object? json) {
+    final house = jsonEncode(json);
+    if (house == (preferences.getString(_houseKey) ?? 'null')) return;
+    unawaited(preferences.setString(_houseKey, house));
+    _house = House.read(json) ?? House.plain;
+    _awaitTurn();
+    notifyListeners();
+  }
+
+  /// The ruler sent [house] from here, so it need not be heard of first.
+  void arranged(House house) => _arrange(house.toJson());
+
   Future<void> saw(RulerMessage message) =>
       preferences.setString(_seenKey, message.id);
 
@@ -532,13 +588,25 @@ class Throne {
 
   Future<WorldState> look() => _ask('GET');
 
+  /// [texts] in every language of the app, to be read before they are sent.
+  Future<List<Said>> translate(List<String> texts) async {
+    final answer = await session.request(
+      'POST',
+      '/owner/world/translate',
+      body: {'texts': texts, 'from': appLanguage.value.code},
+    );
+    return [for (final said in answer['said'] as List) Said.read(said)];
+  }
+
   Future<WorldState> say({
-    String text = '',
+    Said said = Said.none,
     Drawing? drawing,
+    Finish finish = Finish.plain,
     required int hours,
   }) => _ask('POST', {
-    'text': text,
+    ...said.toSend('text'),
     'drawing': ?drawing?.toJson(),
+    if (!finish.empty) 'finish': finish.toJson(),
     'hours': hours,
   });
 
@@ -588,6 +656,26 @@ class Throne {
   /// Gives every app its own sky back.
   Future<WorldState> letGo() => _ask('DELETE', null, _sky);
 
+  /// The arrangement of every app now, and the ones before it, the last one
+  /// first.
+  Future<({House house, List<(int, House)> before})> arrangement() async {
+    final answer = await session.request('GET', _house);
+    return (
+      house: House.read(answer['house']) ?? House.plain,
+      before: [
+        for (final kept in answer['before'] as List? ?? const [])
+          if (kept case {'at': final num at, 'house': final Object? house})
+            (at.toInt(), House.read(house) ?? House.plain),
+      ],
+    );
+  }
+
+  /// Arranges every app like [house].
+  Future<void> arrange(House house) =>
+      session.request('POST', _house, body: house.toJson());
+
+  static const _house = '/owner/world/house';
+
   /// Lightning in every app at once.
   Future<WorldState> strike() => _ask('POST', const {}, '$_sky/strike');
 
@@ -595,12 +683,14 @@ class Throne {
 
   /// Asks everybody.
   Future<WorldState> ask(
-    String question,
+    Said question,
     List<Answer> answers, {
+    Finish finish = Finish.plain,
     required int hours,
   }) => _ask('POST', {
-    'text': question,
+    ...question.toSend('text'),
     'answers': [for (final answer in answers) answer.toJson()],
+    if (!finish.empty) 'finish': finish.toJson(),
     'hours': hours,
   }, _question);
 

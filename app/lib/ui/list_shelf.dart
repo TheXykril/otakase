@@ -12,10 +12,19 @@ import '../words/words.dart';
 
 /// One title on a list.
 class ShelfTitle {
-  const ShelfTitle(this.anime, {this.caption, this.progress, this.onFocused});
+  const ShelfTitle(
+    this.anime, {
+    this.caption,
+    this.progress,
+    this.left,
+    this.onFocused,
+  });
   final Anime anime;
   final String? caption;
   final double? progress;
+
+  /// Episodes still to watch, where that is known.
+  final int? left;
   final VoidCallback? onFocused;
 }
 
@@ -66,6 +75,9 @@ class ListShelf extends StatefulWidget {
     this.start = '',
     this.onPicked,
     this.autofocus = false,
+    this.few = 10,
+    this.size = 1,
+    this.scored = false,
   });
 
   /// Tells the covers of two shelves apart.
@@ -79,7 +91,11 @@ class ListShelf extends StatefulWidget {
   final ValueChanged<String>? onPicked;
 
   /// Covers a list shows before its "Show all" tile.
-  static const few = 10;
+  final int few;
+
+  /// How big the covers are, against the usual.
+  final double size;
+  final bool scored;
   @override
   State<ListShelf> createState() => _ListShelfState();
 }
@@ -109,7 +125,7 @@ class _ListShelfState extends State<ListShelf> {
   }
 
   bool folds(ShelfList l) =>
-      l.titles.length > ListShelf.few + 1 && !whole.contains(l.status);
+      l.titles.length > widget.few + 1 && !whole.contains(l.status);
 
   void measure(double cover) {
     slots = [];
@@ -121,7 +137,7 @@ class _ListShelfState extends State<ListShelf> {
 
     for (final (i, l) in widget.lists.indexed) {
       add(i, spine, spineWidth);
-      final shown = folds(l) ? ListShelf.few + 1 : l.titles.length;
+      final shown = folds(l) ? widget.few + 1 : l.titles.length;
       for (var t = 0; t < shown; t++) {
         add(i, t, cover);
       }
@@ -137,6 +153,23 @@ class _ListShelfState extends State<ListShelf> {
     slots[spineSlot(list)].start - side,
     scroll.position.maxScrollExtent,
   );
+
+  /// Where the shelf may come to rest under a finger: with a list or a whole
+  /// cover at the left edge. The first cover of a list rests with its spine.
+  List<_Rest> rests() {
+    final last = scroll.position.maxScrollExtent;
+    return [
+      for (final s in slots)
+        if (s.title != 0)
+          (
+            at: math.min(
+              s.start - side - (s.title == spine ? 0 : spineWidth + gap),
+              last,
+            ),
+            list: s.title == spine,
+          ),
+    ];
+  }
 
   Future<void> jump(int list) async {
     final target = offsetOf(list);
@@ -216,10 +249,13 @@ class _ListShelfState extends State<ListShelf> {
       side = widget.isTV ? 48 : 20;
       gap = widget.isTV ? 26 : 12;
       final cover = isDesktop
-          ? fittedCardWidth(box.maxWidth, 200, padding: side, gap: gap)
-          : widget.isTV
-          ? 180.0
-          : 132.0;
+          ? fittedCardWidth(
+              box.maxWidth,
+              200 * widget.size,
+              padding: side,
+              gap: gap,
+            )
+          : (widget.isTV ? 180.0 : 132.0) * widget.size;
       final height = cover * (widget.isTV ? 194 / 143 : 184 / 132);
       coverHeight = height;
       final text = MediaQuery.textScalerOf(context).scale(1);
@@ -346,6 +382,8 @@ class _ListShelfState extends State<ListShelf> {
   Widget covers(double height, double tail) => ListView.custom(
     key: PageStorageKey('lists-${widget.id}'),
     controller: scroll,
+    // A remote and a mouse wheel move the shelf in steps of their own.
+    physics: widget.isTV || isDesktop ? null : _SnapPhysics(rests),
     scrollDirection: Axis.horizontal,
     clipBehavior: Clip.none,
     padding: EdgeInsets.fromLTRB(side, 15, math.max(0, tail - gap), 8),
@@ -355,7 +393,7 @@ class _ListShelfState extends State<ListShelf> {
         final s = slots[i];
         if (s.title == spine) return const SizedBox.shrink();
         final l = widget.lists[s.list];
-        final more = folds(l) && s.title == ListShelf.few;
+        final more = folds(l) && s.title == widget.few;
         return Align(
           alignment: Alignment.topLeft,
           child: SizedBox(
@@ -384,6 +422,7 @@ class _ListShelfState extends State<ListShelf> {
     onFocused: t.onFocused,
     caption: t.caption,
     progress: t.progress,
+    scored: widget.scored,
   );
 
   Widget showAll(ShelfList l, int slot, double height) => FocusBox(
@@ -413,7 +452,7 @@ class _ListShelfState extends State<ListShelf> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            '+${l.titles.length - ListShelf.few}',
+            '+${l.titles.length - widget.few}',
             style: mono.copyWith(fontSize: 26, color: fgBright),
           ),
           const SizedBox(height: 6),
@@ -422,6 +461,64 @@ class _ListShelfState extends State<ListShelf> {
       ),
     ),
   );
+}
+
+/// A place where the shelf may rest, and whether a list starts there.
+typedef _Rest = ({double at, bool list});
+
+/// Brings the shelf to rest with a list or a whole cover at the left edge. A
+/// fling stops where the next list starts, however hard it was.
+class _SnapPhysics extends ScrollPhysics {
+  const _SnapPhysics(this.rests, {super.parent});
+  final List<_Rest> Function() rests;
+
+  @override
+  _SnapPhysics applyTo(ScrollPhysics? ancestor) =>
+      _SnapPhysics(rests, parent: buildParent(ancestor));
+
+  @override
+  Simulation? createBallisticSimulation(
+    ScrollMetrics position,
+    double velocity,
+  ) {
+    final free = super.createBallisticSimulation(position, velocity);
+    final places = rests();
+    if (position.outOfRange || places.isEmpty) return free;
+    final from = position.pixels, tolerance = toleranceFor(position);
+    var to = from;
+    if (free == null || velocity == 0) {
+      to = _nearest(places, from);
+    } else {
+      final way = velocity.sign;
+      final ahead = [
+        for (final r in places)
+          if ((r.at - from) * way > tolerance.distance) r,
+      ];
+      if (ahead.isEmpty) return free;
+      final end = free.x(double.infinity);
+      final lists = [
+        for (final r in ahead)
+          if (r.list) r.at * way,
+      ];
+      final stop = lists.isEmpty ? end * way : lists.reduce(math.min);
+      to = _nearest(ahead, math.min(end * way, stop) * way);
+    }
+    if ((to - from).abs() < tolerance.distance) return null;
+    return ScrollSpringSimulation(
+      spring,
+      from,
+      to,
+      velocity,
+      tolerance: tolerance,
+    );
+  }
+
+  static double _nearest(List<_Rest> places, double x) => places
+      .map((r) => r.at)
+      .reduce((a, b) => (b - x).abs() < (a - x).abs() ? b : a);
+
+  @override
+  bool get allowImplicitScrolling => false;
 }
 
 /// Knows how long the shelf is. A list guesses that from the items on screen,

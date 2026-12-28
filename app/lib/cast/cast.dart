@@ -105,7 +105,7 @@ class CastStatus {
 /// Holds Android's multicast lock while [on], and returns the network
 /// interface the phone or TV is on: Android hides the interface list from
 /// the core, which then cannot search for Chromecasts by itself.
-Future<Json?> _multicast(bool on) async {
+Future<Json?> holdMulticast(bool on) async {
   if (isDesktop) return null;
   try {
     final found = await const MethodChannel('otakase/device')
@@ -143,7 +143,7 @@ class CastClient {
   Future<List<CastDevice>> _found(int seconds) async {
     // Android drops the multicast answers TVs send unless the app holds a
     // Wi-Fi multicast lock while it listens.
-    final network = await _multicast(true);
+    final network = await holdMulticast(true);
     final Json data;
     try {
       data = await core.request({
@@ -151,7 +151,7 @@ class CastClient {
         'cast': {'timeout': seconds, 'interface': ?network},
       }, timeout: Duration(seconds: seconds + 10));
     } finally {
-      await _multicast(false);
+      await holdMulticast(false);
     }
     return [
       for (final d in data['devices'] as List? ?? const [])

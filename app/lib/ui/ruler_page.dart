@@ -5,11 +5,15 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../data/finish.dart';
 import '../data/search.dart' show SearchHit;
+import '../data/tongues.dart';
 import '../data/world.dart';
 import 'components.dart';
+import 'finish.dart';
 import 'gold_fire.dart';
 import 'gold_ink.dart';
+import 'ruler_fields.dart' show OtherTongues;
 import 'ruler_message.dart';
 import 'ruler_parts.dart';
 import 'summon_side.dart';
@@ -23,14 +27,20 @@ class _Draft {
   final strokes = <List<Offset>>[];
   double brush = 0;
   int hours = 24;
+  Finish finish = Finish.plain;
 
-  RulerMessage get message => drawing
-      ? RulerMessage(
-          id: '',
-          text: words.text.trim(),
-          drawing: strokes.isEmpty ? null : Drawing(strokes, brush: brush),
-        )
-      : RulerMessage(id: '', text: text.text.trim());
+  /// What is typed for the way it is sent in.
+  TextEditingController get typed => drawing ? words : text;
+
+  /// It in every language it is known in.
+  RulerMessage message(Tongues tongues) => RulerMessage(
+    id: '',
+    said: tongues.of(typed.text),
+    drawing: drawing && strokes.isNotEmpty
+        ? Drawing(strokes, brush: brush)
+        : null,
+    finish: finish,
+  );
 
   /// Whether there is something to send.
   bool get ready => drawing ? strokes.isNotEmpty : text.text.trim().isNotEmpty;
@@ -41,26 +51,15 @@ var _draft = _Draft();
 /// Where the ruler writes to everybody, or puts a title on every Home. It
 /// closes with true once the world has it.
 class RulerPage extends StatefulWidget {
-  /// [words] are on the board already, or it is ready to be drawn on.
-  const RulerPage.message(
-    this.reign, {
-    super.key,
-    this.words = '',
-    this.draw = false,
-  }) : find = null;
-
-  /// [words] are looked for at once.
+  const RulerPage.message(this.reign, {super.key}) : find = null;
   const RulerPage.summon(
     this.reign, {
     super.key,
     required TitleFinder this.find,
-    this.words = '',
-  }) : draw = false;
+  });
 
   final Reign reign;
   final TitleFinder? find;
-  final String words;
-  final bool draw;
   @override
   State<RulerPage> createState() => _RulerPageState();
 }
@@ -73,21 +72,9 @@ class _RulerPageState extends State<RulerPage> {
 
   /// What is looked for to summon, or null for a message.
   late final SummonSearch? search = switch (widget.find) {
-    final find? => SummonSearch(find, name: widget.words),
+    final find? => SummonSearch(find),
     null => null,
   };
-
-  @override
-  void initState() {
-    super.initState();
-    if (search != null) return;
-    if (widget.draw) _draft.drawing = true;
-    if (widget.words.isNotEmpty) {
-      _draft
-        ..drawing = false
-        ..text.text = widget.words.characters.take(rulerWords).string;
-    }
-  }
 
   @override
   void dispose() {
@@ -96,14 +83,18 @@ class _RulerPageState extends State<RulerPage> {
   }
 
   Future<void> send() async {
-    final draft = _draft, message = draft.message;
-    if (await reign.ask(
-      () => reign.throne.say(
-        text: message.text,
+    final draft = _draft;
+    late RulerMessage message;
+    if (await reign.ask(() async {
+      await reign.tongues.learn([draft.typed.text]);
+      message = draft.message(reign.tongues);
+      return reign.throne.say(
+        said: message.said,
         drawing: message.drawing,
+        finish: message.finish,
         hours: draft.hours,
-      ),
-    )) {
+      );
+    })) {
       _draft = _Draft()..drawing = draft.drawing;
       done(Decree(message: message));
     }
@@ -213,8 +204,17 @@ class _RulerPageState extends State<RulerPage> {
           ),
         ),
       ),
-      const SizedBox(height: KageSpace.s4),
     ],
+    OtherTongues(reign.tongues, [_draft.typed]),
+    const SizedBox(height: KageSpace.s3),
+    FinishFields(
+      _draft.finish,
+      parts: const {FinishPart.ink, FinishPart.ground, FinishPart.effect},
+      tongues: reign.tongues,
+      ink: tr('Writing'),
+      onChanged: (value) => setState(() => _draft.finish = value),
+    ),
+    const SizedBox(height: KageSpace.s4),
     StaysFor(
       label: tr('Apps opened later show it for'),
       hours: _draft.hours,
@@ -233,7 +233,9 @@ class _RulerPageState extends State<RulerPage> {
               label: tr('Preview'),
               isTV: isTV,
               onPressed: _draft.ready
-                  ? () => unawaited(showRulerMessage(context, _draft.message))
+                  ? () => unawaited(
+                      showRulerMessage(context, _draft.message(reign.tongues)),
+                    )
                   : null,
             ),
           ),

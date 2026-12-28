@@ -20,6 +20,7 @@ import 'package:otakase/ui/settings.dart';
 import 'package:otakase/ui/sky_town.dart';
 import 'package:otakase/ui/status_editor.dart';
 import 'package:otakase/ui/theme.dart';
+import 'package:otakase/ui/top_line.dart';
 import 'package:otakase/ui/screens_page.dart';
 import 'package:otakase/ui/tv_remote_page.dart';
 import 'package:otakase/ui/watch_party_page.dart';
@@ -78,7 +79,7 @@ void main() {
         );
         expect(headings.map((h) => h.title), [name]);
         expect(find.text(name), findsOneWidget);
-        expect(tester.widget<AppBar>(find.byType(AppBar)).title, isNull);
+        expect(tester.widget<PageBar>(find.byType(PageBar)).title, isNull);
         final font = codePoints(
           await rootBundle.load('assets/fonts/NotoSerifJP.ttf'),
         );

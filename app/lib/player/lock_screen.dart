@@ -60,7 +60,7 @@ class LockScreen {
     final now = _now();
     _watchPause(now);
     final next = _forgotten ? null : now;
-    if (_same(next, _shown)) return;
+    if (ranOn(next, _shown, _since.elapsedMilliseconds)) return;
     _shown = next;
     _since
       ..reset()
@@ -98,7 +98,7 @@ class LockScreen {
       if (cast.problem.isNotEmpty) return null;
       final status = cast.toJson();
       return {
-        ..._words(status),
+        ...playingNote(status),
         'screen': cast.device.screenName,
         'loading': cast.busy || cast.castStatus?.state == 'buffering',
         'position': cast.position.inMilliseconds,
@@ -115,7 +115,7 @@ class LockScreen {
     if (_closed == link || link.state == LinkState.lost) return null;
     final status = link.status, volume = number(status['volume']);
     return {
-      ..._words(status),
+      ...playingNote(status),
       'screen': link.tv.name,
       'loading': status['loaded'] == false,
       'position': number(status['position']) * 1000,
@@ -124,55 +124,10 @@ class LockScreen {
     };
   }
 
-  /// "7. Like a Fairy Tale" of "Frieren". A lock screen is read by anyone, so
-  /// what is for adults has no name there.
-  static Json _words(Json status) {
-    final adult = status['adult'] == true;
-    final (title, episode) = playingWords(status);
-    return {
-      'title': adult
-          ? tr('Playing')
-          : episode.isEmpty
-          ? title
-          : episode,
-      'text': adult || episode.isEmpty ? '' : title,
-      'picture': adult
-          ? ''
-          : [
-              for (final key in const ['still', 'banner', 'cover'])
-                '${status[key] ?? ''}',
-            ].firstWhere((url) => url.isNotEmpty, orElse: () => ''),
-      'playing': status['playing'] == true,
-      'duration': number(status['duration']) * 1000,
-      'previous': status['can_previous'] == true,
-      'next': status['can_next'] != false,
-    };
-  }
-
-  /// Whether [a] is what [b] became by itself since Android was told: the
-  /// position runs there too.
-  bool _same(Json? a, Json? b) {
-    if (a == null || b == null) return a == b;
-    final ran = b['playing'] == true && b['loading'] != true
-        ? _since.elapsedMilliseconds
-        : 0;
-    if ((number(a['position']) - number(b['position']) - ran).abs() > 2500) {
-      return false;
-    }
-    return mapEquals({...a}..remove('position'), {...b}..remove('position'));
-  }
-
   Future<void> _pressed(MethodCall call) async {
     if (call.method != 'pressed') return;
     final args = (call.arguments as Map).cast<String, dynamic>();
-    final action = '${args['action']}', value = number(args['value']);
-    final (name, with_) = switch (action) {
-      'back' => ('seek', {'seconds': -10}),
-      'forward' => ('seek', {'seconds': 10}),
-      'seek_to' => ('seek_to', {'position': value / 1000}),
-      'volume' => ('volume', {'volume': value}),
-      _ => (action, const <String, Object>{}),
-    };
+    final (name, with_) = pressedNote(args);
     final cast = _cast, link = _link;
     try {
       if (cast != null) {
@@ -199,6 +154,54 @@ class LockScreen {
     _channel.setMethodCallHandler(null);
     if (_shown != null) unawaited(_show(_shown = null));
   }
+}
+
+/// What Android is told of a [status]: "7. Like a Fairy Tale" of "Frieren".
+/// Anyone can read it there, so what is for adults has no name.
+Json playingNote(Json status) {
+  final adult = status['adult'] == true;
+  final (title, episode) = playingWords(status);
+  return {
+    'title': adult
+        ? tr('Playing')
+        : episode.isEmpty
+        ? title
+        : episode,
+    'text': adult || episode.isEmpty ? '' : title,
+    'picture': adult
+        ? ''
+        : [
+            for (final key in const ['still', 'banner', 'cover'])
+              '${status[key] ?? ''}',
+          ].firstWhere((url) => url.isNotEmpty, orElse: () => ''),
+    'playing': status['playing'] == true,
+    'duration': number(status['duration']) * 1000,
+    'previous': status['can_previous'] == true,
+    'next': status['can_next'] != false,
+  };
+}
+
+/// Whether [now] is what [told] became by itself in the [passed]
+/// milliseconds: the position runs on Android's side too.
+bool ranOn(Json? now, Json? told, int passed) {
+  if (now == null || told == null) return now == told;
+  final ran = told['playing'] == true && told['loading'] != true ? passed : 0;
+  if ((number(now['position']) - number(told['position']) - ran).abs() > 2500) {
+    return false;
+  }
+  return mapEquals({...now}..remove('position'), {...told}..remove('position'));
+}
+
+/// The command of a button that was pressed there.
+(String, Json) pressedNote(Json args) {
+  final action = '${args['action']}', value = number(args['value']);
+  return switch (action) {
+    'back' => ('seek', {'seconds': -10}),
+    'forward' => ('seek', {'seconds': 10}),
+    'seek_to' => ('seek_to', {'position': value / 1000}),
+    'volume' => ('volume', {'volume': value}),
+    _ => (action, const {}),
+  };
 }
 
 /// What plays by the [status] of a TV or a cast: the show or film, and its

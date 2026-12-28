@@ -323,7 +323,7 @@ var findFFmpeg = desktopFFmpeg
 
 // desktopFFmpeg is ffmpeg's path on a desktop that has it installed.
 func desktopFFmpeg() string {
-	if runtime.GOOS == "android" || runtime.GOOS == "ios" {
+	if smallDevice() || runtime.GOOS == "ios" {
 		return ""
 	}
 	path, err := exec.LookPath("ffmpeg")

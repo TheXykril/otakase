@@ -47,7 +47,7 @@ var kodiHTTP = &http.Client{Timeout: 10 * time.Second}
 // kodiBrowse lists the Kodi instances announcing themselves. A variable so
 // tests can stand in for multicast.
 var kodiBrowse = func(ctx context.Context) ([]Device, error) {
-	resolver, err := zeroconf.NewResolver(zeroconfOptions()...)
+	resolver, err := zeroconf.NewResolver(MDNSOptions()...)
 	if err != nil {
 		return nil, fmt.Errorf("cast: Kodi discovery: %w", err)
 	}

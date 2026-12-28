@@ -166,7 +166,7 @@ class ProfileLook extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           fill,
-          if (chosen) const Icon(LucideIcons.check, color: bgDeep),
+          if (chosen) Icon(LucideIcons.check, color: bgDeep),
         ],
       ),
     ),

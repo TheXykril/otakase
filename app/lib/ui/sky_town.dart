@@ -10,7 +10,7 @@ import '../data/outside.dart';
 import '../desktop/desktop_core.dart' show isDesktop;
 import '../services.dart';
 import 'components.dart';
-import 'device_status.dart';
+import 'top_line.dart';
 import '../words/words.dart';
 import 'tab_note.dart';
 
@@ -83,7 +83,7 @@ class _SkyTownPageState extends State<SkyTownPage> {
     Widget outdent(Widget row) =>
         FrameOutdent(by: widget.isTV && !isDesktop ? 7 : 23, child: row);
     return Scaffold(
-      appBar: pageBar(isTV: widget.isTV),
+      appBar: PageBar(isTV: widget.isTV),
       body: ListView(
         padding: pagePadding(context),
         children: [

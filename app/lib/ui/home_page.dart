@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/sounds.dart';
 import '../data/app_log.dart';
 import '../data/availability.dart' show upcomingTitle;
+import '../data/blocks.dart';
 import '../data/connection.dart';
 import '../cast/car_screen.dart';
 import '../core.dart';
@@ -26,10 +27,14 @@ import 'components.dart';
 import 'discovery_home.dart';
 import 'gold.dart';
 import 'home_market.dart';
+import 'block_sample.dart';
+import 'home_blocks.dart';
+import 'ruler_touch.dart';
 import 'home_question.dart';
 import 'list_shelf.dart';
 import 'market.dart';
 import 'bento_page.dart' show BentoStrip;
+import 'block_cards.dart';
 import 'evening_page.dart' show EveningStrip, openEvening;
 import 'season_page.dart' show SeasonStrip, openSeason, stackOf;
 import 'nap_page.dart' show NapCard;
@@ -78,7 +83,7 @@ class NativeTitle extends StatelessWidget {
               maxLines: 9,
               overflow: TextOverflow.clip,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'NotoSansJP',
                 fontSize: 15,
                 height: 1.3,
@@ -1134,7 +1139,13 @@ class _HomePageState extends State<HomePage>
           (a) => !known.contains(a.key) && !known.contains('mal:${a.malId}'),
         )
         // Without a list of their own there is less below it.
-        .take(configured.isEmpty ? 50 : 10)
+        .take(
+          configured.isEmpty
+              ? 50
+              : s.world.house.block('trending')?.options['count'] == null
+              ? 10
+              : 50,
+        )
         .toList();
     String caption(WatchEntry e) => switch (titleProgress[e.anime.key]) {
       final t? => titleCaption(t),
@@ -1292,129 +1303,86 @@ class _HomePageState extends State<HomePage>
     }
     final combined = s.auth.signedIn('AniList') && s.auth.signedIn('MAL');
     final lists = combined ? ['AniList'] : configured;
-    return RefreshIndicator(
-      onRefresh: () => refresh(forceSync: true),
-      color: context.accent,
-      child: ListView(
-        key: const PageStorageKey('home-scroll'),
-        // The tour looks for what it explains further down too.
-        scrollCacheExtent: store.flag('Tour') ? tourExtent : null,
-        padding: EdgeInsets.only(bottom: contentBottom(context)),
-        children: [
-          if (isDesktop)
-            Rising(
-              arrival: arrival,
-              child: DesktopHero(
-                picks: picks,
-                fronts: fronts,
-                topInset: widget.topInset,
-                index: banner,
-                onPick: (i) => setState(() => banner = i),
-              ),
-            )
-          // The TV hero shows what the remote rests on, or what you are
-          // watching.
-          else if (widget.isTV)
-            Rising(
-              arrival: arrival,
-              child: ValueListenableBuilder(
-                valueListenable: focused,
-                builder: (context, rests, _) {
-                  final on = rests == null || rests.anime.isAdult
-                      ? null
-                      : rests;
-                  return DesktopHero(
-                    key: const Key('tv-home-hero'),
-                    picks: on == null ? picks : [focusPick(on, picks)],
-                    fronts: on == null ? fronts : const [],
-                    topInset: widget.topInset,
-                    remote: true,
-                    playFocus: heroPlay,
-                    onSummoned:
-                        on != null &&
-                            (fronts.isNotEmpty ||
-                                summoned != null && other(on.anime))
-                        ? () {
-                            focused.value = null;
-                            heroPlay.requestFocus();
-                          }
-                        : null,
-                  );
-                },
-              ),
-            ),
-          if (banners == 0 && featuring && nap == null)
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                wide ? desktopSide : 20,
-                12,
-                wide ? desktopSide : 20,
-                0,
-              ),
-              child: SkeletonBlock(
-                height: wide
-                    ? DesktopHero.heightOf(context, remote: widget.isTV) -
-                          widget.topInset -
-                          12
-                    : FeaturedCard.heightOf(context),
-              ),
-            ),
-          if (nap != null)
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                wide ? desktopSide : 20,
-                wide ? 20 : 12,
-                wide ? desktopSide : 20,
-                wide ? 12 : 8,
-              ),
-              child: NapCard(services: s, nap: nap, isTV: widget.isTV),
-            ),
-          if (!streetLater) ?phoneStreet,
-          // The card of a night slept through already leads to a show.
-          if (!wide && (pick != null && nap == null || question != null))
-            Padding(
-              // Snow on the card needs the room.
-              padding: EdgeInsets.only(
-                top: Scenery.of(context).lying == null ? 12 : 24,
-              ),
-              child: bannerCard(),
-            ),
-          if (streetLater) ?phoneStreet,
-          if (market.fireworks case final from? when street == null)
-            Padding(
+    // What the ruler set about the rows, and put between them.
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final edit = EditScope.of(context);
+    final shown = [
+      for (final block in s.world.house.blocks)
+        if ((edit != null || !block.blank) &&
+            block.shown(
+              now,
+              screen: widget.isTV
+                  ? 'tv'
+                  : isDesktop
+                  ? 'computer'
+                  : 'phone',
+              signedIn: configured.isNotEmpty || s.trakt.signedIn,
+            ))
+          block,
+    ];
+    Block part(String id) =>
+        shown.where((block) => block.id == id).firstOrNull ?? Block(id);
+    // The next episodes stand beside what you are watching while the ruler
+    // left the two as they are.
+    final watchingAt = shown.indexWhere((block) => block.id == 'continue');
+    final beside =
+        wide &&
+        watchingAt >= 0 &&
+        watchingAt + 1 < shown.length &&
+        shown[watchingAt + 1].id == 'next' &&
+        !_dressed(shown[watchingAt]) &&
+        !shown[watchingAt].sets(frameSettings) &&
+        !shown[watchingAt + 1].sets(frameSettings);
+    List<UpcomingEpisode> upNext(Block block) =>
+        continuation.upNext.take(block.number('count').round()).toList();
+    final hands = BlockHands(
+      services: s,
+      isTV: widget.isTV,
+      onOpen: widget.onOpen,
+      onSearch: widget.onSearch,
+    );
+    if (edit != null) {
+      final some = {
+        for (final anime in [
+          ...trendingNow,
+          ...picked,
+          for (final e in shelf) e.anime,
+        ])
+          if (!anime.isAdult) anime.key: anime,
+      };
+      edit.samples = (hands: hands, titles: some.values.take(10).toList());
+    }
+    double? watched(WatchEntry e) =>
+        e.duration > 0 && e.position > 0 ? e.position / e.duration : null;
+    Widget dressed(
+      Block block,
+      String title,
+      String kanji,
+      List<Anime> items,
+    ) => BlockCards(
+      block,
+      title: title,
+      kanji: kanji,
+      titles: [for (final a in items) ShelfTitle(a)],
+      isTV: widget.isTV,
+      onOpen: widget.onOpen,
+    );
+    final rows = <String, List<Widget> Function(Block)>{
+      'strips': (block) {
+        final strips = block.several('show');
+        return [
+          if (strips.contains('bento'))
+            BentoStrip(
+              services: s,
+              isTV: widget.isTV,
               padding: EdgeInsets.fromLTRB(
                 wide ? desktopSide : 20,
                 20,
                 wide ? desktopSide : 20,
                 wide ? 12 : 0,
               ),
-              child: FireworksLine(from),
             ),
-          if (s.world.asked case final asked? when question == null)
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                wide ? desktopSide : 20,
-                20,
-                wide ? desktopSide : 20,
-                wide ? 12 : 0,
-              ),
-              child: AnsweredStrip(
-                answer: asked.answers[s.world.pickedFor(asked.id)!],
-                until: asked.until,
-                onOpen: answerQuestion,
-              ),
-            ),
-          BentoStrip(
-            services: s,
-            isTV: widget.isTV,
-            padding: EdgeInsets.fromLTRB(
-              wide ? desktopSide : 20,
-              20,
-              wide ? desktopSide : 20,
-              wide ? 12 : 0,
-            ),
-          ),
-          if (evening)
+          if (evening && strips.contains('evening'))
             Padding(
               padding: EdgeInsets.fromLTRB(
                 wide ? desktopSide : 20,
@@ -1426,7 +1394,7 @@ class _HomePageState extends State<HomePage>
                 onOpen: () => unawaited(openEvening(context, s, widget.isTV)),
               ),
             ),
-          if (newSeason)
+          if (newSeason && strips.contains('season'))
             Padding(
               padding: EdgeInsets.fromLTRB(
                 wide ? desktopSide : 20,
@@ -1439,7 +1407,7 @@ class _HomePageState extends State<HomePage>
                 onOpen: () => unawaited(openSeason(context, s, widget.isTV)),
               ),
             ),
-          if (YearStrip.shown(s))
+          if (YearStrip.shown(s) && strips.contains('year'))
             Padding(
               padding: EdgeInsets.fromLTRB(
                 wide ? desktopSide : 20,
@@ -1451,91 +1419,154 @@ class _HomePageState extends State<HomePage>
                 onOpen: () => unawaited(openYourYear(context, s, widget.isTV)),
               ),
             ),
-          if (wide)
+        ];
+      },
+      'continue': (block) {
+        final days = block.number('days');
+        final kept = days == 0
+            ? shelf
+            : [
+                for (final e in shelf)
+                  if (now - e.updated < days * Duration.millisecondsPerDay) e,
+              ];
+        return [
+          if (_dressed(block))
+            BlockCards(
+              block,
+              title: tr('Continue watching'),
+              kanji: '続',
+              titles: [
+                for (final e in kept)
+                  ShelfTitle(
+                    e.anime,
+                    caption: block.on('left') ? caption(e) : null,
+                    progress: watched(e),
+                    onFocused: isDesktop || !wide ? null : () => focusWatch(e),
+                  ),
+              ],
+              isTV: widget.isTV,
+              onOpen: (a) => wide
+                  ? widget.onResume(
+                      kept.firstWhere((e) => e.anime.key == a.key),
+                    )
+                  : widget.onOpen(a),
+              onMenu: (a) => unawaited(removeContinue(a)),
+            )
+          else if (wide)
             _ContinueAndNext(
               continuing: DesktopContinueRow(
-                entries: shelf,
+                entries: kept,
                 onResume: widget.onResume,
                 onMenu: (e) => unawaited(removeContinue(e.anime)),
                 onFocused: isDesktop ? null : focusWatch,
                 label: caption,
                 minCard: isDesktop ? 380 : 260,
               ),
-              upNext: continuation.upNext,
+              upNext: beside && !block.own ? upNext(part('next')) : const [],
               onOpen: widget.onOpen,
             )
-          else ...[
-            if (shelf.isNotEmpty)
-              PosterRow(
-                title: tr('Continue watching'),
-                kanji: '続',
-                landscape: true,
-                items: shelf.map((e) => e.anime).toList(),
-                isTV: false,
-                onOpen: widget.onOpen,
-                onMenu: (a) => unawaited(removeContinue(a)),
-                progress: (a) {
-                  final h = shelf.firstWhere((e) => e.anime.key == a.key);
-                  return h.duration > 0 && h.position > 0
-                      ? h.position / h.duration
-                      : null;
-                },
-                captions: (a) =>
-                    caption(shelf.firstWhere((e) => e.anime.key == a.key)),
-              ),
-            if (continuation.upNext.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 28, 20, 4),
+          else if (kept.isNotEmpty)
+            PosterRow(
+              title: tr('Continue watching'),
+              kanji: '続',
+              landscape: true,
+              items: kept.map((e) => e.anime).toList(),
+              isTV: false,
+              onOpen: widget.onOpen,
+              onMenu: (a) => unawaited(removeContinue(a)),
+              progress: (a) =>
+                  watched(kept.firstWhere((e) => e.anime.key == a.key)),
+              captions: (a) =>
+                  caption(kept.firstWhere((e) => e.anime.key == a.key)),
+            ),
+        ];
+      },
+      'next': (block) => [
+        if ((!beside || block.own) && upNext(block).isNotEmpty)
+          Padding(
+            padding: wide
+                ? const EdgeInsets.fromLTRB(desktopSide, 12, desktopSide, 4)
+                : const EdgeInsets.fromLTRB(20, 28, 20, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
                 child: NextEpisodes(
-                  episodes: continuation.upNext,
+                  episodes: upNext(block),
                   onOpen: widget.onOpen,
                 ),
               ),
-          ],
-          for (final service in lists)
-            AccountBlock(
-              key: blocks.putIfAbsent(
-                combined ? 'Combined' : service,
-                () => GlobalKey<_AccountBlockState>(),
-              ),
-              service: service,
-              combineTrackers: combined,
-              active: widget.active,
-              services: s,
-              isTV: widget.isTV,
-              known: snapshots[combined ? 'Combined' : service] ?? const [],
-              own: own,
-              onOpen: widget.onOpen,
-              onSearch: widget.onSearch,
-              onFocused: focusEntry,
-              onLoaded: (entries) {
-                if (mounted) {
-                  setState(() {
-                    snapshots[combined ? 'Combined' : service] = entries;
-                    snapshotsVersion++;
-                  });
-                }
-              },
-              autofocus: !led && service == lists.first,
             ),
-          if (configured.isEmpty &&
-              (own.isNotEmpty || titles && s.trakt.signedIn))
-            _ListSection(
-              isTV: widget.isTV,
-              child: _shelfOrHint(
-                context,
-                id: 'device',
-                lists: ShelfList.of(own),
-                isTV: widget.isTV,
-                onOpen: widget.onOpen,
-              ),
-            ),
-          PickedRow(
-            items: s.availability.visible(picked),
-            known: {...known, for (final a in trendingNow) a.key},
-            isTV: widget.isTV,
-            onOpen: widget.onOpen,
           ),
+      ],
+      'lists': (block) => [
+        for (final service in lists)
+          AccountBlock(
+            key: blocks.putIfAbsent(
+              '${combined ? 'Combined' : service} ${block.id}',
+              () => GlobalKey<_AccountBlockState>(),
+            ),
+            block: block,
+            service: service,
+            combineTrackers: combined,
+            active: widget.active,
+            services: s,
+            isTV: widget.isTV,
+            known: snapshots[combined ? 'Combined' : service] ?? const [],
+            own: own,
+            onOpen: widget.onOpen,
+            onSearch: widget.onSearch,
+            onFocused: focusEntry,
+            onLoaded: (entries) {
+              if (mounted) {
+                setState(() {
+                  snapshots[combined ? 'Combined' : service] = entries;
+                  snapshotsVersion++;
+                });
+              }
+            },
+            autofocus: !led && !block.own && service == lists.first,
+          ),
+        if (configured.isEmpty &&
+            (own.isNotEmpty || titles && s.trakt.signedIn))
+          _ListSection(
+            block: block,
+            lists: ShelfList.of(own),
+            isTV: widget.isTV,
+            child: _shelfOrHint(
+              context,
+              id: 'device',
+              block: block,
+              lists: ShelfList.of(own),
+              isTV: widget.isTV,
+              onOpen: widget.onOpen,
+            ),
+          ),
+      ],
+      'picked': (block) {
+        final around = {...known, for (final a in trendingNow) a.key};
+        final items = s.availability.visible(picked);
+        return [
+          if (_dressed(block))
+            dressed(
+              block,
+              tr('Picked for you'),
+              '選',
+              PickedRow.fresh(items, around),
+            )
+          else
+            PickedRow(
+              items: items,
+              known: around,
+              isTV: widget.isTV,
+              onOpen: widget.onOpen,
+            ),
+        ];
+      },
+      'trending': (block) => [
+        if (_dressed(block))
+          dressed(block, tr('Trending'), '熱', trendingNow)
+        else
           PosterRow(
             title: tr('Trending'),
             kanji: '熱',
@@ -1545,30 +1576,182 @@ class _HomePageState extends State<HomePage>
             isTV: widget.isTV,
             onOpen: widget.onOpen,
           ),
-          if (configured.isEmpty)
-            DiscoveryHome(
-              services: s,
-              content: content!,
-              data: featured,
-              titles: featuredTitles,
-              error: featuredError,
-              busy: featuring,
-              // With lists of your own, films end where anime does.
-              rows: anime || !s.trakt.signedIn,
-              known: {
-                ...known,
-                for (final a in trendingNow) a.key,
-                for (final a in picked) a.key,
-              },
-              isTV: widget.isTV,
-              onRetry: () => unawaited(loadFeatured(refresh: true)),
-              onOpen: widget.onOpen,
+      ],
+      'discover': (_) => [
+        if (configured.isEmpty)
+          DiscoveryHome(
+            services: s,
+            content: content!,
+            data: featured,
+            titles: featuredTitles,
+            error: featuredError,
+            busy: featuring,
+            // With lists of your own, films end where anime does.
+            rows: anime || !s.trakt.signedIn,
+            known: {
+              ...known,
+              for (final a in trendingNow) a.key,
+              for (final a in picked) a.key,
+            },
+            isTV: widget.isTV,
+            onRetry: () => unawaited(loadFeatured(refresh: true)),
+            onOpen: widget.onOpen,
+          ),
+      ],
+    };
+    return RefreshIndicator(
+      onRefresh: () => refresh(forceSync: true),
+      // Pulled down in the ruler's editor, the page goes to everybody.
+      notificationPredicate: (scroll) =>
+          EditScope.of(context) == null &&
+          defaultScrollNotificationPredicate(scroll),
+      color: context.accent,
+      child: ListView(
+        key: const PageStorageKey('home-scroll'),
+        // The tour looks for what it explains further down too.
+        scrollCacheExtent: store.flag('Tour') ? tourExtent : null,
+        padding: EdgeInsets.only(bottom: contentBottom(context)),
+        children: [
+          for (final still in [
+            if (isDesktop)
+              Rising(
+                arrival: arrival,
+                child: DesktopHero(
+                  picks: picks,
+                  fronts: fronts,
+                  topInset: widget.topInset,
+                  index: banner,
+                  onPick: (i) => setState(() => banner = i),
+                ),
+              )
+            // The TV hero shows what the remote rests on, or what you are
+            // watching.
+            else if (widget.isTV)
+              Rising(
+                arrival: arrival,
+                child: ValueListenableBuilder(
+                  valueListenable: focused,
+                  builder: (context, rests, _) {
+                    final on = rests == null || rests.anime.isAdult
+                        ? null
+                        : rests;
+                    return DesktopHero(
+                      key: const Key('tv-home-hero'),
+                      picks: on == null ? picks : [focusPick(on, picks)],
+                      fronts: on == null ? fronts : const [],
+                      topInset: widget.topInset,
+                      remote: true,
+                      playFocus: heroPlay,
+                      onSummoned:
+                          on != null &&
+                              (fronts.isNotEmpty ||
+                                  summoned != null && other(on.anime))
+                          ? () {
+                              focused.value = null;
+                              heroPlay.requestFocus();
+                            }
+                          : null,
+                    );
+                  },
+                ),
+              ),
+            if (banners == 0 && featuring && nap == null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  wide ? desktopSide : 20,
+                  12,
+                  wide ? desktopSide : 20,
+                  0,
+                ),
+                child: SkeletonBlock(
+                  height: wide
+                      ? DesktopHero.heightOf(context, remote: widget.isTV) -
+                            widget.topInset -
+                            12
+                      : FeaturedCard.heightOf(context),
+                ),
+              ),
+            if (nap != null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  wide ? desktopSide : 20,
+                  wide ? 20 : 12,
+                  wide ? desktopSide : 20,
+                  wide ? 12 : 8,
+                ),
+                child: NapCard(services: s, nap: nap, isTV: widget.isTV),
+              ),
+            if (!streetLater) ?phoneStreet,
+            // The card of a night slept through already leads to a show.
+            if (!wide && (pick != null && nap == null || question != null))
+              Padding(
+                // Snow on the card needs the room.
+                padding: EdgeInsets.only(
+                  top: Scenery.of(context).lying == null ? 12 : 24,
+                ),
+                child: bannerCard(),
+              ),
+            if (streetLater) ?phoneStreet,
+            if (market.fireworks case final from? when street == null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  wide ? desktopSide : 20,
+                  20,
+                  wide ? desktopSide : 20,
+                  wide ? 12 : 0,
+                ),
+                child: FireworksLine(from),
+              ),
+            if (s.world.asked case final asked? when question == null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  wide ? desktopSide : 20,
+                  20,
+                  wide ? desktopSide : 20,
+                  wide ? 12 : 0,
+                ),
+                child: AnsweredStrip(
+                  answer: asked.answers[s.world.pickedFor(asked.id)!],
+                  until: asked.until,
+                  onOpen: answerQuestion,
+                ),
+              ),
+          ])
+            EditStill(child: still),
+          for (final block in shown)
+            EditSpot(
+              block,
+              key: ValueKey('block-${block.id}'),
+              child: BlockFrame(
+                block,
+                children: rows[block.kind] != null
+                    ? rows[block.kind]!(block)
+                    : block.blank
+                    ? [
+                        Opacity(
+                          opacity: .45,
+                          child: HomeBlock(
+                            filledIn(block, edit!.samples!.titles),
+                            hands: hands,
+                          ),
+                        ),
+                      ]
+                    : [HomeBlock(block, hands: hands)],
+              ),
             ),
         ],
       ),
     );
   }
 }
+
+/// Whether the ruler wants other cards in a row than the app has by itself.
+bool _dressed(Block block) => block.sets([
+  ...cardSettings,
+  ...block.what!.settings.where(
+    (setting) => const {'title', 'kanji', 'bar', 'left'}.contains(setting.key),
+  ),
+]);
 
 /// Continue watching with the next episodes beside it, or below it where the
 /// window is too narrow for both.
@@ -1631,6 +1814,7 @@ class AccountBlock extends StatefulWidget {
     required this.isTV,
     required this.onOpen,
     required this.onSearch,
+    required this.block,
     this.known = const [],
     this.own = const {},
     this.onFocused,
@@ -1654,6 +1838,9 @@ class AccountBlock extends StatefulWidget {
 
   /// Films and series for each list, by its status.
   final Map<String, List<ShelfTitle>> own;
+
+  /// What the ruler set about the lists.
+  final Block block;
   final void Function(Anime) onOpen;
   final VoidCallback onSearch;
   final void Function(ListEntry)? onFocused;
@@ -1787,6 +1974,7 @@ class _AccountBlockState extends State<AccountBlock> {
                   : e.anime.episodes > 0
                   ? '${e.progress}/${e.anime.episodes}'
                   : tr('{progress} watched', {'progress': e.progress}),
+              left: e.anime.episodes > 0 ? e.anime.episodes - e.progress : null,
               progress: episodeProgress(
                 widget.services.store.entry(e.anime),
                 watched: e.progress,
@@ -1801,7 +1989,10 @@ class _AccountBlockState extends State<AccountBlock> {
   @override
   Widget build(BuildContext context) {
     final store = widget.services.store;
+    final lists = this.lists();
     return _ListSection(
+      block: widget.block,
+      lists: lists,
       isTV: widget.isTV,
       notes: [
         for (final service in notLoaded)
@@ -1827,7 +2018,8 @@ class _AccountBlockState extends State<AccountBlock> {
           : _shelfOrHint(
               context,
               id: listKey,
-              lists: lists(),
+              block: widget.block,
+              lists: lists,
               isTV: widget.isTV,
               onOpen: widget.onOpen,
               onSearch: widget.onSearch,
@@ -1852,6 +2044,7 @@ class _AccountBlockState extends State<AccountBlock> {
 Widget _shelfOrHint(
   BuildContext context, {
   required String id,
+  required Block block,
   required List<ShelfList> lists,
   required bool isTV,
   required ValueChanged<Anime> onOpen,
@@ -1859,49 +2052,73 @@ Widget _shelfOrHint(
   String start = '',
   ValueChanged<String>? onPicked,
   VoidCallback? onSearch,
-}) => lists.isEmpty
-    ? Padding(
-        padding: EdgeInsets.fromLTRB(isTV ? 48 : 20, 8, isTV ? 48 : 20, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              tr('Nothing here yet. Titles you plan to watch show up here.'),
-              style: uiStyle(context, color: muted),
-            ),
-            if (onSearch != null) ...[
-              const SizedBox(height: 16),
-              FrameOutdent(
-                child: AppButton(
-                  key: const Key('list-search'),
-                  label: trAs('button', 'Search'),
-                  icon: LucideIcons.search,
-                  isTV: isTV,
-                  autofocus: autofocus,
-                  onPressed: onSearch,
-                ),
+}) {
+  final (shown, open) = (block.listed(lists), block.choice('open'));
+  if (shown.isEmpty) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(isTV ? 48 : 20, 8, isTV ? 48 : 20, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Nothing here yet. Titles you plan to watch show up here.'),
+            style: uiStyle(context, color: muted),
+          ),
+          if (onSearch != null) ...[
+            const SizedBox(height: 16),
+            FrameOutdent(
+              child: AppButton(
+                key: const Key('list-search'),
+                label: trAs('button', 'Search'),
+                icon: LucideIcons.search,
+                isTV: isTV,
+                autofocus: autofocus,
+                onPressed: onSearch,
               ),
-            ],
+            ),
           ],
-        ),
-      )
-    : ListShelf(
-        id: id,
-        lists: lists,
-        isTV: isTV,
-        onOpen: onOpen,
-        autofocus: autofocus,
-        start: start,
-        onPicked: onPicked,
-      );
+        ],
+      ),
+    );
+  }
+  final at = open.isEmpty ? start : open;
+  final look = block.choice('look');
+  if (look != 'spines') {
+    return BlockLists(
+      block,
+      key: ValueKey('lists-$id-$look'),
+      lists: shown,
+      isTV: isTV,
+      onOpen: onOpen,
+      start: at,
+      onPicked: onPicked,
+    );
+  }
+  return ListShelf(
+    id: id,
+    lists: shown,
+    isTV: isTV,
+    onOpen: onOpen,
+    autofocus: autofocus,
+    start: at,
+    onPicked: onPicked,
+    few: block.number('count').round(),
+    size: block.number('size'),
+    scored: block.on('score'),
+  );
+}
 
 /// The heading of your lists, and what stands under it.
 class _ListSection extends StatelessWidget {
   const _ListSection({
+    required this.block,
+    required this.lists,
     required this.isTV,
     required this.child,
     this.notes = const [],
   });
+  final Block block;
+  final List<ShelfList> lists;
   final bool isTV;
   final List<Widget> notes;
   final Widget child;
@@ -1917,7 +2134,24 @@ class _ListSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SectionLabel(tr('Your list'), kanji: '録'),
+              Row(
+                children: [
+                  Expanded(
+                    child: SectionLabel(
+                      orElse(block.text('title'), tr('Your list')),
+                      kanji: orElse(block.text('kanji'), '録'),
+                    ),
+                  ),
+                  if (block.on('counts'))
+                    Text(
+                      '${block.listed(lists).fold(0, (sum, list) => sum + list.titles.length)}',
+                      style: mono.copyWith(
+                        fontSize: 16,
+                        color: context.ink(muted),
+                      ),
+                    ),
+                ],
+              ),
               ...notes,
             ],
           ),

@@ -1,6 +1,5 @@
 // What the ruler's side is made of.
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -13,10 +12,12 @@ import '../data/search.dart' show SearchHit;
 import '../data/sky.dart' show RuledSky;
 import '../data/sounds.dart';
 import '../data/watch_party.dart' show partyStartLabel;
+import '../data/finish.dart';
+import '../data/house.dart' show Said;
+import '../data/tongues.dart';
 import '../data/world.dart';
-import '../desktop/window_frame.dart';
 import 'components.dart';
-import 'device_status.dart';
+import 'top_line.dart';
 import 'gold.dart';
 import 'gold_fire.dart';
 import 'gold_ink.dart' show RulerSeal;
@@ -35,6 +36,7 @@ class Reign extends ChangeNotifier {
     });
   }
   final Throne throne;
+  late final tongues = Tongues(throne.translate);
 
   /// What this app hears like all others. Votes come through it at once.
   final World? live;
@@ -60,6 +62,14 @@ class Reign extends ChangeNotifier {
 
   /// The fireworks that every app counts down to or shows now, or null.
   LookDays? get sky => live?.sky;
+
+  /// [finish] with the line in it in every language it is known in.
+  Future<Finish> said(Finish finish) async {
+    final words = finish.words;
+    if (words.empty) return finish;
+    await tongues.learn([words.now]);
+    return finish.copy(words: Said({...tongues.of(words.now).by, ...words.by}));
+  }
 
   String? failure;
   bool busy = false;
@@ -100,6 +110,7 @@ class Reign extends ChangeNotifier {
 
   @override
   void dispose() {
+    tongues.dispose();
     _over = true;
     live?.removeListener(notifyListeners);
     _watch.cancel();
@@ -114,40 +125,35 @@ class RulerHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
-    final safe = MediaQuery.viewPaddingOf(context);
-    return WindowDragArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          math.max(wide ? 32 : 8, safe.left) + windowButtonsLeading,
-          math.max(wide ? 16 : 25, safe.top),
-          math.max(wide ? 24 : 20, safe.right),
-          0,
-        ),
-        child: SizedBox(
-          height: wide ? 72 : 56,
-          child: NavigationToolbar(
-            leading: const Align(widthFactor: 1, child: AppBackButton()),
-            middle: MediaQuery.withNoTextScaling(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ExcludeSemantics(
-                    child: MoltenMark.kanji('支配者', size: wide ? 28 : 22),
-                  ),
-                  const SizedBox(height: KageSpace.s1),
-                  Heading(
-                    child: Text(
-                      rulerName,
-                      style: display.copyWith(fontSize: wide ? 24 : 18),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            trailing: TopBarEnd(isTV: wide),
+    final name = MediaQuery.withNoTextScaling(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(
+            child: MoltenMark.kanji('支配者', size: wide ? 28 : 22),
           ),
-        ),
+          const SizedBox(height: KageSpace.s1),
+          Heading(
+            child: Text(
+              rulerName,
+              style: display.copyWith(fontSize: wide ? 24 : 18),
+            ),
+          ),
+        ],
       ),
+    );
+    return Stack(
+      alignment: Alignment.bottomCenter,
+      children: [
+        BooksHeader(isTV: wide, back: true),
+        if (wide)
+          name
+        else
+          Padding(
+            padding: EdgeInsets.only(top: TopSpace.of(context).height),
+            child: name,
+          ),
+      ],
     );
   }
 }
@@ -201,16 +207,7 @@ class RulerFrame extends StatelessWidget {
     if (!wide) {
       return Scaffold(
         backgroundColor: color,
-        appBar: AppBar(
-          backgroundColor: color,
-          leading: const AppBackButton(),
-          titleSpacing: 0,
-          title: title,
-          actions: [
-            TopBarEnd(isTV: isTV),
-            const SizedBox(width: KageSpace.s4),
-          ],
-        ),
+        appBar: PageBar(isTV: isTV, title: title, color: color),
         body: SafeArea(
           top: false,
           child: CustomScrollView(

@@ -28,7 +28,7 @@ String _hours(int minutes) {
       : trn(hours, '{n} hour', '{n} hours', {'n': grouped(hours)});
 }
 
-const _gold = TextStyle(
+TextStyle get _gold => TextStyle(
   fontFamily: 'ArchivoBlack',
   height: 1,
   letterSpacing: -1,
@@ -214,7 +214,7 @@ class YearCover extends StatelessWidget {
                       children: [
                         Container(
                           width: spine,
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: [bgDeep, panelRaised, panel],
                             ),
@@ -648,7 +648,7 @@ class YearWeek extends StatelessWidget {
                             borderRadius: BorderRadius.circular(KageRadius.xs),
                             child: i == best
                                 ? const GoldCloth()
-                                : const ColoredBox(color: lineStrong),
+                                : ColoredBox(color: lineStrong),
                           ),
                         ),
                         const SizedBox(height: 10),

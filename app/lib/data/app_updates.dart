@@ -393,6 +393,10 @@ class AppUpdates extends ChangeNotifier {
       phase == UpdatePhase.downloading ||
       _installPending;
   bool get available => update != null && isNewer(update!, installed);
+
+  /// What the version that runs brought, as far as the update site says it.
+  String get ownNotes =>
+      update != null && update!.name == installed?.name ? update!.notes : '';
   bool get downloaded => _download != null;
   double? get progress => update == null ? null : received / update!.size;
 

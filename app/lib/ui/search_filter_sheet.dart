@@ -55,7 +55,7 @@ Future<SearchFilters?> showSearchFilters(
             color: panel,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(KageRadius.dialog),
-              side: const BorderSide(color: line),
+              side: BorderSide(color: line),
             ),
             clipBehavior: Clip.antiAlias,
             child: ConstrainedBox(
@@ -88,7 +88,7 @@ Future<SearchFilters?> showSearchFilters(
             color: panel,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(KageRadius.sheet),
-              side: const BorderSide(color: line),
+              side: BorderSide(color: line),
             ),
             clipBehavior: Clip.antiAlias,
             child: ConstrainedBox(

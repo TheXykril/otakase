@@ -12,7 +12,7 @@ import '../data/trakt.dart';
 import '../services.dart';
 import 'bento_page.dart' show BentoStrip;
 import 'components.dart';
-import 'device_status.dart';
+import 'top_line.dart';
 import 'gold.dart';
 import '../data/play_request.dart';
 import '../player.dart';
@@ -241,7 +241,7 @@ class DownloadsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: pageBar(isTV: isTV, leading: const AppBackButton(autofocus: true)),
+    appBar: PageBar(isTV: isTV, leading: const AppBackButton(autofocus: true)),
     body: ListenableBuilder(
       listenable: services.downloads,
       builder: (context, _) {
@@ -382,7 +382,7 @@ class DownloadsPage extends StatelessWidget {
           IconButton(
             tooltip: tr('Pause {name}', {'name': name}),
             onPressed: () => services.downloads.pause(d),
-            icon: const Icon(LucideIcons.pause, color: muted),
+            icon: Icon(LucideIcons.pause, color: muted),
           ),
         if (d.paused && canRetryDownload(d))
           IconButton(
@@ -449,7 +449,7 @@ class DownloadsPage extends StatelessWidget {
             else
               CoverImage(d.poster, width: width, height: height),
             if (d.done)
-              const Center(
+              Center(
                 child: Icon(
                   LucideIcons.play,
                   color: fgBright,
@@ -457,7 +457,7 @@ class DownloadsPage extends StatelessWidget {
                 ),
               )
             else
-              const ColoredBox(color: bg60),
+              ColoredBox(color: bg60),
           ],
         ),
       ),

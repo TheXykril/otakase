@@ -11,7 +11,7 @@ import '../data/tv_remote.dart';
 import '../desktop/desktop_core.dart';
 import '../services.dart';
 import 'components.dart';
-import 'device_status.dart';
+import 'top_line.dart';
 import 'evening_dishes.dart';
 import 'gold.dart';
 import 'other_screen.dart';
@@ -180,7 +180,7 @@ class _NothingPlayingPageState extends State<NothingPlayingPage> {
       ],
     );
     return Scaffold(
-      appBar: pageBar(
+      appBar: PageBar(
         isTV: isDesktop,
         leading: AppBackButton(autofocus: isDesktop),
       ),

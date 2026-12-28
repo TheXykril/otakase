@@ -15,16 +15,17 @@ import 'window_frame.dart';
 class DesktopTopBar extends StatelessWidget {
   const DesktopTopBar({
     super.key,
-    required this.brand,
+    this.brand,
     required this.tabs,
     this.leading,
     this.trailing,
     this.inset = EdgeInsets.zero,
   });
 
-  final Widget brand, tabs;
+  final Widget? brand;
+  final Widget tabs;
 
-  /// Shown before the logo, such as a back button on pushed pages.
+  /// In place of the logo, such as the back button of pushed pages.
   final Widget? leading;
 
   /// Replaces the window buttons, such as the clock on a TV.
@@ -35,6 +36,10 @@ class DesktopTopBar extends StatelessWidget {
 
   static const height = 84.0;
   static const islandHeight = 66.0;
+
+  /// A narrow window has no room for the name beside the centred tabs.
+  static bool hasBrand(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= 760;
 
   /// The full height for this [inset] and the reader's text size.
   static double extent(BuildContext context, {double top = 0}) =>
@@ -52,8 +57,7 @@ class DesktopTopBar extends StatelessWidget {
     final mac = window && macWindowLayout;
     final flush = window && windowButtonStyle == WindowButtonStyle.windows;
     final islandTall = islandExtent(context);
-    // A narrow window has no room for the name beside the centred tabs.
-    final showBrand = MediaQuery.sizeOf(context).width >= 760;
+    final brand = hasBrand(context) ? this.brand : null;
     Widget island(
       IslandSide side,
       Widget child,
@@ -71,8 +75,7 @@ class DesktopTopBar extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (mac) SizedBox(width: windowButtonsLeading),
-        if (leading != null) ...[leading!, const SizedBox(width: 10)],
-        if (!mac && showBrand) brand,
+        if (leading != null) leading! else if (!mac && brand != null) brand,
       ],
     );
     return SizedBox(
@@ -87,7 +90,10 @@ class DesktopTopBar extends StatelessWidget {
               IslandSide.left,
               start,
               EdgeInsets.fromLTRB(
-                mac ? 0 : (leading != null ? 24 : 40) + inset.left,
+                mac
+                    ? 0
+                    : (leading != null ? 40 - AppBackButton.edge : 40) +
+                          inset.left,
                 0,
                 mac ? 8 : 28,
                 0,
@@ -115,7 +121,7 @@ class DesktopTopBar extends StatelessWidget {
               IslandSide.right,
               trailing ??
                   (mac
-                      ? (showBrand ? brand : const SizedBox.shrink())
+                      ? (brand ?? const SizedBox.shrink())
                       : const WindowButtons()),
               flush
                   ? const EdgeInsets.only(left: 18)

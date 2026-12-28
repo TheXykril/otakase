@@ -422,7 +422,7 @@ class _SchedulePageState extends State<SchedulePage> {
         const SizedBox(height: 8),
         Text(
           tr('When episodes air. They can play a little later.'),
-          style: const TextStyle(color: muted),
+          style: TextStyle(color: muted),
         ),
         const SizedBox(height: 20),
         // The whole week fits: one cell per day, no scrolling.
@@ -506,14 +506,11 @@ class _SchedulePageState extends State<SchedulePage> {
                           style: uiStyle(context, weight: FontWeight.w600),
                         ),
                         const SizedBox(height: 6),
-                        Text(
-                          row.episodeLabel,
-                          style: const TextStyle(color: muted),
-                        ),
+                        Text(row.episodeLabel, style: TextStyle(color: muted)),
                       ],
                     ),
                   ),
-                  const Icon(LucideIcons.chevronRight, color: muted),
+                  Icon(LucideIcons.chevronRight, color: muted),
                 ],
               ),
             ),

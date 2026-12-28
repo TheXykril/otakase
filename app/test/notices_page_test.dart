@@ -28,6 +28,7 @@ Future<AppServices> bell() async {
     'Notices.updated',
     jsonEncode({
       'version': appVersion,
+      'notes': '### Added\n\n- **Controls with a seal.** Toggles move it.',
       'at': DateTime.now()
           .subtract(const Duration(hours: 3))
           .millisecondsSinceEpoch,
@@ -103,7 +104,7 @@ void main() {
     final order = [
       'New',
       shows.first.title,
-      'Otakase is up to date',
+      'New in Otakase $appVersion',
       'Severance',
       'Earlier this week',
       'Snow on Home',

@@ -10,6 +10,8 @@ import 'data/models.dart';
 import 'data/store.dart';
 import 'desktop/desktop_core.dart';
 import 'words/words.dart';
+import 'host.dart';
+import 'playback/tizen.dart';
 
 class CoreFailure implements Exception {
   const CoreFailure(this.code, this.message);
@@ -70,10 +72,14 @@ class RequestScope {
 class CoreClient {
   static const channel = MethodChannel('otakase/core');
   // Desktop has no Android host; the core runs as the otakase-core helper.
+  // A Samsung TV loads it as a library.
   static Future<void> cancelHandle(int id) => isDesktop
       ? DesktopCore.instance.cancel(id)
+      : Host.tizen
+      ? TizenCore.cancel(id)
       : channel.invokeMethod<void>('cancel', id);
   Future<bool> isTV() async =>
+      Host.tizen ||
       !isDesktop && (await channel.invokeMethod<bool>('device') ?? false);
   Future<Json> request(
     Json input, {
@@ -96,6 +102,8 @@ class CoreClient {
       final raw =
           await (isDesktop
                   ? DesktopCore.instance.result(id)
+                  : Host.tizen
+                  ? TizenCore.result(id)
                   : channel.invokeMethod<String>('result', id))
               .timeout(
                 timeout,
@@ -125,7 +133,9 @@ class CoreClient {
     final waited = Stopwatch()..start();
     while (true) {
       try {
-        return await channel.invokeMethod<int>('start', json);
+        return await (Host.tizen
+            ? TizenCore.start(json)
+            : channel.invokeMethod<int>('start', json));
       } on PlatformException catch (e) {
         if (e.code != 'busy') rethrow;
         if (waited.elapsed >= busyWait) {

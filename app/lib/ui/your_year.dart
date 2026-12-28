@@ -506,7 +506,7 @@ class _EndPaper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      const Center(child: KanjiMark('任', size: 180, color: hairline));
+      Center(child: KanjiMark('任', size: 180, color: hairline));
 }
 
 /// How the page beside it gets to other people.

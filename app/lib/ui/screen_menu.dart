@@ -127,17 +127,17 @@ class _ScreenButtonState extends State<ScreenButton> {
       if (!widget.inRow) return button();
       return LayoutBuilder(
         builder: (context, box) =>
-            button(iconOnly: !namesFit(context, chosen.name, box.maxWidth)),
+            button(iconOnly: !namesFit(context, chosen, box.maxWidth)),
       );
     },
   );
 
-  /// Whether [name], or enough of a long one to tell which screen it is,
-  /// fits on the button.
-  bool namesFit(BuildContext context, String name, double width) {
+  /// Whether the name of [screen], or enough of a long one to tell which it
+  /// is, fits on the button. "This phone" goes on whole or not at all.
+  bool namesFit(BuildContext context, PlayTarget screen, double width) {
     final words = TextPainter(
       text: TextSpan(
-        text: name,
+        text: screen.name,
         style: uiStyle(context, weight: FontWeight.w600),
       ),
       textDirection: TextDirection.ltr,
@@ -147,7 +147,10 @@ class _ScreenButtonState extends State<ScreenButton> {
     final wanted = words.width;
     words.dispose();
     // The icons, the gaps and the edges take 80.
-    return width - 80 >= math.min(wanted, wanted * .3 + 60);
+    final enough = screen is PlayHere
+        ? wanted
+        : math.min(wanted, wanted * .3 + 60);
+    return width - 80 >= enough;
   }
 }
 
@@ -183,7 +186,7 @@ Future<PlayTarget?> openScreenMenu(
       0,
     ),
     shape: RoundedRectangleBorder(
-      side: const BorderSide(color: lineStrong),
+      side: BorderSide(color: lineStrong),
       borderRadius: BorderRadius.circular(KageRadius.menu),
     ),
     items: [_ScreenList(services, selected)],
@@ -257,7 +260,7 @@ class _ScreenListState extends State<_ScreenList> {
         title: title,
         caption: caption,
         trailing: on
-            ? const Icon(LucideIcons.check, size: 22, color: sealGold)
+            ? Icon(LucideIcons.check, size: 22, color: sealGold)
             : null,
       ),
     ),

@@ -394,10 +394,10 @@ class _Moment {
 
   final bodies = _Spots(), hot = _Spots(), flies = _Spots(colored: true);
 
-  static final _warm = Color.lerp(sealGold, sealGlint, .3)!,
-      _pale = Color.lerp(sealGold, sealGlint, .8)!,
-      _shade = Color.lerp(sealChar, sealGold, .3)!,
-      _light = Color.lerp(sealGold, sealEmber, .2)!;
+  static Color get _warm => Color.lerp(sealGold, sealGlint, .3)!;
+  static Color get _pale => Color.lerp(sealGold, sealGlint, .8)!;
+  static Color get _shade => Color.lerp(sealChar, sealGold, .3)!;
+  static Color get _light => Color.lerp(sealGold, sealEmber, .2)!;
 
   void paint(
     GoldDrawing Function(int round) things,

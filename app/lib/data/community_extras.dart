@@ -82,6 +82,7 @@ String systemLabel(String goos, {bool tv = false}) => switch (goos) {
   'windows' => 'Windows',
   'darwin' || 'macos' => 'macOS',
   'linux' => 'Linux',
+  'tizen' => 'Samsung TV',
   'ios' => 'iOS',
   'other' => '',
   _ => goos,

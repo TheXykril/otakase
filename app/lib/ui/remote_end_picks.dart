@@ -150,7 +150,7 @@ class _RemoteEndPicksState extends State<RemoteEndPicks> {
                   width: 40,
                   height: 56,
                   child: '${p['cover'] ?? ''}'.isEmpty
-                      ? const ColoredBox(color: panelRaised)
+                      ? ColoredBox(color: panelRaised)
                       : CoverImage('${p['cover']}', width: 40, height: 56),
                 ),
               ),

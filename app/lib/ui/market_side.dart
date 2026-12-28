@@ -6,9 +6,11 @@ import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 
 import '../data/festival.dart';
+import '../data/finish.dart';
 import '../data/world.dart';
 import 'components.dart';
 import 'festival_art.dart';
+import 'finish.dart';
 import 'market.dart';
 import 'ruler_parts.dart';
 import '../words/words.dart';
@@ -27,6 +29,8 @@ class _MarketPageState extends State<MarketPage> {
   /// What was changed here, over what stands in every app.
   Set<Stall>? picked;
   int? nights;
+  Finish? dressed;
+  Finish get finish => dressed ?? standing?.finish ?? Finish.plain;
 
   int get now => DateTime.now().millisecondsSinceEpoch;
   LookDays? get standing => reign.world?.market.streetAt(now);
@@ -55,12 +59,18 @@ class _MarketPageState extends State<MarketPage> {
   Future<void> send() async {
     final stalls = this.stalls;
     // A street that stands keeps its first night, and people their slips.
-    final street = LookDays(
-      festivalName,
-      from: standing?.from ?? now,
-      until: until,
-    );
-    if (!await reign.ask(() => reign.throne.openStreet(stalls, street))) return;
+    late LookDays street;
+    if (!await reign.ask(() async {
+      street = LookDays(
+        festivalName,
+        from: standing?.from ?? now,
+        until: until,
+        finish: await reign.said(finish),
+      );
+      return reign.throne.openStreet(stalls, street);
+    })) {
+      return;
+    }
     if (mounted && ModalRoute.of(context)!.isCurrent) {
       Navigator.pop(context, Decree(dressed: street, stalls: stalls));
     }
@@ -71,6 +81,7 @@ class _MarketPageState extends State<MarketPage> {
     setState(() {
       picked = null;
       nights = null;
+      dressed = null;
     });
   }
 
@@ -85,7 +96,10 @@ class _MarketPageState extends State<MarketPage> {
     final standing = this.standing, stalls = this.stalls;
     final left = nightsLeft(DateTime.now(), until);
     final done =
-        standing != null && standing.until == until && setEquals(stalls, open);
+        standing != null &&
+        standing.until == until &&
+        dressed == null &&
+        setEquals(stalls, open);
     return RulerFrame(
       name: tr('Festival'),
       ground: DecoratedBox(
@@ -140,6 +154,15 @@ class _MarketPageState extends State<MarketPage> {
         Text(
           tr('It closes {time}.', {'time': untilLabel(until)}),
           style: uiStyle(context, color: muted),
+        ),
+        const SizedBox(height: KageSpace.s3),
+        FinishFields(
+          finish,
+          parts: const {FinishPart.words, FinishPart.ink, FinishPart.effect},
+          tongues: reign.tongues,
+          ink: tr('Lanterns'),
+          usualInk: MarketColors.lantern.first,
+          onChanged: (value) => setState(() => dressed = value),
         ),
         const SizedBox(height: KageSpace.s4),
         if (reign.failure case final failure?) ...[

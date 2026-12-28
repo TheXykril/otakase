@@ -52,6 +52,80 @@ void main() {
     expect(connection.offline, isFalse);
   });
 
+  group('what is said about the internet', () {
+    late Connection connection;
+    late ConnectionNews news;
+    late List<String> said;
+    var there = false;
+    Future<void> start(WidgetTester tester) async {
+      there = false;
+      said = [];
+      connection = Connection(look: () async => there)..watch();
+      news = ConnectionNews(
+        connection,
+        (gone) => said.add(gone ? 'gone' : 'back'),
+      );
+    }
+
+    void end() {
+      news.dispose();
+      connection.dispose();
+    }
+
+    testWidgets('both ways while the app is open', (tester) async {
+      await start(tester);
+      connection.missed();
+      await tester.pump();
+      expect(said, ['gone']);
+      connection.reached();
+      expect(said, ['gone', 'back']);
+      end();
+    });
+
+    testWidgets('only that it is back after the background', (tester) async {
+      await start(tester);
+      news.left();
+      connection.missed();
+      await tester.pump();
+      news.cameBack();
+      expect(said, isEmpty);
+      connection.reached();
+      expect(said, ['back']);
+      end();
+    });
+
+    testWidgets('only that it is back when the first request fails', (
+      tester,
+    ) async {
+      await start(tester);
+      news.left();
+      news.cameBack();
+      connection.missed();
+      await tester.pump();
+      expect(said, isEmpty);
+      connection.reached();
+      expect(said, ['back']);
+      // From then on a loss is news again.
+      await tester.pump(const Duration(seconds: 11));
+      connection.missed();
+      await tester.pump();
+      expect(said, ['back', 'gone']);
+      end();
+    });
+
+    testWidgets('it waits for the app when it is back before', (tester) async {
+      await start(tester);
+      news.left();
+      connection.missed();
+      await tester.pump();
+      connection.reached();
+      expect(said, isEmpty);
+      news.cameBack();
+      expect(said, ['back']);
+      end();
+    });
+  });
+
   testWidgets('a page that failed loads again when the internet is back', (
     tester,
   ) async {

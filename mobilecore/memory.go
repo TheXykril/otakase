@@ -1,16 +1,13 @@
 package mobilecore
 
-import (
-	"runtime"
-	"runtime/debug"
-)
+import "runtime/debug"
 
 // androidMemoryLimit is how much the core aims to stay under on a phone or
 // TV. The collector works harder as it gets close; it is not a hard stop.
 const androidMemoryLimit = 192 << 20
 
 func limitMemory() {
-	if runtime.GOOS == "android" {
+	if smallDevice() {
 		debug.SetMemoryLimit(androidMemoryLimit)
 	}
 }

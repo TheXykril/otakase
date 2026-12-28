@@ -9,7 +9,7 @@ import '../data/tv_remote.dart';
 import '../services.dart';
 import 'add_tv_page.dart' show MatchNumber;
 import 'components.dart';
-import 'device_status.dart';
+import 'top_line.dart';
 import '../host.dart';
 import '../words/words.dart';
 
@@ -114,7 +114,7 @@ class _PhoneRemotePageState extends State<PhoneRemotePage> {
       final code = remote.code,
           left = remote.code?.expires.difference(DateTime.now()).inSeconds ?? 0;
       return Scaffold(
-        appBar: pageBar(
+        appBar: PageBar(
           isTV: true,
           leading: const AppBackButton(autofocus: true),
         ),
@@ -358,7 +358,7 @@ class _RemoteAskDialogState extends State<RemoteAskDialog> {
     return Dialog(
       backgroundColor: panel,
       shape: RoundedRectangleBorder(
-        side: const BorderSide(color: lineStrong),
+        side: BorderSide(color: lineStrong),
         borderRadius: BorderRadius.circular(KageRadius.lg),
       ),
       child: ConstrainedBox(

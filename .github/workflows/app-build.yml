@@ -1,8 +1,8 @@
 name: App build
 
 # Builds and checks everything a release ships: the Android APK (phones and
-# Android TV) and the desktop app for Windows, macOS and Linux. Called by
-# "Build and release"; it does not run on its own.
+# Android TV), the app for Samsung TVs and the desktop app for Windows, macOS
+# and Linux. Called by "Build and release"; it does not run on its own.
 
 on:
   workflow_call:
@@ -141,6 +141,68 @@ jobs:
           name: otakase-android
           path: |
             release/android/otakase-android.apk
+          retention-days: 7
+          if-no-files-found: error
+
+  # The app for Samsung TVs, and the update that installed ones fetch. The
+  # phone that puts the app on a TV signs it again for that TV, so the
+  # certificate here only has to exist: it is made for each build and thrown
+  # away. Only the update needs a secret, TV_UPDATE_KEY_PEM.
+  samsung:
+    runs-on: ubuntu-24.04
+    # A release goes out without the Samsung files when this fails.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.26"
+          cache: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "8.0.x"
+
+      # The time limits keep a slow mirror from holding a release up.
+      - name: Tizen tools
+        timeout-minutes: 30
+        run: |
+          app/scripts/setup-tizen-sdk.sh
+          printf '%s\n' "$HOME/flutter-tizen/bin" "$HOME/tizen-studio/tools/ide/bin" >> "$GITHUB_PATH"
+
+      - name: Update key
+        if: inputs.signed
+        env:
+          KEY: ${{ secrets.TV_UPDATE_KEY_PEM }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::warning::No TV_UPDATE_KEY_PEM, so Samsung TVs get no update file"
+            exit 0
+          fi
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/tv-update-key.pem"
+          echo "TV_UPDATE_KEY=$RUNNER_TEMP/tv-update-key.pem" >> "$GITHUB_ENV"
+
+      - name: Build
+        timeout-minutes: 30
+        run: |
+          [ -n "$OTAKASE_VERSION" ] || unset OTAKASE_VERSION
+          TIZEN_AUTHOR_PASSWORD=$(openssl rand -hex 16)
+          tizen certificate -a Otakase -p "$TIZEN_AUTHOR_PASSWORD" -f author -- "$RUNNER_TEMP"
+          export TIZEN_AUTHOR_PASSWORD TIZEN_AUTHOR_P12="$RUNNER_TEMP/author.p12"
+          app/scripts/build-tpk.sh
+
+      - name: Remove update key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/tv-update-key.pem"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: otakase-samsung-tv
+          path: app/build/samsung-tv/otakase-samsung-tv.*
           retention-days: 7
           if-no-files-found: error
 

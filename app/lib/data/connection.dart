@@ -84,3 +84,49 @@ class Connection extends ChangeNotifier {
     super.dispose();
   }
 }
+
+/// Decides what is said about the internet coming and going. Android takes it
+/// away from an app in the background, so what is gone then, or right after,
+/// is not news. That it is back is.
+class ConnectionNews {
+  ConnectionNews(this.connection, this.say) {
+    connection.addListener(_changed);
+  }
+  final Connection connection;
+
+  /// Says whether the internet is gone.
+  final void Function(bool gone) say;
+
+  /// How long after coming back the loss may still be from before. One look
+  /// for the internet takes up to six seconds.
+  static const settling = Duration(seconds: 10);
+  bool _away = false, _backWhileAway = false;
+  Timer? _settling;
+
+  void left() {
+    _away = true;
+    _settling?.cancel();
+  }
+
+  void cameBack() {
+    if (!_away) return;
+    _away = false;
+    _settling = Timer(settling, () {});
+    if (_backWhileAway && !connection.offline) say(false);
+    _backWhileAway = false;
+  }
+
+  void _changed() {
+    final gone = connection.offline;
+    if (_away) {
+      _backWhileAway = !gone;
+    } else if (!gone || !(_settling?.isActive ?? false)) {
+      say(gone);
+    }
+  }
+
+  void dispose() {
+    connection.removeListener(_changed);
+    _settling?.cancel();
+  }
+}

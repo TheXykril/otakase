@@ -8,7 +8,7 @@ import '../desktop/desktop_updates.dart';
 import '../desktop/open_link.dart';
 import '../services.dart';
 import 'components.dart';
-import 'device_status.dart';
+import 'top_line.dart';
 import 'seal.dart';
 import '../words/words.dart';
 
@@ -42,7 +42,7 @@ class UpdatePage extends StatelessWidget {
   final bool isTV;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: pageBar(isTV: isTV),
+    appBar: PageBar(isTV: isTV),
     body: UpdateView(updates: updates, isTV: isTV),
   );
 }
@@ -128,24 +128,7 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
                 bottom: KageSpace.s2,
               ),
             ),
-            for (final group in notes) ...[
-              if (group.heading.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(
-                    top: KageSpace.s4,
-                    bottom: KageSpace.s1,
-                  ),
-                  child: Text(
-                    group.heading,
-                    style: roleStyle(
-                      context,
-                      TextRole.heading,
-                      color: context.accentText,
-                    ),
-                  ),
-                ),
-              for (final note in group.notes) change(note),
-            ],
+            ReleaseNotesList(notes, isTV: isTV),
           ],
         ],
       );
@@ -304,8 +287,62 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
         ),
     ];
   }
+}
 
-  Widget change(ReleaseNote note) {
+/// What the version that runs brought, from the bell after an update.
+class WhatsNewPage extends StatelessWidget {
+  const WhatsNewPage({
+    super.key,
+    required this.version,
+    required this.notes,
+    required this.isTV,
+  });
+  final String version, notes;
+  final bool isTV;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: PageBar(isTV: isTV),
+    body: ListView(
+      padding: pagePadding(context),
+      children: [
+        PageHeading(tr('New in Otakase {name}', {'name': version}), '版'),
+        ReleaseNotesList(releaseNotes(notes), isTV: isTV),
+      ],
+    ),
+  );
+}
+
+/// The changes of a version, under Added, Fixed and the like.
+class ReleaseNotesList extends StatelessWidget {
+  const ReleaseNotesList(this.groups, {super.key, required this.isTV});
+  final List<ReleaseNoteGroup> groups;
+  final bool isTV;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final group in groups) ...[
+        if (group.heading.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(
+              top: KageSpace.s4,
+              bottom: KageSpace.s1,
+            ),
+            child: Text(
+              group.heading,
+              style: roleStyle(
+                context,
+                TextRole.heading,
+                color: context.accentText,
+              ),
+            ),
+          ),
+        for (final note in group.notes) change(context, note),
+      ],
+    ],
+  );
+
+  Widget change(BuildContext context, ReleaseNote note) {
     final body = Padding(
       padding: const EdgeInsets.symmetric(vertical: KageSpace.s2),
       child: Column(

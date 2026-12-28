@@ -5,10 +5,12 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/festival.dart';
+import '../data/finish.dart';
 import '../data/sounds.dart';
 import '../data/world.dart';
 import 'components.dart';
@@ -67,13 +69,26 @@ List<Shell> fireworkShow(int seed) {
   ];
 }
 
+/// The three rings of light of fireworks in [colors], or of the usual ones.
+List<List<Color>> firesOf(List<Color> colors) => colors.isEmpty
+    ? MarketColors.fires
+    : [
+        for (final color in colors)
+          [
+            Color.lerp(color, MarketColors.fireHead, .55)!,
+            color,
+            Color.lerp(color, MarketColors.spark, .3)!,
+          ],
+      ];
+
 /// Draws the shells that are in the air at [seconds].
 void paintFireworks(
   Canvas canvas,
   Size size,
   List<Shell> shells,
-  double seconds,
-) {
+  double seconds, {
+  List<List<Color>> fires = MarketColors.fires,
+}) {
   final short = size.shortestSide;
   // A tall sky is seen from nearer.
   final near = short * (size.width < size.height ? 1.15 : 1);
@@ -92,7 +107,7 @@ void paintFireworks(
         at,
         shell.reach * near,
         shell.seed,
-        MarketColors.fires[shell.fire],
+        fires[shell.fire % fires.length],
         (t - Shell.climbs) / Shell.burns,
       );
     }
@@ -231,7 +246,10 @@ void _burst(
 /// The fireworks that began at [from], on a clear ground. Every app is at
 /// the same place in them.
 class FireworkSky extends StatefulWidget {
-  const FireworkSky({super.key, required this.from});
+  const FireworkSky({super.key, required this.from, this.colors = const []});
+
+  /// The ruler's own, or none for those they come in.
+  final List<Color> colors;
 
   /// In milliseconds.
   final int from;
@@ -296,7 +314,7 @@ class _FireworkSkyState extends State<FireworkSky>
     child: RepaintBoundary(
       child: SizedBox.expand(
         child: CustomPaint(
-          painter: _SkyPainter(shells, seconds),
+          painter: _SkyPainter(shells, seconds, firesOf(widget.colors)),
           willChange: true,
         ),
       ),
@@ -305,18 +323,20 @@ class _FireworkSkyState extends State<FireworkSky>
 }
 
 class _SkyPainter extends CustomPainter {
-  _SkyPainter(this.shells, this.seconds) : super(repaint: seconds);
+  _SkyPainter(this.shells, this.seconds, this.fires) : super(repaint: seconds);
   final List<Shell> shells;
   final ValueNotifier<double> seconds;
+  final List<List<Color>> fires;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
-    paintFireworks(canvas, size, shells, seconds.value);
+    paintFireworks(canvas, size, shells, seconds.value, fires: fires);
   }
 
   @override
-  bool shouldRepaint(_SkyPainter old) => old.shells != shells;
+  bool shouldRepaint(_SkyPainter old) =>
+      old.shells != shells || !listEquals(old.fires, fires);
 }
 
 /// Builds again every second until the fireworks begin, with how many are
@@ -355,10 +375,19 @@ class _SkyCountState extends State<SkyCount> {
 /// Shows the fireworks that stand in [world] over whatever is open. They
 /// leave by themselves, or with a press.
 Future<void> showFireworks(BuildContext context, World world, LookDays days) =>
-    overEverything(context, FireworksPage(days.from, world: world));
+    overEverything(
+      context,
+      FireworksPage(days.from, world: world, finish: days.finish),
+    );
 
 class FireworksPage extends StatefulWidget {
-  const FireworksPage(this.from, {super.key, required this.world});
+  const FireworksPage(
+    this.from, {
+    super.key,
+    required this.world,
+    this.finish = Finish.plain,
+  });
+  final Finish finish;
 
   /// The second they begin on.
   final int from;
@@ -477,7 +506,9 @@ class _FireworksPageState extends State<FireworksPage> {
             behavior: HitTestBehavior.opaque,
             onTap: close,
             child: Material(
-              color: MarketColors.fireSky.withValues(alpha: .9),
+              color: (widget.finish.ground ?? MarketColors.fireSky).withValues(
+                alpha: .9,
+              ),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -496,8 +527,11 @@ class _FireworksPageState extends State<FireworksPage> {
                       ),
                     )
                   else
-                    FireworkSky(from: widget.from),
-                  const DecoratedBox(
+                    FireworkSky(
+                      from: widget.from,
+                      colors: widget.finish.colors,
+                    ),
+                  DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.bottomLeft,
@@ -548,6 +582,17 @@ class _FireworksPageState extends State<FireworksPage> {
                               ),
                             ),
                             const SizedBox(height: KageSpace.s2),
+                            if (!widget.finish.words.empty) ...[
+                              Text(
+                                widget.finish.words.now,
+                                style: roleStyle(
+                                  context,
+                                  wide ? TextRole.title : TextRole.heading,
+                                  color: fgBright,
+                                ),
+                              ),
+                              const SizedBox(height: KageSpace.s2),
+                            ],
                             Text(
                               counts
                                   ? tr(

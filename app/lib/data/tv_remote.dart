@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'app_log.dart';
 import '../core.dart';
 import '../host.dart';
+import '../playback/tizen.dart' show tizenDeviceName;
 import 'auth.dart';
 import 'lan_page.dart';
 import 'models.dart';
@@ -369,6 +370,7 @@ Future<String?> localDeviceName() async {
     return const MethodChannel('otakase/device')
         .invokeMethod<String>('deviceName');
   }
+  if (Host.tizen) return tizenDeviceName();
   if (Host.linux || Host.macOS || Host.windows) {
     return hostDeviceName(Platform.localHostname);
   }

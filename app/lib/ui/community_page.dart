@@ -11,7 +11,7 @@ import '../data/lan_page.dart';
 import '../data/models.dart';
 import '../services.dart';
 import 'components.dart';
-import 'device_status.dart';
+import 'top_line.dart';
 import 'movies_pages.dart' show openTitle;
 import 'show_page.dart';
 import '../words/words.dart';
@@ -66,7 +66,7 @@ class DiscordPage extends StatelessWidget {
     builder: (context, _) {
       final d = services.discord;
       return Scaffold(
-        appBar: pageBar(isTV: isTV),
+        appBar: PageBar(isTV: isTV),
         body: ListView(
           padding: pagePadding(context),
           children: [

@@ -1,3 +1,5 @@
+import 'finish.dart';
+import 'house.dart' show Said;
 import 'models.dart';
 
 // What the ruler asks everybody, and the gates that open for the answers.
@@ -11,31 +13,38 @@ const questionLetters = 80,
 
 /// One answer. It has a gate with its kanji.
 class Answer {
-  const Answer(this.kanji, this.name, {this.own = false});
+  const Answer(this.kanji, this.said, {this.own = false});
 
   static Answer? read(Object? json) => switch (json) {
     {'kanji': final String kanji, 'name': final String name}
         when kanji.isNotEmpty && name.isNotEmpty =>
-      Answer(kanji, name, own: json['own'] == true),
+      Answer(kanji, Said.sent(name, json['said']), own: json['own'] == true),
     _ => null,
   };
 
-  final String kanji, name;
+  final String kanji;
+  final Said said;
+  String get name => said.now;
 
   /// People write what they want behind it themselves.
   final bool own;
 
-  Json toJson() => {'kanji': kanji, 'name': name, if (own) 'own': true};
+  Json toJson() => {
+    'kanji': kanji,
+    ...said.toSend('name'),
+    if (own) 'own': true,
+  };
 }
 
 class Question {
   const Question({
     required this.id,
-    required this.text,
+    required this.said,
     required this.answers,
     required this.votes,
     required this.until,
     this.opened,
+    this.finish = Finish.plain,
   });
 
   /// Null for one that can't be answered here.
@@ -55,18 +64,22 @@ class Question {
       }
       return Question(
         id: id,
-        text: text,
+        said: Said.sent(text, json['said']),
         answers: answers,
         votes: [for (final count in votes) number(count)],
         until: until.toInt(),
         opened: json['opened'] as int?,
+        finish: Finish.read(json['finish']),
       );
     }
     return null;
   }
 
-  final String id, text;
+  final String id;
+  final Said said;
+  String get text => said.now;
   final List<Answer> answers;
+  final Finish finish;
 
   /// How many picked each answer.
   final List<int> votes;
@@ -93,7 +106,7 @@ class OpenedGate {
     required this.id,
     required this.answer,
     required this.kanji,
-    required this.name,
+    required this.said,
     required this.until,
     this.at = 0,
     this.ready = false,
@@ -113,7 +126,7 @@ class OpenedGate {
             id: id,
             answer: answer,
             kanji: kanji,
-            name: name,
+            said: Said.sent(name, gate['said']),
             at: number(gate['at']),
             until: until.toInt(),
             ready: gate['ready'] == true,
@@ -123,7 +136,9 @@ class OpenedGate {
   /// The question it belongs to and which of its answers it is.
   final String id;
   final int answer;
-  final String kanji, name;
+  final String kanji;
+  final Said said;
+  String get name => said.now;
 
   /// When it was opened, and when apps opened later stop hearing of it.
   final int at, until;

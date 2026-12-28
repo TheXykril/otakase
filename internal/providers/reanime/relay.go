@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -18,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/thexykril/otakase/internal/localserve"
 	"github.com/thexykril/otakase/internal/providerhost"
 )
 
@@ -360,7 +360,7 @@ func StartRelay(streamURL, key string, client *http.Client) (string, func(), err
 		Handler:           http.StripPrefix(root, http.HandlerFunc(session.serve)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, address, err := localserve.Listen()
 	if err != nil {
 		return "", nil, fmt.Errorf("reanime: local relay: %w", err)
 	}
@@ -372,5 +372,5 @@ func StartRelay(streamURL, key string, client *http.Client) (string, func(), err
 	if providerhost.Log != nil {
 		providerhost.Log("reanime HLS relay ready on loopback")
 	}
-	return "http://" + listener.Addr().String() + root + entry, stop, nil
+	return "http://" + address + root + entry, stop, nil
 }

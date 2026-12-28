@@ -138,8 +138,7 @@ void main() {
     expect(d.popups.shown, ['Title n2']);
     await n.refresh();
     expect(d.popups.shown, ['Title n2']);
-    // Both, and the new version itself.
-    expect(n.unread, 3);
+    expect(n.unread, 2);
   });
 
   test('a computer that was off for two days still tells', () async {
@@ -212,6 +211,10 @@ void main() {
     expect(d.start().updated, isNull);
 
     final second = d.start(version: '27.1.0');
+    expect((second.updated, second.unread), (null, 0), reason: 'no notes yet');
+    second
+      ..learnChanges('')
+      ..learnChanges('- **Sounds.** The app is no longer silent.');
     expect(second.updated, clock.toLocal());
     expect(second.unread, 1);
     await second.markAllRead();
@@ -219,7 +222,10 @@ void main() {
     final again = d.start(version: '27.1.0');
     expect((again.updated, again.unread), (clock.toLocal(), 0));
     // The next version is news again, a build made by hand never.
-    expect(d.start(version: '27.1.1').unread, 1);
+    final next = d.start(version: '27.1.1');
+    expect((next.changes, next.unread), ('', 0));
+    next.learnChanges('- **Fixed.** The next one.');
+    expect(next.unread, 1);
     expect(d.start(version: '0.0.0').updated, isNull);
   });
 
@@ -265,10 +271,16 @@ void main() {
           ),
         );
         await tester.pump(const Duration(milliseconds: 100));
-        expect(find.byKey(const Key('notice-dot')), findsOneWidget);
-        await tester.tap(
-          find.byKey(Key(tv ? 'nav-notices' : 'top-control-notices')),
-        );
+        final dot = find.byKey(Key(tv ? 'notice-dot' : 'more-dot'));
+        expect(dot, findsOneWidget);
+        if (tv) {
+          await tester.tap(find.byKey(const Key('nav-notices')));
+        } else {
+          await tester.longPress(find.text('MORE'));
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.text('1 new'), findsOneWidget);
+          await tester.tap(find.byKey(const ValueKey('tab-book-notices')));
+        }
         for (var i = 0; i < 8; i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
@@ -278,7 +290,7 @@ void main() {
         expect(find.text('See what is new'), findsOneWidget);
         expect(find.text('Title n0'), findsNothing);
         expect(s.notices.unread, 0);
-        expect(find.byKey(const Key('notice-dot')), findsNothing);
+        expect(dot, findsNothing);
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 30));
       });

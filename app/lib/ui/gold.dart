@@ -173,7 +173,7 @@ class GoldBar extends StatelessWidget {
     this.value, {
     super.key,
     this.height = 3,
-    this.track = line,
+    this._track,
     this.burning = false,
     this.lasting = false,
     this.round = 0,
@@ -182,7 +182,8 @@ class GoldBar extends StatelessWidget {
   /// From 0 to 1.
   final double value;
   final double height;
-  final Color track;
+  final Color? _track;
+  Color get track => _track ?? line;
 
   /// The gold is molten: this is the one that is going on now.
   final bool burning;
@@ -235,7 +236,7 @@ class _Bar extends CustomPainter {
       gold,
       Paint()
         ..shader = clock == null
-            ? const LinearGradient(
+            ? LinearGradient(
                 colors: [sealGold, sealGold, sealGlint],
                 stops: [0, .6, 1],
               ).createShader(box)

@@ -14,6 +14,7 @@ import 'account.dart' show accountHosts, unreachable;
 import 'app_log.dart';
 import 'discord.dart' show DiscordService, appVersion;
 import 'models.dart';
+import 'release_notes.dart';
 import 'store.dart';
 
 // Notifications from Otakase: the account server lists them
@@ -139,15 +140,32 @@ class Notices extends ChangeNotifier {
   int get unread =>
       items.where((n) => !isRead(n)).length + (updatedUnread ? 1 : 0);
 
-  /// How long "Otakase is up to date" stays behind the bell.
+  /// How long the news of a new version stays behind the bell.
   static const updatedKept = Duration(days: 14);
 
   Json _updated = const {};
 
-  /// When this device got the version it runs, while that is news.
+  /// What the version that runs brought.
+  String get changes => _updated['notes'] as String? ?? '';
+
+  /// Keeps [notes] on the version that runs, which is no news without them.
+  void learnChanges(String notes) {
+    if (_updated['version'] != version ||
+        notes == changes ||
+        releaseNotes(notes).isEmpty) {
+      return;
+    }
+    _saveUpdated({..._updated, 'notes': notes});
+    if (!_closed) notifyListeners();
+  }
+
+  /// When this device got the version it runs, while that is news and there
+  /// is something to read about it.
   DateTime? get updated {
     final at = DateTime.fromMillisecondsSinceEpoch(number(_updated['at']));
-    return _updated['version'] == version && now().difference(at) < updatedKept
+    return _updated['version'] == version &&
+            changes.isNotEmpty &&
+            now().difference(at) < updatedKept
         ? at
         : null;
   }

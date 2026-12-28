@@ -12,7 +12,7 @@ import 'package:otakase/ui/ask_side.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/gate.dart';
 import 'package:otakase/ui/home_question.dart';
-import 'package:otakase/ui/throne_room.dart';
+import 'package:otakase/ui/ruler_powers.dart';
 import 'package:otakase/ui/vote_page.dart';
 import 'package:otakase/ui/vote_watch.dart';
 import 'package:otakase/ui/wishes_page.dart';
@@ -569,6 +569,9 @@ void main() {
       final owner = await room(tester);
       await tap(tester, 'power-ask');
       Future<void> tryIt() async {
+        // The translations are asked for once nobody types.
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
         await tester.ensureVisible(keyed('ask-hold'));
         await settle(tester);
         await hold(tester, keyed('ask-hold'), const Duration(seconds: 2));
@@ -584,7 +587,10 @@ void main() {
       await tester.binding.handlePopRoute();
       await settle(tester);
       await tap(tester, 'power-ask');
-      expect(find.text('Tea or coffee?'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(keyed('ask-question')).controller!.text,
+        'Tea or coffee?',
+      );
       await tap(tester, 'ask-remove-2');
       expect(keyed('ask-remove-0'), findsNothing);
       for (var i = 0; i < 4; i++) {
@@ -603,6 +609,43 @@ void main() {
       expect(
         (owner.question!['answers'] as List).map((a) => (a as Map)['name']),
         ['Tea', 'Coffee'],
+      );
+    });
+
+    testWidgets('sends everything in the other language too, as corrected', (
+      tester,
+    ) async {
+      final owner = FakeSession()
+        ..lithuanian.addAll({
+          'Tea or coffee?': 'Arbata ar kava?',
+          'Tea': 'Arbata',
+          'Coffee': 'Kava',
+          'Something else': 'Kitkas',
+        });
+      await room(tester, owner: owner);
+      await tap(tester, 'power-ask');
+      await tester.enterText(keyed('ask-question'), 'Tea or coffee?');
+      await tester.enterText(keyed('ask-name-0'), 'Tea');
+      await tester.enterText(keyed('ask-name-1'), 'Coffee');
+      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
+      expect(find.text('Arbata ar kava?'), findsOneWidget);
+      final other = find.widgetWithText(TextField, 'Kitkas');
+      await tester.ensureVisible(other);
+      await tester.enterText(other, 'Kas nors kita');
+      await tester.ensureVisible(keyed('ask-hold'));
+      await settle(tester);
+      await hold(tester, keyed('ask-hold'), const Duration(seconds: 2));
+      expect(find.byType(AskPage), findsNothing);
+      final sent = owner.asked.last.$3 as Map;
+      expect(sent['said'], {'en': 'Tea or coffee?', 'lt': 'Arbata ar kava?'});
+      expect(
+        [for (final Map answer in sent['answers'] as List) answer['said']],
+        [
+          {'en': 'Tea', 'lt': 'Arbata'},
+          {'en': 'Coffee', 'lt': 'Kava'},
+          {'en': 'Something else', 'lt': 'Kas nors kita'},
+        ],
       );
     });
 
@@ -674,7 +717,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(owner.question, isNull);
       expect(find.byType(VoteWatch), findsNothing);
-      expect(find.byType(ThroneRoom), findsOneWidget);
+      expect(find.byType(Powers), findsOneWidget);
     });
 
     testWidgets('reads the wishes, and can try again when they do not come', (
@@ -693,17 +736,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('2 wishes'), findsOneWidget);
       expect(find.text('A sleep timer'), findsOneWidget);
-    });
-
-    testWidgets('a command brings the question with it', (tester) async {
-      await room(tester);
-      await tester.enterText(keyed('throne-command'), 'ask Tea or coffee?');
-      await tester.testTextInput.receiveAction(TextInputAction.go);
-      await settle(tester);
-      expect(
-        tester.widget<TextField>(keyed('ask-question')).controller!.text,
-        'Tea or coffee?',
-      );
     });
 
     testWidgets('all of it fits every screen, with large text too', (
@@ -739,6 +771,8 @@ void main() {
         expect(tester.takeException(), isNull, reason: reason);
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
+        // The translations are asked for once nobody types.
+        await tester.pump(const Duration(seconds: 1));
         await tester.ensureVisible(keyed('ask-hold'));
         await settle(tester);
         await hold(tester, keyed('ask-hold'), const Duration(seconds: 2));

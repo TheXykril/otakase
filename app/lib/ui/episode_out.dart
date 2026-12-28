@@ -225,7 +225,7 @@ class _EpisodeOutCardState extends State<EpisodeOutCard>
               color: panelRaised,
               clipBehavior: Clip.antiAlias,
               shape: RoundedRectangleBorder(
-                side: const BorderSide(color: lineStrong),
+                side: BorderSide(color: lineStrong),
                 borderRadius: BorderRadius.circular(KageRadius.spine),
               ),
               child: IntrinsicHeight(

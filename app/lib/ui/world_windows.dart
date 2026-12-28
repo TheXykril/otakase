@@ -15,7 +15,7 @@ import '../data/world.dart';
 import 'components.dart';
 import 'festival_art.dart';
 import 'fireworks.dart';
-import 'floating_world.dart';
+import 'ruler_ring.dart';
 import 'gate.dart';
 import 'gold_fire.dart';
 import 'gold_ink.dart';
@@ -29,7 +29,7 @@ double _part(double v, double from, double to) =>
 /// Starts and stops gently.
 double _ease(double v) => v * v * (3 - 2 * v);
 
-/// When everything happens, in seconds since the seal hit the island.
+/// When everything happens, in seconds since the ruler sent it.
 abstract final class WindowTimes {
   static const rise = .15, cover = .7, sweep = 1.3, fall = 5.8;
   static final end = KageMotion.windows.inMilliseconds / 1000;
@@ -133,7 +133,7 @@ class _WorldWindowsState extends State<WorldWindows> {
     _ => widget.wearing,
   };
 
-  /// The middle of the island on this page.
+  /// The middle of the ring on this page.
   Offset get middle => _middle(widget.around, context);
 
   @override
@@ -149,7 +149,7 @@ class _WorldWindowsState extends State<WorldWindows> {
 Offset _middle(GlobalKey around, BuildContext page) {
   final world = around.currentContext!.findRenderObject()! as RenderBox;
   return (page.findRenderObject()! as RenderBox).globalToLocal(
-    world.localToGlobal(FloatingWorld.middleOf(world.size)),
+    world.localToGlobal(RulerRing.middleOf(world.size)),
   );
 }
 
@@ -313,13 +313,13 @@ enum _Device {
       box(mark, 8, look?.accent ?? shu);
     }
     if (!wide) box(const Rect.fromLTWH(40, 802, 332, 64), 16, bg);
-    look?.scene.hang(canvas, sheet);
     if (lying != null && lying.lies) {
       for (final (i, card) in [if (!wide) hero, ...cards].indexed) {
+        final round = !wide && i == 0 ? 20.0 : 12.0;
         canvas
           ..save()
           ..translate(card.left, card.top);
-        lying.lie(canvas, card.width, 16, i);
+        lying.lie(canvas, TopEdge(card.width, round), 16, i);
         canvas.restore();
       }
     }
@@ -471,7 +471,7 @@ enum _Device {
 /// other.
 typedef _Window = ({double at, _Device device, double width, double luck});
 
-/// The inside of a round wall of windows: far and small behind the island,
+/// The inside of a round wall of windows: far and small behind the ring,
 /// near and big at the sides.
 class _Wall extends CustomPainter {
   _Wall(this.state) : super(repaint: state.widget.way);
@@ -615,7 +615,7 @@ class _Wall extends CustomPainter {
     if (glow > .02) {
       final round = window.device.round / window.device.size.width * box.width;
       final edge = RRect.fromRectXY(box, round, round);
-      for (final (width, color, strength) in const [
+      for (final (width, color, strength) in [
         (11.0, sealEmber, .16),
         (6.0, sealEmber, .3),
         (2.4, sealGold, 1.0),
@@ -660,7 +660,7 @@ class _Wall extends CustomPainter {
       );
   }
 
-  /// Night around the island and behind the words of the page.
+  /// Night around the ring and behind the words of the page.
   void _shades(Canvas canvas, Rect page, Offset middle, double near, double t) {
     var dark = WindowTimes.up(t);
     Color night(double strength) => bgDeep.withValues(alpha: strength * dark);
@@ -743,7 +743,7 @@ class _Shade extends CustomPainter {
 }
 
 /// The cover of what was summoned, on its way from the ruler's hand into the
-/// island.
+/// ring.
 class SummonedCover extends StatelessWidget {
   const SummonedCover({
     super.key,

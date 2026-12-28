@@ -411,7 +411,7 @@ class _SignInStepState extends State<SignInStep> {
             child: LayoutBuilder(
               builder: (context, box) => Row(
                 children: [
-                  const Expanded(child: Divider(height: 1, color: line)),
+                  Expanded(child: Divider(height: 1, color: line)),
                   Container(
                     constraints: BoxConstraints(maxWidth: box.maxWidth - 32),
                     padding: const EdgeInsets.symmetric(
@@ -423,7 +423,7 @@ class _SignInStepState extends State<SignInStep> {
                       style: roleStyle(context, TextRole.meta),
                     ),
                   ),
-                  const Expanded(child: Divider(height: 1, color: line)),
+                  Expanded(child: Divider(height: 1, color: line)),
                 ],
               ),
             ),
@@ -570,7 +570,7 @@ class _Choice extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            const Icon(LucideIcons.chevronRight, size: 20, color: muted),
+            Icon(LucideIcons.chevronRight, size: 20, color: muted),
           ],
         ),
       ),

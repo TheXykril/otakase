@@ -11,6 +11,7 @@ import '../desktop/desktop_core.dart';
 import '../services.dart';
 import '../words/words.dart';
 import 'components.dart';
+import 'top_line.dart';
 import 'cover_wall.dart';
 import 'first_start_language.dart';
 import 'first_start_questions.dart';
@@ -469,7 +470,7 @@ class _SetupPageState extends State<SetupPage> {
               columns: math.max(3, MediaQuery.sizeOf(context).width ~/ 170),
             ),
           ),
-          const Positioned(
+          Positioned(
             left: 0,
             right: 0,
             top: 0,
@@ -489,23 +490,20 @@ class _SetupPageState extends State<SetupPage> {
         Column(
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(8, math.max(safe.top, 25), 8, 0),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 62),
-                child: Row(
-                  children: [
-                    if (canGoBack && !asking) const AppBackButton(),
-                    const Spacer(),
-                    if (asking)
-                      AppButton(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: TopLine(
+                leading: canGoBack && !asking
+                    ? const AppBackButton()
+                    : const SizedBox.shrink(),
+                end: asking
+                    ? AppButton(
                         key: const Key('setup-skip'),
                         label: tr('Skip'),
                         size: ButtonSize.sm,
                         variant: ButtonVariant.text,
                         onPressed: () => next(skip: true),
-                      ),
-                  ],
-                ),
+                      )
+                    : const SizedBox.shrink(),
               ),
             ),
             if (asking)
@@ -644,7 +642,7 @@ class _SetupPageState extends State<SetupPage> {
               width: box.maxWidth * .3,
               top: 0,
               bottom: 0,
-              child: const DecoratedBox(
+              child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(colors: [bg, bgClear]),
                 ),
@@ -715,7 +713,7 @@ class _Progress extends StatelessWidget {
 class _TopShade extends StatelessWidget {
   const _TopShade();
   @override
-  Widget build(BuildContext context) => const Align(
+  Widget build(BuildContext context) => Align(
     alignment: Alignment.topCenter,
     child: SizedBox(
       height: 130,
@@ -738,7 +736,7 @@ class _TopShade extends StatelessWidget {
 class _Fade extends StatelessWidget {
   const _Fade();
   @override
-  Widget build(BuildContext context) => const SizedBox(
+  Widget build(BuildContext context) => SizedBox(
     height: 150,
     width: double.infinity,
     child: DecoratedBox(

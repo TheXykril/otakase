@@ -53,25 +53,47 @@ class LookPage {
   double get scale => wide ? width / 1200 : (width / 412).clamp(.85, 1.6);
 }
 
+/// The top of a card, whose corners fall away as round as they are.
+class TopEdge {
+  const TopEdge(this.width, this.radius);
+  final double width, radius;
+
+  double get _round => math.min(radius, width / 2);
+
+  /// Where the corners get too steep for anything to stay on them.
+  double get from => _round * .24;
+  double get to => width - from;
+
+  /// How far [x] is into a corner, from 0 on the flat to 1 at the side.
+  double _into(double x) =>
+      _round == 0 ? 0 : (1 - math.min(x, width - x) / _round).clamp(0.0, 1.0);
+
+  /// How far below the flat of it the edge is at [x].
+  double down(double x) {
+    final into = _into(x);
+    return _round * (1 - math.sqrt(1 - into * into));
+  }
+
+  /// How the edge leans at [x], as an angle to turn by.
+  double lean(double x) => math.asin(_into(x)) * (x < width / 2 ? -1 : 1);
+}
+
 /// What one look puts around the app.
 abstract class LookScene {
   const LookScene();
 
   /// Behind the whole app.
-  void back(Canvas canvas, LookPage page);
-
-  /// Fastened to the top of the page.
-  void hang(Canvas canvas, LookPage page) {}
+  void back(Canvas canvas, LookPage page) {}
 
   /// What moves over the page. [strength] sinks from 1 to 0 once nobody has
-  /// touched the app for a while.
+  /// touched the app for a while, and is more than 1 for more than usual.
   void move(Canvas canvas, LookPage page, double seconds, double strength) {}
 
   /// Whether anything lies on the cards.
   bool get lies => false;
 
-  /// What lies along the top edge of a card. [deep] is how much of it.
-  void lie(Canvas canvas, double width, double deep, int seed) {}
+  /// What lies along the top [edge] of a card. [deep] is how much of it.
+  void lie(Canvas canvas, TopEdge edge, double deep, int seed) {}
 }
 
 /// Stars over the upper part of the page.
@@ -161,8 +183,8 @@ class Drift {
       range.$1 + (range.$2 - range.$1) * near;
 
   void paint(Canvas canvas, LookPage page, double seconds, double strength) {
-    final many = count * (page.wide ? 2 : 1);
-    final shown = many * strength;
+    final shown = count * (page.wide ? 2 : 1) * strength;
+    final many = shown.ceil();
     final random = math.Random(9), z = page.scale;
     final places = Float32List(many * 4), cells = Float32List(many * 4);
     final tints = Int32List(many);

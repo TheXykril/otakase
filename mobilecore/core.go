@@ -18,12 +18,14 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/thexykril/otakase/internal/androidtv"
 	"github.com/thexykril/otakase/internal/cast"
 	"github.com/thexykril/otakase/internal/dnsfallback"
 	"github.com/thexykril/otakase/internal/providerhost"
 	"github.com/thexykril/otakase/internal/providers"
 	"github.com/thexykril/otakase/internal/providers/nyaa"
 	"github.com/thexykril/otakase/internal/providers/reanime"
+	"github.com/thexykril/otakase/internal/samsungtv"
 	"github.com/thexykril/otakase/internal/sources"
 	"github.com/thexykril/otakase/internal/torrentstream"
 )
@@ -50,6 +52,8 @@ type Core struct {
 	torrent  *torrentstream.Stream
 	// caster runs the cast_* operations; see cast.go.
 	caster caster
+	// tvInstaller puts Otakase on a TV; see tv_install.go.
+	tvInstaller tvInstaller
 	// downloads are the files being saved for watching offline.
 	downloads downloadSet
 	// presence is the viewer's Discord status on desktop.
@@ -91,8 +95,10 @@ type request struct {
 	Sort string `json:"sort"`
 	Page int    `json:"page"`
 	// Cast describes a cast_* operation.
-	Cast     *castRequest             `json:"cast"`
-	Subtitle *subtitleDownloadRequest `json:"subtitle"`
+	Cast *castRequest `json:"cast"`
+	// TVInstall describes a tv_install_* operation.
+	TVInstall *tvInstallRequest        `json:"tv_install"`
+	Subtitle  *subtitleDownloadRequest `json:"subtitle"`
 	// Enabled turns the dns_fallback operation's workaround on or off.
 	Enabled *bool `json:"enabled,omitempty"`
 	// Clear removes the saved reports after crash_report reads them.
@@ -149,6 +155,8 @@ func NewCore() *Core {
 		// a network's DNS block.
 		dnsfallback.Install(http.DefaultTransport)
 		cast.Panicked = notePanic
+		samsungtv.Panicked = notePanic
+		androidtv.Panicked = notePanic
 		providerhost.HTTPClient = func() *http.Client { return &http.Client{Timeout: requestTimeout} }
 		providerhost.Log = func(line string) { logLine("source", "%s", line) }
 		cast.Log = castLogLine
@@ -238,6 +246,7 @@ func (c *Core) Close() {
 		relay.stop()
 	}
 	c.caster.closeCast()
+	c.tvInstaller.stop()
 	c.downloads.cancelAll()
 	c.presence.clear()
 }
@@ -371,6 +380,9 @@ func (c *Core) execute(ctx context.Context, input string) string {
 	}
 	if strings.HasPrefix(req.Operation, "cast_") {
 		return c.castOperation(ctx, req)
+	}
+	if strings.HasPrefix(req.Operation, "tv_install_") {
+		return c.tvInstaller.operation(ctx, req)
 	}
 	if req.Operation == "providers" {
 		return encode(response{Version: 1, Data: map[string]any{"providers": sources.General, "adult": sources.Adult}})

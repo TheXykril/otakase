@@ -3,6 +3,7 @@
 **Using Otakase**
 
 - [Tracking](Tracking)
+- [Put Otakase on a TV](Put-On-A-TV)
 - [Android TV](Android-TV)
 - [Desktop](Desktop)
 - [Casting](Casting)

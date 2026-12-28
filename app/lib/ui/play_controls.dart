@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import 'components.dart';
 import 'gold.dart';
+import 'seal_controls.dart';
 import 'skip_marker.dart';
 import '../words/words.dart';
 
@@ -44,9 +45,7 @@ Future<void> pickTrack(
             ListTile(
               key: Key('remote-choice-${c['id']}'),
               title: Text('${c['label']}', style: uiStyle(sheet)),
-              trailing: c['on'] == true
-                  ? Icon(LucideIcons.check, color: context.accent)
-                  : null,
+              trailing: c['on'] == true ? const SealCheck() : null,
               onTap: () => Navigator.pop(sheet, c),
             ),
         ],
@@ -152,7 +151,7 @@ class _TimeLineState extends State<TimeLine> {
                       width: math.max(2, box.maxWidth * (end - start) / length),
                       top: 25,
                       height: 3,
-                      child: const ColoredBox(color: fg),
+                      child: ColoredBox(color: fg),
                     ),
                 GoldBar(
                   known ? at / length : 0,
@@ -169,11 +168,8 @@ class _TimeLineState extends State<TimeLine> {
                     inactiveTrackColor: Colors.transparent,
                     disabledActiveTrackColor: Colors.transparent,
                     disabledInactiveTrackColor: Colors.transparent,
-                    thumbColor: fgBright,
-                    thumbShape: const RoundSliderThumbShape(
-                      enabledThumbRadius: 7,
-                      disabledThumbRadius: 0,
-                    ),
+                    thumbColor: context.accent,
+                    thumbShape: const SealThumb(),
                     overlayShape: SliderComponentShape.noOverlay,
                   ),
                   child: Slider(
@@ -261,17 +257,16 @@ class _VolumeLineState extends State<VolumeLine> {
     final level = picked ?? told;
     return Row(
       children: [
-        const Icon(LucideIcons.volume2, size: 20, color: muted),
+        Icon(LucideIcons.volume2, size: 20, color: muted),
         const SizedBox(width: 12),
         Expanded(
           child: SliderTheme(
             data: SliderTheme.of(context).copyWith(
-              trackHeight: 3,
-              trackShape: const _WideTrack(),
-              activeTrackColor: fgBright,
+              trackShape: const BrushTrack(),
+              activeTrackColor: context.accent,
               inactiveTrackColor: trackRest,
-              thumbColor: fgBright,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+              thumbColor: context.accent,
+              thumbShape: const SealThumb(),
               overlayShape: SliderComponentShape.noOverlay,
             ),
             child: Slider(
@@ -398,7 +393,7 @@ class RoundButton extends StatelessWidget {
     this.size = 52,
     this.iconSize = 24,
     this.fill = Colors.transparent,
-    this.color = fgBright,
+    this._color,
     this.isTV = false,
     this.frameGap = 5,
   });
@@ -406,7 +401,9 @@ class RoundButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final double size, iconSize, frameGap;
-  final Color fill, color;
+  final Color fill;
+  final Color? _color;
+  Color get color => _color ?? fgBright;
   final bool isTV;
 
   @override

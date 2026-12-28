@@ -230,11 +230,13 @@ shows nothing there.
 
 ## Notifications
 
-The bell at the top opens news about Otakase and new versions. With **New
-episode alerts** on, it also has the episodes that came out: anime from your
+On a phone, hold **More** and **News** slides up out of the tabs, or press
+**More**, then **News**. On a TV or computer it is the bell beside the tabs. It
+has news about Otakase and new versions. With **New episode alerts** on, it
+also has the episodes that came out: anime from your
 lists, and series if you use Trakt. What is new stands first, then the rest of
 the week. Press the play button to watch one right away. One you have watched
-has a gold 済 stamp. A dot on the bell marks something you have not read.
+has a gold 済 stamp. A dot on **More** or the bell marks something you have not read.
 
 - **Android phones** show each one once as a notification, even with Otakase
   closed. News is checked about once an hour, new episodes of anime every three
@@ -271,6 +273,7 @@ alerts** on. On Android 13 and later, allow notifications for Otakase when it as
 ## Using Otakase
 
 - [Tracking](Tracking): AniList, MyAnimeList, both at once, and resuming on another device
+- [Put Otakase on a TV](Put-On-A-TV): install it on an Android TV or a Samsung TV with your phone
 - [Android TV](Android-TV): the TV remote, signing in with your phone, and using your phone as a remote
 - [Desktop](Desktop): the window, the keyboard launcher, and updates on Windows, macOS and Linux
 - [Casting](Casting): Chromecast, DLNA TVs, Kodi and any browser on your network

@@ -17,6 +17,7 @@ import '../data/models.dart';
 import '../desktop/desktop_core.dart';
 import '../services.dart';
 import 'components.dart';
+import 'top_line.dart';
 import '../words/words.dart';
 
 // The Otakase account card at the top of Accounts, the Devices page and the
@@ -990,7 +991,9 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
     final vault = widget.run.vault;
     return Scaffold(
       backgroundColor: panel,
-      appBar: AppBar(
+      appBar: PageBar(
+        isTV: widget.isTV,
+        color: panel,
         title: Text(tr('Devices · {name}', {'name': session.name})),
       ),
       body: ListenableBuilder(
@@ -1119,7 +1122,11 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
     final switches = widget.run.sync.switches;
     return Scaffold(
       backgroundColor: panel,
-      appBar: AppBar(title: Text(tr('What syncs'))),
+      appBar: PageBar(
+        isTV: widget.isTV,
+        color: panel,
+        title: Text(tr('What syncs')),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [

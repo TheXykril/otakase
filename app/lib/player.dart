@@ -51,6 +51,7 @@ import 'ui/player_notes.dart';
 import 'ui/watch_party_page.dart';
 import 'ui/mpv.dart';
 import 'host.dart';
+import 'playback/player_video.dart';
 import 'data/watch_stats.dart';
 import 'data/whole_story.dart';
 import 'player/awake.dart';
@@ -77,6 +78,7 @@ import 'player/resume_guard.dart';
 import 'player/playback_log.dart';
 import 'player/second_subtitles.dart';
 import 'player/sharper.dart';
+import 'player/shown_to_phones.dart';
 import 'player/skips.dart';
 import 'player/small_window.dart';
 import 'player/still_picture.dart';
@@ -151,7 +153,7 @@ class _PlayerPageState extends State<PlayerPage>
 
   late final Player player;
   late final PlaybackLog playbackLog;
-  late final VideoController video;
+  late final PlayerVideo video;
 
   /// The language last picked from another copy, picked first among the
   /// tracks while it plays.
@@ -487,6 +489,7 @@ class _PlayerPageState extends State<PlayerPage>
   late final Future<void> Function() profileStop;
   late final Future<void> Function(String, Json) commandHandler;
   late final Json Function() statusHandler;
+  late final ShownToPhones shownToPhones;
   late final Playing Function() windowHandler;
   Timer? discordMeter;
   bool scrubbing = false;
@@ -622,6 +625,12 @@ class _PlayerPageState extends State<PlayerPage>
     widget.services.playerCommand = commandHandler;
     statusHandler = remoteStatus;
     widget.services.playerStatus = statusHandler;
+    shownToPhones = ShownToPhones(
+      status: () => away || error.isNotEmpty
+          ? null
+          : basicStatus(playing: isPlaying, volume: 0),
+      command: control,
+    );
     // One thing plays at a time. Not at once: pages under this one hear of
     // it, and they are being built.
     if (widget.services.casting.value case final cast?) {
@@ -631,9 +640,9 @@ class _PlayerPageState extends State<PlayerPage>
         atWindow(playing: isPlaying, speed: player.state.rate);
     widget.services.atWindow = windowHandler;
     // Pictures of the pages below make room for the video.
-    if (Host.android) PaintingBinding.instance.imageCache.clear();
-    player = Player(
-      configuration: const PlayerConfiguration(
+    if (Host.smallDevice) PaintingBinding.instance.imageCache.clear();
+    player = newPlayer(
+      const PlayerConfiguration(
         libass: true,
         libassAndroidFont: 'assets/fonts/NotoSansJP-Regular.otf',
         libassAndroidFontName: 'Noto Sans JP',
@@ -646,7 +655,7 @@ class _PlayerPageState extends State<PlayerPage>
       this,
       () => endStage == null || endStage == EndStage.credits,
     );
-    video = VideoController(
+    video = PlayerVideo(
       player,
       configuration: VideoControllerConfiguration(
         hwdec: videoDecoder(
@@ -663,7 +672,7 @@ class _PlayerPageState extends State<PlayerPage>
         (!isTitle || request!.drawn)) {
       sharper = SharperPicture(
         player: player,
-        controller: video,
+        controller: video.controller!,
         store: widget.services.store,
         screen: () =>
             WidgetsBinding
@@ -918,7 +927,7 @@ class _PlayerPageState extends State<PlayerPage>
     }
     final tls = await tlsOptions(
       // A desktop player keeps its system's own certificate checks.
-      bundled: Host.android
+      bundled: Host.smallDevice
           ? () async =>
                 (await widget.services.core.request({
                       'operation': 'root_certificates',
@@ -926,7 +935,7 @@ class _PlayerPageState extends State<PlayerPage>
                     as String? ??
                 ''
           : null,
-      trustInDart: Host.android,
+      trustInDart: Host.smallDevice,
     );
     for (final e in tls.entries) {
       await property(e.key, e.value);
@@ -1545,6 +1554,8 @@ class _PlayerPageState extends State<PlayerPage>
   Future<void> showSecondSubtitles() async {
     final from = source;
     if (from == null || !mounted || profileStopped) return;
+    // A Samsung TV's own player shows one at a time.
+    if (Host.tizen) return;
     await secondSubtitles.show(
       widget.services.store.text('SecondSubtitle'),
       files: externalSubtitleTracks(from.streams[copy]),
@@ -1561,7 +1572,7 @@ class _PlayerPageState extends State<PlayerPage>
     try {
       final subtitle = await readSubtitle(
         track['url'] as String? ?? '',
-        Duration(seconds: Host.android ? 23 : 15),
+        Duration(seconds: Host.smallDevice ? 23 : 15),
       );
       final cache = await getTemporaryDirectory();
       temporary = await cache.createTemp('otakase-subtitle-');
@@ -1603,7 +1614,7 @@ class _PlayerPageState extends State<PlayerPage>
           widget.services.catalog.client,
           source!.streams[copy],
           link,
-          nativeCore: Host.android ? widget.services.core : null,
+          nativeCore: Host.smallDevice ? widget.services.core : null,
           scope: scope,
           timeout: timeout,
         )
@@ -1639,7 +1650,7 @@ class _PlayerPageState extends State<PlayerPage>
             // start limit gives the whole copy up.
             : !manual && busy && isTitle
             ? const Duration(seconds: 12)
-            : Duration(seconds: Host.android ? 23 : 15),
+            : Duration(seconds: Host.smallDevice ? 23 : 15),
       );
       if (!current()) return false;
       final title = track['label'] as String? ?? tr('Subtitles');
@@ -1987,7 +1998,7 @@ class _PlayerPageState extends State<PlayerPage>
         transitionDuration: Duration.zero,
         reverseTransitionDuration: Duration.zero,
         pageBuilder: (_, _, _) => SharperCompare(
-          picture: Video(controller: video, controls: NoVideoControls),
+          picture: video.view(),
           shape: pictureSize.aspectRatio,
           prepare: sharper.compare,
           show: sharper.show,
@@ -2760,18 +2771,20 @@ class _PlayerPageState extends State<PlayerPage>
         ),
     ]);
     final wanted = widget.services.store.text('SecondSubtitle');
-    final second = secondChoices([
-      for (final track in subtitleRows)
-        if (realTrackId(track.id) &&
-            (fileSubtitleOn || track.id != chosen.subtitle.id))
-          (language: track.language, title: track.title),
-      for (final track in files)
-        if (!fileSubtitleOn || track['url'] != externalTrack?['url'])
-          (
-            language: track['language'] as String?,
-            title: track['label'] as String?,
-          ),
-    ]);
+    final second = Host.tizen
+        ? const <String, String>{}
+        : secondChoices([
+            for (final track in subtitleRows)
+              if (realTrackId(track.id) &&
+                  (fileSubtitleOn || track.id != chosen.subtitle.id))
+                (language: track.language, title: track.title),
+            for (final track in files)
+              if (!fileSubtitleOn || track['url'] != externalTrack?['url'])
+                (
+                  language: track['language'] as String?,
+                  title: track['label'] as String?,
+                ),
+          ]);
     // Turning the sound off is the mute key's job.
     final audioRows = [
       for (final track in player.state.tracks.audio)
@@ -3658,6 +3671,7 @@ class _PlayerPageState extends State<PlayerPage>
 
   /// Nobody reaches this player through the app's services any more.
   void unhook() {
+    shownToPhones.close();
     if (identical(services.stopPlayback, profileStop)) {
       services.stopPlayback = null;
     }
@@ -3918,7 +3932,7 @@ class _PlayerPageState extends State<PlayerPage>
           nextName,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Inter',
             fontSize: 13,
             fontWeight: FontWeight.w600,
@@ -4641,10 +4655,7 @@ class _PlayerPageState extends State<PlayerPage>
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                              Video(
-                                controller: video,
-                                controls: NoVideoControls,
-                              ),
+                              video.view(),
                               if (secondSubtitles.id != null &&
                                   !busy &&
                                   endStage == null)
@@ -4863,7 +4874,7 @@ class _PlayerPageState extends State<PlayerPage>
                               key: const Key('player-small'),
                               tooltip: tr('Small window'),
                               onPressed: () => unawaited(toggleSmallWindow()),
-                              icon: const Icon(
+                              icon: Icon(
                                 LucideIcons.pictureInPicture2,
                                 color: fgBright,
                               ),
@@ -4873,10 +4884,7 @@ class _PlayerPageState extends State<PlayerPage>
                               key: const Key('player-cast'),
                               tooltip: tr('Cast'),
                               onPressed: () => unawaited(castMenu()),
-                              icon: const Icon(
-                                LucideIcons.cast,
-                                color: fgBright,
-                              ),
+                              icon: Icon(LucideIcons.cast, color: fgBright),
                             ),
                         ],
                         above: [

@@ -29,7 +29,7 @@ class FocusFrame {
       );
 
   /// Around a control: 2 px of bright text colour on the edge of its box.
-  const FocusFrame.control(double radius)
+  FocusFrame.control(double radius)
     : this._(
         outset: -1,
         radius: radius - 1,

@@ -12,6 +12,7 @@ import '../data/sounds.dart';
 import '../data/world.dart';
 import '../desktop/desktop_core.dart' show isDesktop;
 import 'components.dart';
+import 'finish.dart';
 import 'gate.dart';
 import 'gold.dart';
 import 'gold_ink.dart';
@@ -278,19 +279,13 @@ class _VotePageState extends State<VotePage>
         backgroundColor: bgDeep,
         body: GateHall(
           dust: counted && !writing ? 1 : 0,
+          finish: question.finish,
           child: Column(
             children: [
               if (wide)
                 const BooksHeader(isTV: true, back: true)
               else
-                const SafeArea(
-                  bottom: false,
-                  minimum: EdgeInsets.fromLTRB(8, 25, 8, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: AppBackButton(),
-                  ),
-                ),
+                const BooksHeader(isTV: false, back: true),
               Expanded(
                 child: AnimatedSwitcher(
                   duration: MediaQuery.disableAnimationsOf(context)
@@ -418,17 +413,20 @@ class _VotePageState extends State<VotePage>
           clipBehavior: Clip.none,
           fit: StackFit.expand,
           children: [
-            Gate(
-              answer.kanji,
-              open: counted ? question.wide(i) : 0,
-              from: before ? 0 : null,
-              lit: counted && question.votes[i] > 0 || picked
-                  ? 1
-                  : focused == i && FocusRings.show
-                  ? .5
-                  : 0,
-              hot: picked || focused == i && FocusRings.show,
-              wait: wait,
+            Inked(
+              question.finish.ink,
+              child: Gate(
+                answer.kanji,
+                open: counted ? question.wide(i) : 0,
+                from: before ? 0 : null,
+                lit: counted && question.votes[i] > 0 || picked
+                    ? 1
+                    : focused == i && FocusRings.show
+                    ? .5
+                    : 0,
+                hot: picked || focused == i && FocusRings.show,
+                wait: wait,
+              ),
             ),
             if (picked)
               Positioned(
@@ -605,7 +603,7 @@ class _WishSide extends StatelessWidget {
                 height: wide ? 270 : 180,
                 child: Gate(gate.kanji, open: .2, from: 0, lit: 1),
               ),
-              const ColoredBox(
+              ColoredBox(
                 color: sealGold,
                 child: SizedBox(width: 1.5, height: KageSpace.s5),
               ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -31,7 +32,6 @@ import 'device_status.dart';
 import 'home_page.dart';
 import 'lit_windows_page.dart';
 import 'more_page.dart';
-import 'seal.dart';
 import 'show_page.dart';
 import 'tour.dart';
 import 'community_page.dart';
@@ -61,7 +61,13 @@ import 'playing_card.dart';
 import 'night_packing.dart';
 import 'ruler_message.dart';
 import 'search_page.dart';
-import 'throne_room.dart';
+import 'ruler_door.dart';
+import 'ruler_editor.dart';
+import 'ruler_layer.dart';
+import 'ruler_powers.dart';
+import 'ruler_parts.dart' show Decree;
+import 'ruler_touch.dart';
+import 'look_arrival.dart' show pageNow, showLookArrival;
 import 'year_page.dart';
 import 'tv_remote_page.dart';
 import 'update_page.dart';
@@ -78,7 +84,10 @@ import '../desktop/popups.dart';
 import '../desktop/system_install.dart';
 import '../host.dart';
 import '../words/words.dart';
+import 'hold_seam.dart';
+import 'tab_books.dart';
 import 'tab_note.dart';
+import 'top_line.dart';
 
 /// What the active profile shows; the shell sets it as it builds.
 ContentMode shellContent = ContentMode.anime;
@@ -159,7 +168,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    Connection.instance.addListener(connectionChanged);
+    connection = ConnectionNews(Connection.instance, sayConnection);
     widget.services.selectRoot = choose;
     widget.services.startTour = () => unawaited(tour());
     widget.services.availability.titleOf = (card) =>
@@ -204,7 +213,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (!desktopLauncher.value) night = NightShift(widget.services);
     // Trakt sits with the other trackers in Accounts and on More.
     unawaited(widget.services.trakt.load().then((_) => lookForSeries()));
-    if ((Host.android || isDesktop) &&
+    if ((Host.smallDevice || isDesktop) &&
         widget.services.store.flag('CheckUpdates')) {
       unawaited(widget.services.updates.check());
     }
@@ -265,7 +274,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   bool telling = false;
 
   /// Shows what the ruler of Otakase says, and the gates that opened, over
-  /// any page. It waits for a player or the ruler's own room to close and for
+  /// any page. It waits for a player or the ruler's editor to close and for
   /// the tour to end.
   Future<void> rulerSpeaks() async {
     if (telling) return;
@@ -276,7 +285,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         final gate = message == null ? world.unseenGate : null;
         if (message == null && gate == null) return;
         if (noting ||
-            ThroneRoom.taken ||
+            RulerEditor.taken ||
             desktopLauncher.value ||
             widget.services.playerStatus != null) {
           await Future<void>.delayed(const Duration(seconds: 1));
@@ -310,7 +319,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         final sky = world.sky;
         if (sky == null || sky.from == lit) return;
         if (noting ||
-            ThroneRoom.taken ||
+            RulerEditor.taken ||
             desktopLauncher.value ||
             widget.services.playerStatus != null) {
           await Future<void>.delayed(const Duration(seconds: 1));
@@ -501,7 +510,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   /// Looks again now and then, for an app that stays open for days.
   void lookForUpdate() {
-    if ((Host.android || isDesktop) &&
+    if ((Host.smallDevice || isDesktop) &&
         widget.services.store.flag('CheckUpdates')) {
       unawaited(updates.checkAgain());
     }
@@ -514,6 +523,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// The update the shell shows. Its download redraws only the sign.
   String? updateShown;
   void updateFound() {
+    widget.services.notices.learnChanges(updates.ownNotes);
     final name = updates.available ? updates.update!.name : null;
     // A new check forgets the old answer for a moment.
     if (name == updateShown || updates.phase == UpdatePhase.checking) return;
@@ -749,16 +759,17 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
   }
 
-  /// Says once that the internet is gone, and once that it is back.
-  void connectionChanged() {
+  late final ConnectionNews connection;
+
+  void sayConnection(bool gone) {
     if (!mounted || widget.services.playerStatus != null) return;
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
       ..showSnackBar(
         TabNote(
-          mark: Connection.instance.offline ? TabNote.lost : TabNote.found,
+          mark: gone ? TabNote.lost : TabNote.found,
           content: Text(
-            Connection.instance.offline
+            gone
                 ? tr('No internet. Saved episodes still play.')
                 : tr('Back online'),
           ),
@@ -768,7 +779,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    Connection.instance.removeListener(connectionChanged);
+    connection.dispose();
+    edit.dispose();
+    unruled?.dispose();
     night?.close();
     lockScreen.dispose();
     catalogRead?.cancel();
@@ -797,6 +810,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       SystemPopups.instance.onOpen = null;
     }
     bellFocus.dispose();
+    booksOpen.dispose();
     updateFocus.dispose();
     updateTimer?.cancel();
     updates.removeListener(updateFound);
@@ -850,81 +864,85 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   bool get findsTV => !widget.isTV && !isDesktop;
   Timer? tvLookup;
 
-  /// Android is short of memory: hand back what is not in use, so it need
+  /// The device is short of memory: hand back what is not in use, so it need
   /// not close the app. Flutter drops its own pictures at the same time.
   @override
   void didHaveMemoryPressure() {
-    if (!Host.android) return;
+    if (!Host.smallDevice) return;
     widget.services.core.request({'operation': 'free_memory'}).ignore();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      connection.cameBack();
       tvLookup?.cancel();
       unawaited(widget.services.findPlayingTV());
       widget.services.notices.resumed();
       lookForSeries();
       lookForUpdate();
     } else if (state == AppLifecycleState.paused) {
+      connection.left();
       // A phone in a pocket is no remote: the TV asks for scores itself.
       unawaited(widget.services.leaveAutoTV());
     }
   }
 
-  /// The header buttons stand closer together on a narrow phone.
-  double get headerButtonWidth =>
-      MediaQuery.sizeOf(context).width < 390 ? 40 : 48;
+  final tabBooks = GlobalKey<TabBooksState>();
+  final booksOpen = ValueNotifier(false);
 
-  /// The phone's way to its screens from the main screen: to the TV it
-  /// controls, else to all of them.
-  Widget tvButton() => ValueListenableBuilder(
-    valueListenable: widget.services.remoteLink,
-    builder: (context, link, _) => SizedBox(
-      width: headerButtonWidth,
-      height: 28,
-      // A full size button that keeps the header as tall as before.
-      child: OverflowBox(
-        maxHeight: 48,
-        child: IconButton(
-          key: const Key('top-control-tv'),
-          iconSize: 20,
-          tooltip: link == null ? tr('Your screens') : link.tv.name,
-          // Centred by its screen, in line with the battery; the aerial
-          // stands above that.
-          icon: Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Icon(
-              LucideIcons.tv,
-              color: link == null ? fg : context.accent,
-            ),
-          ),
-          onPressed: () => unawaited(
-            Navigator.push(
-              context,
-              OtakaseRoute<void>(
-                builder: (_) => link != null
-                    ? TVPage(services: widget.services)
-                    : ScreensPage(services: widget.services),
-              ),
+  /// What is new and the way to its screens, which a phone keeps behind More.
+  List<TabBook> moreBooks() {
+    final services = widget.services;
+    final link = services.remoteLink.value;
+    return [
+      TabBook(
+        'notices',
+        LucideIcons.bell,
+        '報',
+        tr('News'),
+        () => openPage('notices'),
+        caption: newsCaption(services),
+        lit: unread > 0,
+      ),
+      // To the TV it controls, else to all of them.
+      TabBook(
+        'tv',
+        LucideIcons.tv,
+        '繋',
+        link == null ? tr('Your screens') : link.tv.name,
+        () => unawaited(
+          Navigator.push(
+            context,
+            OtakaseRoute<void>(
+              builder: (_) => link != null
+                  ? TVPage(services: services)
+                  : ScreensPage(services: services),
             ),
           ),
         ),
+        caption: link == null
+            ? tr('TVs and computers to play on')
+            : tr('Connected'),
+        lit: link != null,
       ),
-    ),
-  );
+    ];
+  }
 
-  /// The inbox, from a phone's header.
-  Widget bellButton() => SizedBox(
-    width: headerButtonWidth,
-    height: 28,
-    child: OverflowBox(
-      maxHeight: 48,
-      child: IconButton(
-        key: const Key('top-control-notices'),
-        tooltip: tr('Notifications'),
-        icon: NoticeBell(services: widget.services, size: 20, color: fg),
-        onPressed: () => openPage('notices'),
+  /// Holding More on a phone brings its books up.
+  Widget holdsBooks(Widget tab) => MergeSemantics(
+    child: Semantics(
+      onLongPress: () => tabBooks.currentState?.open(),
+      onLongPressHint: tr('News and your screens'),
+      child: GestureDetector(
+        excludeFromSemantics: true,
+        onLongPressStart: (_) {
+          if (!edit.on) tabBooks.currentState?.open();
+        },
+        onLongPressMoveUpdate: (at) =>
+            tabBooks.currentState?.point(at.globalPosition),
+        onLongPressEnd: (_) => tabBooks.currentState?.letGo(),
+        child: HoldSeam(open: booksOpen, quiet: edit.on, child: tab),
       ),
     ),
   );
@@ -1200,7 +1218,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     // Desktops only listen once a phone is paired, so a first launch never
     // opens a firewall prompt; the Phone remote page starts it on demand.
     if (widget.isTV &&
-        (Host.android || isDesktop && widget.services.tvRemote.hasPhones)) {
+        (Host.smallDevice || isDesktop && widget.services.tvRemote.hasPhones)) {
       await widget.services.tvRemote.startTV();
     }
     try {
@@ -1405,6 +1423,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         backEvent.isButtonEvent ||
         !rootIsCurrent ||
         selected == 0 ||
+        edit.on ||
         MediaQuery.viewInsetsOf(context).bottom > 0 ||
         selected == 1 && (searchPage.currentState?.browsing ?? false)) {
       return false;
@@ -1429,6 +1448,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   Future<void> back() async {
     if (MediaQuery.viewInsetsOf(context).bottom > 0) {
       FocusManager.instance.primaryFocus?.unfocus();
+      return;
+    }
+    if (tabBooks.currentState case final books? when books.isOpen) {
+      return books.close();
+    }
+    if (edit.sending) return;
+    if (trying != null) return stopTrying();
+    if (edit.on) {
+      if (!edit.back()) leaveEditor();
       return;
     }
     if (widget.isTV && BackTo.handle()) return;
@@ -1518,6 +1546,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
     await closeDesktopWindow();
   }
+
+  int get unread =>
+      widget.services.notices.unread + widget.services.episodeAlerts.unread;
 
   Widget nav(int index) {
     final label = rootTabs[index];
@@ -1630,12 +1661,22 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   },
                 )
               : ListenableBuilder(
-                  listenable: FocusRings.instance,
+                  listenable: Listenable.merge([
+                    FocusRings.instance,
+                    widget.services.notices,
+                    widget.services.episodeAlerts,
+                  ]),
                   builder: (context, _) => _PhoneTab(
                     label: tr(label),
                     icon: _tabIcons[label] ?? LucideIcons.circle,
                     active: active,
-                    marked: label == 'More' && updateShown != null,
+                    mark: label != 'More'
+                        ? null
+                        : updateShown != null
+                        ? tr('Update available')
+                        : unread > 0
+                        ? tr('Notifications, {unread} new', {'unread': unread})
+                        : null,
                     focused: FocusRings.show && focusedNav == index,
                   ),
                 ),
@@ -1665,9 +1706,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     ),
   );
 
-  RulerDoor logo() => RulerDoor(
-    session: () => widget.services.profiles?.accounts?.activeRun?.session,
-    world: world,
+  /// What the ruler does to the app while they are in it.
+  late final edit = RulerEditor(
+    world,
     find: (name) => Search(
       catalog: widget.services.catalog,
       trakt: widget.services.trakt,
@@ -1675,10 +1716,91 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       adult: false,
       query: name,
     ).next(),
-    hear: () => voice(tr('What do you command?')),
-    onTry: tryLook,
+  );
+  final editLayer = GlobalKey<EditLayerState>(), rootPage = GlobalKey();
+
+  /// The page as it was before a power was opened.
+  ui.Image? unruled;
+
+  Widget logo() => ListenableBuilder(
+    listenable: edit,
+    builder: (context, child) => RulerDoor(
+      session: () => widget.services.profiles?.accounts?.activeRun?.session,
+      onEnter: (owner, from) => edit.enter(Throne(owner), from: from),
+      onTap: edit.editing ? () => edit.open(const OpenWhole()) : null,
+      child: child!,
+    ),
     child: const Brand(),
   );
+
+  void leaveEditor() {
+    final kept = edit.changed;
+    edit.leave();
+    if (!kept) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        TabNote(content: Text(tr('Not sent yet. It waits here for you.'))),
+      );
+  }
+
+  /// Opens a power. Once the world has felt it, the ruler leaves with it. One
+  /// that is opened [again] after a try keeps the page from before that.
+  Future<void> usePower(
+    Power power,
+    AppLook? look, {
+    bool again = false,
+  }) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final reign = edit.reign..clear();
+    if (!again) {
+      // Without the book and the marks of the editor.
+      edit.sends(true);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      unruled?.dispose();
+      unruled = pageNow(MediaQuery.devicePixelRatioOf(context), of: rootPage);
+      unawaited(
+        Future<void>.delayed(KageMotion.slow, () {
+          if (mounted && edit.on) edit.sends(false);
+        }),
+      );
+    }
+    final size = MediaQuery.sizeOf(context);
+    final sent = await Navigator.of(context).push(
+      OtakaseRoute<Decree>(
+        builder: (_) => powerPage(
+          power,
+          reign,
+          find: edit.find,
+          look: look,
+          onTry: tryLook,
+        ),
+      ),
+    );
+    if (sent == null || !mounted || !edit.on) return;
+    final apps = reign.world?.apps ?? 0;
+    // The page of the power has gone by then.
+    await Future<void>.delayed(KageMotion.slow);
+    final layer = editLayer.currentState;
+    final before = mounted && MediaQuery.sizeOf(context) == size
+        ? unruled
+        : null;
+    if (before != null) unruled = null;
+    await layer?.sent(() async => before);
+    layer?.note('$apps ${sent.onApps(apps)}');
+  }
+
+  /// Shows how [look] comes into every app. [onCovered] is called while the
+  /// page can't be seen.
+  Future<void> playLook(AppLook look, {VoidCallback? onCovered}) async {
+    edit.resting = true;
+    await showLookArrival(
+      Navigator.of(context),
+      look,
+      onCovered: onCovered ?? () {},
+    );
+  }
 
   /// The days of the look that only its ruler wears now, or null.
   String? trying;
@@ -1688,20 +1810,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     setState(() => trying = days);
     pile?.trying = days;
     Navigator.of(context).popUntil((route) => route.isFirst);
-    // Last, as it comes in over the page.
-    widget.services.world.trying = look.name;
+    unawaited(playLook(look, onCovered: () => world.trying = look.name));
   }
 
   void stopTrying() {
-    final world = widget.services.world;
-    final look = AppLook.named(world.trying);
-    world.trying = null;
+    final look = AppLook.from(world.house, world.trying);
+    world.trying = edit.look;
     setState(() => trying = null);
     pile?.trying = null;
-    final door = logo();
-    if (door.session() case final owner?) {
-      door.enter(context, owner, look: look);
-    }
+    edit.resting = false;
+    unawaited(usePower(Power.theme, look, again: true));
   }
 
   /// Desktop and TV share one top bar: tabs on an island in the middle, the
@@ -1712,42 +1830,33 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       : widget.isTV
       ? TVTopBar(tabs: navTabs)
       : Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            math.max(MediaQuery.viewPaddingOf(context).top, 25),
-            20,
-            12,
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 38),
-            // One line on every phone: the clock and battery shrink when
-            // the logo and buttons leave them too little room.
-            child: Align(
-              alignment: Alignment.topCenter,
-              heightFactor: 1,
-              child: Row(
-                children: [
-                  MediaQuery.withNoTextScaling(child: logo()),
-                  Expanded(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        bellButton(),
-                        NoteSpot('remote', child: tvButton()),
-                        const Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: TopBarEnd(),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+          padding: const EdgeInsets.only(bottom: _underLine),
+          child: TopLine(
+            leading: MediaQuery.withNoTextScaling(child: logo()),
+            end: ListenableBuilder(
+              listenable: edit,
+              builder: (context, _) =>
+                  edit.on && !edit.sending ? onlyYou() : const TopBarEnd(),
             ),
           ),
         );
+
+  Widget onlyYou() => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 160),
+    child: Text(
+      edit.changed
+          ? tr('Only you see this')
+          : tr('Press any part to change it'),
+      textAlign: TextAlign.end,
+      style: uiStyle(
+        context,
+        size: 14,
+        height: 1.2,
+        weight: FontWeight.w600,
+        color: sealGold,
+      ),
+    ),
+  );
 
   /// Everything new in one pile above a phone's tabs. It keeps its place
   /// while a keyboard hides it.
@@ -1786,8 +1895,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   /// Where a phone's top bar ends.
-  double get phoneHeader =>
-      math.max(MediaQuery.viewPaddingOf(context).top, 25) + 50;
+  double get phoneHeader => TopSpace.of(context).height + _underLine;
+  static const _underLine = 6.0;
 
   /// Where the first row of Home begins when nothing is put before it.
   double get homeGround => widget.isTV
@@ -1825,16 +1934,18 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           ),
   );
 
+  double get navBottom =>
+      math.max(
+        MediaQuery.viewPaddingOf(context).bottom,
+        MediaQuery.paddingOf(context).bottom,
+      ) +
+      _navBottom;
+
   // Floating plate: hairline, one soft shadow, flat tiles.
   Widget phoneNav() => Positioned(
     left: _navSide,
     right: _navSide,
-    bottom:
-        math.max(
-          MediaQuery.viewPaddingOf(context).bottom,
-          MediaQuery.paddingOf(context).bottom,
-        ) +
-        _navBottom,
+    bottom: navBottom,
     child: NoteSpot(
       'tabs',
       child: LookLies(
@@ -1867,7 +1978,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 children: [
                   for (var i = 0; i < rootTabs.length; i++) ...[
                     if (i > 0) const SizedBox(width: _navGap),
-                    Expanded(child: nav(i)),
+                    Expanded(
+                      child: rootTabs[i] == 'More'
+                          ? NoteSpot('more', child: holdsBooks(nav(i)))
+                          : nav(i),
+                    ),
                   ],
                 ],
               ),
@@ -1907,27 +2022,39 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       final pages = <Widget>[
         NotificationListener(
           onNotification: homeScrolled,
-          child: HomePage(
-            services: widget.services,
-            isTV: widget.isTV,
-            active: selected == 0 && rootIsCurrent,
-            topInset: widget.isTV ? tvHeaderExtent(context) : 0,
-            onOpen: open,
-            onResume: resume,
-            onSearch: () => choose(1),
+          child: EditGround(
+            onSend: () => unawaited(editLayer.currentState?.send()),
+            child: HomePage(
+              services: widget.services,
+              isTV: widget.isTV,
+              active: selected == 0 && rootIsCurrent,
+              topInset: widget.isTV ? tvHeaderExtent(context) : 0,
+              onOpen: open,
+              onResume: resume,
+              onSearch: () => choose(1),
+            ),
           ),
         ),
-        SearchPage(
-          key: searchPage,
-          services: widget.services,
-          isTV: widget.isTV,
-          onOpen: open,
-          onVoice: voice,
-          fieldFocus: searchField,
-          onNavigateUp: () => navFocus[1].requestFocus(),
-          mode: shellContent,
+        EditCover(
+          child: SearchPage(
+            key: searchPage,
+            services: widget.services,
+            isTV: widget.isTV,
+            onOpen: open,
+            onVoice: voice,
+            fieldFocus: searchField,
+            onNavigateUp: () => navFocus[1].requestFocus(),
+            mode: shellContent,
+          ),
         ),
-        MorePage(services: widget.services, isTV: widget.isTV, onOpen: open),
+        EditCover(
+          leaf: RulerEditor.moreLeaf,
+          child: MorePage(
+            services: widget.services,
+            isTV: widget.isTV,
+            onOpen: open,
+          ),
+        ),
       ];
       for (final (i, page) in pages.indexed) {
         if (i == selected || i == keptFor || i == 0 && !widget.isTV) {
@@ -1955,149 +2082,230 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               ).lying) {
                 final scene?
                     when !widget.isTV && !keyboard && pileRoom(context) == 0 =>
-                  LyingPainter(scene, _navDeep, _navSeed),
+                  LyingPainter(
+                    scene,
+                    _navDeep,
+                    _navSeed,
+                    radius: KageRadius.navBar,
+                  ),
                 _ => null,
               },
               child: child!,
             ),
-            child: Scaffold(
-              body: LookStage(
-                outside: widget.services.outside,
-                wide: widget.isTV,
-                header: widget.isTV ? tvHeaderExtent(context) : phoneHeader,
-                ground: homeGround,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: LookSky(
-                        scrolled: selected == 0 ? homeScroll : _farDown,
-                      ),
-                    ),
-                    const Positioned.fill(child: LookBolt()),
-                    Column(
+            child: RepaintBoundary(
+              key: rootPage,
+              child: Scaffold(
+                body: LookStage(
+                  outside: widget.services.outside,
+                  wide: widget.isTV,
+                  header: widget.isTV ? tvHeaderExtent(context) : phoneHeader,
+                  ground: homeGround,
+                  child: EditScope(
+                    edit: edit,
+                    child: Stack(
                       children: [
-                        if (!widget.isTV) header(),
-                        Expanded(
-                          child: ListenableBuilder(
-                            listenable: Listenable.merge([
-                              pile,
-                              if (isDesktop) widget.services.casting,
-                            ]),
-                            builder: (context, child) => PageInsets(
-                              bottom: widget.isTV
-                                  ? math.max(
-                                          27,
-                                          MediaQuery.paddingOf(context).bottom,
-                                        ) +
-                                        castRoom(context)
-                                  : keyboard
-                                  ? 16
-                                  : tabsRoom(context),
-                              child: child!,
-                            ),
-                            child: PosterNavigation(
-                              onOpen: (a, tag) => open(a, heroTag: tag),
-                              child: Focus(
-                                canRequestFocus: false,
-                                onKeyEvent: contentKey,
-                                child: _TabEntrance(
-                                  index: selected,
-                                  moves: !widget.isTV,
-                                  swipe: tabSwipe,
-                                  child: IndexedStack(
-                                    index: selected,
-                                    children: [
-                                      for (var i = 0; i < pages.length; i++)
-                                        // Two pages can hold the same cover, and only the one
-                                        // on screen may animate it into a show. Nothing moves
-                                        // on the others.
-                                        HeroMode(
-                                          enabled: i == selected,
-                                          child: TickerMode(
-                                            enabled: i == selected,
-                                            child: ExcludeFocus(
-                                              excluding: i != selected,
-                                              child: FocusScope(
-                                                node: scopes[i],
-                                                child: FocusTraversalGroup(
-                                                  policy: widget.isTV
-                                                      ? TVViewport.traversal
-                                                      : null,
-                                                  child: !widget.isTV
-                                                      ? kept[i]!
-                                                      : i == 0
-                                                      ? ScrollClearance(
-                                                          top: tvHeaderExtent(
-                                                            context,
-                                                          ),
-                                                          child: kept[i]!,
-                                                        )
-                                                      : Padding(
-                                                          padding: EdgeInsets.only(
-                                                            top: tvHeaderExtent(
-                                                              context,
-                                                            ),
-                                                          ),
-                                                          child: kept[i]!,
-                                                        ),
+                        Positioned.fill(
+                          child: LookSky(
+                            scrolled: selected == 0 ? homeScroll : _farDown,
+                          ),
+                        ),
+                        const Positioned.fill(child: LookBolt()),
+                        // Always in its place, as the pages after it would start
+                        // anew each time it came or went.
+                        Positioned.fill(
+                          child: selected == 0
+                              ? LookFall(
+                                  slow: widget.isTV && !isDesktop,
+                                  behind: true,
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                        if (!widget.isTV)
+                          Positioned.fill(child: SendGround(edit)),
+                        EditPulled(
+                          edit.pull,
+                          child: Column(
+                            children: [
+                              if (!widget.isTV) header(),
+                              Expanded(
+                                child: ListenableBuilder(
+                                  listenable: Listenable.merge([
+                                    pile,
+                                    if (isDesktop) widget.services.casting,
+                                    edit,
+                                  ]),
+                                  builder: (context, child) => PageInsets(
+                                    bottom: widget.isTV
+                                        ? math.max(
+                                                27,
+                                                MediaQuery.paddingOf(context)
+                                                    .bottom,
+                                              ) +
+                                              castRoom(context)
+                                        : edit.editing && edit.opened != null
+                                        // The part it is about stands over the book.
+                                        ? EditLayer.bookHeight(
+                                                MediaQuery.sizeOf(context)
+                                                    .height,
+                                              ) +
+                                              40
+                                        : keyboard
+                                        ? 16
+                                        : tabsRoom(context),
+                                    child: child!,
+                                  ),
+                                  child: PosterNavigation(
+                                    onOpen: (a, tag) => open(a, heroTag: tag),
+                                    child: Focus(
+                                      canRequestFocus: false,
+                                      onKeyEvent: contentKey,
+                                      child: _TabEntrance(
+                                        index: selected,
+                                        moves: !widget.isTV,
+                                        swipe: tabSwipe,
+                                        child: IndexedStack(
+                                          index: selected,
+                                          children: [
+                                            for (
+                                              var i = 0;
+                                              i < pages.length;
+                                              i++
+                                            )
+                                              // Two pages can hold the same cover, and only the one
+                                              // on screen may animate it into a show. Nothing moves
+                                              // on the others.
+                                              HeroMode(
+                                                enabled: i == selected,
+                                                child: TickerMode(
+                                                  enabled: i == selected,
+                                                  child: ExcludeFocus(
+                                                    excluding: i != selected,
+                                                    child: FocusScope(
+                                                      node: scopes[i],
+                                                      child: FocusTraversalGroup(
+                                                        policy: widget.isTV
+                                                            ? TVViewport
+                                                                  .traversal
+                                                            : null,
+                                                        child: !widget.isTV
+                                                            ? kept[i]!
+                                                            : i == 0
+                                                            ? ScrollClearance(
+                                                                top:
+                                                                    tvHeaderExtent(
+                                                                      context,
+                                                                    ),
+                                                                child: kept[i]!,
+                                                              )
+                                                            : Padding(
+                                                                padding: EdgeInsets.only(
+                                                                  top:
+                                                                      tvHeaderExtent(
+                                                                        context,
+                                                                      ),
+                                                                ),
+                                                                child: kept[i]!,
+                                                              ),
+                                                      ),
+                                                    ),
+                                                  ),
                                                 ),
                                               ),
-                                            ),
-                                          ),
+                                          ],
                                         ),
-                                    ],
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
+                            ],
+                          ),
+                        ),
+                        if (widget.isTV)
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            child: SizedBox(
+                              height: tvHeaderExtent(context),
+                              child: DecoratedBox(
+                                key: const Key('tv-header-scrim'),
+                                // The islands keep the bar readable over art and
+                                // scrolled pages, on desktop and TV alike.
+                                decoration: const BoxDecoration(),
+                                child: WindowDragArea(child: header()),
+                              ),
                             ),
+                          ),
+                        if (trying case final days? when widget.isTV)
+                          Positioned(
+                            left: 12,
+                            right: 12,
+                            bottom:
+                                math.max(
+                                  MediaQuery.viewPaddingOf(context).bottom,
+                                  MediaQuery.paddingOf(context).bottom,
+                                ) +
+                                24,
+                            child: Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 520,
+                                ),
+                                child: TryingBar(days, onBack: stopTrying),
+                              ),
+                            ),
+                          ),
+                        if (isDesktop) castCard(),
+                        if (pile case final pile?)
+                          notePile(pile, hidden: keyboard),
+                        if (!widget.isTV)
+                          Positioned.fill(
+                            child: TabBooks(
+                              key: tabBooks,
+                              books: moreBooks,
+                              open: booksOpen,
+                              side: _navSide,
+                              bottom: navBottom + _navHeight,
+                            ),
+                          ),
+                        if (!widget.isTV && !keyboard) phoneNav(),
+                        if (selected == 0)
+                          Positioned.fill(
+                            child: LookFall(slow: widget.isTV && !isDesktop),
+                          ),
+                        const Positioned.fill(child: LookStruck()),
+                        Positioned.fill(
+                          child: EditLayer(
+                            edit,
+                            key: editLayer,
+                            page: rootPage,
+                            room: widget.isTV ? 40 : tabsRoom(context) + 8,
+                            places: () => [
+                              for (final (_, places) in everyDestination(
+                                context,
+                                widget.services,
+                                isTV: widget.isTV,
+                                onOpen: open,
+                              ))
+                                for (final place in places) place.title,
+                            ],
+                            onUse: (power, look) =>
+                                unawaited(usePower(power, look)),
+                            onPlay: () => unawaited(
+                              playLook(
+                                AppLook.from(world.house, edit.look) ??
+                                    AppLook.mixed(edit.recipe),
+                              ).then((_) {
+                                if (mounted) edit.resting = false;
+                              }),
+                            ),
+                            onLeave: leaveEditor,
                           ),
                         ),
                       ],
                     ),
-                    if (selected == 0)
-                      Positioned.fill(child: LookHang(scrolled: homeScroll)),
-                    if (widget.isTV)
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: SizedBox(
-                          height: tvHeaderExtent(context),
-                          child: DecoratedBox(
-                            key: const Key('tv-header-scrim'),
-                            // The islands keep the bar readable over art and
-                            // scrolled pages, on desktop and TV alike.
-                            decoration: const BoxDecoration(),
-                            child: WindowDragArea(child: header()),
-                          ),
-                        ),
-                      ),
-                    if (trying case final days? when widget.isTV)
-                      Positioned(
-                        left: 12,
-                        right: 12,
-                        bottom:
-                            math.max(
-                              MediaQuery.viewPaddingOf(context).bottom,
-                              MediaQuery.paddingOf(context).bottom,
-                            ) +
-                            24,
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 520),
-                            child: TryingBar(days, onBack: stopTrying),
-                          ),
-                        ),
-                      ),
-                    if (isDesktop) castCard(),
-                    if (pile case final pile?) notePile(pile, hidden: keyboard),
-                    if (!widget.isTV && !keyboard) phoneNav(),
-                    if (selected == 0)
-                      Positioned.fill(
-                        child: LookFall(slow: widget.isTV && !isDesktop),
-                      ),
-                    const Positioned.fill(child: LookStruck()),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -2108,32 +2316,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   );
 }
 
-class Brand extends StatelessWidget {
-  const Brand({super.key});
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      OtakaseSeal(size: AppLayout.tvOf(context) ? 34 : 29),
-      const SizedBox(width: 7),
-      Text(
-        'OTAKASE',
-        style: display.copyWith(
-          fontSize: AppLayout.tvOf(context) ? 22 : 19,
-          letterSpacing: -.57,
-        ),
-      ),
-    ],
-  );
-}
-
 /// The TV top bar: the desktop island bar with the clock in place of the
 /// window buttons, kept inside the screen's safe area.
 class TVTopBar extends StatelessWidget {
   const TVTopBar({super.key, required this.tabs, this.leading});
   final Widget tabs;
 
-  /// Shown before the logo, such as the back button on a show.
+  /// In place of the logo, such as the back button on a show.
   final Widget? leading;
   @override
   Widget build(BuildContext context) {
@@ -2161,14 +2350,14 @@ class _PhoneTab extends StatelessWidget {
     required this.icon,
     required this.active,
     required this.focused,
-    this.marked = false,
+    this.mark,
   });
   final String label;
   final IconData icon;
   final bool active, focused;
 
-  /// A dot for a new version of the app, on More where it waits.
-  final bool marked;
+  /// What a dot on it says: a new version of the app, or something unread.
+  final String? mark;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
@@ -2186,15 +2375,15 @@ class _PhoneTab extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Badge(
-              key: marked ? const Key('update-dot') : null,
-              isLabelVisible: marked,
+              key: mark == null ? null : const Key('more-dot'),
+              isLabelVisible: mark != null,
               backgroundColor: context.accent,
               smallSize: 8,
               child: Icon(
                 icon,
                 size: 22,
                 color: active ? context.accentText : muted,
-                semanticLabel: marked ? tr('Update available') : null,
+                semanticLabel: mark,
               ),
             ),
             const SizedBox(height: 2),

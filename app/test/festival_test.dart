@@ -12,14 +12,13 @@ import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/fireworks.dart';
-import 'package:otakase/ui/fireworks_side.dart';
 import 'package:otakase/ui/look_arrival.dart';
 import 'package:otakase/ui/market.dart';
 import 'package:otakase/ui/market_side.dart';
 import 'package:otakase/ui/ruler_parts.dart';
 import 'package:otakase/ui/stalls.dart';
 import 'package:otakase/ui/theme.dart';
-import 'package:otakase/ui/throne_room.dart';
+import 'package:otakase/ui/ruler_powers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'profiles_test.dart' show manager;
@@ -744,6 +743,7 @@ void main() {
       expect(find.text('Closed'), findsOneWidget);
       await tap(tester, 'market-nights-1');
       await tester.ensureVisible(keyed('market-hold'));
+      await tester.pump();
       await hold(tester, keyed('market-hold'), const Duration(seconds: 2));
       await pass(tester, 1000);
       expect(planned(session), [
@@ -765,6 +765,7 @@ void main() {
       await tap(tester, 'market-nights-7');
       await tap(tester, 'stall-masks');
       await tester.ensureVisible(keyed('market-hold'));
+      await tester.pump();
       await hold(tester, keyed('market-hold'), const Duration(seconds: 2));
       await pass(tester, 1000);
       expect(session.looks.last['from'], from);
@@ -786,6 +787,7 @@ void main() {
       }
       expect(find.text('Open at least one stall'), findsOneWidget);
       await tester.ensureVisible(keyed('market-hold'));
+      await tester.pump();
       await hold(tester, keyed('market-hold'), const Duration(seconds: 2));
       expect(session.looks, isEmpty);
       expect(find.byType(MarketPage), findsOneWidget);
@@ -812,12 +814,6 @@ void main() {
       expect(from - pressed, inInclusiveRange(10000, 14000));
       expect(until - from, fireworksLast.inMilliseconds);
 
-      // The room counts down with everybody, and its sky burns.
-      world.hear(said(null, looks: session.looks));
-      await pass(tester, 300);
-      expect(find.text('until every sky lights up'), findsOneWidget);
-      expect(find.byType(FireworkSky), findsOneWidget);
-      turnClock(const Duration(seconds: 14));
       await pass(tester, 300);
       expect(find.text('apps see your fireworks'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
@@ -852,23 +848,6 @@ void main() {
       await tester.pumpAndSettle();
       await tap(tester, 'ruler-take-back');
       expect(session.looks, isEmpty);
-    });
-
-    testWidgets('answers to its names', (tester) async {
-      await room(tester);
-      for (final (words, page) in [
-        ('festival', MarketPage),
-        ('open', MarketPage),
-        ('fireworks', LightPage),
-        ('light', LightPage),
-      ]) {
-        await tester.enterText(keyed('throne-command'), words);
-        await tester.testTextInput.receiveAction(TextInputAction.go);
-        await pass(tester, 1000);
-        expect(find.byType(page), findsOneWidget, reason: words);
-        await tester.binding.handlePopRoute();
-        await pass(tester, 1000);
-      }
     });
 
     test('the number says what the apps have now', () {

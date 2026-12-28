@@ -56,4 +56,11 @@
     <string name="car_no_video">Nėra ko leisti.</string>
     <string name="car_parked_only">Vaizdas rodomas tik automobiliui stovint.</string>
     <string name="car_screen">Automobilio ekranas</string>
+    <string name="tv_file_unreadable">Šio failo perskaityti nepavyksta.</string>
+    <string name="tv_google_text">Google neleidžia savo mygtuko kitose programose. Įvesk savo Samsung paskyros el. paštą. Dar neturi slaptažodžio? Susikurk jį puslapyje account.samsung.com.</string>
+    <string name="tv_google_title">Naudok el. paštą ir slaptažodį</string>
+    <string name="tv_no_app">Šiame įrenginyje tam nėra programos.</string>
+    <string name="tv_other_page">Atidarytas kitas puslapis.</string>
+    <string name="tv_sign_in_close">Uždaryti</string>
+    <string name="tv_webview">„Play Store“ parduotuvėje atnaujink „Android System WebView“ ir bandyk dar kartą.</string>
 </resources>

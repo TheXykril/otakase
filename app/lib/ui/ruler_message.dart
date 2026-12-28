@@ -10,6 +10,7 @@ import '../desktop/desktop_core.dart';
 import '../desktop/window_frame.dart';
 import 'components.dart';
 import 'device_status.dart';
+import 'finish.dart';
 import 'gold_fire.dart';
 import 'gold_ink.dart';
 import '../words/words.dart';
@@ -223,53 +224,62 @@ class _MessagePageState extends State<_MessagePage>
     ];
     return RulerStage(
       label: tr('Message from the {ruler}', {'ruler': rulerName}),
+      color: message.finish.ground?.withValues(alpha: .94),
       world: widget.world,
       stands: (world) => world.message?.id == message.id,
-      builder: (context, close) => SafeArea(
-        minimum: wide
-            ? const EdgeInsets.symmetric(horizontal: 96, vertical: 56)
-            : const EdgeInsets.fromLTRB(24, 40, 24, 24),
-        child: Column(
-          crossAxisAlignment: wide
-              ? CrossAxisAlignment.center
-              : CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Semantics(
-                image: message.drawing != null,
-                label: message.drawing == null ? message.text : tr('A drawing'),
-                child: GoldWriting(
-                  message: message,
-                  clock: clock,
-                  from: starts,
+      builder: (context, close) => FinishOver(
+        message.finish,
+        child: SafeArea(
+          minimum: wide
+              ? const EdgeInsets.symmetric(horizontal: 96, vertical: 56)
+              : const EdgeInsets.fromLTRB(24, 40, 24, 24),
+          child: Column(
+            crossAxisAlignment: wide
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Semantics(
+                  image: message.drawing != null,
+                  label: message.drawing == null
+                      ? message.text
+                      : tr('A drawing'),
+                  child: Inked(
+                    message.finish.ink,
+                    child: GoldWriting(
+                      message: message,
+                      clock: clock,
+                      from: starts,
+                    ),
+                  ),
                 ),
               ),
-            ),
-            SizedBox(height: wide ? KageSpace.s5 : KageSpace.s4),
-            AnimatedOpacity(
-              opacity: signed ? 1 : 0,
-              alwaysIncludeSemantics: true,
-              duration: KageMotion.slow,
-              child: AnimatedScale(
-                scale: signed ? 1 : 1.25,
-                alignment: wide ? Alignment.center : Alignment.centerLeft,
+              SizedBox(height: wide ? KageSpace.s5 : KageSpace.s4),
+              AnimatedOpacity(
+                opacity: signed ? 1 : 0,
+                alwaysIncludeSemantics: true,
                 duration: KageMotion.slow,
-                curve: KageMotion.stampLand,
-                child: Column(
-                  crossAxisAlignment: wide
-                      ? CrossAxisAlignment.center
-                      : CrossAxisAlignment.start,
-                  children: words,
+                child: AnimatedScale(
+                  scale: signed ? 1 : 1.25,
+                  alignment: wide ? Alignment.center : Alignment.centerLeft,
+                  duration: KageMotion.slow,
+                  curve: KageMotion.stampLand,
+                  child: Column(
+                    crossAxisAlignment: wide
+                        ? CrossAxisAlignment.center
+                        : CrossAxisAlignment.start,
+                    children: words,
+                  ),
                 ),
               ),
-            ),
-            SizedBox(height: wide ? KageSpace.s5 : KageSpace.s4),
-            Align(
-              alignment: wide ? Alignment.center : Alignment.centerLeft,
-              heightFactor: 1,
-              child: FrameOutdent(by: wide ? 0 : 7, child: close),
-            ),
-          ],
+              SizedBox(height: wide ? KageSpace.s5 : KageSpace.s4),
+              Align(
+                alignment: wide ? Alignment.center : Alignment.centerLeft,
+                heightFactor: 1,
+                child: FrameOutdent(by: wide ? 0 : 7, child: close),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/cast/screens.dart';
 import 'package:otakase/data/evening.dart';
 import 'package:otakase/data/models.dart';
+import 'package:otakase/data/tv_install.dart';
 import 'package:otakase/data/tv_remote.dart';
 import 'package:otakase/player/cast_session.dart';
 import 'package:otakase/ui/add_tv_page.dart';
@@ -130,6 +131,43 @@ void main() {
         .icon;
     expect(icon('screen-tv-tv1'), LucideIcons.tv);
     expect(icon('screen-tv-tv2'), LucideIcons.monitor);
+    await end(tester);
+  });
+
+  testWidgets('a TV without Otakase can get it right there', (tester) async {
+    await open(
+      tester,
+      () => ScreensPage(
+        services: app,
+        findTVs: () async => [screenAt('tv9', 'Kitchen tablet')],
+        findBare: () async => [
+          for (final (name, host, old) in [
+            ('Bedroom', '192.168.1.77', false),
+            ('Attic', '192.168.1.78', true),
+            ('Kitchen', screenAt('tv9', '').host, false),
+            ('Living room', livingRoom.host, false),
+          ])
+            HomeTV.fromJson({
+              'kind': 'samsung',
+              'name': name,
+              'address': host,
+              'too_old': old,
+            }),
+        ],
+      ),
+    );
+    expect(
+      within('screen-bare-192.168.1.77', 'Press to put Otakase on it'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Press to put Otakase on it'),
+      findsOneWidget,
+      reason: 'the others have it, or are too old for it',
+    );
+    await tap(tester, 'screen-bare-192.168.1.77');
+    expect(find.text('Put Otakase on this TV?'), findsOneWidget);
+    expect(find.text('Bedroom'), findsOneWidget);
     await end(tester);
   });
 

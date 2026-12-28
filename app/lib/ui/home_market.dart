@@ -29,6 +29,7 @@ class HomeMarket {
   String get stamp => [
     _world.street?.from,
     _world.street?.until,
+    _world.street?.finish.toJson(),
     ..._world.stalls,
     fireworks,
   ].join(' ');
@@ -81,6 +82,7 @@ class HomeMarket {
     now: DateTime.now(),
     fireworks: fireworks,
     covers: [for (final show in shows.take(6)) coverOf(show)],
+    finish: days.finish,
   );
 
   Future<void> open(

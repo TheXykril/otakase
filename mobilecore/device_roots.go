@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 
@@ -68,9 +67,9 @@ func rootPool(dirs []string, bundled bool) *x509.CertPool {
 }
 
 // useDeviceRoots points the default transport, which the sources' clients
-// use, at deviceRoots on Android. Other systems keep their own verifier.
+// use, at deviceRoots on phones and TVs. Computers keep their own verifier.
 func useDeviceRoots() {
-	if runtime.GOOS != "android" {
+	if !smallDevice() {
 		return
 	}
 	trustRoots(http.DefaultTransport, deviceRoots())

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../data/question.dart';
 import '../desktop/desktop_home.dart' show desktopSide;
 import 'components.dart';
+import 'finish.dart';
 import 'gate.dart';
 import 'gold.dart';
 import 'ruler_parts.dart' show untilLabel;
@@ -34,7 +35,10 @@ class GateRow extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: widest * .05),
               child: AspectRatio(
                 aspectRatio: .72,
-                child: Gate(answer.kanji, lit: .75),
+                child: Inked(
+                  question.finish.ink,
+                  child: Gate(answer.kanji, lit: .75),
+                ),
               ),
             ),
           ),
@@ -100,6 +104,7 @@ class QuestionCard extends StatelessWidget {
           excludeFromSemantics: true,
           onTap: onAnswer,
           child: GateHall(
+            finish: question.finish,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 26, 20, 20),
               child: Column(
@@ -159,7 +164,7 @@ class QuestionHero extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const GateHall(),
+          GateHall(finish: question.finish),
           const Align(alignment: Alignment.bottomCenter, child: GoldHorizon()),
           Positioned(
             left: desktopSide,
@@ -290,7 +295,7 @@ class AnsweredStrip extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: KageSpace.s2),
-              const Icon(LucideIcons.chevronRight, color: muted),
+              Icon(LucideIcons.chevronRight, color: muted),
             ],
           ),
         ),

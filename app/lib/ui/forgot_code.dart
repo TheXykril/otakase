@@ -149,7 +149,7 @@ class _ForgotCodePageState extends State<ForgotCodePage> {
   Widget build(BuildContext context) {
     final isTV = widget.manager.isTV;
     final title = tr("Forgot {name}'s code?", {'name': profile.name});
-    TextStyle style({Color color = fg}) =>
+    TextStyle style({Color? color}) =>
         uiStyle(context, size: isTV ? 22 : 17, color: color);
     Widget heading(double width) => Heading(
       child: Text(

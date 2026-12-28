@@ -7,11 +7,12 @@ import '../core.dart';
 import '../data/episode_alerts.dart';
 import '../data/models.dart';
 import '../data/notices.dart';
+import '../data/release_notes.dart';
 import '../desktop/desktop_core.dart';
 import '../services.dart';
 import 'community_page.dart' show communityMessage;
 import 'components.dart';
-import 'device_status.dart';
+import 'top_line.dart';
 import 'episode_out.dart';
 import 'show_page.dart';
 import 'update_page.dart';
@@ -174,7 +175,7 @@ class _NoticesPageState extends State<NoticesPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: pageBar(isTV: widget.isTV),
+    appBar: PageBar(isTV: widget.isTV),
     body: ListenableBuilder(
       listenable: inbox,
       builder: (context, _) {
@@ -242,7 +243,8 @@ class _NoticesPageState extends State<NoticesPage> {
     child: row.book,
   );
 
-  static const _more = Icon(LucideIcons.chevronRight, size: 22, color: muted);
+  static Icon get _more =>
+      Icon(LucideIcons.chevronRight, size: 22, color: muted);
 
   /// A lying book with a kanji on its band, which is red while it is new.
   _Row book(
@@ -287,10 +289,24 @@ class _NoticesPageState extends State<NoticesPage> {
   _Row updated() => book(
     _updated,
     kanji: '版',
-    title: tr('Otakase is up to date'),
-    text: tr('See what is new'),
-    onPressed: () =>
-        unawaited(openUpdate(context, widget.services, widget.isTV)),
+    title: tr('New in Otakase {name}', {'name': notices.version}),
+    text: [
+      for (final group in releaseNotes(notices.changes))
+        for (final note in group.notes)
+          if (note.title.isNotEmpty) note.title,
+    ].take(3).join(' '),
+    onPressed: () => unawaited(
+      openSubPage<void>(
+        context,
+        WhatsNewPage(
+          version: notices.version,
+          notes: notices.changes,
+          isTV: widget.isTV,
+        ),
+        isTV: widget.isTV,
+        label: tr("What's new"),
+      ),
+    ),
   );
 
   _Row episode(EpisodeOut e) {

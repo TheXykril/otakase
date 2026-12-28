@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../desktop/desktop_core.dart' show isDesktop;
 import 'components.dart';
+import 'top_line.dart';
 import '../words/words.dart';
 
 /// A local visual cover only: watched state and playback remain unchanged.
@@ -37,7 +38,7 @@ class SpoilerArt extends StatelessWidget {
           ColoredBox(color: bgDeep.withValues(alpha: .55)),
           Align(
             alignment: iconAlignment,
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.all(10),
               child: Icon(LucideIcons.eyeOff, color: fg, size: 32),
             ),
@@ -278,7 +279,8 @@ class EpisodeInfo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
+    appBar: PageBar(
+      isTV: isTV,
       title: Text(
         heading.isNotEmpty
             ? heading

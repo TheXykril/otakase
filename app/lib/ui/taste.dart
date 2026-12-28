@@ -134,16 +134,17 @@ class PickedRow extends StatelessWidget {
 
   /// Keys of what the rows around it show.
   final Set<String> known;
+
+  static List<Anime> fresh(List<Anime> items, Set<String> known) => [
+    for (final a in items)
+      if (!known.contains(a.key) && !known.contains('mal:${a.malId}')) a,
+  ];
+
   @override
   Widget build(BuildContext context) => PosterRow(
     title: tr('Picked for you'),
     kanji: '選',
-    items: items
-        .where(
-          (a) => !known.contains(a.key) && !known.contains('mal:${a.malId}'),
-        )
-        .take(20)
-        .toList(),
+    items: fresh(items, known).take(20).toList(),
     isTV: isTV,
     onOpen: onOpen,
   );

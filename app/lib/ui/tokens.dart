@@ -1,20 +1,116 @@
 // Design tokens: the only place colours, corner radii, spacing and motion
 // values are written down. Screens and components refer to these names.
+import 'dart:math' as math;
+
 import 'package:flutter/animation.dart';
 
+/// What the app is made of: its page, its cards, its words and its metal.
+/// The ruler can mix one of their own.
+class Palette {
+  const Palette({
+    this.bg = const Color(0xff0e0d0c),
+    this.bgDeep = const Color(0xff080707),
+    this.panel = const Color(0xff191614),
+    this.panelRaised = const Color(0xff211b18),
+    this.selectedPanel = const Color(0xff2b221e),
+    this.hairline = const Color(0xff2a2420),
+    this.line = const Color(0xff3c332d),
+    this.lineStrong = const Color(0xff655046),
+    this.fg = const Color(0xffece4d6),
+    this.fgBright = const Color(0xfffff8ec),
+    this.muted = const Color(0xffb9b0a4),
+    this.disabled = const Color(0xff8a8276),
+    this.gold = const Color(0xffd9971f),
+    this.glint = const Color(0xfffff0b8),
+  });
+
+  /// All of it from a few colours. What is left out stays as the app has it.
+  factory Palette.mixed({
+    Color? page,
+    Color? card,
+    Color? words,
+    Color? quiet,
+    Color? gold,
+  }) {
+    const usual = Palette();
+    final bg = page ?? usual.bg, panel = card ?? usual.panel;
+    // Whatever was picked, the words can be read on both.
+    final light = bg.computeLuminance() > .18;
+    final end = light ? const Color(0xff000000) : const Color(0xffffffff);
+    final fgBright = readableOn(
+      panel,
+      readableOn(bg, words ?? usual.fgBright, end, 7),
+      end,
+      7,
+    );
+    final muted = readableOn(
+      panel,
+      readableOn(bg, quiet ?? usual.muted, end, 4.5),
+      end,
+      4.5,
+    );
+    Color between(double part) => Color.lerp(panel, fgBright, part)!;
+    final same = card == null && words == null && page == null;
+    return Palette(
+      bg: bg,
+      bgDeep: page == null
+          ? usual.bgDeep
+          : Color.lerp(bg, light ? end : const Color(0xff000000), .4)!,
+      panel: panel,
+      panelRaised: same ? usual.panelRaised : between(.035),
+      selectedPanel: same ? usual.selectedPanel : between(.08),
+      hairline: same ? usual.hairline : between(.07),
+      line: same ? usual.line : between(.15),
+      lineStrong: same ? usual.lineStrong : between(.32),
+      fg: same ? usual.fg : Color.lerp(fgBright, bg, .1)!,
+      fgBright: fgBright,
+      muted: muted,
+      disabled: same && quiet == null
+          ? usual.disabled
+          : Color.lerp(muted, bg, .28)!,
+      gold: gold ?? usual.gold,
+      glint: gold == null
+          ? usual.glint
+          : Color.lerp(gold, const Color(0xffffffff), .72)!,
+    );
+  }
+
+  final Color bg, bgDeep, panel, panelRaised, selectedPanel;
+  final Color hairline, line, lineStrong;
+  final Color fg, fgBright, muted, disabled, gold, glint;
+
+  /// The one the app wears now.
+  static Palette now = const Palette();
+}
+
+/// [color] moved towards [end] until it can be read on [ground], or [ground]
+/// on it, with [contrast] between them.
+Color readableOn(Color ground, Color color, Color end, double contrast) {
+  final under = ground.computeLuminance() + .05;
+  for (var part = 0.0; part < 1; part += .05) {
+    final mixed = Color.lerp(color, end, part)!;
+    final light = mixed.computeLuminance() + .05;
+    if (math.max(light, under) / math.min(light, under) >= contrast) {
+      return mixed;
+    }
+  }
+  return end;
+}
+
 // Colour.
-const bg = Color(0xff0e0d0c),
-    bgDeep = Color(0xff080707),
-    panel = Color(0xff191614),
-    line = Color(0xff3c332d),
-    fg = Color(0xffece4d6),
-    fgBright = Color(0xfffff8ec),
-    muted = Color(0xffb9b0a4),
-    panelRaised = Color(0xff211b18),
-    selectedPanel = Color(0xff2b221e),
-    lineStrong = Color(0xff655046),
-    accentText = Color(0xfff28b74),
-    disabled = Color(0xff8a8276),
+Color get bg => Palette.now.bg;
+Color get bgDeep => Palette.now.bgDeep;
+Color get panel => Palette.now.panel;
+Color get line => Palette.now.line;
+Color get fg => Palette.now.fg;
+Color get fgBright => Palette.now.fgBright;
+Color get muted => Palette.now.muted;
+Color get panelRaised => Palette.now.panelRaised;
+Color get selectedPanel => Palette.now.selectedPanel;
+Color get lineStrong => Palette.now.lineStrong;
+Color get disabled => Palette.now.disabled;
+
+const accentText = Color(0xfff28b74),
     shu = Color(0xffd2492f),
     accentDeep = Color(0xffa83a22),
     ok = Color(0xff9bb67a),
@@ -24,7 +120,7 @@ const bg = Color(0xff0e0d0c),
 const danger = KageColors.danger;
 
 /// Divider between rows, quieter than [line].
-const hairline = Color(0xff2a2420);
+Color get hairline => Palette.now.hairline;
 
 /// Soft drop shadow under floating plates.
 const scrim = Color(0x99000000);
@@ -49,10 +145,9 @@ const sealPaper = Color(0xff17110e),
 
 /// The gold that mends its tears and the fire that burns it: the metal, its
 /// shine, the glow around it, and scorched paper.
-const sealGold = Color(0xffd9971f),
-    sealGlint = Color(0xfffff0b8),
-    sealEmber = Color(0xffff7a24),
-    sealChar = Color(0xff2b160b);
+Color get sealGold => Palette.now.gold;
+Color get sealGlint => Palette.now.glint;
+const sealEmber = Color(0xffff7a24), sealChar = Color(0xff2b160b);
 
 /// Gold that is not lit: what the evening has still to serve.
 const goldRest = Color(0xff6b4c1a);
@@ -130,6 +225,27 @@ abstract final class MarketColors {
       fireSky = Color(0xff060505);
 }
 
+/// The TV and its remote, as drawn for "Put on a TV": the set, what its own
+/// screens look like, and the remote.
+abstract final class SetColors {
+  static const bezel = Color(0xff6b5f56),
+      feet = Color(0xff4a413a),
+      lamp = Color(0x616a4a2a),
+      wall = [Color(0xff223040), Color(0xff10161e), Color(0xff0b0d11)],
+      window = Color(0xff343b45),
+      field = Color(0xff1a1e24),
+      lit = Color(0xfff4f4f4),
+      litInk = Color(0xff101317),
+      rest = Color(0xff4a525e),
+      soft = Color(0xffc9ced6),
+      logoDim = Color(0xff6e6e6e),
+      shell = [Color(0xff1f1c1a), Color(0xff171412), Color(0xff0f0d0c)],
+      shellEdge = Color(0xff5a4f47),
+      button = Color(0xff2a2725),
+      buttonInk = Color(0xffa39b93),
+      power = Color(0xffd86a5a);
+}
+
 /// The bamboo people's wishes hang from.
 const bamboo = Color(0xff2f5527), bambooLeaf = Color(0xff44793a);
 
@@ -143,144 +259,142 @@ const nightHigh = Color(0xff07080d),
     moonLight = Color(0xff9fc4f0),
     sunFace = Color(0xffff9a4a);
 
-/// The tiles that cover the app while the ruler changes it: their red from
-/// the middle to the rim, darkest and lightest, and what is cut into them.
-const tileHeart = [Color(0xff78100c), Color(0xffa0100c)],
-    tileRim = [Color(0xff420606), Color(0xff580606)],
-    tileGround = Color(0xff280202),
-    tileSeam = Color(0xffff5a3c),
-    tileInk = Color(0xffffb09a);
-
 /// The looks the ruler gives the whole app for some days. In each one the
 /// sky from the top down, what stands in for [shu], [accentText] and
 /// [accentDeep], and what the things in it are made of.
 abstract final class WinterColors {
   static const sky = [Color(0xff060d18), Color(0xff10263c), Color(0xff0a1626)],
+      evening = [
+        Color(0xff060b14),
+        Color(0xff0b1a2c),
+        Color(0xff17324e),
+        Color(0xff9cc4ea),
+      ],
+      moon = Color(0xffeaf1f6),
+      moonGlow = Color(0xff7ea6cc),
+      fir = Color(0xff0e1c2a),
+      firSnow = Color(0xff5d7d9a),
       accent = Color(0xff79c4ee),
       accentText = Color(0xff9ed6f5),
       accentDeep = Color(0xff2f6f94),
       star = Color(0xffe6f2ff),
-      farRidge = Color(0xff17324b),
-      ridgeSnow = Color(0xff3a5a76),
-      nearRidge = Color(0xff0c1d2e),
       snow = [
         Color(0xffffffff),
         Color(0xffe9f1f8),
         Color(0xffb9cde0),
         Color(0xff8fabc6),
       ],
-      ice = [Color(0xd8e4f3ff), Color(0xaa9fd0f0)],
       flake = Color(0xfff3f8fc);
 }
 
 abstract final class NewYearColors {
   static const sky = [Color(0xff140a14), Color(0xff3a120e), Color(0xff1c0c0a)],
+      evening = [
+        Color(0xff070814),
+        Color(0xff10112c),
+        Color(0xff2a1838),
+        Color(0xffff9a6a),
+      ],
+      star = Color(0xffffeedd),
+      gate = Color(0xffb5371f),
+      gateDark = Color(0xff4a140c),
       accent = Color(0xffef5a34),
       accentText = Color(0xffff9a78),
       accentDeep = Color(0xffa83016),
-      sun = [Color(0xffff6a3a), Color(0xffe23a22), Color(0xffa81d14)],
-      sunGlow = Color(0xffff5a28),
-      ray = [Color(0x4de88c28), Color(0x1fc8461e), Color(0x00a02814)],
-      ropeCore = Color(0xff8a6a34),
-      rope = [
-        Color(0xff5a4119),
-        Color(0xffb8924c),
-        Color(0xffe3c27a),
-        Color(0xffa37f3e),
-      ],
-      paper = Color(0xfffbf6ec),
-      paperShade = Color(0xffded5c6),
       goldLeaf = [Color(0xfff6cf6a), Color(0xffd9971f), Color(0xfffff0b8)],
       sparks = [Color(0xffffe9b0), Color(0xffff9a5a), Color(0xffbfe8a0)];
 }
 
 abstract final class ChristmasColors {
   static const sky = [Color(0xff06140d), Color(0xff0c2417), Color(0xff081a11)],
+      evening = [
+        Color(0xff050d12),
+        Color(0xff0a1c20),
+        Color(0xff0f252b),
+        Color(0xffa8d0c8),
+      ],
+      fir = Color(0xff0f2a1c),
+      firSnow = Color(0xff56786c),
+      bulbs = [Color(0xffff5a40), Color(0xffffc04a), Color(0xff5cc887)],
       accent = Color(0xffe5533c),
       accentText = Color(0xffff9484),
       accentDeep = Color(0xff9c2c1c),
-      star = Color(0xffffe9b8),
-      hearth = Color(0xffff963c),
-      fir = [
-        [Color(0xff0d2a1a), Color(0xff123622)],
-        [Color(0xff1c4a2e), Color(0xff17402a)],
-        [Color(0xff3a7a4c), Color(0xff2c6640)],
-      ],
-      bulb = Color(0xfffff3cf),
-      bulbLight = Color(0xffffb050),
-      hook = Color(0xffd9a441),
-      baubles = [
-        [Color(0xffff9a7a), Color(0xffd2412c), Color(0xff6a1408)],
-        [Color(0xffffe9a8), Color(0xffe0a430), Color(0xff7a4a08)],
-        [Color(0xff8fd0a4), Color(0xff2f7a4e), Color(0xff0c2f1c)],
-      ],
-      ink = Color(0xffffe9c4);
+      star = Color(0xffffe9b8);
 }
 
 abstract final class SpringColors {
   static const sky = [Color(0xff1a0c16), Color(0xff331628), Color(0xff1d0e19)],
+      evening = [
+        Color(0xff0f0914),
+        Color(0xff25132a),
+        Color(0xff4e2440),
+        Color(0xffffb0c4),
+      ],
+      wood = Color(0xff1e1014),
+      bloom = [
+        Color(0xff5a2c44),
+        Color(0xff8e4c68),
+        Color(0xffc27a94),
+        Color(0xffecb4c4),
+      ],
       accent = Color(0xfff58aa8),
       accentText = Color(0xfff9a9bf),
       accentDeep = Color(0xff9c3d5a),
       moon = Color(0xfff7dfe0),
       moonGlow = Color(0xfff0a0b8),
-      wood = Color(0xff3a221b),
-      blossom = [Color(0xffd9668a), Color(0xfff7a8bf), Color(0xffffd9e4)],
-      pollen = Color(0xffffe9a8),
       petals = [Color(0xfff9b9cb), Color(0xffffd9e4), Color(0xffe98aa8)];
 }
 
 abstract final class SummerColors {
   static const sky = [Color(0xff04121c), Color(0xff08303f), Color(0xff05202b)],
+      evening = [
+        Color(0xff040c14),
+        Color(0xff07202c),
+        Color(0xff0d3c48),
+        Color(0xff8fe0e4),
+      ],
+      lantern = [
+        Color(0xffffcf86),
+        Color(0xffd2492f),
+        Color(0xffff7a3c),
+        Color(0xff180a06),
+      ],
       accent = Color(0xff35c0cc),
       accentText = Color(0xff6fd8e0),
       accentDeep = Color(0xff14707a),
       star = Color(0xffddffff),
       moon = Color(0xffeaf6ee),
       moonGlow = Color(0xff7fd0d8),
-      wave = [Color(0xff06222e), Color(0xff0a3341)],
-      foam = Color(0xff2f7580),
       firefly = Color(0xffd2ff82),
-      fireflyHeart = Color(0xfffaffdc),
-      string = Color(0xaad8e6e8),
-      glass = [Color(0x66d8f6f8), Color(0x445fb8c8), Color(0x88bdeef2)],
-      glassEdge = Color(0xccd5f3f6),
-      fish = Color(0xffe4482f),
-      glassWater = Color(0xaa2f9fb4),
-      note = Color(0xfff2ead8);
+      fireflyHeart = Color(0xfffaffdc);
 }
 
 abstract final class AutumnColors {
   static const sky = [Color(0xff150a05), Color(0xff38180a), Color(0xff1c0d06)],
+      evening = [
+        Color(0xff0f0808),
+        Color(0xff2a120c),
+        Color(0xff552410),
+        Color(0xffffa860),
+      ],
+      wood = Color(0xff1a0c08),
+      crown = [
+        Color(0xff4a140a),
+        Color(0xff8a2c12),
+        Color(0xffc4521c),
+        Color(0xffec9438),
+      ],
       accent = Color(0xfff2913d),
       accentText = Color(0xfff8ad6b),
       accentDeep = Color(0xff9a4d12),
       moon = Color(0xffffd58a),
       moonGlow = Color(0xfff08a30),
-      wood = Color(0xff3a2012),
       leaves = [
         [Color(0xff7c1408), Color(0xffd93a1c)],
         [Color(0xffa8330c), Color(0xfff07a22)],
         [Color(0xffc05a10), Color(0xfff6b13a)],
         [Color(0xff560a08), Color(0xffb3261a)],
       ];
-}
-
-abstract final class HalloweenColors {
-  static const sky = [Color(0xff0b0614), Color(0xff2a1246), Color(0xff150a26)],
-      accent = Color(0xffff8a2a),
-      accentText = Color(0xffffa65c),
-      accentDeep = Color(0xff9c4a08),
-      moon = Color(0xfff3c98a),
-      moonGlow = Color(0xffc86ad0),
-      bat = Color(0xff08040e),
-      thread = Color(0xa0d9d2e8),
-      pumpkin = [Color(0xffff9a35), Color(0xffe2691a), Color(0xff7c2c08)],
-      rib = Color(0x555a1e06),
-      stalk = Color(0xff2c4a22),
-      candle = Color(0xffffe282),
-      candleLight = Color(0xffff821e),
-      wisp = [Color(0xfff4f8ff), Color(0xffa9c0ff), Color(0xff6a5af0)];
 }
 
 /// The sky outside in dark colours: a deep blue by day, red and violet when
@@ -410,20 +524,21 @@ const shadeClear = Color(0x00000000),
     shade80 = Color(0xcc000000);
 
 /// The page background fading into art: [bg] at a given opacity.
-const bgClear = Color(0x000e0d0c),
-    bg20 = Color(0x330e0d0c),
-    bg25 = Color(0x400e0d0c),
-    bg30 = Color(0x500e0d0c),
-    bg60 = Color(0x990e0d0c),
-    bg85 = Color(0xd90e0d0c),
-    bg90 = Color(0xe60e0d0c);
+Color get bgClear => bg.withAlpha(0x00);
+Color get bg20 => bg.withAlpha(0x33);
+Color get bg25 => bg.withAlpha(0x40);
+Color get bg30 => bg.withAlpha(0x50);
+Color get bg60 => bg.withAlpha(0x99);
+Color get bg85 => bg.withAlpha(0xd9);
+Color get bg90 => bg.withAlpha(0xe6);
 
 /// [bgDeep] and [panel] at a given opacity, for plates over video.
-const bgDeepClear = Color(0x00080707),
-    bgDeep70 = Color(0xb3080707),
-    bgDeep80 = Color(0xcc080707),
-    bgDeep90 = Color(0xe6080707),
-    panel90 = Color(0xe6191614);
+Color get bgDeepClear => bgDeep.withAlpha(0x00);
+Color get bgDeep35 => bgDeep.withAlpha(0x59);
+Color get bgDeep70 => bgDeep.withAlpha(0xb3);
+Color get bgDeep80 => bgDeep.withAlpha(0xcc);
+Color get bgDeep90 => bgDeep.withAlpha(0xe6);
+Color get panel90 => panel.withAlpha(0xe6);
 
 /// Window buttons drawn the way each desktop draws its own.
 abstract final class WindowColors {
@@ -447,7 +562,7 @@ abstract final class KageRadius {
   static const swiped = 28.0;
 
   // Controls.
-  static const button = sm;
+  static const button = 6.0;
   static const tab = sm;
   static const chip = sm;
   static const toast = sm;
@@ -513,6 +628,9 @@ abstract final class KageMotion {
       pageBack = Duration(milliseconds: 180);
   static const pageSide = Offset(.07, 0);
 
+  /// The ring of a loading page going round once.
+  static const ring = Duration(milliseconds: 1200);
+
   /// How long a search waits for the next letter.
   static const typing = Duration(milliseconds: 450);
 
@@ -526,9 +644,6 @@ abstract final class KageMotion {
   /// How long the logo and "Hold to send" are held.
   static const hold = Duration(milliseconds: 1100);
 
-  /// The page breaking open and the ruler's world rising behind it.
-  static const throne = Duration(milliseconds: 1900);
-
   /// The ruler's big seal coming down on their world, and the wave it sends.
   static const strike = Duration(milliseconds: 2600);
 
@@ -539,14 +654,27 @@ abstract final class KageMotion {
   static const pageTurn = Duration(milliseconds: 750);
   static const pageSwing = Curves.easeInOutCubic;
 
+  /// The ruler's book coming up, and one of its pages turning over.
+  static const bookOpen = Duration(milliseconds: 420),
+      bookTurn = Duration(milliseconds: 380);
+
+  /// How long a part of Home is held until it is lifted, and how the others
+  /// make room for it.
+  static const lift = Duration(milliseconds: 300),
+      makeRoom = Duration(milliseconds: 260);
+
+  /// The gold cracks that open the ruler's editor.
+  static const cracks = Duration(milliseconds: 1300);
+
   /// The red thread being drawn together and tied with its bow.
   static const knot = Duration(milliseconds: 1200);
 
   /// The shop curtain coming down after an evening.
   static const curtain = Duration(milliseconds: 900);
 
-  /// A look coming into an open app, from the first tile to the last.
-  static const arrival = Duration(milliseconds: 4800);
+  /// A look coming into an open app: its kanji is poured, and one falls
+  /// through it.
+  static const arrival = Duration(milliseconds: 4200);
 
   /// A slip of paper coming out of the fortune box and unfolding.
   static const slip = Duration(milliseconds: 1400);
@@ -592,6 +720,10 @@ abstract final class KageMotion {
 
   /// Slow crossfades between big pictures, such as hero banners.
   static const hero = Duration(milliseconds: 600);
+
+  /// Gold running along a line while the phone waits for a TV.
+  static const run = Duration(milliseconds: 2200);
+  static const runs = Curves.easeInOutSine;
 
   /// One sweep of a loading skeleton.
   static const shimmer = Duration(milliseconds: 1500);

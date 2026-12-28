@@ -541,7 +541,7 @@ class _RenderStage extends RenderShiftedBox {
       canvas.drawRect(
         all,
         Paint()
-          ..shader = const LinearGradient(
+          ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [bgDeepClear, bgDeep90],

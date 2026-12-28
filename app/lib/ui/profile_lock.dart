@@ -10,6 +10,7 @@ import '../data/sounds.dart';
 import 'components.dart';
 import 'forgot_code.dart';
 import 'gold.dart';
+import 'seal_controls.dart';
 import 'paper_seal.dart';
 import 'profile_books.dart';
 import '../words/words.dart';
@@ -974,21 +975,7 @@ class _Tick extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: value ? context.accent : Colors.transparent,
-                borderRadius: BorderRadius.circular(KageRadius.tag),
-                border: Border.all(
-                  width: 2,
-                  color: value ? context.accent : lineStrong,
-                ),
-              ),
-              child: value
-                  ? const Icon(LucideIcons.check, size: 18, color: bgDeep)
-                  : null,
-            ),
+            SealCheck(size: 24, empty: !value),
             const SizedBox(width: 12),
             Flexible(
               child: Text(label, style: uiStyle(context, color: fg)),

@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import '../core.dart';
 import '../data/app_log.dart';
 import '../ui/components.dart';
-import '../ui/device_status.dart';
+import '../ui/top_line.dart';
 import '../host.dart';
 import '../words/words.dart';
 
@@ -231,7 +231,7 @@ class _LauncherShortcutPageState extends State<LauncherShortcutPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: pageBar(isTV: true),
+    appBar: PageBar(isTV: true),
     body: ListView(
       padding: const EdgeInsets.all(32),
       children: [

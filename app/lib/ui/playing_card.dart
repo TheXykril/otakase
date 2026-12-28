@@ -28,14 +28,15 @@ class PlayingCard extends StatelessWidget {
     required this.progress,
     required this.onToggle,
     required this.onPressed,
-    this.captionColor = sealGold,
+    this._captionColor,
     this.icon = LucideIcons.tv,
   });
   final String cover, title, caption;
 
   /// 0 for a film.
   final int episode;
-  final Color captionColor;
+  final Color? _captionColor;
+  Color get captionColor => _captionColor ?? sealGold;
   final IconData icon;
   final bool playing;
 

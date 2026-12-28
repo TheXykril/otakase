@@ -107,6 +107,49 @@ void main() {
     expect(tester.getRect(spine('Planning')).left, closeTo(20, 1));
   });
 
+  group('sliding the shelf', () {
+    final row = find.byKey(const PageStorageKey('lists-mine'));
+
+    testWidgets('a hard fling stops where the next list starts', (
+      tester,
+    ) async {
+      await pump(tester, [planning, paused, completed]);
+      await tester.drag(row, const Offset(-900, 0));
+      await tester.pumpAndSettle();
+      await tester.fling(row, const Offset(-200, 0), 8000);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(spine('Paused')).left, closeTo(20, 1));
+      await tester.fling(row, const Offset(-60, 0), 8000);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(spine('Completed')).left, closeTo(20, 1));
+      await tester.fling(row, const Offset(60, 0), 8000);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(spine('Paused')).left, closeTo(20, 1));
+    });
+
+    testWidgets('a cover is never left half behind the spine', (tester) async {
+      await pump(tester, [planning, paused]);
+      final edge = tester.getRect(cover(planning, 0)).left;
+      for (final by in [-50.0, -100.0, -230.0, 90.0]) {
+        await tester.drag(row, Offset(by, 0));
+        await tester.pumpAndSettle();
+        final lefts = [
+          for (final e in find.byType(PosterCard).evaluate())
+            tester.getRect(find.byWidget(e.widget)).left,
+        ];
+        expect(lefts.any((x) => (x - edge).abs() < 1), isTrue, reason: '$by');
+      }
+    });
+
+    testWidgets('a light flick goes one cover on', (tester) async {
+      await pump(tester, [planning, paused]);
+      final edge = tester.getRect(cover(planning, 0)).left;
+      await tester.fling(row, const Offset(-50, 0), 500);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(cover(planning, 1)).left, closeTo(edge, 1));
+    });
+  });
+
   testWidgets('a long list shows ten titles until you ask for all', (
     tester,
   ) async {

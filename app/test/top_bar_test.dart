@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/desktop/window_frame.dart';
 import 'package:otakase/main.dart';
-import 'package:otakase/ui/app_shell.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/device_status.dart';
 
@@ -40,20 +39,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      final parts = [
-        find.byType(Brand),
-        find.byKey(const Key('top-control-notices')),
-        find.byKey(const Key('top-control-tv')),
-        find.text('$battery%'),
-      ].map((part) => tester.getRect(part.hitTestable())).toList();
-      for (var i = 1; i < parts.length; i++) {
-        expect(parts[i].center.dy, closeTo(parts.first.center.dy, 1));
-        expect(parts[i].left, greaterThanOrEqualTo(parts[i - 1].right - .1));
-      }
-      expect(parts.last.right, closeTo(width - 20, .1));
-      // The TV's screen fills 7 to 22 of the 24 units its icon is drawn in.
-      final tv = tester.getRect(find.byIcon(LucideIcons.tv).hitTestable());
-      expect(tv.top + tv.height * 14.5 / 24, closeTo(parts.last.center.dy, .5));
+      final logo = tester.getRect(find.byType(Brand).hitTestable());
+      final level = tester.getRect(find.text('$battery%').hitTestable());
+      expect(level.center.dy, closeTo(logo.center.dy, 1));
+      expect(level.left, greaterThan(logo.right));
+      expect(level.right, closeTo(width - 20, .1));
       await tester.pumpWidget(const SizedBox());
     });
   }

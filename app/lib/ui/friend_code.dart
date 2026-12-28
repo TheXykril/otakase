@@ -265,7 +265,7 @@ class _FriendCodeDialogState extends State<FriendCodeDialog> {
       key: const Key('digit-back'),
       label: tr('Delete'),
       onPressed: back,
-      child: const Icon(LucideIcons.delete, color: fgBright),
+      child: Icon(LucideIcons.delete, color: fgBright),
     ),
   ]);
 

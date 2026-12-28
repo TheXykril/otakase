@@ -20,6 +20,7 @@ import 'components.dart';
 import 'friend_code.dart';
 import 'lit_windows_page.dart' show AskStrip;
 import 'profile_books.dart' show BooksHeader;
+import 'seal_controls.dart';
 import 'window_art.dart';
 import '../words/words.dart';
 
@@ -516,7 +517,7 @@ class _YourWindowPageState extends State<YourWindowPage> {
                     children: [
                       PageHeading(tr('Your window'), '窓'),
                       const SizedBox(height: 80),
-                      const Center(child: CircularProgressIndicator()),
+                      const Center(child: SealBusy()),
                     ],
                   )
                 : wide

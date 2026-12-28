@@ -4,7 +4,8 @@ publish_to: none
 # Release builds take the CLI's version instead; see scripts/build-apk.sh.
 version: 0.0.0+1
 environment:
-  sdk: ^3.13.7
+  # Samsung TV builds use flutter-tizen, a little behind Flutter.
+  sdk: ^3.13.4
 dependencies:
   flutter:
     sdk: flutter
@@ -25,6 +26,15 @@ dependencies:
   media_kit_video: 2.0.1
   media_kit_libs_video: 1.0.7
   window_manager: 0.5.2
+  # Samsung TVs only: the TV's own player, the Go core and libass through
+  # dart:ffi, and the plugins above for Tizen. Other builds leave them out.
+  ffi: ^2.1.4
+  video_player_platform_interface: ^6.9.0
+  video_player_tizen: 2.7.0
+  shared_preferences_tizen: 2.3.5
+  flutter_secure_storage_tizen: 0.1.6
+  path_provider_tizen: 2.3.3
+  sqflite_tizen: 0.1.6
   # Pop-ups on computers; Android and macOS use the app's own code.
   flutter_local_notifications_linux: 9.0.0
   flutter_local_notifications_windows: 4.1.0
@@ -40,7 +50,6 @@ flutter:
     - assets/otakase.png
     - assets/mark.png
     - assets/brand/
-    - assets/world/
     - assets/probe/
     - assets/shaders/
     - assets/sounds/

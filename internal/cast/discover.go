@@ -57,8 +57,8 @@ func currentDiscoveryInterface() *net.Interface {
 	return &iface
 }
 
-// zeroconfOptions are the resolver options every mDNS search uses.
-func zeroconfOptions() []zeroconf.ClientOption {
+// MDNSOptions are the resolver options every mDNS search uses.
+func MDNSOptions() []zeroconf.ClientOption {
 	opts := []zeroconf.ClientOption{zeroconf.SelectIPTraffic(zeroconf.IPv4)}
 	if iface := currentDiscoveryInterface(); iface != nil {
 		opts = append(opts, zeroconf.SelectIfaces([]net.Interface{*iface}))

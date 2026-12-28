@@ -7,12 +7,14 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../data/festival.dart';
+import '../data/finish.dart';
 import '../data/sounds.dart';
 import '../data/world.dart';
 import '../desktop/desktop_core.dart' show isDesktop;
 import 'components.dart';
+import 'finish.dart';
 import 'fireworks.dart';
-import 'floating_world.dart' show NightSky;
+import 'ruler_ring.dart' show NightSky;
 import 'ruler_parts.dart';
 import '../words/dates.dart';
 import '../words/words.dart';
@@ -79,7 +81,7 @@ class _LightPageState extends State<LightPage>
           Offset(place.dx / page.width, place.dy / page.height),
           .3 + chance.nextDouble() * .25,
           chance.nextInt(1 << 20),
-          fire: chance.nextInt(MarketColors.fires.length),
+          fire: chance.nextInt(12),
         ),
       ),
     );
@@ -94,15 +96,24 @@ class _LightPageState extends State<LightPage>
   LookDays? get standing =>
       reign.world?.market.fireworksAt(DateTime.now().millisecondsSinceEpoch);
 
+  late Finish finish = standing?.finish ?? Finish.plain;
+
   Future<void> send() async {
-    final from =
-        (later ? at : DateTime.now().add(countdown)).millisecondsSinceEpoch;
-    final days = LookDays(
-      fireworksName,
-      from: from,
-      until: from + fireworksLast.inMilliseconds,
-    );
-    if (!await reign.ask(() => reign.throne.dress(days))) return;
+    late LookDays days;
+    if (!await reign.ask(() async {
+      final finish = await reign.said(this.finish);
+      final from =
+          (later ? at : DateTime.now().add(countdown)).millisecondsSinceEpoch;
+      days = LookDays(
+        fireworksName,
+        from: from,
+        until: from + fireworksLast.inMilliseconds,
+        finish: finish,
+      );
+      return reign.throne.dress(days);
+    })) {
+      return;
+    }
     if (mounted && ModalRoute.of(context)!.isCurrent) {
       Navigator.pop(context, Decree(fireworks: days));
     }
@@ -155,9 +166,16 @@ class _LightPageState extends State<LightPage>
       ground: Stack(
         fit: StackFit.expand,
         children: [
-          const ColoredBox(color: bgDeep),
+          ColoredBox(color: finish.ground ?? bgDeep),
           const NightSky(),
-          CustomPaint(painter: _Tried(shells, seconds, still: still)),
+          CustomPaint(
+            painter: _Tried(
+              shells,
+              seconds,
+              still: still,
+              fires: firesOf(finish.colors),
+            ),
+          ),
         ],
       ),
       stage: Listener(
@@ -245,6 +263,15 @@ class _LightPageState extends State<LightPage>
             style: uiStyle(context, color: muted),
           ),
         ],
+        const SizedBox(height: KageSpace.s3),
+        FinishFields(
+          finish,
+          parts: const {FinishPart.words, FinishPart.colors, FinishPart.ground},
+          tongues: reign.tongues,
+          usualGround: MarketColors.fireSky,
+          usualColors: [for (final fire in MarketColors.fires) fire[1]],
+          onChanged: (value) => setState(() => finish = value),
+        ),
         const SizedBox(height: KageSpace.s4),
         if (reign.failure case final failure?) ...[
           Semantics(
@@ -280,10 +307,11 @@ class _LightPageState extends State<LightPage>
 }
 
 class _Tried extends CustomPainter {
-  _Tried(this.shells, this.seconds, {required this.still})
+  _Tried(this.shells, this.seconds, {required this.still, required this.fires})
     : super(repaint: seconds);
   final List<Shell> shells;
   final ValueNotifier<double> seconds;
+  final List<List<Color>> fires;
 
   /// Without motion one just stands open.
   final bool still;
@@ -294,6 +322,7 @@ class _Tried extends CustomPainter {
     size,
     shells,
     still ? Shell.climbs + 1 : seconds.value,
+    fires: fires,
   );
 
   @override

@@ -572,7 +572,7 @@ class PileCard extends StatelessWidget {
     required this.onPressed,
     this.bandWidth,
     this.tail = '',
-    this.captionColor = muted,
+    this._captionColor,
     this.icon,
     this.trailing,
     this.progress,
@@ -586,7 +586,8 @@ class PileCard extends StatelessWidget {
   /// The first line. [tail] follows [title] and stays whole when that is too
   /// long, such as "episode 7". Large text has room for it only below.
   final String title, tail, caption;
-  final Color captionColor;
+  final Color? _captionColor;
+  Color get captionColor => _captionColor ?? muted;
 
   /// Before the caption, in its colour.
   final IconData? icon;
@@ -612,7 +613,7 @@ class PileCard extends StatelessWidget {
       color: panelRaised,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(KageRadius.spine),
-        side: const BorderSide(color: lineStrong),
+        side: BorderSide(color: lineStrong),
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -769,7 +770,7 @@ class PileCover extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (!largeText(context))
-        const SizedBox(
+        SizedBox(
           width: _spine,
           child: ColoredBox(
             color: bgDeep,

@@ -9,7 +9,7 @@ import '../data/watch_party.dart';
 import '../services.dart';
 import 'community_page.dart';
 import 'components.dart';
-import 'device_status.dart';
+import 'top_line.dart';
 import '../words/words.dart';
 
 /// The party's chat, reactions, votes and notes over the player, and vote
@@ -307,7 +307,7 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
     builder: (context, _) {
       final now = DateTime.now();
       return Scaffold(
-        appBar: pageBar(isTV: widget.isTV),
+        appBar: PageBar(isTV: widget.isTV),
         body: ListView(
           padding: pagePadding(context),
           children: [
@@ -323,7 +323,7 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
                   isTV: widget.isTV,
                   bandColor: context.accent,
                   edge: context.accent,
-                  band: const Icon(LucideIcons.users, color: bgDeep, size: 28),
+                  band: Icon(LucideIcons.users, color: bgDeep, size: 28),
                   title: party.hosting
                       ? tr('Hosting {show}', {'show': party.show})
                       : tr('In {show}', {'show': party.show}),

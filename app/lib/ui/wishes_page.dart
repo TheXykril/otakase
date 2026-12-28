@@ -8,6 +8,7 @@ import '../core.dart' show errorMessage;
 import 'components.dart';
 import 'gate.dart';
 import 'profile_books.dart' show BooksHeader;
+import 'seal_controls.dart';
 import 'vote_page.dart' show WishStrip;
 import '../words/words.dart';
 
@@ -33,14 +34,7 @@ class _WishesPageState extends State<WishesPage> {
             if (wide)
               const BooksHeader(isTV: true, back: true)
             else
-              const SafeArea(
-                bottom: false,
-                minimum: EdgeInsets.fromLTRB(8, 25, 8, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: AppBackButton(),
-                ),
-              ),
+              const BooksHeader(isTV: false, back: true),
             Expanded(
               child: FutureBuilder(
                 future: wishes,
@@ -53,7 +47,7 @@ class _WishesPageState extends State<WishesPage> {
                     isTV: AppLayout.tvOf(context),
                   ),
                   AsyncSnapshot(:final data?) => hung(context, data),
-                  _ => const Center(child: CircularProgressIndicator()),
+                  _ => const Center(child: SealBusy()),
                 },
               ),
             ),

@@ -3,9 +3,11 @@
 import 'package:flutter/material.dart';
 
 import '../data/festival.dart';
+import '../data/finish.dart';
 import '../desktop/desktop_home.dart' show desktopSide;
 import 'components.dart';
 import 'festival_art.dart';
+import 'finish.dart';
 import 'gold.dart';
 import 'ruler_parts.dart' show skyLabel;
 import '../words/words.dart';
@@ -18,7 +20,11 @@ class Street {
     required this.now,
     this.fireworks,
     this.covers = const [],
+    this.finish = Finish.plain,
   });
+
+  /// How the ruler dressed it.
+  final Finish finish;
 
   /// The open ones.
   final List<Stall> stalls;
@@ -32,6 +38,10 @@ class Street {
 
   /// The covers of the shows that are in the stalls.
   final List<String> covers;
+
+  /// A line of the ruler's own, and how long it stands.
+  String get tells =>
+      [if (!finish.words.empty) finish.words.now, lasts].join('\n');
 
   String get lasts => switch (nights) {
     < 2 => tr('Tonight only, then the street is gone.'),
@@ -308,7 +318,7 @@ class _MarketStreetState extends State<MarketStreet> {
         ),
         SizedBox(height: folded ? 4 : 8),
         Text(
-          street.lasts,
+          street.tells,
           style: uiStyle(context, size: 16, color: MarketColors.words),
         ),
       ],
@@ -328,54 +338,57 @@ class _MarketStreetState extends State<MarketStreet> {
               ),
             ),
           );
-    return Column(
-      key: const Key('night-market'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          height: LanternRope.heightOf(MediaQuery.sizeOf(context).width),
-          child: const LanternRope(),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(20, folded ? 8 : 16, 20, 0),
-          child: Row(
-            crossAxisAlignment: folded
-                ? CrossAxisAlignment.center
-                : CrossAxisAlignment.start,
-            children: [
-              Expanded(child: head),
-              if (widget.onFold case final fold?)
-                FrameOutdent(
-                  child: AppButton(
-                    key: const Key('fold-market'),
-                    label: folded
-                        ? tr('Show the stalls')
-                        : tr('Fold the street'),
-                    icon: folded
-                        ? LucideIcons.chevronDown
-                        : LucideIcons.chevronUp,
-                    iconOnly: true,
-                    onPressed: fold,
-                  ),
-                ),
-            ],
+    return FinishOver(
+      street.finish,
+      child: Column(
+        key: const Key('night-market'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: LanternRope.heightOf(MediaQuery.sizeOf(context).width),
+            child: Inked(street.finish.ink, child: const LanternRope()),
           ),
-        ),
-        if (MediaQuery.disableAnimationsOf(context))
-          stalls
-        else
-          AnimatedSize(
-            duration: KageMotion.slow,
-            curve: KageMotion.enter,
-            alignment: Alignment.topCenter,
-            child: stalls,
-          ),
-        if (street.fireworks case final from?)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, KageSpace.s5, 20, 0),
-            child: FireworksLine(from),
+            padding: EdgeInsets.fromLTRB(20, folded ? 8 : 16, 20, 0),
+            child: Row(
+              crossAxisAlignment: folded
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
+              children: [
+                Expanded(child: head),
+                if (widget.onFold case final fold?)
+                  FrameOutdent(
+                    child: AppButton(
+                      key: const Key('fold-market'),
+                      label: folded
+                          ? tr('Show the stalls')
+                          : tr('Fold the street'),
+                      icon: folded
+                          ? LucideIcons.chevronDown
+                          : LucideIcons.chevronUp,
+                      iconOnly: true,
+                      onPressed: fold,
+                    ),
+                  ),
+              ],
+            ),
           ),
-      ],
+          if (MediaQuery.disableAnimationsOf(context))
+            stalls
+          else
+            AnimatedSize(
+              duration: KageMotion.slow,
+              curve: KageMotion.enter,
+              alignment: Alignment.topCenter,
+              child: stalls,
+            ),
+          if (street.fireworks case final from?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, KageSpace.s5, 20, 0),
+              child: FireworksLine(from),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -423,94 +436,97 @@ class _MarketHeroState extends State<MarketHero> {
     final page = MediaQuery.sizeOf(context).width;
     // Four stalls and their frames take two thirds of the page.
     final front = ((page - desktopSide * 2) * .66 / 4).clamp(150.0, 264.0);
-    return ConstrainedBox(
-      key: const Key('night-market'),
-      constraints: BoxConstraints(minHeight: widget.height),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: EdgeInsets.only(top: widget.topInset),
-            child: SizedBox(
-              height: LanternRope.heightOf(page),
-              child: const LanternRope(),
+    return FinishOver(
+      street.finish,
+      child: ConstrainedBox(
+        key: const Key('night-market'),
+        constraints: BoxConstraints(minHeight: widget.height),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.only(top: widget.topInset),
+              child: SizedBox(
+                height: LanternRope.heightOf(page),
+                child: Inked(street.finish.ink, child: const LanternRope()),
+              ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              desktopSide,
-              0,
-              desktopSide,
-              KageSpace.s5,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: KageSpace.s5),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Heading(
-                          child: Text(
-                            tr('Night market'),
-                            style: display.copyWith(
-                              fontSize: page < 1100 ? 40 : 60,
-                              height: 1.05,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                desktopSide,
+                0,
+                desktopSide,
+                KageSpace.s5,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: KageSpace.s5),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Heading(
+                            child: Text(
+                              tr('Night market'),
+                              style: display.copyWith(
+                                fontSize: page < 1100 ? 40 : 60,
+                                height: 1.05,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          street.lasts,
-                          style: roleStyle(
-                            context,
-                            TextRole.body,
-                            color: MarketColors.words,
-                          ),
-                        ),
-                        if (street.fireworks case final from?)
-                          Padding(
-                            padding: const EdgeInsets.only(top: KageSpace.s5),
-                            child: FireworksLine(from),
-                          ),
-                        if (widget.dots case final dots?)
-                          Padding(
-                            padding: const EdgeInsets.only(top: KageSpace.s5),
-                            child: dots,
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                FrameOutdent(
-                  child: IntrinsicHeight(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final (i, stall) in street.stalls.indexed)
-                          SizedBox(
-                            width: front,
-                            child: StallFront(
-                              stall,
-                              what: street.what(stall),
-                              goods: goods,
-                              covers: street.covers,
-                              focusNode: i == 0 ? widget.playFocus : null,
-                              onPressed: () => widget.onStall(stall),
+                          const SizedBox(height: 12),
+                          Text(
+                            street.tells,
+                            style: roleStyle(
+                              context,
+                              TextRole.body,
+                              color: MarketColors.words,
                             ),
                           ),
-                      ],
+                          if (street.fireworks case final from?)
+                            Padding(
+                              padding: const EdgeInsets.only(top: KageSpace.s5),
+                              child: FireworksLine(from),
+                            ),
+                          if (widget.dots case final dots?)
+                            Padding(
+                              padding: const EdgeInsets.only(top: KageSpace.s5),
+                              child: dots,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                  FrameOutdent(
+                    child: IntrinsicHeight(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final (i, stall) in street.stalls.indexed)
+                            SizedBox(
+                              width: front,
+                              child: StallFront(
+                                stall,
+                                what: street.what(stall),
+                                goods: goods,
+                                covers: street.covers,
+                                focusNode: i == 0 ? widget.playFocus : null,
+                                onPressed: () => widget.onStall(stall),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

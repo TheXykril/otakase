@@ -130,7 +130,7 @@ packages:
     source: hosted
     version: "1.3.3"
   ffi:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: ffi
       sha256: "6d7fd89431262d8f3125e81b50d3847a091d846eafcd4fdb88dd06f36d705a45"
@@ -243,6 +243,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.1"
+  flutter_secure_storage_tizen:
+    dependency: "direct main"
+    description:
+      name: flutter_secure_storage_tizen
+      sha256: "235f237f518dbe271e5e440f68ec55c5f4cf59bd3bd0d855d9795ef011c26a0b"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.6"
   flutter_secure_storage_web:
     dependency: transitive
     description:
@@ -573,6 +581,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.3"
+  path_provider_tizen:
+    dependency: "direct main"
+    description:
+      name: path_provider_tizen
+      sha256: f7f9ade8f34b9a29ae3fc07ebbb6fe454ed05c7e337adf8f522b85202b0d6b63
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.3.3"
   path_provider_windows:
     dependency: transitive
     description:
@@ -741,6 +757,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.4.2"
+  shared_preferences_tizen:
+    dependency: "direct main"
+    description:
+      name: shared_preferences_tizen
+      sha256: "738eaeaa6d1b0e9817f9f3844aef02b038327bf31a8f4baa6065eaaf67aa2ed0"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.3.5"
   shared_preferences_web:
     dependency: transitive
     description:
@@ -810,6 +834,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.4.3"
+  sqflite_tizen:
+    dependency: "direct main"
+    description:
+      name: sqflite_tizen
+      sha256: "1996a4dd9c95a2bdabc85d05230c90b3ab874727faf254759f72450da30068a7"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.6"
   stack_trace:
     dependency: transitive
     description:
@@ -866,6 +898,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.11.2"
+  tizen_interop:
+    dependency: transitive
+    description:
+      name: tizen_interop
+      sha256: "46303c36a7e45491ce0149c77a3f54f3d57654938983c482ab0363a8ebe6ee27"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.0"
   typed_data:
     dependency: transitive
     description:
@@ -906,6 +946,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.4.4"
+  video_player_platform_interface:
+    dependency: "direct main"
+    description:
+      name: video_player_platform_interface
+      sha256: "92c0fbabe20c788e71fd10d26cea998d0d253282e65d145aed0818731cf593ce"
+      url: "https://pub.dev"
+    source: hosted
+    version: "6.9.0"
+  video_player_tizen:
+    dependency: "direct main"
+    description:
+      name: video_player_tizen
+      sha256: "73475004d82813e197db00b77c5d6cfa06357abcd4855c1f0d2445821aefed10"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.7.0"
   vm_service:
     dependency: transitive
     description:
@@ -979,5 +1035,5 @@ packages:
     source: hosted
     version: "3.1.4"
 sdks:
-  dart: ">=3.13.7 <4.0.0"
+  dart: ">=3.13.4 <4.0.0"
   flutter: ">=3.47.0"

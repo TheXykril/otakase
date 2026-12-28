@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/house.dart';
 import '../data/world.dart';
 import 'components.dart';
 import 'gold.dart';
@@ -55,6 +56,9 @@ class _YearPageState extends State<YearPage> {
   Reign get reign => widget.reign;
   late AppLook look = widget.look ?? next;
 
+  /// With those the ruler made, also when they are not sent yet.
+  List<AppLook> get all => AppLook.within(reign.live?.house ?? House.plain);
+
   /// The days it has in every app, or null.
   LookDays? set(AppLook look) =>
       reign.world?.looks.where((days) => days.name == look.name).firstOrNull;
@@ -63,9 +67,9 @@ class _YearPageState extends State<YearPage> {
 
   AppLook get next {
     final now = AppLook.clock().millisecondsSinceEpoch;
-    final ahead = AppLook.all.where((look) => days(look).from > now).toList()
+    final ahead = all.where((look) => days(look).from > now).toList()
       ..sort((a, b) => days(a).from.compareTo(days(b).from));
-    return ahead.firstOrNull ?? AppLook.all.first;
+    return ahead.firstOrNull ?? all.first;
   }
 
   void change({int? from, int? until}) {
@@ -173,6 +177,7 @@ class _YearPageState extends State<YearPage> {
       stage: SizedBox(
         height: math.min(MediaQuery.sizeOf(context).width - 40, 420),
         child: YearRing(
+          looks: all,
           chosen: look,
           days: this.days,
           set: this.set,
@@ -280,6 +285,7 @@ class _YearPageState extends State<YearPage> {
 class YearRing extends StatefulWidget {
   const YearRing({
     super.key,
+    required this.looks,
     required this.chosen,
     required this.days,
     required this.set,
@@ -287,6 +293,7 @@ class YearRing extends StatefulWidget {
     required this.onChoose,
     required this.onChange,
   });
+  final List<AppLook> looks;
   final AppLook chosen;
   final LookDays Function(AppLook) days;
 
@@ -376,8 +383,8 @@ class _YearRingState extends State<YearRing> {
                 painter: _RingPainter(
                   year,
                   [
-                    for (final look in AppLook.all)
-                      if (look != widget.chosen)
+                    for (final look in widget.looks)
+                      if (look.name != widget.chosen.name)
                         (
                           look.accent,
                           widget.days(look),
@@ -402,13 +409,15 @@ class _YearRingState extends State<YearRing> {
               height: year.radius * 1.165,
             ),
             child: IgnorePointer(
-              child: Image.asset(
-                'assets/world/isle.webp',
-                excludeFromSemantics: true,
+              child: Center(
+                child: MoltenMark.kanji(
+                  widget.chosen.kanji,
+                  size: year.radius * .62,
+                ),
               ),
             ),
           ),
-          for (final look in AppLook.all) mark(look, year),
+          for (final look in widget.looks) mark(look, year),
         ],
       );
     },
@@ -417,7 +426,7 @@ class _YearRingState extends State<YearRing> {
   /// The round kanji of a look in the middle of its arc. The chosen one steps
   /// inside, off the ends of a short arc.
   Widget mark(AppLook look, _Year year) {
-    final on = look == widget.chosen, set = widget.set(look);
+    final on = look.name == widget.chosen.name, set = widget.set(look);
     final days = widget.days(look);
     // A finger gets more room than the mark shows.
     final room = widget.isTV ? 0.0 : 6.0;

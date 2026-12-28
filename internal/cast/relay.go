@@ -24,6 +24,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/thexykril/otakase/internal/localserve"
 )
 
 // Relay hands a provider's stream to a cast device without ffmpeg.
@@ -42,6 +44,7 @@ type Relay struct {
 	listener net.Listener
 	server   *http.Server
 	base     string
+	prefix   string
 	key      []byte
 	client   *http.Client
 
@@ -92,16 +95,25 @@ func NewRelay(client *http.Client, port int) (*Relay, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newRelayOn(client, net.JoinHostPort(addr.String(), strconv.Itoa(port)))
+	listener, err := net.Listen("tcp", net.JoinHostPort(addr.String(), strconv.Itoa(port)))
+	if err != nil {
+		return nil, fmt.Errorf("cast: could not listen: %w", err)
+	}
+	return newRelayOn(client, listener, listener.Addr().String())
 }
 
 // NewLocalRelay serves on this device only, for its own player: a host the
 // player cannot reach itself is fetched through client instead.
 func NewLocalRelay(client *http.Client) (*Relay, error) {
-	return newRelayOn(client, "127.0.0.1:0")
+	listener, address, err := localserve.Listen()
+	if err != nil {
+		return nil, fmt.Errorf("cast: could not listen: %w", err)
+	}
+	return newRelayOn(client, listener, address)
 }
 
-func newRelayOn(client *http.Client, address string) (*Relay, error) {
+// newRelayOn serves on listener, which is reached at address.
+func newRelayOn(client *http.Client, listener net.Listener, address string) (*Relay, error) {
 	if client == nil {
 		client = &http.Client{Timeout: 0}
 	}
@@ -113,16 +125,13 @@ func newRelayOn(client *http.Client, address string) (*Relay, error) {
 	if _, err := rand.Read(token); err != nil {
 		return nil, err
 	}
-	listener, err := net.Listen("tcp", address)
-	if err != nil {
-		return nil, fmt.Errorf("cast: could not listen: %w", err)
-	}
 	r := &Relay{
 		listener: listener,
 		key:      secret,
 		client:   client,
-		base:     "http://" + listener.Addr().String() + "/" + hex.EncodeToString(token),
+		prefix:   "/" + hex.EncodeToString(token),
 	}
+	r.base = "http://" + address + r.prefix
 	r.server = &http.Server{Handler: r, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := r.server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -246,8 +255,9 @@ func (r *Relay) sign(kind, target string) string {
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil)[:18])
 }
 
-// nested is the relay address for target, a URL a playlist named.
-func (r *Relay) nested(id int, kind, target string) string {
+// nested is the address under home, the relay's own, for target, a URL a
+// playlist named.
+func (r *Relay) nested(home string, id int, kind, target string) string {
 	name := path.Base(strings.SplitN(target, "?", 2)[0])
 	if name == "" || name == "." || name == "/" || strings.ContainsAny(name, "%#") {
 		name = "item"
@@ -265,7 +275,7 @@ func (r *Relay) nested(id int, kind, target string) string {
 			name += ".ts"
 		}
 	}
-	return fmt.Sprintf("%s/%d/x/%s/%s/%s/%s", r.base, id, kind, r.sign(kind, target), base64.RawURLEncoding.EncodeToString([]byte(target)), url.PathEscape(name))
+	return fmt.Sprintf("%s/%d/x/%s/%s/%s/%s", home, id, kind, r.sign(kind, target), base64.RawURLEncoding.EncodeToString([]byte(target)), url.PathEscape(name))
 }
 
 const (
@@ -275,8 +285,7 @@ const (
 )
 
 func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
-	prefix := strings.TrimPrefix(r.base, "http://"+r.listener.Addr().String())
-	rest, ok := strings.CutPrefix(req.URL.Path, prefix+"/")
+	rest, ok := strings.CutPrefix(req.URL.Path, r.prefix+"/")
 	if !ok {
 		http.NotFound(w, req)
 		return
@@ -407,9 +416,15 @@ func (r *Relay) servePlaylist(w http.ResponseWriter, req *http.Request, src *rel
 		_, _ = w.Write(body)
 		return
 	}
+	// The addresses stay on the one this was asked at, which works for the
+	// player: this device can have several.
+	home := r.base
+	if req.Host != "" {
+		home = "http://" + req.Host + r.prefix
+	}
 	base := resp.Request.URL
 	rewritten := rewritePlaylist(keepAudio(string(body), src.audio), base, func(kind, u string) string {
-		return r.nested(src.id, kind, u)
+		return r.nested(home, src.id, kind, u)
 	})
 	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
 	w.Header().Set("Cache-Control", "no-cache")

@@ -10,7 +10,7 @@ import '../desktop/desktop_core.dart';
 import '../host.dart';
 import '../services.dart';
 import 'components.dart';
-import 'device_status.dart';
+import 'top_line.dart';
 import 'gold.dart';
 import 'screen_orientation.dart';
 import 'screens_page.dart' show findTVs;
@@ -261,7 +261,7 @@ class _AddTVPageState extends State<AddTVPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: pageBar(
+    appBar: PageBar(
       isTV: isDesktop,
       leading: AppBackButton(autofocus: isDesktop),
     ),

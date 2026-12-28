@@ -5,6 +5,7 @@ import 'dart:ui' show Tristate;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/player/track_labels.dart';
 import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/seal_controls.dart';
 
 // The Subtitles & audio menu: every row readable, no two alike, the playing
 // track marked.
@@ -66,7 +67,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byIcon(LucideIcons.check), findsOneWidget);
+    expect(find.byType(SealCheck), findsOneWidget);
     expect(
       tester.getSemantics(find.text('English')).flagsCollection.isSelected,
       Tristate.isTrue,
@@ -74,7 +75,7 @@ void main() {
     expect(
       find.descendant(
         of: find.widgetWithText(ChoiceRow, 'Off'),
-        matching: find.byIcon(LucideIcons.check),
+        matching: find.byType(SealCheck),
       ),
       findsNothing,
     );

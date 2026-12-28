@@ -640,7 +640,7 @@ class LastKept extends StatelessWidget {
             children: [
               TextSpan(
                 text: show.anime.title,
-                style: const TextStyle(color: fgBright),
+                style: TextStyle(color: fgBright),
               ),
             ],
           ),

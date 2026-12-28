@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.graphics.drawable.Icon
 import android.media.MediaMetadata
 import android.media.VolumeProvider
@@ -20,7 +21,7 @@ import androidx.annotation.RequiresApi
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
-/// What another screen plays, as the app last told it.
+/// What plays on another screen, or on this TV, as the app last told it.
 internal class PlayingNow(values: Map<*, *>) {
     val title = values["title"] as? String ?: ""
     val text = values["text"] as? String ?: ""
@@ -38,6 +39,45 @@ internal class PlayingNow(values: Map<*, *>) {
     val next = values["next"] == true
     /// The phone sends the video itself, so it has to stay awake for it.
     val cast = values["cast"] == true
+
+    fun metadata(art: Bitmap?): MediaMetadata.Builder = MediaMetadata.Builder()
+        .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+        .putString(MediaMetadata.METADATA_KEY_ARTIST, text)
+        .putLong(MediaMetadata.METADATA_KEY_DURATION, duration)
+        .apply { if (art != null) putBitmap(MediaMetadata.METADATA_KEY_ART, art) }
+
+    fun state(): PlaybackState.Builder {
+        var can = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
+            PlaybackState.ACTION_REWIND or PlaybackState.ACTION_FAST_FORWARD or PlaybackState.ACTION_STOP
+        if (duration > 0) can = can or PlaybackState.ACTION_SEEK_TO
+        if (previous) can = can or PlaybackState.ACTION_SKIP_TO_PREVIOUS
+        if (next) can = can or PlaybackState.ACTION_SKIP_TO_NEXT
+        return PlaybackState.Builder()
+            .setActions(can)
+            .setState(
+                when {
+                    loading -> PlaybackState.STATE_BUFFERING
+                    playing -> PlaybackState.STATE_PLAYING
+                    else -> PlaybackState.STATE_PAUSED
+                },
+                position,
+                if (playing && !loading) 1f else 0f,
+                SystemClock.elapsedRealtime(),
+            )
+    }
+}
+
+/// Hands the buttons of a media session to [press].
+internal class SessionButtons(private val press: (String, Long) -> Unit) : MediaSession.Callback() {
+    override fun onPlay() = press("play", 0)
+    override fun onPause() = press("pause", 0)
+    override fun onSkipToNext() = press("next", 0)
+    override fun onSkipToPrevious() = press("previous", 0)
+    override fun onSeekTo(position: Long) = press("seek_to", position)
+    override fun onRewind() = press("back", 0)
+    override fun onFastForward() = press("forward", 0)
+    override fun onStop() = press("close", 0)
+    override fun onCustomAction(action: String, extras: Bundle?) = press(action, 0)
 }
 
 /// The app's way to the controls on the lock screen: it says what plays on
@@ -81,17 +121,7 @@ class PlayingService : Service() {
         super.onCreate()
         running = this
         session = MediaSession(this, "otakase")
-        session.setCallback(object : MediaSession.Callback() {
-            override fun onPlay() = press("play")
-            override fun onPause() = press("pause")
-            override fun onSkipToNext() = press("next")
-            override fun onSkipToPrevious() = press("previous")
-            override fun onSeekTo(position: Long) = press("seek_to", position)
-            override fun onRewind() = press("back")
-            override fun onFastForward() = press("forward")
-            override fun onStop() = press("close")
-            override fun onCustomAction(action: String, extras: Bundle?) = press(action)
-        })
+        session.setCallback(SessionButtons(::press))
         if (Build.VERSION.SDK_INT >= 31) route = ScreenRoute(this)
     }
 
@@ -140,31 +170,12 @@ class PlayingService : Service() {
         // screen nor its name in the corner.
         val text = if (Build.VERSION.SDK_INT == 30) "${now.text} · ${now.screen}" else now.text
         session.setMetadata(
-            MediaMetadata.Builder()
-                .putString(MediaMetadata.METADATA_KEY_TITLE, now.title)
+            now.metadata(art)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, text)
                 .putString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST, now.screen)
-                .putLong(MediaMetadata.METADATA_KEY_DURATION, now.duration)
-                .apply { if (art != null) putBitmap(MediaMetadata.METADATA_KEY_ART, art) }
                 .build()
         )
-        var can = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
-            PlaybackState.ACTION_REWIND or PlaybackState.ACTION_FAST_FORWARD or PlaybackState.ACTION_STOP
-        if (now.duration > 0) can = can or PlaybackState.ACTION_SEEK_TO
-        if (now.previous) can = can or PlaybackState.ACTION_SKIP_TO_PREVIOUS
-        if (now.next) can = can or PlaybackState.ACTION_SKIP_TO_NEXT
-        val state = PlaybackState.Builder()
-            .setActions(can)
-            .setState(
-                when {
-                    now.loading -> PlaybackState.STATE_BUFFERING
-                    now.playing -> PlaybackState.STATE_PLAYING
-                    else -> PlaybackState.STATE_PAUSED
-                },
-                now.position,
-                if (now.playing && !now.loading) 1f else 0f,
-                SystemClock.elapsedRealtime(),
-            )
+        val state = now.state()
         // From Android 13 on these stand beside play, previous and next, as
         // far as there is room.
         for (button in listOf(back, forward, close)) {

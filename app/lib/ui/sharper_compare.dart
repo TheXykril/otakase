@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../data/app_log.dart';
 import '../desktop/desktop_core.dart';
 import 'components.dart';
+import 'seal_controls.dart';
 import 'player_notes.dart';
 import '../words/words.dart';
 
@@ -239,7 +240,7 @@ class _SharperCompareState extends State<SharperCompare>
                   ),
                 ],
                 if (!ready)
-                  const Center(child: CircularProgressIndicator())
+                  const Center(child: SealBusy())
                 else
                   SafeArea(
                     minimum: bars + const EdgeInsets.all(KageSpace.s4),
@@ -335,7 +336,7 @@ class _Grip extends StatelessWidget {
       color: subtitleGold,
       shape: BoxShape.circle,
     ),
-    child: const Icon(LucideIcons.moveHorizontal, size: 20, color: bgDeep),
+    child: Icon(LucideIcons.moveHorizontal, size: 20, color: bgDeep),
   );
 }
 

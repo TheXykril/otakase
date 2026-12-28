@@ -36,9 +36,10 @@ import 'data/stay_awake.dart';
 import 'data/trakt.dart';
 import 'data/presence.dart';
 import 'data/skip_times.dart';
+import 'host.dart';
 import 'desktop/desktop_core.dart';
 import 'desktop/desktop_updates.dart';
-import 'host.dart';
+import 'data/tizen_updates.dart';
 import 'player/cast_session.dart';
 import 'player/system_volume.dart';
 import 'words/words.dart';
@@ -59,7 +60,11 @@ class AppServices {
     updates =
         appUpdates ??
         AppUpdates(
-          platform: isDesktop ? DesktopUpdatePlatform() : null,
+          platform: isDesktop
+              ? DesktopUpdatePlatform()
+              : Host.tizen
+              ? TizenUpdatePlatform()
+              : null,
           devBuilds: () => store.flag('DevBuilds'),
         );
     discord = DiscordService(

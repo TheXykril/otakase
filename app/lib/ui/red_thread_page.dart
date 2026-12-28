@@ -360,13 +360,9 @@ class _RedThreadPageState extends State<RedThreadPage>
             radius: KageRadius.spine,
             onPressed: () => unawaited(join(tv)),
             child: BookTile(
-              band: const Icon(LucideIcons.tv, size: 26, color: fgBright),
+              band: Icon(LucideIcons.tv, size: 26, color: fgBright),
               title: tv.name,
-              trailing: const Icon(
-                LucideIcons.chevronRight,
-                size: 20,
-                color: muted,
-              ),
+              trailing: Icon(LucideIcons.chevronRight, size: 20, color: muted),
             ),
           ),
         elsewhere(
@@ -602,7 +598,7 @@ class _RedThreadPageState extends State<RedThreadPage>
                           children: [
                             TextSpan(
                               text: card.name,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: fgBright,
                                 fontWeight: FontWeight.w600,
                               ),

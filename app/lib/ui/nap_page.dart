@@ -421,8 +421,8 @@ class _NapPageState extends State<NapPage> {
     style: roleStyle(context, TextRole.kicker, color: gold ? sealGold : muted),
   );
 
-  static const _dusk = [sealGold, sealGlint, resumeEdge, line],
-      _dims = [0.0, .12, .5, 1.0];
+  static List<Color> get _dusk => [sealGold, sealGlint, resumeEdge, line];
+  static const _dims = [0.0, .12, .5, 1.0];
 
   Widget button() => AppButton(
     key: const Key('nap-go'),
@@ -536,10 +536,7 @@ class _NapPageState extends State<NapPage> {
                   Container(
                     height: 4,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: _dusk,
-                        stops: _dims,
-                      ),
+                      gradient: LinearGradient(colors: _dusk, stops: _dims),
                       borderRadius: BorderRadius.circular(KageRadius.full),
                     ),
                   ),
@@ -569,7 +566,7 @@ class _NapPageState extends State<NapPage> {
             Container(
               width: 4,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
+                gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: _dusk,
@@ -761,7 +758,7 @@ class NapCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: KageSpace.s2),
-            const Icon(LucideIcons.chevronRight, color: muted),
+            Icon(LucideIcons.chevronRight, color: muted),
           ],
         ),
       ),

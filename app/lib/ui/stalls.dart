@@ -203,7 +203,7 @@ class StallPage extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: wide ? Alignment.centerLeft : Alignment.bottomCenter,
                   end: wide ? Alignment.center : Alignment.topCenter,
-                  colors: const [bgDeep90, bgDeep70, bgDeepClear],
+                  colors: [bgDeep90, bgDeep70, bgDeepClear],
                   stops: wide ? const [0, .5, 1] : const [0, .22, .4],
                 ),
               ),
@@ -216,26 +216,23 @@ class StallPage extends StatelessWidget {
             right: 0,
             child: wide
                 ? const BooksHeader(isTV: true, back: true)
-                : SafeArea(
-                    bottom: false,
-                    minimum: const EdgeInsets.fromLTRB(8, 25, 20, 0),
-                    child: Row(
-                      children: [
-                        const AppBackButton(),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            stall.label,
-                            style: roleStyle(
-                              context,
-                              TextRole.heading,
-                              color: fgBright,
-                              weight: FontWeight.w600,
-                            ),
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const BooksHeader(isTV: false, back: true),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                        child: Text(
+                          stall.label,
+                          style: roleStyle(
+                            context,
+                            TextRole.heading,
+                            color: fgBright,
+                            weight: FontWeight.w600,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
           ),
         ],

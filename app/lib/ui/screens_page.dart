@@ -2,18 +2,20 @@
 // each.
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../cast/screens.dart';
 import '../data/app_log.dart';
 import '../data/models.dart';
+import '../data/tv_install.dart';
 import '../data/tv_remote.dart';
 import '../desktop/desktop_core.dart';
 import '../services.dart';
 import 'add_tv_page.dart';
 import 'components.dart';
-import 'device_status.dart';
+import 'top_line.dart';
 import 'gold.dart';
 import 'other_screen.dart';
 import 'play_controls.dart' show RoundButton;
@@ -21,6 +23,7 @@ import 'playing_page.dart' show namedEpisode;
 import 'screen_menu.dart';
 import 'screen_orientation.dart';
 import 'tv_controls.dart';
+import 'tv_install_page.dart';
 import 'tv_page.dart';
 import '../words/words.dart';
 
@@ -33,6 +36,10 @@ String playingName(Json status) => switch (namedEpisode(status)) {
   _ => '${status['title'] ?? ''}',
 };
 
+/// Android phones and tablets have the pieces it needs. A TV has none of these
+/// pages.
+bool get canPutOnTV => !isDesktop && !kIsWeb;
+
 /// The TVs, computers and cast devices something can play on. Pressing one
 /// opens its page.
 class ScreensPage extends StatefulWidget {
@@ -40,10 +47,14 @@ class ScreensPage extends StatefulWidget {
     super.key,
     required this.services,
     this.findTVs = discoverTVs,
+    this.findBare,
     this.pick = false,
   });
   final AppServices services;
   final Future<List<TVDevice>> Function() findTVs;
+
+  /// Finds the TVs that can take Otakase, for tests.
+  final Future<List<HomeTV>> Function()? findBare;
 
   /// Lists only the TVs and computers with Otakase, and goes back with the
   /// chosen one.
@@ -58,6 +69,9 @@ class _ScreensPageState extends State<ScreensPage> {
 
   /// Otakase on this network that this device does not control yet.
   List<TVDevice> strangers = const [];
+
+  /// TVs on this network that can take Otakase, whether they have it or not.
+  List<HomeTV> home = const [];
 
   /// What each TV said that it does, null for one that did not answer.
   final said = <String, Json?>{};
@@ -87,11 +101,48 @@ class _ScreensPageState extends State<ScreensPage> {
       findTVs(services, widget.findTVs).then((found) {
         if (mounted) setState(() => strangers = found);
       }),
+      if (canPutOnTV && !widget.pick) lookForBare(),
     ]);
     await asked;
     // One with a new address answers now.
     if (mounted) await askAll(again: true);
     if (mounted) setState(() => looking = false);
+  }
+
+  Future<void> lookForBare() async {
+    try {
+      final found = await (widget.findBare?.call() ?? tvsAtHome(services.core));
+      if (mounted) setState(() => home = found);
+    } catch (caught) {
+      logCaught('screens_page', caught);
+    }
+  }
+
+  /// The TVs that nobody has seen Otakase on.
+  List<HomeTV> get bare {
+    final have = {
+      for (final tv in [
+        ...remote.paired,
+        ...strangers,
+        ...services.screens.account,
+      ])
+        tv.host,
+    };
+    return [
+      for (final tv in home)
+        if (!tv.tooOld && !have.contains(tv.address)) tv,
+    ];
+  }
+
+  Future<void> putOnTV([HomeTV? tv]) async {
+    await Navigator.push(
+      context,
+      OtakaseRoute<void>(
+        builder: (_) => TVInstallPage(services: services, tv: tv),
+      ),
+    );
+    // It may answer as one with Otakase now.
+    if (mounted) await look();
   }
 
   Future<void> askAll({bool again = false}) => Future.wait([
@@ -193,7 +244,7 @@ class _ScreensPageState extends State<ScreensPage> {
     required PlayTarget target,
     IconData? icon,
     required String caption,
-    Color captionColor = muted,
+    Color? captionColor,
     bool stranger = false,
     required VoidCallback onPressed,
   }) {
@@ -220,9 +271,9 @@ class _ScreensPageState extends State<ScreensPage> {
           caption: caption,
           captionColor: captionColor,
           trailing: chosen
-              ? const Icon(LucideIcons.check, size: 22, color: sealGold)
+              ? Icon(LucideIcons.check, size: 22, color: sealGold)
               : stranger
-              ? const Icon(LucideIcons.plus, size: 20, color: muted)
+              ? Icon(LucideIcons.plus, size: 20, color: muted)
               : null,
         ),
       ),
@@ -249,7 +300,7 @@ class _ScreensPageState extends State<ScreensPage> {
       ];
       final tvs = [for (final tv in services.screens.tvs) PlayOnTV(tv)];
       return Scaffold(
-        appBar: pageBar(
+        appBar: PageBar(
           isTV: isDesktop,
           leading: AppBackButton(autofocus: isDesktop),
         ),
@@ -311,6 +362,35 @@ class _ScreensPageState extends State<ScreensPage> {
                     onPressed: () => services.screens.choose(const PlayHere()),
                   ),
                 ],
+                if (!widget.pick)
+                  for (final tv in bare)
+                    FrameOutdent(
+                      by: 3,
+                      child: FocusBox(
+                        key: Key('screen-bare-${tv.address}'),
+                        isTV: false,
+                        radius: KageRadius.spine,
+                        frameGap: 1,
+                        onPressed: () => unawaited(putOnTV(tv)),
+                        child: BookTile(
+                          height: 66,
+                          bandWidth: 60,
+                          band: Icon(
+                            LucideIcons.monitorDown,
+                            size: 24,
+                            color: muted,
+                          ),
+                          edge: lineStrong,
+                          title: tv.label,
+                          caption: tr('Press to put Otakase on it'),
+                          trailing: Icon(
+                            LucideIcons.plus,
+                            size: 20,
+                            color: muted,
+                          ),
+                        ),
+                      ),
+                    ),
                 // Kept in place when the search ends, so that no row jumps.
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
@@ -331,6 +411,17 @@ class _ScreensPageState extends State<ScreensPage> {
                     onPressed: () => unawaited(add()),
                   ),
                 ),
+                if (canPutOnTV && !widget.pick) ...[
+                  const SizedBox(height: 12),
+                  FrameOutdent(
+                    child: AppButton(
+                      key: const Key('screens-put'),
+                      label: tr('Put Otakase on a TV'),
+                      icon: LucideIcons.monitorDown,
+                      onPressed: () => unawaited(putOnTV()),
+                    ),
+                  ),
+                ],
                 if (services.relay.setupHint case final hint?)
                   Padding(
                     padding: const EdgeInsets.only(top: 16),
@@ -469,7 +560,7 @@ class PlayingScreen extends StatelessWidget {
                               height: box.maxHeight,
                               banner: true,
                             ),
-                          const DecoratedBox(
+                          DecoratedBox(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 begin: Alignment.topCenter,

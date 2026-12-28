@@ -410,7 +410,7 @@ class GoldWords {
             ..shader = ui.Gradient.linear(
               Offset(edge - soft, 0),
               Offset(edge, 0),
-              const [fgBright, shadeClear],
+              [fgBright, shadeClear],
             ),
         );
         left -= line.width + soft;
@@ -437,7 +437,7 @@ class RulerSeal extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(KageRadius.tag),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [sealGold, sealGlint, sealGold],

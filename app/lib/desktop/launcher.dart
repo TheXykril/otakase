@@ -1119,7 +1119,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
 
   @override
   Widget build(BuildContext context) {
-    if (isDesktop && playing) return const ColoredBox(color: bg);
+    if (isDesktop && playing) return ColoredBox(color: bg);
     final menu = menus.last;
     final rows = visible();
     if (selected >= rows.length) selected = math.max(0, rows.length - 1);
@@ -1226,7 +1226,7 @@ class LauncherPageState extends State<LauncherPage> with WindowListener {
                   ),
                 ),
               Container(
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   border: Border(top: BorderSide(color: line)),
                 ),
                 padding: const EdgeInsets.symmetric(

@@ -9,6 +9,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'core.dart';
 import 'data/store.dart';
 import 'host.dart';
+import 'playback/player_video.dart';
 import 'ui/components.dart';
 import 'probe.dart';
 
@@ -26,7 +27,7 @@ class DiagnosticsPage extends StatefulWidget {
 
 class DiagnosticsPageState extends State<DiagnosticsPage> {
   late final Player player;
-  late final VideoController video;
+  late final PlayerVideo video;
   final surface = FocusNode(debugLabel: 'Video surface');
   final subscriptions = <StreamSubscription<dynamic>>[];
   HLSProbe? probe;
@@ -44,14 +45,14 @@ class DiagnosticsPageState extends State<DiagnosticsPage> {
   void initState() {
     FocusManager.instance.addHighlightModeListener(highlightChanged);
     super.initState();
-    player = Player(
-      configuration: const PlayerConfiguration(
+    player = newPlayer(
+      const PlayerConfiguration(
         libass: true,
         libassAndroidFont: 'assets/fonts/NotoSansJP-Regular.otf',
         libassAndroidFontName: 'Noto Sans JP',
       ),
     );
-    video = VideoController(
+    video = PlayerVideo(
       player,
       configuration: VideoControllerConfiguration(
         hwdec: Host.android ? 'mediacodec' : computerDecoder,
@@ -272,7 +273,7 @@ class DiagnosticsPageState extends State<DiagnosticsPage> {
                     width: 3,
                   ),
                 ),
-                child: Video(controller: video, controls: NoVideoControls),
+                child: video.view(),
               ),
             ),
           ),

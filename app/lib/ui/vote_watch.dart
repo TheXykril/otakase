@@ -7,11 +7,11 @@ import 'package:flutter/material.dart';
 
 import '../data/question.dart';
 import 'components.dart';
-import 'floating_world.dart';
 import 'gate.dart';
 import 'gold.dart';
 import 'gold_fire.dart';
 import 'ruler_parts.dart';
+import 'ruler_ring.dart';
 import 'vote_page.dart' show GateName, GateStand;
 import 'wishes_page.dart';
 import '../words/words.dart';
@@ -30,7 +30,7 @@ class _VoteWatchState extends State<VoteWatch>
   late final clock = FireClock(this, burns: null);
   bool lit = false;
 
-  final sky = GlobalKey(), island = GlobalKey();
+  final sky = GlobalKey(), ring = GlobalKey();
   final gates = [for (var i = 0; i < mostAnswers; i++) GlobalKey()];
   final lights = <_Light>[];
   final chance = math.Random();
@@ -231,9 +231,10 @@ class _VoteWatchState extends State<VoteWatch>
 
   Widget get world {
     final now = DateTime.now();
-    return FloatingWorld(
-      key: island,
+    return RulerRing(
+      key: ring,
       lights: reign.world?.apps ?? 0,
+      kanji: '問',
       hour: now.hour + now.minute / 60,
       rise: kAlwaysCompleteAnimation,
       strike: kAlwaysDismissedAnimation,
@@ -241,7 +242,7 @@ class _VoteWatchState extends State<VoteWatch>
     );
   }
 
-  /// The gates on rocks of their own at both sides of the island.
+  /// The gates on rocks of their own at both sides of the ring.
   Widget around(Size page) {
     final count = question.answers.length, left = (count + 1) ~/ 2;
     final middle = math.max(280.0, page.width * (count > 4 ? .27 : .34));
@@ -471,8 +472,8 @@ class _Lights extends CustomPainter {
     for (final light in state.lights) {
       final gone = (now - light.at) / _Light.lasts;
       if (gone <= 0 || gone >= 1.25) continue;
-      final from = state.placeOf(state.island, (box) {
-        final ring = FloatingWorld.ringOf(box);
+      final from = state.placeOf(state.ring, (box) {
+        final ring = RulerRing.ringOf(box);
         return ring.center +
             Offset(
               math.cos(light.from) * ring.width / 2,

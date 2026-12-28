@@ -24,12 +24,14 @@ import '../data/connection.dart';
 import '../data/models.dart';
 import '../data/picture_cache.dart';
 import 'back_swipe.dart';
+import 'seal.dart';
 import 'focus_glide.dart';
 import 'glide.dart';
 import 'gold.dart';
 import 'note_spot.dart';
 import 'looks.dart';
 import 'pick_builder.dart';
+import 'seal_controls.dart';
 import 'slow_ticker.dart';
 import 'tokens.dart';
 import '../words/dates.dart';
@@ -42,7 +44,7 @@ export 'looks.dart';
 export 'note_spot.dart';
 export 'tokens.dart';
 
-const mono = TextStyle(
+TextStyle get mono => TextStyle(
   fontFamily: 'JetBrainsMono',
   fontFamilyFallback: ['NotoSansJP'],
   fontSize: 15,
@@ -50,7 +52,7 @@ const mono = TextStyle(
   color: muted,
   height: 1.5,
 );
-const display = TextStyle(
+TextStyle get display => TextStyle(
   fontFamily: 'ArchivoBlack',
   fontFamilyFallback: ['NotoSansJP'],
   fontSize: 30,
@@ -95,25 +97,25 @@ class AppLayout extends InheritedWidget {
 TextStyle roleStyle(
   BuildContext context,
   TextRole role, {
-  Color color = fg,
+  Color? color,
   FontWeight? weight,
 }) {
   final size = KageType.size(role, AppLayout.screenOf(context));
   return switch (role) {
     TextRole.display || TextRole.title => display.copyWith(
       fontSize: size,
-      color: color == fg ? fgBright : color,
+      color: context.ink(color ?? fgBright),
     ),
     TextRole.kicker => mono.copyWith(
       fontSize: size,
-      color: color,
+      color: context.ink(color ?? muted),
       letterSpacing: size * .08,
       fontWeight: weight ?? FontWeight.w500,
     ),
     _ => uiStyle(
       context,
       size: size,
-      color: role == TextRole.meta && color == fg ? muted : color,
+      color: color ?? (role == TextRole.meta ? muted : fg),
       weight:
           weight ??
           (role == TextRole.heading || role == TextRole.label
@@ -378,7 +380,7 @@ class _TVViewportState extends State<TVViewport> {
 TextStyle uiStyle(
   BuildContext context, {
   double size = 16,
-  Color color = fg,
+  Color? color,
   FontWeight weight = FontWeight.w400,
   double height = 1.4,
 }) => TextStyle(
@@ -387,7 +389,7 @@ TextStyle uiStyle(
   fontSize: math.max(size, AppLayout.minTextOf(context)),
   fontWeight: weight,
   height: height,
-  color: color,
+  color: context.ink(color ?? fg),
 );
 
 class PageInsets extends InheritedWidget {
@@ -1794,7 +1796,7 @@ class AppButton extends StatelessWidget {
             ),
             ButtonVariant.secondary => (
               panelRaised,
-              gold ? sealGold : line,
+              gold ? sealGold : context.accent.withValues(alpha: .55),
               fg,
             ),
             ButtonVariant.text => (
@@ -2363,12 +2365,13 @@ class MetaText extends StatelessWidget {
     this.parts, {
     super.key,
     this.size = 16,
-    this.color = muted,
+    this._color,
     this.maxLines = 2,
   });
   final List<String> parts;
   final double size;
-  final Color color;
+  final Color? _color;
+  Color get color => _color ?? muted;
   final int maxLines;
   @override
   Widget build(BuildContext context) {
@@ -2383,25 +2386,51 @@ class MetaText extends StatelessWidget {
   }
 }
 
-/// The one back button: Lucide arrow, the platform's tooltip.
+class Brand extends StatelessWidget {
+  const Brand({super.key});
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      OtakaseSeal(size: AppLayout.tvOf(context) ? 34 : 29),
+      const SizedBox(width: 7),
+      Text(
+        'OTAKASE',
+        style: display.copyWith(
+          fontSize: AppLayout.tvOf(context) ? 22 : 19,
+          letterSpacing: -.57,
+        ),
+      ),
+    ],
+  );
+}
+
+/// The one back button: the logo, with the platform's tooltip. Only its seal
+/// where the name has no room, or stands on the page already.
 class AppBackButton extends StatelessWidget {
   const AppBackButton({
     super.key,
     this.focusNode,
     this.autofocus = false,
-    this.color,
+    this.short = false,
     this.onPressed,
   });
   final FocusNode? focusNode;
-  final bool autofocus;
-  final Color? color;
+  final bool autofocus, short;
   final VoidCallback? onPressed;
+
+  /// From the button's edge to the logo.
+  static const edge = 8.0;
+
   @override
   Widget build(BuildContext context) => IconButton(
     focusNode: focusNode,
     autofocus: autofocus,
     tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-    icon: Icon(LucideIcons.arrowLeft, color: color),
+    padding: const EdgeInsets.all(edge),
+    icon: short || SubPanelScope.of(context)
+        ? OtakaseSeal(size: AppLayout.tvOf(context) ? 34 : 29)
+        : MediaQuery.withNoTextScaling(child: const Brand()),
     onPressed: onPressed ?? () => Navigator.maybePop(context),
   );
 }
@@ -2799,7 +2828,7 @@ class CoverImage extends StatelessWidget {
       return SizedBox(
         width: width,
         height: height,
-        child: const ColoredBox(color: panel),
+        child: ColoredBox(color: panel),
       );
     }
     final source = ImageSources.of(context, url);
@@ -2833,7 +2862,7 @@ class CoverImage extends StatelessWidget {
         errorWidget: (_, url, error) => SizedBox(
           width: width,
           height: height,
-          child: const ColoredBox(color: panel),
+          child: ColoredBox(color: panel),
         ),
       ),
     );
@@ -2866,7 +2895,7 @@ class EpisodeArtFallback extends StatelessWidget {
     child: Stack(
       fit: StackFit.expand,
       children: [
-        const ColoredBox(color: panelRaised),
+        ColoredBox(color: panelRaised),
         Opacity(
           opacity: .55,
           child: Transform.scale(
@@ -2909,7 +2938,7 @@ class WideCoverArt extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const ColoredBox(color: panelRaised),
+          ColoredBox(color: panelRaised),
           Opacity(
             opacity: .55,
             child: Transform.scale(
@@ -2981,7 +3010,7 @@ class HeroArt extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const ColoredBox(color: bgDeep),
+          ColoredBox(color: bgDeep),
           if (anime.banner.isNotEmpty)
             CoverImage(anime.banner, width: width, height: height, banner: true)
           else if (narrow)
@@ -3043,7 +3072,7 @@ class HeroArt extends StatelessWidget {
                 ),
               ),
           ],
-          if (!melt) ...const [
+          if (!melt) ...[
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -3101,7 +3130,7 @@ Future<T?> openSubPage<T>(
         child: Container(
           width: (MediaQuery.sizeOf(context).width * .35).clamp(432, 560),
           clipBehavior: Clip.antiAlias,
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.horizontal(
               left: Radius.circular(KageRadius.sheet),
@@ -3389,9 +3418,16 @@ class PosterCard extends StatefulWidget {
     this.cropped = false,
     this.onMenu,
     this.rank,
+    this.named = true,
+    this.lined = true,
+    this.scored = false,
   });
   final Anime anime;
   final VoidCallback onOpen;
+
+  /// Whether its name stands under it, a second line under that, and its
+  /// score on it.
+  final bool named, lined, scored;
 
   /// Its place in a ranked row, drawn on the cover as a kanji numeral.
   final int? rank;
@@ -3528,6 +3564,12 @@ class _PosterCardState extends State<PosterCard> {
                                 if (widget.rank case final rank?
                                     when rank <= kanjiNumerals.length)
                                   _RankMark(rank, size: widget.width * .3),
+                                if (widget.scored && a.score > 0)
+                                  Positioned(
+                                    top: 6,
+                                    right: 6,
+                                    child: ScoreTag(a.score),
+                                  ),
                                 if (widget.progress != null &&
                                     widget.progress! > 0)
                                   Positioned(
@@ -3545,42 +3587,62 @@ class _PosterCardState extends State<PosterCard> {
                   ),
                 ),
               ),
-              const SizedBox(height: 7),
-              GestureDetector(
-                onTap: open,
-                child: Text(
-                  name,
-                  maxLines: widget.isTV || widget.landscape ? 1 : 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: uiStyle(
-                    context,
-                    size: 16,
-                    weight: FontWeight.w500,
-                    color: focused ? fgBright : fg,
-                    height: 1.3,
+              if (widget.named) const SizedBox(height: 7),
+              if (widget.named)
+                GestureDetector(
+                  onTap: open,
+                  child: Text(
+                    name,
+                    maxLines: widget.isTV || widget.landscape ? 1 : 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: uiStyle(
+                      context,
+                      size: 16,
+                      weight: FontWeight.w500,
+                      color: focused ? fgBright : fg,
+                      height: 1.3,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                widget.landscape ? caption.toUpperCase() : caption,
-                maxLines:
-                    widget.isTV ||
-                        widget.landscape &&
-                            MediaQuery.textScalerOf(context).scale(1) <= 1
-                    ? 1
-                    : 2,
-                overflow: TextOverflow.ellipsis,
-                style: widget.landscape
-                    ? mono.copyWith(fontSize: 15, color: muted)
-                    : uiStyle(context, size: 15, color: muted),
-              ),
+              if (widget.named && widget.lined) const SizedBox(height: 5),
+              if (widget.named && widget.lined)
+                Text(
+                  widget.landscape ? caption.toUpperCase() : caption,
+                  maxLines:
+                      widget.isTV ||
+                          widget.landscape &&
+                              MediaQuery.textScalerOf(context).scale(1) <= 1
+                      ? 1
+                      : 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: widget.landscape
+                      ? mono.copyWith(fontSize: 15, color: context.ink(muted))
+                      : uiStyle(context, size: 15, color: muted),
+                ),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// What people gave a title, in the corner of its cover.
+class ScoreTag extends StatelessWidget {
+  const ScoreTag(this.score, {super.key});
+  final double score;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    decoration: BoxDecoration(
+      color: bgDeep.withValues(alpha: .85),
+      borderRadius: BorderRadius.circular(KageRadius.tag),
+    ),
+    child: Text(
+      score.toStringAsFixed(1),
+      style: mono.copyWith(fontSize: 15, color: context.ink(sealGold)),
+    ),
+  );
 }
 
 const kanjiNumerals = '一二三四五六七八九十';
@@ -3602,7 +3664,7 @@ class _RankMark extends StatelessWidget {
   final double size;
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       gradient: LinearGradient(
         begin: Alignment.center,
         end: Alignment.bottomCenter,
@@ -3981,7 +4043,7 @@ class AppRow extends StatelessWidget {
           border: selected
               ? Border(left: BorderSide(color: context.accent, width: 3))
               : divider
-              ? const Border(bottom: BorderSide(color: hairline))
+              ? Border(bottom: BorderSide(color: hairline))
               : null,
         ),
         child: Row(
@@ -4048,10 +4110,10 @@ class AppRow extends StatelessWidget {
               ExcludeFocus(
                 child: ExcludeSemantics(
                   child: IgnorePointer(
-                    child: Switch(
+                    child: SealSwitch(
                       value: toggle!,
-                      activeThumbColor: fgBright,
-                      onChanged: enabled ? (_) {} : null,
+                      enabled: enabled,
+                      large: tall,
                     ),
                   ),
                 ),
@@ -4115,15 +4177,15 @@ class BookTile extends StatelessWidget {
     required this.band,
     required this.title,
     this.caption,
-    this.captionColor = muted,
+    this._captionColor,
     this.lines = 3,
-    this.bandColor = panelRaised,
-    this.edge = lineStrong,
+    this._bandColor,
+    this._edge,
     this.bandWidth = 64,
     this.height = 64,
     this.isTV = false,
     this.gold = false,
-    this.color = panel,
+    this._color,
     this.trailing,
     this.children = const [],
   });
@@ -4132,13 +4194,19 @@ class BookTile extends StatelessWidget {
   final bool gold;
 
   /// The front of the book.
-  final Color color;
+  final Color? _color;
+  Color get color => _color ?? panel;
 
   /// Shown in the middle of the band, or all of it for a picture as wide.
   final Widget band;
   final String title;
   final String? caption;
-  final Color captionColor, bandColor, edge;
+  final Color? _edge;
+  Color get edge => _edge ?? lineStrong;
+  final Color? _bandColor;
+  Color get bandColor => _bandColor ?? panelRaised;
+  final Color? _captionColor;
+  Color get captionColor => _captionColor ?? muted;
 
   /// The most lines the caption takes; the title takes up to three of them.
   final int lines;
@@ -4272,7 +4340,7 @@ class ChoiceRow extends StatelessWidget {
     child: Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       decoration: selected
-          ? const BoxDecoration(
+          ? BoxDecoration(
               color: selectedPanel,
               borderRadius: BorderRadius.all(
                 Radius.circular(KageRadius.button),
@@ -4283,8 +4351,7 @@ class ChoiceRow extends StatelessWidget {
         children: [
           Expanded(child: title),
           ?trailing,
-          if (selected)
-            Icon(LucideIcons.check, size: 20, color: context.accent),
+          if (selected) const SealCheck(size: 20),
         ],
       ),
     ),
@@ -4374,8 +4441,7 @@ class _PickerOption extends StatelessWidget {
               ),
             ),
           ),
-          if (selected)
-            Icon(LucideIcons.check, size: tv ? 22 : 20, color: context.accent),
+          if (selected) SealCheck(size: tv ? 24 : 20),
         ],
       ),
     ),
@@ -4421,7 +4487,7 @@ Widget _pickerHeading(BuildContext context, String title, String? note) =>
 Widget _pickerPlate({required Widget child, required EdgeInsets padding}) =>
     Container(
       padding: padding,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: panel,
         borderRadius: BorderRadius.all(Radius.circular(KageRadius.sheet)),
         border: Border.fromBorderSide(BorderSide(color: line)),
@@ -4468,7 +4534,7 @@ Future<String?> _chooseSheet(
                 width: 36,
                 height: 4,
                 margin: const EdgeInsets.only(bottom: KageSpace.s3),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: lineStrong,
                   borderRadius: BorderRadius.all(
                     Radius.circular(KageRadius.full),
@@ -4616,7 +4682,10 @@ Future<String?> _chooseMenu(
               SizedBox(
                 width: 28,
                 child: value == selected
-                    ? Icon(LucideIcons.check, size: 18, color: context.accent)
+                    ? const Align(
+                        alignment: Alignment.centerLeft,
+                        child: SealCheck(size: 18),
+                      )
                     : null,
               ),
               Expanded(

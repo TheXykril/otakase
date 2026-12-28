@@ -6,17 +6,32 @@ import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 /// browser, where dart:io's [Platform] throws, so it reads as none of them.
 abstract final class Host {
   static bool get android => !kIsWeb && Platform.isAndroid;
-  static bool get linux => !kIsWeb && Platform.isLinux;
+
+  /// A Samsung TV. Dart calls its system Linux, so scripts/build-tpk.sh says
+  /// it: `--dart-define OTAKASE_TIZEN=true`.
+  static const tizen = bool.fromEnvironment('OTAKASE_TIZEN');
+  static bool get linux => !kIsWeb && !tizen && Platform.isLinux;
   static bool get macOS => !kIsWeb && Platform.isMacOS;
   static bool get windows => !kIsWeb && Platform.isWindows;
-  static String get name => kIsWeb ? 'web' : Platform.operatingSystem;
+  static String get name => kIsWeb
+      ? 'web'
+      : tizen
+      ? 'tizen'
+      : Platform.operatingSystem;
 
-  /// Set at start-up when the Android host is a TV.
+  /// A phone or a TV: short of memory, and with roots as old as itself.
+  static bool get smallDevice => android || tizen;
+
+  /// Set at start-up when the app runs on a TV.
   static bool tv = false;
 
   /// The system as the Discord bot names it (Go's GOOS): Dart says "macos"
-  /// where Go says "darwin".
-  static String get goos => name == 'macos' ? 'darwin' : name;
+  /// where Go says "darwin", and a Samsung TV is Linux to Go.
+  static String get goos => switch (name) {
+    'macos' => 'darwin',
+    'tizen' => 'linux',
+    final name => name,
+  };
   static Map<String, String> get environment =>
       debugEnvironment ?? (kIsWeb ? const {} : Platform.environment);
 

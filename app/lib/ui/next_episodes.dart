@@ -74,7 +74,7 @@ class _NextEpisodesState extends State<NextEpisodes> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final (i, e) in shown.indexed) ...[
-                  if (i > 0) const Divider(height: 1, color: hairline),
+                  if (i > 0) Divider(height: 1, color: hairline),
                   _EpisodeRow(
                     key: ValueKey('next-${e.anime.key}'),
                     e,
@@ -85,7 +85,7 @@ class _NextEpisodesState extends State<NextEpisodes> {
                   ),
                 ],
                 if (folds) ...[
-                  const Divider(height: 1, color: hairline),
+                  Divider(height: 1, color: hairline),
                   FocusBox(
                     key: const Key('next-episodes-all'),
                     isTV: wide,
@@ -204,7 +204,7 @@ class _EpisodeRow extends StatelessWidget {
                         if (soon != null)
                           TextSpan(
                             text: ' · $soon',
-                            style: const TextStyle(color: sealGold),
+                            style: TextStyle(color: sealGold),
                           ),
                       ],
                     ),

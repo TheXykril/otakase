@@ -5,6 +5,7 @@ import 'package:otakase/data/world.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/look_scenes.dart';
 import 'package:otakase/ui/look_sky.dart';
 import 'package:otakase/ui/look_stage.dart';
 import 'package:otakase/ui/look_winter.dart';
@@ -51,7 +52,18 @@ LookStageState stageOf(WidgetTester tester) =>
     tester.state(find.byType(LookStage));
 
 Scenery sceneryOf(WidgetTester tester) =>
-    Scenery.of(tester.element(find.byType(LookFall)));
+    Scenery.of(tester.element(find.byType(LookFall).first));
+
+class _Snowy extends CustomPainter {
+  const _Snowy();
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      const WinterScene().lie(canvas, TopEdge(size.width, 16), 12, 5);
+
+  @override
+  bool shouldRepaint(_Snowy old) => false;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -80,6 +92,48 @@ void main() {
       },
     );
   }
+
+  test('what lies on a card follows its round corners', () {
+    const edge = TopEdge(200, 16);
+    expect(edge.down(100), 0);
+    expect(edge.down(0), 16);
+    expect(edge.down(200), 16);
+    expect(edge.down(edge.from), closeTo(edge.down(edge.to), .01));
+    // It leans to the side it is on, and nothing lies where it is too steep.
+    expect(edge.lean(4), isNegative);
+    expect(edge.lean(196), isPositive);
+    expect(edge.lean(edge.from).abs(), lessThan(1));
+    const square = TopEdge(200, 0), pill = TopEdge(60, KageRadius.full);
+    expect((square.from, square.down(0), square.lean(0)), (0, 0, 0));
+    expect(pill.down(0), 30);
+  });
+
+  testWidgets('snow stays off the corners of a card', (tester) async {
+    await tester.pumpWidget(
+      const Center(
+        child: SizedBox(
+          width: 200,
+          height: 60,
+          child: CustomPaint(foregroundPainter: _Snowy()),
+        ),
+      ),
+    );
+    final painted = tester.renderObject(find.byType(CustomPaint));
+    const edge = TopEdge(200, 16);
+    expect(
+      painted,
+      paints
+        ..path()
+        ..path(
+          includes: const [Offset(100, -2)],
+          excludes: [
+            const Offset(1, 1),
+            const Offset(199, 1),
+            Offset(edge.from - 1, edge.down(edge.from)),
+          ],
+        ),
+    );
+  });
 
   testWidgets('the page is plain while no sky is known', (tester) async {
     final app = await home(tester);

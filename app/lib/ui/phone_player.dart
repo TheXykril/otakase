@@ -149,7 +149,7 @@ class PhonePlayerControls extends StatelessWidget {
     return Column(
       children: [
         Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
@@ -175,7 +175,7 @@ class PhonePlayerControls extends StatelessWidget {
         const Spacer(),
         ...above,
         Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
@@ -255,7 +255,7 @@ class PhonePlayerControls extends StatelessWidget {
     return Column(
       children: [
         Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
@@ -271,11 +271,7 @@ class PhonePlayerControls extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(4, 4, 12, 24),
               child: Row(
                 children: [
-                  IconButton(
-                    tooltip: tr('Back'),
-                    onPressed: onBack,
-                    icon: const Icon(LucideIcons.arrowLeft, color: fgBright),
-                  ),
+                  AppBackButton(short: true, onPressed: onBack),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Column(
@@ -306,12 +302,6 @@ class PhonePlayerControls extends StatelessWidget {
                   ),
                   ...topActions,
                   const TopBarEnd(),
-                  const SizedBox(width: 12),
-                  const SizedBox(
-                    width: 32,
-                    height: 32,
-                    child: Center(child: OtakaseSeal(size: 24)),
-                  ),
                 ],
               ),
             ),
@@ -334,7 +324,7 @@ class PhonePlayerControls extends StatelessWidget {
         for (final widget in above)
           SafeArea(top: false, bottom: false, child: widget),
         Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,

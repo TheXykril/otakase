@@ -3,11 +3,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../data/finish.dart';
 import '../data/question.dart';
+import '../data/tongues.dart';
 import '../desktop/desktop_core.dart' show isDesktop;
 import 'components.dart';
+import 'finish.dart';
 import 'gate.dart';
 import 'profile_books.dart' show wholeWords;
+import 'ruler_fields.dart' show OtherTongues;
 import 'ruler_parts.dart';
 import '../words/words.dart';
 
@@ -32,28 +36,35 @@ class _Draft {
   /// Whether people can write their own answer.
   bool open = true;
   int hours = 72;
+  Finish finish = Finish.plain;
 
   /// All gates on the page, the last one for people's own answers.
   List<_Plan> get all => [...gates, if (open) own];
 
   /// The gates that have a name.
-  List<Answer> get answers => [
-    for (final (i, gate) in all.indexed)
-      if (gate.name.text.trim() case final name when name.isNotEmpty)
-        Answer(gate.kanji(i), name, own: gate == own),
+  int get named => all.where((gate) => gate.name.text.trim().isNotEmpty).length;
+
+  List<TextEditingController> get texts => [
+    text,
+    for (final gate in all) gate.name,
   ];
 
-  bool get ready => text.text.trim().isNotEmpty && answers.length > 1;
+  /// What is behind them, in every language it is known in.
+  List<Answer> answers(Tongues tongues) => [
+    for (final (i, gate) in all.indexed)
+      if (gate.name.text.trim() case final name when name.isNotEmpty)
+        Answer(gate.kanji(i), tongues.of(name), own: gate == own),
+  ];
+
+  bool get ready => text.text.trim().isNotEmpty && named > 1;
 }
 
 var _draft = _Draft();
 
 class AskPage extends StatefulWidget {
-  const AskPage(this.reign, {super.key, this.words = ''});
+  const AskPage(this.reign, {super.key});
   final Reign reign;
 
-  /// The question, when it was given as a command.
-  final String words;
   @override
   State<AskPage> createState() => _AskPageState();
 }
@@ -61,20 +72,19 @@ class AskPage extends StatefulWidget {
 class _AskPageState extends State<AskPage> {
   Reign get reign => widget.reign;
 
-  @override
-  void initState() {
-    super.initState();
-    if (widget.words.isNotEmpty) {
-      _draft.text.text = widget.words.characters.take(questionLetters).string;
-    }
-  }
-
   Future<void> send() async {
-    final draft = _draft, answers = draft.answers;
-    if (!await reign.ask(
-      () =>
-          reign.throne.ask(draft.text.text.trim(), answers, hours: draft.hours),
-    )) {
+    final draft = _draft, tongues = reign.tongues;
+    late List<Answer> answers;
+    if (!await reign.ask(() async {
+      await tongues.learn([for (final text in draft.texts) text.text]);
+      answers = draft.answers(tongues);
+      return reign.throne.ask(
+        tongues.of(draft.text.text),
+        answers,
+        finish: draft.finish,
+        hours: draft.hours,
+      );
+    })) {
       return;
     }
     _draft = _Draft();
@@ -126,9 +136,12 @@ class _AskPageState extends State<AskPage> {
                   onPressed: () => unawaited(pick(plan, place)),
                   child: AspectRatio(
                     aspectRatio: .86,
-                    child: Gate(
-                      plan.kanji(place),
-                      lit: plan.name.text.trim().isEmpty ? 0 : 1,
+                    child: Inked(
+                      draft.finish.ink,
+                      child: Gate(
+                        plan.kanji(place),
+                        lit: plan.name.text.trim().isEmpty ? 0 : 1,
+                      ),
                     ),
                   ),
                 ),
@@ -222,7 +235,7 @@ class _AskPageState extends State<AskPage> {
     final full = draft.all.length == mostAnswers;
     return RulerFrame(
       name: tr('Ask'),
-      ground: const GateHall(),
+      ground: GateHall(finish: draft.finish),
       stage: wide
           ? Center(child: SingleChildScrollView(child: gates))
           : Align(alignment: Alignment.topCenter, child: gates),
@@ -295,11 +308,29 @@ class _AskPageState extends State<AskPage> {
                 }),
         ),
         const SizedBox(height: KageSpace.s3),
+        ListenableBuilder(
+          listenable: draft.text,
+          builder: (context, _) => draft.text.text.trim().isEmpty
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(bottom: KageSpace.s4),
+                  child: OtherTongues(reign.tongues, draft.texts, named: true),
+                ),
+        ),
         StaysFor(
           label: tr('They can answer for'),
           hours: draft.hours,
           isTV: isTV,
           onChanged: (value) => setState(() => draft.hours = value),
+        ),
+        const SizedBox(height: KageSpace.s3),
+        FinishFields(
+          draft.finish,
+          parts: const {FinishPart.ink, FinishPart.ground, FinishPart.effect},
+          tongues: reign.tongues,
+          ink: tr('Light'),
+          usualGround: gateHall,
+          onChanged: (value) => setState(() => draft.finish = value),
         ),
         const SizedBox(height: KageSpace.s4),
         if (reign.failure case final failure?) ...[
@@ -327,7 +358,7 @@ class _AskPageState extends State<AskPage> {
                   busy: reign.busy,
                   onHeld: ready ? () => unawaited(send()) : null,
                 ),
-                if (draft.ready && draft.answers.length < draft.all.length) ...[
+                if (draft.ready && draft.named < draft.all.length) ...[
                   const SizedBox(height: KageSpace.s2),
                   Text(
                     tr('Gates without a name stay out.'),

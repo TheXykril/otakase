@@ -12,13 +12,14 @@ class HomeStrip extends StatelessWidget {
     required this.title,
     required this.words,
     required this.onOpen,
-    this.edge = line,
+    this._edge,
   });
 
   /// The kanji for its size on this screen.
   final Widget Function(bool wide) mark;
   final String title, words;
-  final Color edge;
+  final Color? _edge;
+  Color get edge => _edge ?? line;
   final VoidCallback onOpen;
 
   @override
@@ -61,7 +62,7 @@ class HomeStrip extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: KageSpace.s2),
-              const Icon(LucideIcons.chevronRight, color: muted),
+              Icon(LucideIcons.chevronRight, color: muted),
             ],
           ),
         ),

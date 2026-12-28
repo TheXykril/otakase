@@ -78,10 +78,26 @@ Future<void> expectReadable(
       return style?.color == null;
     });
     final color = style?.color;
-    final box = MatrixUtils.transformRect(
+    var box = MatrixUtils.transformRect(
       text.getTransformTo(root),
       Offset.zero & text.size,
     );
+    // What scrolled out of its list lies under something else there.
+    for (
+      RenderObject? above = text.parent;
+      above != null;
+      above = above.parent
+    ) {
+      if (above is RenderViewportBase && above.hasSize) {
+        box = box.intersect(
+          MatrixUtils.transformRect(
+            above.getTransformTo(root),
+            Offset.zero & above.size,
+          ),
+        );
+      }
+      if (above == root) break;
+    }
     if (color == null || text.size.isEmpty) continue;
     if (box.overlaps(under) && !onBar.contains(e)) continue;
     final large =

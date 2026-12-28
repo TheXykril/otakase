@@ -33,7 +33,7 @@ Future<SearchHit?> showSurprise(
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(KageRadius.dialog),
-            side: const BorderSide(color: line),
+            side: BorderSide(color: line),
           ),
           child: SizedBox(
             width: isTV ? 1000 : 520,

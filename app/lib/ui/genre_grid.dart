@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/movies.dart';
 import '../services.dart';
 import 'components.dart';
-import 'device_status.dart';
+import 'top_line.dart';
 import 'taste.dart';
 import '../words/words.dart';
 
@@ -120,7 +120,7 @@ class _GenreTile extends StatelessWidget {
               height: height,
               alignment: const Alignment(0, -.4),
             ),
-          const DecoratedBox(
+          DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
@@ -153,7 +153,7 @@ class _GenreTile extends StatelessWidget {
                   color: context.accent,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(LucideIcons.check, size: 16, color: bgDeep),
+                child: Icon(LucideIcons.check, size: 16, color: bgDeep),
               ),
             ),
         ],
@@ -201,7 +201,7 @@ class _GenresPageState extends State<GenresPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: pageBar(isTV: widget.isTV),
+    appBar: PageBar(isTV: widget.isTV),
     body: ListView(
       padding: pagePadding(context),
       children: [

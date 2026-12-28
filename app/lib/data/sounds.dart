@@ -20,7 +20,7 @@ enum Sound {
   /// A menu or a question comes up.
   sheet,
 
-  /// A switch.
+  /// A switch. [on] is also the internet coming back.
   on,
   off,
 

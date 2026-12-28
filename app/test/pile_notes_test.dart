@@ -189,8 +189,10 @@ void main() {
     expect(pile(tester), ['Title n1', 'Severance']);
 
     // The bell still has it, and as new.
-    expect(find.byKey(const Key('notice-dot')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('top-control-notices')));
+    expect(find.byKey(const Key('more-dot')), findsOneWidget);
+    await tester.longPress(find.text('MORE'));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('tab-book-notices')));
     await settle(tester);
     expect(find.byType(NoticesPage), findsOneWidget);
     expect(find.text('Episode 6 is out'), findsOneWidget);

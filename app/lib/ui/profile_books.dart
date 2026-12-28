@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import '../data/profiles.dart';
 import '../desktop/desktop_core.dart';
 import '../desktop/window_frame.dart';
-import 'app_shell.dart';
 import 'components.dart';
 import 'device_status.dart';
+import 'top_line.dart';
 import 'gold.dart';
 import 'paper_seal.dart';
 import 'profiles_page.dart';
@@ -201,15 +201,16 @@ class BooksHeader extends StatelessWidget {
   final bool isTV, back;
   @override
   Widget build(BuildContext context) {
+    final brand = back
+        ? const AppBackButton()
+        : MediaQuery.withNoTextScaling(child: const Brand());
+    if (!isTV) return TopLine(leading: brand);
     final safe = MediaQuery.viewPaddingOf(context);
     final row = Row(
       children: [
-        if (back) ...[const AppBackButton(), const SizedBox(width: 8)],
         // Apple's own window buttons are in this corner.
-        if (isDesktop && macWindowLayout)
-          SizedBox(width: windowButtonsLeading)
-        else
-          MediaQuery.withNoTextScaling(child: const Brand()),
+        if (isDesktop && macWindowLayout) SizedBox(width: windowButtonsLeading),
+        if (back || !(isDesktop && macWindowLayout)) brand,
         const SizedBox(width: 16),
         Expanded(
           child: Align(
@@ -224,21 +225,14 @@ class BooksHeader extends StatelessWidget {
     );
     return WindowDragArea(
       child: Padding(
-        padding: isTV
-            ? EdgeInsets.fromLTRB(
-                math.max(back ? 32 : 48, safe.left),
-                math.max(16, safe.top),
-                math.max(isDesktop ? 24 : 48, safe.right),
-                0,
-              )
-            : EdgeInsets.fromLTRB(
-                back ? 8 : 20,
-                math.max(safe.top, 25),
-                20,
-                12,
-              ),
+        padding: EdgeInsets.fromLTRB(
+          math.max(back ? 48 - AppBackButton.edge : 48, safe.left),
+          math.max(16, safe.top),
+          math.max(isDesktop ? 24 : 48, safe.right),
+          0,
+        ),
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: isTV ? 56 : 38),
+          constraints: const BoxConstraints(minHeight: 56),
           child: row,
         ),
       ),
@@ -314,7 +308,7 @@ class StandingBook extends StatelessWidget {
       width: open ? cover : spine,
       height: height,
       clipBehavior: Clip.antiAlias,
-      decoration: const BoxDecoration(color: panel, borderRadius: bookCorners),
+      decoration: BoxDecoration(color: panel, borderRadius: bookCorners),
       child: Stack(
         children: [
           side(
@@ -730,7 +724,7 @@ class _FootShade extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: const [bgDeepClear, bgDeep70, bgDeep90],
+          colors: [bgDeepClear, bgDeep70, bgDeep90],
           stops: [0, math.min(1, fade / size.height), 1],
         ).createShader(area),
     );

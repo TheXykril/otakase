@@ -57,4 +57,11 @@
     <string name="car_no_video">Nothing to play.</string>
     <string name="car_parked_only">Video plays only while the car is parked.</string>
     <string name="car_screen">Car screen</string>
+    <string name="tv_file_unreadable">This file cannot be read.</string>
+    <string name="tv_google_text">Google does not allow its button inside other apps. Type the email of your Samsung account instead. No password yet? Set one at account.samsung.com.</string>
+    <string name="tv_google_title">Use email and password</string>
+    <string name="tv_no_app">This device has no app for that.</string>
+    <string name="tv_other_page">Another page is open.</string>
+    <string name="tv_sign_in_close">Close</string>
+    <string name="tv_webview">Update \"Android System WebView\" in the Play Store, then try again.</string>
 </resources>

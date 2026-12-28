@@ -278,7 +278,7 @@ void main() {
       expect(theme.trackHeight, 5);
       expect(
         theme.thumbShape!.getPreferredSize(true, false),
-        const Size.square(13),
+        const Size.square(22),
       );
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);

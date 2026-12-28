@@ -5,16 +5,18 @@ import 'package:flutter/material.dart';
 import '../core.dart';
 import '../data/auth.dart';
 import '../desktop/desktop_core.dart';
+import '../data/house.dart';
 import '../host.dart';
 import '../data/in_season.dart';
 import '../data/models.dart';
 import '../services.dart';
 import 'catalog_pages.dart';
 import 'components.dart';
-import 'device_status.dart';
+import 'top_line.dart';
 import 'seal.dart';
 import 'tracker_sign_in.dart';
 import 'update_page.dart';
+import 'notices_page.dart';
 import 'settings.dart';
 import 'downloads_page.dart';
 import 'evening_page.dart' show openEvening;
@@ -27,6 +29,7 @@ import 'show_page.dart';
 import 'profiles_page.dart';
 import 'red_thread_page.dart';
 import 'red_thread_tv.dart';
+import 'ruler_touch.dart' show EditScope;
 import 'community_page.dart';
 import 'community_extras_page.dart';
 import 'watch_party_page.dart';
@@ -58,13 +61,7 @@ Future<void> openSchedule(
   context,
   OtakaseRoute<void>(
     builder: (_) => Scaffold(
-      appBar: AppBar(
-        leading: const AppBackButton(),
-        actions: [
-          TopBarEnd(isTV: isTV),
-          const SizedBox(width: 24),
-        ],
-      ),
+      appBar: PageBar(isTV: isTV),
       body: SchedulePage(
         services: services,
         isTV: isTV,
@@ -119,7 +116,12 @@ class MorePage extends StatelessWidget {
     // The About row says when an update is waiting, and Lit windows when
     // someone asks to be a friend.
     return ListenableBuilder(
-      listenable: Listenable.merge([services.updates, services.litWindows]),
+      listenable: Listenable.merge([
+        services.updates,
+        services.litWindows,
+        services.notices,
+        services.episodeAlerts,
+      ]),
       builder: (context, _) => ListView(
         key: const PageStorageKey('more-scroll'),
         padding: EdgeInsets.fromLTRB(20, 12, 20, contentBottom(context)),
@@ -207,6 +209,13 @@ class MorePage extends StatelessWidget {
     );
   }
 }
+
+/// What the way to the notifications says about them.
+String newsCaption(AppServices services) =>
+    switch (services.notices.unread + services.episodeAlerts.unread) {
+      0 => tr('Nothing new'),
+      final unread => tr('{n} new', {'n': unread}),
+    };
 
 /// Where one of the books on the More page leads: a settings section
 /// ([section]) or a page of its own ([open]).
@@ -304,6 +313,44 @@ List<(String, List<MoreDestination>)> moreDestinations(
   required bool isTV,
   required void Function(Anime) onOpen,
 }) {
+  final groups = everyDestination(
+    context,
+    services,
+    isTV: isTV,
+    onOpen: onOpen,
+  );
+  // The ruler sees every change at once.
+  EditScope.of(context);
+  final house = services.world.house;
+  if (house.menu.isEmpty && house.hidden.isEmpty) return groups;
+  // The ruler moves a place anywhere: it joins the group of the one it
+  // stands behind.
+  final all = {
+    for (final (_, places) in groups)
+      for (final place in places) place.title: place,
+  };
+  final heads = {for (final (name, places) in groups) places.first.title: name};
+  final arranged = <(String, List<MoreDestination>)>[];
+  for (final title in House.ordered([...all.keys], house.menu)) {
+    if (heads[title] case final name?) arranged.add((name, []));
+    if (house.hidden.contains(title) && !fixedDestinations.contains(title)) {
+      continue;
+    }
+    if (arranged.isEmpty) arranged.add((heads.values.first, []));
+    arranged.last.$2.add(all[title]!);
+  }
+  return [
+    for (final group in arranged)
+      if (group.$2.isNotEmpty) group,
+  ];
+}
+
+List<(String, List<MoreDestination>)> everyDestination(
+  BuildContext context,
+  AppServices services, {
+  required bool isTV,
+  required void Function(Anime) onOpen,
+}) {
   void detail(Widget page) => unawaited(openDetail(context, page, isTV));
   void push(Widget page) => unawaited(
     Navigator.push(context, OtakaseRoute<void>(builder: (_) => page)),
@@ -351,6 +398,15 @@ List<(String, List<MoreDestination>)> moreDestinations(
             '蔵',
             subtitle: tr('Watch offline'),
             open: () => openDownloads(context, services, isTV),
+          ),
+        // A TV and a computer have the bell beside their tabs.
+        if (!isTV && !isDesktop)
+          MoreDestination(
+            'News',
+            LucideIcons.bellRing,
+            '報',
+            subtitle: newsCaption(services),
+            open: () => detail(NoticesPage(services: services, isTV: isTV)),
           ),
         MoreDestination(
           "Tonight's menu",
@@ -447,6 +503,8 @@ List<(String, List<MoreDestination>)> moreDestinations(
           '繋',
           subtitle: isTV
               ? tr('Pair on your local network')
+              : canPutOnTV
+              ? tr('Play on them, or put Otakase on a TV')
               : tr('TVs and computers to play on'),
           open: () => detail(
             isTV
@@ -871,7 +929,7 @@ class _AccountsPageState extends State<AccountsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: pageBar(
+    appBar: PageBar(
       isTV: widget.isTV,
       leading: AppBackButton(focusNode: widget.isTV ? backFocus : null),
     ),

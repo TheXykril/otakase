@@ -17,7 +17,7 @@ import (
 
 func newTestRelay(t *testing.T) *Relay {
 	t.Helper()
-	r, err := newRelayOn(nil, "127.0.0.1:0")
+	r, err := NewLocalRelay(nil)
 	if err != nil {
 		t.Fatal(err)
 	}

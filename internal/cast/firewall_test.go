@@ -65,11 +65,11 @@ func TestSetDiscoveryInterface(t *testing.T) {
 	if iface == nil || iface.Name != "wlan0" || iface.Index != 30 {
 		t.Fatalf("interface %+v", iface)
 	}
-	if len(zeroconfOptions()) != 2 {
+	if len(MDNSOptions()) != 2 {
 		t.Fatal("interface not passed to mDNS")
 	}
 	SetDiscoveryInterface("", 0)
-	if currentDiscoveryInterface() != nil || len(zeroconfOptions()) != 1 {
+	if currentDiscoveryInterface() != nil || len(MDNSOptions()) != 1 {
 		t.Fatal("interface not cleared")
 	}
 }

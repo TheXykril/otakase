@@ -359,7 +359,7 @@ Future<void> showQueue(
                   IconButton(
                     key: Key('remote-unqueue-$i'),
                     tooltip: tr('Remove from queue'),
-                    icon: const Icon(LucideIcons.x, size: 18, color: muted),
+                    icon: Icon(LucideIcons.x, size: 18, color: muted),
                     onPressed: () => unawaited(
                       steerTV(sheet, link, 'unqueue', args: {'id': q['id']}),
                     ),

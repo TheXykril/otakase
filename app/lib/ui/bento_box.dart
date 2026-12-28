@@ -242,7 +242,7 @@ class BiteTile extends StatelessWidget {
       child: Container(
         width: double.infinity,
         padding: EdgeInsets.fromLTRB(side, above.clamp(0, 24), side, below),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
@@ -313,7 +313,7 @@ class BiteTile extends StatelessWidget {
                   children: [
                     _picture(),
                     if (_packing || state == Packing.failed)
-                      const ColoredBox(color: bg60),
+                      ColoredBox(color: bg60),
                     _caption(context),
                     if (state == Packing.failed)
                       const Center(

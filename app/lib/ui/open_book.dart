@@ -7,10 +7,10 @@ import '../desktop/desktop_core.dart';
 import '../desktop/top_bar.dart';
 import '../desktop/window_frame.dart';
 import '../services.dart';
-import 'app_shell.dart' show Brand, TVTopBar, rootTabs;
+import 'app_shell.dart' show TVTopBar, rootTabs;
 import 'book_spine.dart';
 import 'components.dart';
-import 'device_status.dart';
+import 'top_line.dart';
 import 'episode_controls.dart';
 import 'glide.dart';
 import 'gold.dart';
@@ -118,11 +118,11 @@ class OpenBookPage extends StatelessWidget {
     ],
   );
 
-  Widget back(BuildContext context) => IconButton(
+  /// A Mac's bar has its logo at the other end, and a narrow window none.
+  Widget back(BuildContext context) => AppBackButton(
     key: backKey,
-    tooltip: tr('Back'),
+    short: isDesktop && (macWindowLayout || !DesktopTopBar.hasBrand(context)),
     onPressed: () => Navigator.pop(context),
-    icon: const Icon(LucideIcons.arrowLeft, color: fgBright),
   );
 
   /// The main tabs; picking one leaves the page for it.
@@ -146,11 +146,7 @@ class OpenBookPage extends StatelessWidget {
     );
     return isDesktop
         ? WindowDragArea(
-            child: DesktopTopBar(
-              leading: back(context),
-              brand: const Brand(),
-              tabs: tabs,
-            ),
+            child: DesktopTopBar(leading: back(context), tabs: tabs),
           )
         : TVTopBar(leading: back(context), tabs: tabs);
   }
@@ -202,7 +198,7 @@ class OpenBookPage extends StatelessWidget {
   };
 
   Widget phoneHeader(BuildContext context) {
-    final top = math.max(25.0, MediaQuery.viewPaddingOf(context).top);
+    final top = TopSpace.of(context).height + 12;
     final width = MediaQuery.sizeOf(context).width;
     // The facts keep room for "12 episodes" beside the book, or go under the
     // title where large text needs more.
@@ -217,11 +213,11 @@ class OpenBookPage extends StatelessWidget {
           top: 0,
           left: 0,
           right: 0,
-          height: top + 56 + height + 60,
+          height: top + height + 60,
           child: backdrop(wide: false),
         ),
         Padding(
-          padding: EdgeInsets.fromLTRB(20, top + 56, 20, 0),
+          padding: EdgeInsets.fromLTRB(20, top, 20, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -269,15 +265,11 @@ class OpenBookPage extends StatelessWidget {
             ],
           ),
         ),
-        Positioned(top: top, left: 8, child: back(context)),
         Positioned(
-          top: top,
-          right: 20,
-          // As tall as the back button, so both are in line.
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: const Center(widthFactor: 1, child: TopBarEnd()),
-          ),
+          top: 0,
+          left: 0,
+          right: 0,
+          child: TopLine(leading: back(context)),
         ),
       ],
     );
@@ -392,7 +384,7 @@ class OpenBook extends StatelessWidget {
       children: [
         Container(
           width: height * _spine,
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             border: Border(right: BorderSide(color: hairline)),
             gradient: LinearGradient(
               colors: [bgDeep, panel, bgDeep],
@@ -479,37 +471,39 @@ class _Backdrop extends StatelessWidget {
       builder: (context, box) => Stack(
         fit: StackFit.expand,
         children: [
-          const ColoredBox(color: bgDeep),
+          ColoredBox(color: bgDeep),
           // Stops short of the bottom, where a scaled page would show the
           // picture through the edge of what covers it.
           Padding(
             padding: const EdgeInsets.only(bottom: 2),
-            child: banner.isNotEmpty
-                ? CoverImage(
-                    banner,
-                    width: box.maxWidth,
-                    height: box.maxHeight,
-                    banner: true,
-                  )
-                : Opacity(
-                    opacity: .5,
-                    child: Transform.scale(
-                      scale: 1.2,
-                      child: CoverImage(
-                        cover,
-                        width: box.maxWidth,
-                        height: box.maxHeight,
-                        alignment: const Alignment(0, -.3),
-                        wash: true,
+            child: ClipRect(
+              child: banner.isNotEmpty
+                  ? CoverImage(
+                      banner,
+                      width: box.maxWidth,
+                      height: box.maxHeight,
+                      banner: true,
+                    )
+                  : Opacity(
+                      opacity: .5,
+                      child: Transform.scale(
+                        scale: 1.2,
+                        child: CoverImage(
+                          cover,
+                          width: box.maxWidth,
+                          height: box.maxHeight,
+                          alignment: const Alignment(0, -.3),
+                          wash: true,
+                        ),
                       ),
                     ),
-                  ),
+            ),
           ),
           if (wide)
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: const [bg90, bg85, bg25],
+                  colors: [bg90, bg85, bg25],
                   // The buttons of a computer can take two rows, which lifts
                   // a long title to where the lower shade does not reach.
                   stops: [.2, isDesktop ? .7 : .55, 1],
@@ -521,9 +515,7 @@ class _Backdrop extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: wide
-                    ? const [bgClear, bgClear, bg]
-                    : const [bg85, bg60, bg],
+                colors: wide ? [bgClear, bgClear, bg] : [bg85, bg60, bg],
                 stops: const [0, .5, .98],
               ),
             ),
@@ -548,7 +540,7 @@ class _Facts extends StatelessWidget {
           if (part.startsWith('★'))
             TextSpan(
               children: [
-                const TextSpan(
+                TextSpan(
                   text: '★',
                   style: TextStyle(color: sealGold),
                 ),
@@ -562,10 +554,7 @@ class _Facts extends StatelessWidget {
           if (parts.isNotEmpty) const TextSpan(text: ' · '),
           TextSpan(
             text: state,
-            style: const TextStyle(
-              color: sealGold,
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(color: sealGold, fontWeight: FontWeight.w600),
           ),
         ],
       ],
@@ -596,7 +585,7 @@ class TitleAbout extends StatelessWidget {
 
   /// The same on a panel of its own.
   Widget page() => Scaffold(
-    appBar: AppBar(leading: const AppBackButton(), title: Text(tr('About'))),
+    appBar: PageBar(isTV: true, title: Text(tr('About'))),
     body: ListView(padding: const EdgeInsets.all(24), children: [this]),
   );
 
@@ -625,7 +614,7 @@ class TitleAbout extends StatelessWidget {
                 children: [
                   TextSpan(
                     text: '$key  ',
-                    style: const TextStyle(color: muted),
+                    style: TextStyle(color: muted),
                   ),
                   TextSpan(text: value),
                 ],
@@ -691,7 +680,7 @@ class EpisodesHeading extends StatelessWidget {
               constraints: BoxConstraints(
                 maxWidth: math.max(
                   0,
-                  box.maxWidth - (under ? 0 : text.scale(110)),
+                  box.maxWidth - (under ? 0 : text.scale(110) + KageSpace.s3),
                 ),
               ),
               child: FittedBox(
@@ -717,6 +706,7 @@ class EpisodesHeading extends StatelessWidget {
                 : Row(
                     children: [
                       Expanded(child: words),
+                      const SizedBox(width: KageSpace.s3),
                       side,
                     ],
                   );
@@ -1023,7 +1013,7 @@ class EpisodeStill extends StatelessWidget {
                         color: bgDeep70,
                         borderRadius: BorderRadius.circular(KageRadius.full),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         LucideIcons.ellipsis,
                         size: 20,
                         color: fgBright,

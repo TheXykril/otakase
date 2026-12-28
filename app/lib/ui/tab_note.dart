@@ -76,16 +76,16 @@ class _TabNoteState extends State<SnackBar> {
   @override
   void initState() {
     super.initState();
-    if (!const [
-      TabNote.failed,
-      TabNote.lost,
-    ].contains((widget as TabNote).mark)) {
-      return;
-    }
+    final sound = switch ((widget as TabNote).mark) {
+      TabNote.failed || TabNote.lost => Sound.fail,
+      TabNote.found => Sound.on,
+      _ => null,
+    };
+    if (sound == null) return;
     // The pages under this one hold the same message.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
-        Sounds.instance.play(Sound.fail);
+        Sounds.instance.play(sound);
       }
     });
   }
@@ -115,9 +115,9 @@ class _TabNoteState extends State<SnackBar> {
         : tv && !isDesktop
         ? 27.0
         : MediaQuery.paddingOf(context).bottom;
-    const line = BorderSide(color: lineStrong);
+    final line = BorderSide(color: lineStrong);
     final plate = DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: panelRaised,
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(KageRadius.lg),

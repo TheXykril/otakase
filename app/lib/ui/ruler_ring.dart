@@ -1,16 +1,18 @@
-// The world of Otakase as its ruler sees it: an island in the night, inside a
-// ring of molten gold, with a light for every open app.
+// The ring of molten gold that the ruler turns, with a light for every open
+// app around it. In it stands what is being ruled: every app under one sky, or
+// a kanji.
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../data/sky.dart';
 import 'components.dart';
 import 'gold.dart';
 import 'gold_fire.dart';
-import 'isle_sky.dart';
-import 'look_sky.dart' show Strike, boltLight;
+import 'look_scenes.dart' show LookPage;
+import 'look_sky.dart';
 import 'world_windows.dart';
 
 double _part(double v, double from, double to) =>
@@ -47,7 +49,7 @@ class _Sky extends CustomPainter {
     canvas.drawRect(
       page,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [nightHigh, nightDeep, nightLow, bgDeep],
@@ -74,8 +76,8 @@ class _Sky extends CustomPainter {
   bool shouldRepaint(_Sky old) => old.clock != clock;
 }
 
-/// Draws on the [ring] around the island: what is behind the island, or what
-/// is in [front] of it.
+/// Draws on the [ring]: what is behind the middle, or what is in [front] of
+/// it.
 typedef RingMarks = void Function(
   Canvas canvas,
   Rect ring,
@@ -83,16 +85,18 @@ typedef RingMarks = void Function(
   bool front,
 });
 
-/// The island in the middle of its box. Its light and ring reach beyond.
-class FloatingWorld extends StatefulWidget {
-  const FloatingWorld({
+/// The ring in the middle of its box. Its light reaches beyond.
+class RulerRing extends StatefulWidget {
+  const RulerRing({
     super.key,
     required this.lights,
     required this.hour,
     required this.rise,
     required this.strike,
     required this.windows,
-    this.weather = const IsleWeather(),
+    this.kanji = '',
+    this.turned = 0,
+    this.skies = const [],
     this.lightning = kAlwaysCompleteAnimation,
     this.bolt = 0,
     this.marks,
@@ -104,7 +108,7 @@ class FloatingWorld extends StatefulWidget {
   /// The time of day, for the sun and the moon.
   final double hour;
 
-  /// The island coming near as the page opens.
+  /// What is in the ring coming near as the page opens.
   final Animation<double> rise;
 
   /// The big seal coming down, and everything after it.
@@ -113,21 +117,26 @@ class FloatingWorld extends StatefulWidget {
   /// Everybody's windows around it. The world steps back for them.
   final Animation<double> windows;
 
-  /// What is over the island.
-  final IsleWeather weather;
+  /// What stands in the ring where there are no [skies].
+  final String kanji;
+
+  /// The skies on the ring, and which of them is in front: an app in the
+  /// middle has it.
+  final List<SkyKind?> skies;
+  final double turned;
 
   /// How far the last lightning has gone, and which [bolt] it is.
   final Animation<double> lightning;
   final int bolt;
 
-  /// What stands on the ring instead of the world's own mark, behind the
-  /// island and then in front of it.
+  /// What stands on the ring instead of the world's own mark, behind its
+  /// middle and then in front of it.
   final RingMarks? marks;
 
-  /// Where the middle of the island is in a box of [size].
+  /// Where the middle of the ring is in a box of [size].
   static Offset middleOf(Size size) => _Place(size).center;
 
-  /// The ring around it there.
+  /// The ring there.
   static Rect ringOf(Size size) => _Place(size).ring;
 
   /// Where the sun or the moon is at an [hour] there.
@@ -139,34 +148,19 @@ class FloatingWorld extends StatefulWidget {
 
   static const mostLights = 240;
 
-  /// When in [strike] the seal hits the island.
+  /// When in [strike] the seal comes down.
   static const hit = .38;
 
   @override
-  State<FloatingWorld> createState() => _FloatingWorldState();
+  State<RulerRing> createState() => _RulerRingState();
 }
 
-class _FloatingWorldState extends State<FloatingWorld> {
-  late final isle = _Picture('isle', () => setState(() {}));
-  late final snowy = _Picture('isle-snow', () => setState(() {}));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    isle.load(context);
-    if (widget.weather.snow > 0) snowy.load(context);
-  }
-
-  @override
-  void didUpdateWidget(FloatingWorld old) {
-    super.didUpdateWidget(old);
-    if (widget.weather.snow > 0) snowy.load(context);
-  }
+class _RulerRingState extends State<RulerRing> {
+  final screens = _Screens();
 
   @override
   void dispose() {
-    isle.dispose();
-    snowy.dispose();
+    screens.dispose();
     super.dispose();
   }
 
@@ -176,10 +170,9 @@ class _FloatingWorldState extends State<FloatingWorld> {
       burns: null,
       builder: (clock) => CustomPaint(
         size: Size.infinite,
-        painter: _World(
+        painter: _Drawn(
           widget,
-          isle.image,
-          snowy.image,
+          screens,
           clock,
           still: MediaQuery.disableAnimationsOf(context),
         ),
@@ -188,38 +181,44 @@ class _FloatingWorldState extends State<FloatingWorld> {
   );
 }
 
-/// A picture of the world, once it is there.
-class _Picture {
-  _Picture(this.name, VoidCallback onChange) {
-    _listener = ImageStreamListener((image, _) {
-      _info?.dispose();
-      _info = image;
-      onChange();
-    });
-  }
-  final String name;
-  late final ImageStreamListener _listener;
-  ImageStream? _stream;
-  ImageInfo? _info;
+/// What an app shows under each sky, drawn once for every quarter of an hour.
+class _Screens {
+  final _kept = <SkyKind, (int, ui.Image)>{};
 
-  ui.Image? get image => _info?.image;
+  static const page = LookPage(
+    Size(412, 640),
+    wide: false,
+    header: 60,
+    ground: 560,
+  );
 
-  void load(BuildContext context) {
-    final now = AssetImage('assets/world/$name.webp')
-        .resolve(createLocalImageConfiguration(context));
-    if (now.key == _stream?.key) return;
-    _stream?.removeListener(_listener);
-    _stream = now..addListener(_listener);
+  static PrintScene scene(SkyKind kind, double hour) =>
+      PrintScene(SkyNow(Weather(kind), hour));
+
+  ui.Image of(SkyKind kind, double hour) {
+    final at = (hour * 4).round();
+    if (_kept[kind] case (final now, final image)) {
+      if (now == at) return image;
+      image.dispose();
+    }
+    final recorder = ui.PictureRecorder();
+    scene(kind, at / 4).back(Canvas(recorder), page);
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(page.width.toInt(), page.height.toInt());
+    picture.dispose();
+    _kept[kind] = (at, image);
+    return image;
   }
 
   void dispose() {
-    _stream?.removeListener(_listener);
-    _info?.dispose();
+    for (final (_, image) in _kept.values) {
+      image.dispose();
+    }
   }
 }
 
-/// Where everything stands. The island was drawn on a sheet 1000 wide with
-/// the middle of its ground at 500, 470; [scale] is what that became.
+/// Where everything stands, on a sheet 915 wide and 960 high; [scale] is what
+/// that became.
 class _Place {
   _Place(Size size)
     : scale = math.min(size.width / 915, size.height / 960),
@@ -230,7 +229,7 @@ class _Place {
   }
   final double scale, middle;
 
-  /// The height of the ground, and half the ring's width and height.
+  /// The height of the middle, and half the ring's width and height.
   late final double ground, reach, depth;
 
   Offset get center => Offset(middle, ground);
@@ -270,8 +269,8 @@ class _Place {
   }
 }
 
-class _World extends CustomPainter {
-  _World(this.world, this.isle, this.snowy, this.clock, {required this.still})
+class _Drawn extends CustomPainter {
+  _Drawn(this.world, this.screens, this.clock, {required this.still})
     : super(
         repaint: Listenable.merge([
           clock,
@@ -281,10 +280,9 @@ class _World extends CustomPainter {
           world.lightning,
         ]),
       );
-  final FloatingWorld world;
+  final RulerRing world;
 
-  /// The island, and the same under snow.
-  final ui.Image? isle, snowy;
+  final _Screens screens;
 
   /// Whether less motion is asked for.
   final bool still;
@@ -294,7 +292,7 @@ class _World extends CustomPainter {
   double get strike => world.strike.value;
 
   /// How long ago the seal hit, from 0 to 1.
-  double get since => _part(strike, FloatingWorld.hit, 1);
+  double get since => _part(strike, RulerRing.hit, 1);
 
   Strike get bolt =>
       (light: boltLight(world.lightning.value, still: still), seed: world.bolt);
@@ -331,8 +329,7 @@ class _World extends CustomPainter {
     });
     _ring(canvas, at, front: false);
     world.marks?.call(canvas, at.ring, seconds, front: false);
-    _island(canvas, at);
-    fading(() => _clouds(canvas, at));
+    _middle(canvas, at);
     _ring(canvas, at, front: true);
     world.marks?.call(canvas, at.ring, seconds, front: true);
     canvas.restore();
@@ -368,7 +365,7 @@ class _World extends CustomPainter {
         ..color = sealGold.withValues(alpha: .35),
     );
     final size = 24 + 14 * at.scale;
-    final body = at.body(world.hour), seen = 1 - .7 * world.weather.cloud;
+    final body = at.body(world.hour), seen = world.kanji.isEmpty ? 1.0 : .6;
     if (_Place.isDay(world.hour)) {
       _glow(canvas, body, size * 2.4, sunFace.withValues(alpha: .5 * seen));
       canvas.drawCircle(
@@ -440,66 +437,127 @@ class _World extends CustomPainter {
     from: front ? 0 : math.pi,
   );
 
-  void _island(Canvas canvas, _Place at) {
-    final isle = this.isle;
-    if (isle == null) return;
+  void _middle(Canvas canvas, _Place at) {
     final k = since;
     final shake = math.sin(k * 42) * math.max(0, 1 - k * 2.2) * 20;
     final dip = math.sin(math.min(1, k * 2.5) * math.pi) * 34;
-    final near = at.scale * (.35 + .65 * world.rise.value);
-    final weather = world.weather, bolt = this.bolt;
-    final place = Offset(
-      at.middle + shake * at.scale,
-      at.ground + (math.sin(seconds * .9) * 9 + dip) * at.scale,
-    );
-    void draw(ui.Image isle, double strength) => canvas.drawImageRect(
-      isle,
-      Offset.zero & Size(isle.width * 1.0, isle.height * 1.0),
-      const Rect.fromLTRB(-400, -436.7, 400, 495.3),
-      Paint()
-        ..filterQuality = FilterQuality.medium
-        ..color = fgBright.withValues(alpha: strength)
-        ..colorFilter = weather == const IsleWeather() && bolt.light == 0
-            ? null
-            : weather.light(bolt.light),
-    );
     canvas
       ..save()
-      ..translate(place.dx, place.dy)
-      ..scale(near);
-    draw(isle, 1);
-    if (snowy case final snowy? when weather.snow > 0) {
-      draw(snowy, weather.snow);
-    }
+      ..translate(
+        at.middle + shake * at.scale,
+        at.ground + (dip - 70) * at.scale,
+      )
+      ..scale(at.scale * (.5 + .5 * world.rise.value));
+    world.skies.isEmpty ? _kanji(canvas) : _app(canvas);
     canvas.restore();
-    paintIsleWeather(
-      canvas,
-      weather,
-      ground: place,
-      scale: near,
-      seconds: seconds,
-      bolt: bolt,
-    );
   }
 
-  void _clouds(Canvas canvas, _Place at) {
-    for (var i = 0; i < 7; i++) {
-      final way = (i * .173 + seconds * .012) % 1;
-      final wide = (130 + 60 * math.sin(i * 1.0)) * at.scale;
-      canvas
-        ..save()
-        ..translate(
-          at.middle + at.reach * 2.6 * (way - .5),
-          at.ground + (225 + 100 * math.sin(i * 2.1)) * at.scale,
-        )
-        ..scale(1, .2);
-      _glow(
-        canvas,
+  void _kanji(Canvas canvas) {
+    final letter = _named[world.kanji] ??= _letter(
+      world.kanji,
+      360,
+      // The gold is poured into its shape.
+      Colors.white,
+    );
+    final box = Rect.fromCenter(
+      center: Offset.zero,
+      width: letter.width,
+      height: letter.height,
+    );
+    canvas.saveLayer(box.inflate(20), Paint());
+    letter.paint(canvas, box.topLeft);
+    canvas
+      ..drawRect(
+        box.inflate(20),
+        Paint()
+          ..blendMode = BlendMode.srcIn
+          ..shader = MoltenGold.shader(box, seconds: seconds, grain: 120),
+      )
+      ..restore();
+  }
+
+  static final _named = <String, TextPainter>{};
+
+  /// An app under the sky that is in front, or between the two that change
+  /// places.
+  void _app(Canvas canvas) {
+    const page = _Screens.page;
+    const high = 600.0, scale = high / 640;
+    final box = Rect.fromCenter(
+      center: Offset.zero,
+      width: page.width * scale,
+      height: high,
+    );
+    final edge = RRect.fromRectAndRadius(
+      box,
+      const Radius.circular(KageRadius.navBar * 1.6),
+    );
+    canvas
+      ..drawRRect(
+        edge,
+        Paint()
+          ..color = sealEmber.withValues(alpha: .35)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 26),
+      )
+      ..save()
+      ..clipRRect(edge)
+      ..translate(box.left, box.top)
+      ..scale(scale);
+    final low = world.turned.floor(), part = world.turned - low;
+    final far = part * part * (3 - 2 * part), count = world.skies.length;
+    for (final (place, strength) in [(low, 1.0), (low + 1, far)]) {
+      if (strength == 0) continue;
+      final kind = world.skies[place % count] ?? SkyKind.clear;
+      final shown = place == low ? 1 - far : far;
+      canvas.drawImage(
+        screens.of(kind, world.hour),
         Offset.zero,
-        wide,
-        moonLight.withValues(alpha: .2 * math.sin(math.pi * way)),
+        Paint()..color = fgBright.withValues(alpha: strength),
       );
-      canvas.restore();
+      _Screens.scene(
+        kind,
+        world.hour,
+      ).move(canvas, page, still ? 0 : seconds, shown);
+    }
+    _rows(canvas, page);
+    if (bolt.light > 0) {
+      canvas.drawRect(
+        Offset.zero & page.size,
+        Paint()
+          ..color = SkyColors.boltLight.withValues(alpha: .25 * bolt.light),
+      );
+      drawBoltTo(
+        canvas,
+        Offset(page.width * (bolt.seed.isOdd ? .7 : .3), 60),
+        Offset(page.width * .5, 420),
+        thick: 9,
+        strike: bolt,
+      );
+    }
+    canvas
+      ..restore()
+      ..drawRRect(
+        edge,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 7
+          ..shader = MoltenGold.shader(box, seconds: seconds, grain: 120),
+      );
+  }
+
+  /// The cards of the app, only as their shapes.
+  static void _rows(Canvas canvas, LookPage page) {
+    const round = Radius.circular(KageRadius.poster);
+    void card(Rect box, Color color) => canvas.drawRRect(
+      RRect.fromRectAndRadius(box, round),
+      Paint()..color = color,
+    );
+    card(Rect.fromLTWH(20, 96, page.width - 40, 200), panel);
+    for (var row = 0; row < 2; row++) {
+      card(Rect.fromLTWH(20, 326 + row * 158, 120, 10), muted);
+      for (var i = 0; i < 4; i++) {
+        card(Rect.fromLTWH(20 + i * 112, 346 + row * 158, 100, 122), panel);
+      }
     }
   }
 
@@ -554,7 +612,7 @@ class _World extends CustomPainter {
   /// Where each light is, how big it is and when it twinkles.
   static final _places = [
     for (final chance in [math.Random(77)])
-      for (var i = 0; i < FloatingWorld.mostLights; i++)
+      for (var i = 0; i < RulerRing.mostLights; i++)
         (
           Offset.fromDirection(
             chance.nextDouble() * 2 * math.pi,
@@ -588,7 +646,7 @@ class _World extends CustomPainter {
   }();
 
   void _lights(Canvas canvas, _Place at) {
-    final count = math.min(world.lights, FloatingWorld.mostLights);
+    final count = math.min(world.lights, RulerRing.mostLights);
     if (count == 0) return;
     final places = Float32List(count * 4), parts = Float32List(count * 4);
     final colors = Int32List(count);
@@ -646,7 +704,7 @@ class _World extends CustomPainter {
   }
 
   void _seal(Canvas canvas, _Place at) {
-    const hit = FloatingWorld.hit;
+    const hit = RulerRing.hit;
     final shown = _part(strike, 0, .12) * (1 - _part(strike, .5, .8));
     if (shown == 0) return;
     final fall = math.pow(_part(strike, hit - .08, hit), 2).toDouble();
@@ -655,7 +713,7 @@ class _World extends CustomPainter {
         ? math.sin(strike * 170) * 3 * _part(strike, .12, .3)
         : 0.0;
     const box = Rect.fromLTRB(-50, -50, 50, 50);
-    // It waits over the castle, or as high as the window goes.
+    // It waits over the middle, or as high as the window goes.
     final high = math.max(at.ground - 470 * at.scale, side / 2 - 64);
     final low = at.ground - 170 * at.scale;
     canvas
@@ -703,10 +761,10 @@ class _World extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_World old) =>
-      old.isle != isle ||
-      old.snowy != snowy ||
-      old.world.weather != world.weather ||
+  bool shouldRepaint(_Drawn old) =>
+      old.world.kanji != world.kanji ||
+      old.world.turned != world.turned ||
+      old.world.skies != world.skies ||
       old.world.bolt != world.bolt ||
       old.world.lightning != world.lightning ||
       old.world.marks != world.marks ||

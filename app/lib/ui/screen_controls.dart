@@ -95,7 +95,7 @@ class _ScreenNameState extends State<ScreenName> {
                 ),
                 if (widget.movable) ...[
                   const SizedBox(width: 4),
-                  const Icon(LucideIcons.chevronDown, size: 16, color: muted),
+                  Icon(LucideIcons.chevronDown, size: 16, color: muted),
                 ],
               ],
             ),
@@ -109,9 +109,10 @@ class _ScreenNameState extends State<ScreenName> {
 
 /// The small line under the name of a screen.
 class ScreenCaption extends StatelessWidget {
-  const ScreenCaption(this.text, {super.key, this.color = muted});
+  const ScreenCaption(this.text, {super.key, this._color});
   final String text;
-  final Color color;
+  final Color? _color;
+  Color get color => _color ?? muted;
 
   @override
   Widget build(BuildContext context) => text.isEmpty

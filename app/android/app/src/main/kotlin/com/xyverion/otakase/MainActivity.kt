@@ -23,6 +23,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import com.xyverion.otakase.car.CarPlayer
@@ -33,10 +34,22 @@ import io.flutter.plugin.common.MethodChannel
 import java.net.NetworkInterface
 import java.util.concurrent.Executors
 
+/** The Wi-Fi or Ethernet this device is on, also while mobile data is on. */
+internal fun localNetwork(connectivity: ConnectivityManager): Network? {
+    @Suppress("DEPRECATION")
+    val networks = connectivity.allNetworks.toList()
+    return networks.sortedBy { if (it == connectivity.activeNetwork) 0 else 1 }.firstOrNull { network ->
+        val caps = connectivity.getNetworkCapabilities(network) ?: return@firstOrNull false
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+    }
+}
+
 class MainActivity : FlutterActivity() {
     private var appUpdates: AppUpdates? = null
+    private var tvInstall: TvInstall? = null
     private var smallWindow: SmallWindow? = null
     private var playingOn: PlayingOn? = null
+    private var playingHere: PlayingHere? = null
     private var sounds: Sounds? = null
     private var deviceChannel: MethodChannel? = null
     private var statusEvents: EventChannel.EventSink? = null
@@ -57,18 +70,13 @@ class MainActivity : FlutterActivity() {
     private fun loginUri(intent: Intent?) = appUri(intent, "login", "account")
     // Shows and watch parties opened from the Discord.
     private fun linkUri(intent: Intent?) = appUri(intent, "play", "party", "friend")
-    // The Wi-Fi or Ethernet interface this device is on, as {name, index}.
-    // Android 11 and later hide the interface list from the Go core, which
-    // needs it to search for Chromecasts.
-    private fun localNetwork(): Map<String, Any>? {
+    // The interface this device is on at home, as {name, index}. Android 11
+    // and later hide the interface list from the Go core, which needs it to
+    // search for Chromecasts.
+    private fun localInterface(): Map<String, Any>? {
         val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return null
         return try {
-            @Suppress("DEPRECATION")
-            val networks = connectivity.allNetworks.toList()
-            val local = networks.sortedBy { if (it == connectivity.activeNetwork) 0 else 1 }.firstOrNull { network ->
-                val caps = connectivity.getNetworkCapabilities(network) ?: return@firstOrNull false
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
-            } ?: return null
+            val local = localNetwork(connectivity) ?: return null
             val name = connectivity.getLinkProperties(local)?.interfaceName ?: return null
             val index = NetworkInterface.getByName(name)?.index ?: return null
             if (index <= 0) null else mapOf("name" to name, "index" to index)
@@ -283,9 +291,11 @@ class MainActivity : FlutterActivity() {
         detached = false
         NightPacking.attach(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         appUpdates = AppUpdates(this, flutterEngine.dartExecutor.binaryMessenger)
+        tvInstall = TvInstall(this, flutterEngine.dartExecutor.binaryMessenger)
         smallWindow = SmallWindow(this, flutterEngine.dartExecutor.binaryMessenger)
         WorkService.pressed = { deviceChannel?.invokeMethod("open", "downloads:$it") }
         playingOn = PlayingOn(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        playingHere = PlayingHere(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         CarPlayer.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         pendingLogin = pendingLogin ?: loginUri(intent)
         pendingRemote = pendingRemote ?: remoteUri(intent)
@@ -308,7 +318,7 @@ class MainActivity : FlutterActivity() {
                         multicastLock?.let { if (it.isHeld) it.release() }
                         multicastLock = null
                     }
-                    result.success(if (call.arguments == true) localNetwork() else null)
+                    result.success(if (call.arguments == true) localInterface() else null)
                 } catch (_: Exception) { result.error("unavailable", "Local discovery unavailable", null) }
                 "episodeAlerts" -> {
                     val on = call.argument<Boolean>("on") == true
@@ -500,6 +510,7 @@ class MainActivity : FlutterActivity() {
                 data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() else null)
             voiceResult = null
         }
+        tvInstall?.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -508,10 +519,14 @@ class MainActivity : FlutterActivity() {
         smallWindow = null
         playingOn?.close()
         playingOn = null
+        playingHere?.close()
+        playingHere = null
         sounds?.close()
         sounds = null
         CarPlayer.detach(flutterEngine.dartExecutor.binaryMessenger)
         appUpdates = null
+        tvInstall?.close()
+        tvInstall = null
         multicastLock?.let { if (it.isHeld) it.release() }
         multicastLock = null
         // Downloads run in the core, which closes with the app.

@@ -14,7 +14,7 @@ import 'profile_books.dart' show BoundInGold;
 import 'profile_chooser.dart';
 import 'profile_lock.dart';
 import 'profile_look.dart';
-import 'device_status.dart';
+import 'top_line.dart';
 import '../words/words.dart';
 
 /// One kanji from the profile marks font, or 誰. Decoration: it does not grow
@@ -230,7 +230,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.manager,
     builder: (context, _) => Scaffold(
-      appBar: pageBar(isTV: widget.manager.isTV),
+      appBar: PageBar(isTV: widget.manager.isTV),
       body: ListView(
         // A wide window keeps the list a readable width instead of
         // stretching every button edge to edge.

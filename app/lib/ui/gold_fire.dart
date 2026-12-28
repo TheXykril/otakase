@@ -81,8 +81,8 @@ abstract final class MoltenGold {
     }
   }
 
-  static final _deep = Color.lerp(sealGold, sealChar, .3)!,
-      _light = Color.lerp(sealGold, sealGlint, .35)!;
+  static Color get _deep => Color.lerp(sealGold, sealChar, .3)!;
+  static Color get _light => Color.lerp(sealGold, sealGlint, .35)!;
 
   /// The gold in [box] after [seconds], with bands about [grain] wide. In a
   /// bar it flows [along] to the right end and is brightest there. Draw with
@@ -100,7 +100,7 @@ abstract final class MoltenGold {
         begin: along ? Alignment.centerLeft : Alignment.topCenter,
         end: along ? Alignment.centerRight : Alignment.bottomCenter,
         colors: along
-            ? const [sealGold, sealGold, sealGlint]
+            ? [sealGold, sealGold, sealGlint]
             : [sealGold, _light, sealGold, _deep],
         stops: along ? const [0, .6, 1] : const [0, .35, .7, 1],
       ).createShader(box);

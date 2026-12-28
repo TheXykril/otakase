@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../desktop/player_bar.dart';
 import 'components.dart';
+import 'seal_controls.dart';
 import '../words/words.dart';
 
 class KageSeekSlider extends StatefulWidget {
@@ -16,12 +17,16 @@ class KageSeekSlider extends StatefulWidget {
     this.onStep,
     this.spoken,
     this.inactiveColor = trackRest,
+    this.brush = false,
   });
   final double value, max;
 
   /// Colour of the rail after the thumb. The desktop player paints its own
   /// rail under the slider and passes a clear colour here.
   final Color inactiveColor;
+
+  /// A stroke that gets thicker, for how loud something is.
+  final bool brush;
   final ValueChanged<double> onChanged, onChangeStart, onChangeEnd;
 
   /// Left and Right on the focused timebar: -1 or 1, and whether the key
@@ -66,7 +71,9 @@ class _KageSeekSliderState extends State<KageSeekSlider> {
       trackHeight: 5,
       activeTrackColor: context.accent,
       inactiveTrackColor: widget.inactiveColor,
-      thumbShape: const _ThreadThumb(),
+      thumbColor: context.accent,
+      thumbShape: const SealThumb(),
+      trackShape: widget.brush ? const BrushTrack(inset: 20) : null,
     ),
     // Directional navigation: Left and Right seek, while Up and Down move
     // on to the controls around it. In the default mode the slider took
@@ -96,36 +103,4 @@ class _KageSeekSliderState extends State<KageSeekSlider> {
       ),
     ),
   );
-}
-
-class _ThreadThumb extends SliderComponentShape {
-  const _ThreadThumb();
-  @override
-  Size getPreferredSize(bool isEnabled, bool isDiscrete) =>
-      const Size.square(13);
-  @override
-  void paint(
-    PaintingContext context,
-    Offset center, {
-    required Animation<double> activationAnimation,
-    required Animation<double> enableAnimation,
-    required bool isDiscrete,
-    required TextPainter labelPainter,
-    required RenderBox parentBox,
-    required SliderThemeData sliderTheme,
-    required TextDirection textDirection,
-    required double value,
-    required double textScaleFactor,
-    required Size sizeWithOverflow,
-  }) {
-    context.canvas.drawCircle(center, 6.5, Paint()..color = fgBright);
-    context.canvas.drawCircle(
-      center,
-      5.5,
-      Paint()
-        ..color = sliderTheme.activeTrackColor!
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
-  }
 }

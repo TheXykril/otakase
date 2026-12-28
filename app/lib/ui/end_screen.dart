@@ -158,9 +158,15 @@ bool _low(double s) => s < .7;
 TextStyle _words(
   BuildContext context,
   double size, {
-  Color color = muted,
+  Color? color,
   FontWeight weight = FontWeight.w400,
-}) => uiStyle(context, size: size, color: color, weight: weight, height: 1.35);
+}) => uiStyle(
+  context,
+  size: size,
+  color: color ?? muted,
+  weight: weight,
+  height: 1.35,
+);
 
 /// The picture behind an end screen: the art, darkened, or plain black.
 class EndBackdrop extends StatelessWidget {
@@ -172,7 +178,7 @@ class EndBackdrop extends StatelessWidget {
     builder: (context, c) => Stack(
       fit: StackFit.expand,
       children: [
-        const ColoredBox(color: bgDeep),
+        ColoredBox(color: bgDeep),
         if (art.isNotEmpty)
           CoverImage(
             art,
@@ -430,7 +436,7 @@ class _EndStampState extends State<EndStamp>
   @override
   Widget build(BuildContext context) => _LastPage(
     key: const Key('end-stamp'),
-    behind: const ColoredBox(color: bg60),
+    behind: ColoredBox(color: bg60),
     book: (height) => _Book(widget.info, height: height, land: land),
     children: (s) => [
       Text(
@@ -517,7 +523,7 @@ class _Stats extends StatelessWidget {
           MergeSemantics(
             child: Container(
               padding: EdgeInsets.symmetric(vertical: _low(s) ? 4 : 11 * s),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 border: Border(bottom: BorderSide(color: hairline)),
               ),
               child: line(

@@ -11,7 +11,8 @@ import 'package:otakase/ui/app_shell.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/look_arrival.dart';
 import 'package:otakase/ui/theme.dart';
-import 'package:otakase/ui/throne_room.dart';
+import 'package:otakase/ui/ruler_door.dart';
+import 'package:otakase/ui/ruler_editor.dart';
 import 'package:otakase/ui/year_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -34,6 +35,12 @@ Json days(String name, Duration from, Duration until) {
 }
 
 const hour = Duration(hours: 1), week = Duration(days: 7);
+
+Future<void> pass(WidgetTester tester, int milliseconds) async {
+  for (var i = 0; i < milliseconds; i += 100) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -134,7 +141,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(falls, findsOneWidget);
-      final ticker = tester.state(find.byType(LookFall)) as TickerProvider;
+      final ticker = tester.state(
+        find.byWidgetPredicate((w) => w is LookFall && !w.behind),
+      ) as TickerProvider;
       bool falling() => (ticker as dynamic).ticker.isActive as bool;
       expect(falling(), isTrue);
       await tester.pump(KageMotion.drift);
@@ -335,24 +344,13 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('a look is tried, and answers to its name', (tester) async {
+    testWidgets('a look is tried', (tester) async {
       final tried = <(String, String)>[];
-      await room(tester, onTry: (look, days) => tried.add((look.name, days)));
-      final command = find.byKey(const Key('throne-command'));
-      for (final (line, name) in [
-        ('theme halloween', 'Halloween'),
-        ('Set New Year', 'New Year'),
-        ('new year', 'New Year'),
-        ('Autumn', 'Autumn'),
-      ]) {
-        await tester.enterText(command, line);
-        await tester.testTextInput.receiveAction(TextInputAction.go);
-        await tester.pumpAndSettle();
-        expect(find.text(name), findsOneWidget, reason: line);
-        if (name == 'Autumn') break;
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-      }
+      await page(
+        tester,
+        look: AppLook.named('autumn'),
+        onTry: (look, days) => tried.add((look.name, days)),
+      );
       await press(tester, 'year-try');
       expect(tried, [('autumn', '10 Sep to 20 Oct')]);
       await tester.pumpWidget(const SizedBox());
@@ -428,16 +426,10 @@ void main() {
       return app;
     }
 
-    Future<void> pass(WidgetTester tester, int milliseconds) async {
-      for (var i = 0; i < milliseconds; i += 100) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
-    }
-
     testWidgets('covers the page, dresses it and is gone', (tester) async {
       final app = await moving(tester);
       app.world.hear(said(null, looks: [days('winter', -hour, hour)]));
-      await pass(tester, 2900);
+      await pass(tester, 1700);
       expect(comes, findsOneWidget);
       expect(find.text('Winter is here.'), findsOneWidget);
       expect(
@@ -448,7 +440,7 @@ void main() {
       await pass(tester, 1000);
       expect(comes, findsOneWidget);
       expect(accent(tester), WinterColors.accent);
-      await pass(tester, 1200);
+      await pass(tester, 1900);
       expect(comes, findsNothing);
 
       // The next one comes too. The one before it is back without a word.
@@ -517,10 +509,10 @@ void main() {
       app.playerStatus = () => {};
       await quietly('spring');
       app.playerStatus = null;
-      ThroneRoom.taken = true;
-      addTearDown(() => ThroneRoom.taken = false);
+      RulerEditor.taken = true;
+      addTearDown(() => RulerEditor.taken = false);
       await quietly('autumn');
-      ThroneRoom.taken = false;
+      RulerEditor.taken = false;
       app.world.hear(said(null, looks: [days('winter', -hour, hour)]));
       await pass(tester, 1000);
       expect(comes, findsOneWidget);
@@ -568,12 +560,12 @@ void main() {
         unawaited(
           showLookArrival(
             navigator.currentState!,
-            AppLook.named('halloween')!,
+            AppLook.named('christmas')!,
             onCovered: () => covered++,
           ),
         );
         await pass(tester, 2800);
-        final words = tester.getRect(find.text('Halloween is here.'));
+        final words = tester.getRect(find.text('Christmas is here.'));
         expect((Offset.zero & size).deflate(16).contains(words.topLeft), true);
         expect(
           (Offset.zero & size).deflate(16).contains(words.bottomRight),
@@ -589,13 +581,34 @@ void main() {
     });
   });
 
+  /// Tries it from the year of the editor.
+  Future<void> trySpring(WidgetTester tester) async {
+    tester
+        .widget<RulerDoor>(find.byType(RulerDoor))
+        .onEnter(FakeSession(), const Offset(40, 40));
+    await pass(tester, 1500);
+    await tester.tap(find.byType(RulerDoor));
+    await pass(tester, 1000);
+    await tester.ensureVisible(find.byKey(const Key('contents-力')));
+    await pass(tester, 100);
+    await tester.tap(find.byKey(const Key('contents-力')));
+    await pass(tester, 1000);
+    await tester.ensureVisible(find.byKey(const Key('power-theme')));
+    await pass(tester, 100);
+    await tester.tap(find.byKey(const Key('power-theme')));
+    await pass(tester, 1000);
+    for (final step in ['year-spring', 'year-try']) {
+      await tester.ensureVisible(find.byKey(Key(step)));
+      await pass(tester, 100);
+      await tester.tap(find.byKey(Key(step)));
+    }
+  }
+
   testWidgets('a tried look comes as everybody will see it', (tester) async {
     final app = await open(tester);
     tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
     await tester.pump();
-    tester
-        .widget<RulerDoor>(find.byType(RulerDoor).first)
-        .onTry(AppLook.named('spring')!, '20 Mar to 31 May');
+    await trySpring(tester);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Spring is here.'), findsOneWidget);
@@ -610,9 +623,7 @@ void main() {
     final app = await open(tester);
     await tester.tap(find.byKey(const ValueKey('nav-More')));
     await tester.pumpAndSettle();
-    tester
-        .widget<RulerDoor>(find.byType(RulerDoor).first)
-        .onTry(AppLook.named('spring')!, '20 Mar to 31 May');
+    await trySpring(tester);
     await tester.pumpAndSettle();
     expect(app.world.look, 'spring');
     expect(find.text('Only you see this'), findsOneWidget);
@@ -620,8 +631,16 @@ void main() {
     await expectReadable(tester, bar: find.byType(TryingBar));
     await tester.tap(find.byKey(const Key('trying-back')));
     await tester.pumpAndSettle();
-    expect(app.world.look, isNull);
+    expect(find.byType(YearPage), findsOneWidget);
     expect(find.byType(TryingBar), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    // To the first page of the book, out of the book, out of the editor.
+    for (var i = 0; i < 3; i++) {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+    expect(app.world.look, isNull);
     await shut(tester, app);
   });
 }

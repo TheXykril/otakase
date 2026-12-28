@@ -120,6 +120,8 @@ void main() {
       }
       expect(m.profile('1').locked, isTrue);
       await tester.scrollUntilVisible(find.text('Add profile'), 200);
+      await tester.ensureVisible(find.text('Add profile'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Add profile'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('setup-language-en')));

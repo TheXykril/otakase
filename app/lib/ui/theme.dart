@@ -26,7 +26,7 @@ ThemeData buildOtakaseTheme({
         fontWeight: FontWeight.w600,
       ),
     ),
-    foregroundColor: const WidgetStatePropertyAll(fg),
+    foregroundColor: WidgetStatePropertyAll(fg),
     overlayColor: WidgetStatePropertyAll(accent.withValues(alpha: .08)),
     shape: const WidgetStatePropertyAll(
       RoundedRectangleBorder(
@@ -84,7 +84,7 @@ ThemeData buildOtakaseTheme({
     ),
     focusColor: focusRings ? line : Colors.transparent,
     dividerColor: line,
-    dividerTheme: const DividerThemeData(color: line, thickness: 1),
+    dividerTheme: DividerThemeData(color: line, thickness: 1),
     iconTheme: IconThemeData(color: fg, size: isTV ? 24 : 22),
     appBarTheme: AppBarTheme(
       backgroundColor: bg,
@@ -96,7 +96,7 @@ ThemeData buildOtakaseTheme({
         fontWeight: FontWeight.w600,
       ),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
+    bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: panel,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -128,7 +128,7 @@ ThemeData buildOtakaseTheme({
         ),
       ),
     ),
-    popupMenuTheme: const PopupMenuThemeData(
+    popupMenuTheme: PopupMenuThemeData(
       color: panel,
       shape: RoundedRectangleBorder(
         side: BorderSide(color: line),
@@ -141,16 +141,7 @@ ThemeData buildOtakaseTheme({
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(style: buttons),
     iconButtonTheme: IconButtonThemeData(style: buttons),
-    listTileTheme: const ListTileThemeData(textColor: fg, iconColor: muted),
-    switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? fgBright : muted,
-      ),
-      trackColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? accent : line,
-      ),
-      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
-    ),
+    listTileTheme: ListTileThemeData(textColor: fg, iconColor: muted),
     inputDecorationTheme: InputDecorationTheme(
       isDense: true,
       hintStyle: TextStyle(
@@ -165,11 +156,11 @@ ThemeData buildOtakaseTheme({
       ),
       filled: true,
       fillColor: fgBright.withValues(alpha: .06),
-      border: const OutlineInputBorder(
+      border: OutlineInputBorder(
         borderRadius: inputShape,
         borderSide: BorderSide(color: lineStrong),
       ),
-      enabledBorder: const OutlineInputBorder(
+      enabledBorder: OutlineInputBorder(
         borderRadius: inputShape,
         borderSide: BorderSide(color: lineStrong),
       ),

@@ -692,7 +692,7 @@ class _Bracket extends StatelessWidget {
       Container(
         height: 12,
         margin: EdgeInsets.symmetric(horizontal: inset),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           border: Border(
             left: BorderSide(color: sealGold, width: 2),
             right: BorderSide(color: sealGold, width: 2),

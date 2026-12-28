@@ -16,7 +16,7 @@ import '../data/picture_cache.dart';
 import '../data/store.dart';
 import 'community_extras_page.dart';
 import 'components.dart';
-import 'device_status.dart';
+import 'top_line.dart';
 import 'downloads_page.dart' show fileSize;
 import 'app_updates.dart';
 import 'genre_grid.dart';
@@ -471,7 +471,7 @@ class _SettingsPageState extends State<SettingsPage> {
           builder: (context, _) => content(context),
         )
       : Scaffold(
-          appBar: pageBar(
+          appBar: PageBar(
             isTV: widget.isTV,
             leading: const AppBackButton(autofocus: true),
           ),
@@ -973,7 +973,7 @@ class _SettingsPageState extends State<SettingsPage> {
           'CheckUpdates',
           tr('Look for a new version when the app starts.'),
         ),
-        if (Host.android || isDesktop)
+        if (Host.smallDevice || isDesktop)
           Padding(
             padding: rowPadding,
             child: AppRow(
@@ -1296,7 +1296,7 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
     return Container(
       key: key,
       padding: const EdgeInsets.symmetric(vertical: 16),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: line)),
       ),
       child: Row(
@@ -1329,7 +1329,7 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: pageBar(isTV: widget.isTV),
+    appBar: PageBar(isTV: widget.isTV),
     body: ListenableBuilder(
       listenable: Listenable.merge([
         widget.services.store,
@@ -1457,6 +1457,7 @@ class SoundLevel extends StatelessWidget {
             Expanded(
               child: KageSeekSlider(
                 key: const Key('sound-level'),
+                brush: true,
                 value: sounds.level.toDouble(),
                 max: 100,
                 onChangeStart: (_) {},

@@ -11,12 +11,36 @@
   big ones. Never over a video, and a phone on silent stays silent. More,
   Look & sound, Sounds turns them off, and Loudness
   under it makes them quieter or louder.
+- **Controls with a seal.** Toggles and sliders move Otakase's own 任 seal, with
+  入 for on and 切 for off as on Japanese switches. Check marks are stamped, and
+  the loading ring is drawn with a brush.
 - **See where Back goes.** On Android 14 and newer, swipe back slowly: the page
   shrinks under your finger and shows the one below. Let go to go there, or
   move back to stay.
+- **Your phone knows what the TV plays.** While Otakase plays on an Android TV,
+  phones on the same Wi-Fi can show it in their media controls and in Google
+  Home, with pause, skip and seek. How much they show depends on the TV. 18+
+  titles have no name there.
 - **Messages slide out of the tabs.** "Back online" and the other short
   messages come up from behind the tabs and sink back, on every page and
   screen.
+- **The logo takes you back.** Pages have the Otakase logo in place of an
+  arrow, at the same spot as on Home. On phones the logo and the clock moved up
+  beside the camera, so pages start higher.
+- **Hold More for news and your screens.** On phones the bell and the TV button
+  left the top of the page. Hold More until its gold line closes and both slide
+  up out of the tabs: move your finger to one and let go. A dot on More says when
+  something is new.
+- **Put Otakase on a TV with your phone.** Your screens shows the TVs on your
+  Wi-Fi that can have it: TVs with Android TV or Google TV, and Samsung TVs from
+  2021 on. Press one and the phone brings Otakase to it. One thing to do per page, with your TV and its remote drawn
+  as they should look. On a Samsung TV the phone does most of it by itself; you
+  need a Samsung account. Android phones and tablets only.
+- **Otakase for Samsung TVs.** New, and tried on few TVs so far. It updates
+  itself like the other versions.
+- **Your list snaps into place.** Slide through your lists on a phone and they
+  stop with a list or a whole cover at the edge. A hard swipe goes to the next
+  list.
 - **Otakase in Lithuanian.** Every page, message, notification and widget is
   there in English and in Lithuanian. The first start asks which one before
   anything else, in both languages. Each profile has its own, so one person's
@@ -46,15 +70,15 @@
   kanji.
 - **A word from the Shihaisha.** The one who rules Otakase can write to
   everybody at once. A message or a drawing appears over the app in molten
-  gold. It never interrupts a video.
+  gold, in your own language. It never interrupts a video.
 - **A title the Shihaisha puts on your Home.** Now and then one anime, film or
   series stands on top of everybody's Home, framed in molten gold. What you
   were watching is right below, in Continue watching.
-- **Looks for seasons and holidays.** On some days the whole app dresses up:
-  snow and icicles in winter, blossoms in spring, a first sunrise at New Year,
-  and four more. You see the Shihaisha turn your page over when one starts. It
-  never interrupts a video, and your phone's setting for less motion stops
-  everything that falls.
+- **Looks for seasons and holidays.** On some days the whole app dresses up: a
+  snowy town at the foot of Home in winter, cherry trees in spring, fireworks
+  over a shrine gate at New Year, and three more. When one starts, its kanji
+  fills with gold and you fall through it. It never interrupts a video, and
+  your phone's setting for less motion stops everything that falls.
 - **A night market on your Home.** For a few nights Home can turn into a
   street with lanterns and stalls. Scoop a show out of a pond, shoot one off
   a shelf, draw your show for the coming year, or put on a mask that stays on
@@ -237,8 +261,9 @@
   for the update that brings this, then Update now is all it takes.
   Otakase closes while it updates; a notification opens the new version.
 - **Notifications from Otakase.** News and new versions pop up once on phones
-  and computers, and stay in the new inbox behind the bell at the top. Phones check in the background about once an hour; computers while
-  Otakase is open. TVs have the inbox only. Turn the pop-ups off in
+  and computers, and stay in the new inbox behind the bell at the top. After
+  an update it lists what changed. Phones check in the background about once
+  an hour; computers while Otakase is open. TVs have the inbox only. Turn the pop-ups off in
   Settings, Notifications.
 - **New episode alerts pop up on computers.** They only showed as a line
   inside the app, and the switch for them was missing there. It is in

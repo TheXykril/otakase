@@ -5,9 +5,11 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../data/finish.dart';
 import 'components.dart';
 import 'gold.dart';
 import 'gold_fire.dart';
+import 'home_blocks.dart' show EffectView;
 
 double _part(double v, double from, double to) =>
     ((v - from) / (to - from)).clamp(0.0, 1.0);
@@ -391,7 +393,7 @@ ui.Picture _drawWood(String kanji, Size size, bool left) {
       canvas.drawOval(
         nail,
         Paint()
-          ..shader = const RadialGradient(
+          ..shader = RadialGradient(
             center: Alignment(-.3, -.3),
             colors: [sealGlint, sealGold, gateBrass],
             stops: [0, .5, 1],
@@ -412,7 +414,7 @@ ui.Picture _drawWood(String kanji, Size size, bool left) {
   );
   final pull = Offset(width * (left ? .86 : .14), height * .755);
   final ring = width * .085;
-  for (final (color, part) in const [(gateDark, .4), (sealGold, .26)]) {
+  for (final (color, part) in [(gateDark, .4), (sealGold, .26)]) {
     canvas.drawCircle(
       pull + Offset(0, ring * .9),
       ring,
@@ -531,7 +533,15 @@ class _Kanji {
 /// The dark hall the gates stand in, with gold dust in its air once one is
 /// open.
 class GateHall extends StatelessWidget {
-  const GateHall({super.key, this.dust = 0, this.child});
+  const GateHall({
+    super.key,
+    this.dust = 0,
+    this.finish = Finish.plain,
+    this.child,
+  });
+
+  /// How the ruler dressed the question.
+  final Finish finish;
 
   /// How much of it there is, from 0 to 1.
   final double dust;
@@ -541,17 +551,26 @@ class GateHall extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     fit: StackFit.passthrough,
     children: [
-      const Positioned.fill(
+      Positioned.fill(
         child: DecoratedBox(
           decoration: BoxDecoration(
             gradient: RadialGradient(
               radius: .9,
-              colors: [gateHall, gateDeep, bgDeep],
+              colors: [
+                finish.ground ?? gateHall,
+                switch (finish.ground) {
+                  final ground? => Color.lerp(ground, bgDeep, .6)!,
+                  null => gateDeep,
+                },
+                bgDeep,
+              ],
               stops: [0, .6, 1],
             ),
           ),
         ),
       ),
+      if (finish.effect case final effect?)
+        Positioned.fill(child: IgnorePointer(child: EffectView(effect))),
       ?child,
       if (dust > 0 && !MediaQuery.disableAnimationsOf(context))
         Positioned.fill(

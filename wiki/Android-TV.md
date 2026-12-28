@@ -101,10 +101,10 @@ When the TV plays nothing, its page lists what you are watching and the next
 episodes. Press one and it starts on the TV. You can also search for something
 else, or set the volume.
 
-**Your screens** and the TV button at the top of the phone app both lead there.
-While a TV or computer of yours plays something, a card above the phone's tabs
-shows what is on, pauses it, and opens the page too. Other news may lie behind
-it: swipe up or down to see it.
+**Your screens** leads there: it is on **More**, and slides up out of the tabs
+when you hold **More**. While a TV or computer of yours plays something, a card
+above the phone's tabs shows what is on, pauses it, and opens the page too.
+Other news may lie behind it: swipe up or down to see it.
 
 On Android TVs the volume slider sets the TV's own volume. When an amplifier
 or sound bar sets the volume instead, the slider changes the player's volume.

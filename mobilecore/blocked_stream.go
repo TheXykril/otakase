@@ -2,6 +2,7 @@ package mobilecore
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"net/url"
 	"time"
@@ -14,7 +15,8 @@ import (
 const blockedLookupLimit = 6 * time.Second
 
 // bypassBlockedHost hands s to the player through a relay on this device
-// when this network's DNS hides the host the stream comes from. The player
+// when this network's DNS hides the host the stream comes from, and always
+// on a Samsung TV (see NewTVCore). The player
 // looks hosts up itself and would fail; the relay fetches through the core,
 // which finds the host's public address. It returns the relay's stop, or nil
 // when s plays as it is.
@@ -26,7 +28,12 @@ func (c *Core) bypassBlockedHost(ctx context.Context, s *stream) func() {
 	if err != nil || (address.Scheme != "http" && address.Scheme != "https") {
 		return nil
 	}
-	if !s.signed {
+	if samsungTV {
+		// A relay or torrent of our own already serves from this TV.
+		if ip := net.ParseIP(address.Hostname()); ip != nil && ip.IsLoopback() {
+			return nil
+		}
+	} else if !s.signed {
 		check, cancel := context.WithTimeout(ctx, blockedLookupLimit)
 		defer cancel()
 		if !dnsfallback.Default().Blocked(check, address.Hostname()) {

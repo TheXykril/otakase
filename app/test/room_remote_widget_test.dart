@@ -265,7 +265,13 @@ void main() {
       version: 2,
     );
     await tester.pumpWidget(
-      page(ScreensPage(services: active, findTVs: () async => [newer])),
+      page(
+        ScreensPage(
+          services: active,
+          findTVs: () async => [newer],
+          findBare: () async => [],
+        ),
+      ),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('screen-new-tv-1')));
@@ -356,7 +362,13 @@ void main() {
     final lan = FakeLan();
     final active = await services(lan: lan);
     await tester.pumpWidget(
-      page(ScreensPage(services: active, findTVs: () async => [])),
+      page(
+        ScreensPage(
+          services: active,
+          findTVs: () async => [],
+          findBare: () async => [],
+        ),
+      ),
     );
     await tester.pumpAndSettle();
     // The phone remote stays upright while it is open.
@@ -388,7 +400,13 @@ void main() {
     final lan = FakeLan();
     final active = await services(lan: lan);
     await tester.pumpWidget(
-      page(ScreensPage(services: active, findTVs: () async => [tv])),
+      page(
+        ScreensPage(
+          services: active,
+          findTVs: () async => [tv],
+          findBare: () async => [],
+        ),
+      ),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Living room'));
@@ -473,7 +491,13 @@ void main() {
       final active = await services(lan: lan);
       await active.tvRemote.pair(tv, '012345');
       await tester.pumpWidget(
-        page(ScreensPage(services: active, findTVs: () async => [tv])),
+        page(
+          ScreensPage(
+            services: active,
+            findTVs: () async => [tv],
+            findBare: () async => [],
+          ),
+        ),
       );
       await tester.pumpAndSettle();
       // What plays there is on the card, without its name.

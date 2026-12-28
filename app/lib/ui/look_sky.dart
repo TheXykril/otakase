@@ -78,62 +78,25 @@ class PrintScene extends LookScene {
     _heavens(canvas, page, low);
     _clouds(canvas, page, low);
 
-    // The town, with haze between the far roofs and the near ones.
-    final town = _Town.of(width, wide: wide, scale: z);
-    final haze = Rect.fromLTWH(0, low - 60 * z, width, 60 * z);
-    town.draw(canvas, _Print.far, low);
-    canvas.drawRect(
-      haze,
-      Paint()
-        ..shader = ui.Gradient.linear(
-          haze.topCenter,
-          haze.bottomCenter,
-          [
-            colors[2].withValues(alpha: 0),
-            colors[2].withValues(alpha: .37),
-            colors[2].withValues(alpha: 0),
-          ],
-          const [.2, .75, 1],
-        ),
-    );
-    town.draw(canvas, _Print.near, low);
     final piled = kind == SkyKind.snow ? .5 + .5 * weather.much : 0.0;
-    town
-      ..draw(canvas, _Print.snow, low, strength: piled)
-      ..draw(
-        canvas,
-        _Print.edge,
-        low,
-        color: _sunken > .5
-            ? SkyColors.edgeLow
-            : hour < 5 || hour > 19.5
-            ? SkyColors.edgeNight
-            : SkyColors.edge,
-        strength:
-            _mix(.1, .34, sky.day) *
-            (1 - cloud * .55) *
-            (1 - fog * .5) *
-            (1 - piled * .8),
-      )
-      ..draw(
-        canvas,
-        _Print.lit,
-        low,
-        strength:
-            .95 *
-            (hour < 12 ? 1 - _part(hour, 6.2, 6.9) : _part(hour, 17.6, 19)),
-      );
-
-    // The heading of the first row stands before the roofs, and the words of
-    // the banner on the left of the sky.
-    _shade(
+    drawTown(
       canvas,
-      SkyColors.ground,
-      Rect.fromLTRB(0, low - 84 * z, width * (wide ? .45 : .8), low),
-      strength: math.max(.3, .68 * piled),
-      rise: 26 * z,
-      fade: 4,
+      page,
+      haze: colors[2],
+      edge: _sunken > .5
+          ? SkyColors.edgeLow
+          : hour < 5 || hour > 19.5
+          ? SkyColors.edgeNight
+          : SkyColors.edge,
+      edges:
+          _mix(.1, .34, sky.day) *
+          (1 - cloud * .55) *
+          (1 - fog * .5) *
+          (1 - piled * .8),
+      snow: piled,
+      lit: hour < 12 ? 1 - _part(hour, 6.2, 6.9) : _part(hour, 17.6, 19),
     );
+    shadeTown(canvas, page, SkyColors.ground, math.max(.3, .68 * piled));
     if (wide) {
       _shade(
         canvas,
@@ -143,66 +106,6 @@ class PrintScene extends LookScene {
         fade: 130 * z,
       );
     }
-
-    // The ground, dark under the words.
-    const ground = SkyColors.ground;
-    final fade = (wide ? 40 : 26) * z;
-    canvas
-      ..drawRect(
-        Rect.fromLTWH(0, low - 8, width, fade + 8),
-        Paint()
-          ..shader = ui.Gradient.linear(
-            Offset(0, low - 8),
-            Offset(0, low + fade),
-            [ground.withValues(alpha: 0), ground],
-          ),
-      )
-      ..drawRect(
-        Rect.fromLTRB(0, low + fade, width, whole.bottom),
-        Paint()
-          ..shader = ui.Gradient.linear(
-            Offset(0, low + fade),
-            Offset(0, page.height),
-            [ground, bg],
-          ),
-      );
-  }
-
-  /// Darkens [area] for the words in it. It runs out to the right, over the
-  /// first [rise] and over the last [fade].
-  static void _shade(
-    Canvas canvas,
-    Color color,
-    Rect area, {
-    required double strength,
-    required double fade,
-    double rise = 0,
-  }) {
-    final spots = <Offset>[], colors = <Color>[], corners = <int>[];
-    for (final (y, down) in [
-      (area.top, rise == 0 ? 1.0 : 0.0),
-      (area.top + rise, 1.0),
-      (area.bottom - fade, 1.0),
-      (area.bottom, 0.0),
-    ]) {
-      for (final (x, across) in const [(0.0, 1.0), (.7, .8), (1.0, 0.0)]) {
-        spots.add(Offset(x * area.width, y));
-        colors.add(color.withValues(alpha: strength * down * across));
-      }
-    }
-    for (final i in const [0, 1, 3, 4, 6, 7]) {
-      corners.addAll([i, i + 1, i + 3, i + 1, i + 3, i + 4]);
-    }
-    canvas.drawVertices(
-      ui.Vertices(
-        ui.VertexMode.triangles,
-        spots,
-        colors: colors,
-        indices: corners,
-      ),
-      BlendMode.dst,
-      Paint(),
-    );
   }
 
   /// How near the sun is to the roofs, from 0 to 1.
@@ -435,6 +338,7 @@ class PrintScene extends LookScene {
     for (final (edge: card, :seed) in cards) {
       final round = card.tlRadiusX * .8;
       edges.addAll([card.left + round, card.top, card.right - round, card.top]);
+      final edge = TopEdge(card.width, card.tlRadiusX);
       final count = math.max(3, card.width / (wide ? 34 : 26) * _pour).round();
       for (var i = 0; i < count; i++) {
         final own = math.Random(seed * 71 + i * 13 + 9);
@@ -443,11 +347,12 @@ class PrintScene extends LookScene {
         if (gone >= 1) continue;
         // Every time somewhere else.
         final random = math.Random(turn.floor() * 7 + i * 131 + seed * 977);
-        final x = card.left + 6 + random.nextDouble() * (card.width - 12);
+        final along = 6 + random.nextDouble() * (card.width - 12);
+        final x = card.left + along, top = card.top + edge.down(along);
         final age = (gone * 3).floor();
         rings[age].addArc(
           Rect.fromCenter(
-            center: Offset(x, card.top),
+            center: Offset(x, top),
             width: (3 + gone * 14) * z,
             height: (1.2 + gone * 3.2) * z,
           ),
@@ -458,7 +363,7 @@ class PrintScene extends LookScene {
         for (final way in const [-1, 0, 1]) {
           sprays[age].addAll([
             x + way * (9 + random.nextDouble() * 7) * t * z,
-            card.top + (70 * t * t - (26 + random.nextDouble() * 22) * t) * z,
+            top + (70 * t * t - (26 + random.nextDouble() * 22) * t) * z,
           ]);
         }
       }
@@ -467,8 +372,9 @@ class PrintScene extends LookScene {
         final own = math.Random(seed * 57 + i * 29 + 3);
         final time = 1.5 + own.nextDouble() * 1.7;
         final turn = (seconds / time + own.nextDouble()) % 1;
-        final x =
-            card.left + (i + .2 + own.nextDouble() * .6) * card.width / below;
+        final along = (i + .2 + own.nextDouble() * .6) * card.width / below;
+        // The corners at the foot are as round.
+        final x = card.left + along, foot = card.bottom - edge.down(along);
         final fallen = turn < .62 ? 0.0 : (turn - .62) * time;
         final down = 420 * fallen * fallen;
         final light = 1 - down / (wide ? 150 : 110);
@@ -480,7 +386,7 @@ class PrintScene extends LookScene {
           big,
           0,
           x - Stamps.side / 2 * big,
-          card.bottom + down - (kind == 0 ? .2 : .5) * Stamps.side * big,
+          foot + down - (kind == 0 ? .2 : .5) * Stamps.side * big,
         ]);
         cells.addAll([
           kind * Stamps.side,
@@ -571,13 +477,133 @@ class PrintScene extends LookScene {
   bool get lies => kind == SkyKind.snow;
 
   @override
-  void lie(Canvas canvas, double width, double deep, int seed) =>
+  void lie(Canvas canvas, TopEdge edge, double deep, int seed) =>
       const WinterScene().lie(
         canvas,
-        width,
+        edge,
         deep * (.55 + .45 * weather.much),
         seed,
       );
+}
+
+/// The town at the foot of a sky and the dark [ground] below it, which the
+/// words of the page stand on. [among] goes between the far roofs and the
+/// near ones.
+void drawTown(
+  Canvas canvas,
+  LookPage page, {
+  required Color haze,
+  required Color edge,
+  required double edges,
+  double snow = 0,
+  double lit = 1,
+  Color? tint,
+  Color ground = SkyColors.ground,
+  VoidCallback? among,
+}) {
+  final low = page.ground, width = page.width, z = page.scale;
+  final wide = page.wide, bottom = page.height + LookPage.slide;
+  final town = _Town.of(width, wide: wide, scale: z);
+  final air = tint == null ? null : ColorFilter.mode(tint, BlendMode.srcATop);
+  final band = Rect.fromLTWH(0, low - 60 * z, width, 60 * z);
+  town.draw(canvas, _Print.far, low, filter: air);
+  canvas.drawRect(
+    band,
+    Paint()
+      ..shader = ui.Gradient.linear(
+        band.topCenter,
+        band.bottomCenter,
+        [
+          haze.withValues(alpha: 0),
+          haze.withValues(alpha: .37),
+          haze.withValues(alpha: 0),
+        ],
+        const [.2, .75, 1],
+      ),
+  );
+  among?.call();
+  town
+    ..draw(canvas, _Print.near, low, filter: air)
+    ..draw(canvas, _Print.snow, low, strength: snow, filter: air)
+    ..draw(
+      canvas,
+      _Print.edge,
+      low,
+      filter: ColorFilter.mode(edge, BlendMode.srcIn),
+      strength: edges,
+    )
+    ..draw(canvas, _Print.lit, low, strength: .95 * lit);
+  final fade = (wide ? 40 : 26) * z;
+  canvas
+    ..drawRect(
+      Rect.fromLTWH(0, low - 8, width, fade + 8),
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(0, low - 8),
+          Offset(0, low + fade),
+          [ground.withValues(alpha: 0), ground],
+        ),
+    )
+    ..drawRect(
+      Rect.fromLTRB(0, low + fade, width, bottom),
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(0, low + fade),
+          Offset(0, page.height),
+          [ground, bg],
+        ),
+    );
+}
+
+/// The heading of the first row stands before the roofs, so they are darker
+/// there.
+void shadeTown(Canvas canvas, LookPage page, Color color, double strength) {
+  final low = page.ground, z = page.scale;
+  _shade(
+    canvas,
+    color,
+    Rect.fromLTRB(0, low - 84 * z, page.width * (page.wide ? .45 : .8), low),
+    strength: strength,
+    rise: 26 * z,
+    fade: 4,
+  );
+}
+
+/// Darkens [area] for the words in it. It runs out to the right, over the
+/// first [rise] and over the last [fade].
+void _shade(
+  Canvas canvas,
+  Color color,
+  Rect area, {
+  required double strength,
+  required double fade,
+  double rise = 0,
+}) {
+  final spots = <Offset>[], colors = <Color>[], corners = <int>[];
+  for (final (y, down) in [
+    (area.top, rise == 0 ? 1.0 : 0.0),
+    (area.top + rise, 1.0),
+    (area.bottom - fade, 1.0),
+    (area.bottom, 0.0),
+  ]) {
+    for (final (x, across) in const [(0.0, 1.0), (.7, .8), (1.0, 0.0)]) {
+      spots.add(Offset(x * area.width, y));
+      colors.add(color.withValues(alpha: strength * down * across));
+    }
+  }
+  for (final i in const [0, 1, 3, 4, 6, 7]) {
+    corners.addAll([i, i + 1, i + 3, i + 1, i + 3, i + 4]);
+  }
+  canvas.drawVertices(
+    ui.Vertices(
+      ui.VertexMode.triangles,
+      spots,
+      colors: colors,
+      indices: corners,
+    ),
+    BlendMode.dst,
+    Paint(),
+  );
 }
 
 /// A drop as it hangs and as it falls: dark at its neck and bright at its
@@ -733,7 +759,7 @@ class _Town {
     _Print part,
     double low, {
     double strength = 1,
-    Color? color,
+    ColorFilter? filter,
   }) {
     if (strength <= .01) return;
     final sheet = _sheets[part] ??= _drawn(part);
@@ -744,9 +770,7 @@ class _Town {
       Paint()
         ..filterQuality = FilterQuality.low
         ..color = fgBright.withValues(alpha: strength)
-        ..colorFilter = color == null
-            ? null
-            : ColorFilter.mode(color, BlendMode.srcIn),
+        ..colorFilter = filter,
     );
   }
 
@@ -1016,11 +1040,13 @@ void drawBolt(Canvas canvas, LookPage page, Strike strike) {
   );
   _bolt(canvas, from, to, (wide ? 16 : 11) * z, light, random);
   // The roofs catch it.
-  _Town.of(
-    page.width,
-    wide: wide,
-    scale: z,
-  ).draw(canvas, _Print.edge, low, color: SkyColors.boltEdge, strength: light);
+  _Town.of(page.width, wide: wide, scale: z).draw(
+    canvas,
+    _Print.edge,
+    low,
+    filter: const ColorFilter.mode(SkyColors.boltEdge, BlendMode.srcIn),
+    strength: light,
+  );
 }
 
 /// A jagged blade of light, [thick] where it starts.

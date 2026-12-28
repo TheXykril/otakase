@@ -15,6 +15,7 @@ import 'community_page.dart' show communityMessage;
 import 'components.dart';
 import 'more_page.dart' show openAccounts;
 import 'profile_books.dart' show BooksHeader;
+import 'seal_controls.dart';
 import 'window_art.dart';
 import 'your_window_page.dart';
 import '../words/words.dart';
@@ -650,7 +651,7 @@ class _LitWindowsPageState extends State<LitWindowsPage> {
     return apart(
       const Padding(
         padding: EdgeInsets.only(top: 80),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: SealBusy()),
       ),
     );
   }

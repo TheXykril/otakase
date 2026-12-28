@@ -145,6 +145,58 @@ class WatchStats {
   /// The stats of everything finished on this device.
   Map<String, ShowStats> get shows => Map.unmodifiable(_stats);
 
+  /// Episodes, hours, titles and nights of the last [days], or of all of them
+  /// for 0, and for how many nights in a row until now there was one.
+  ({int episodes, int hours, int titles, int nights, int streak}) totals({
+    int days = 0,
+    DateTime? now,
+  }) {
+    final today = now ?? DateTime.now();
+    final since = days == 0
+        ? ''
+        : nightOf(today.subtract(Duration(days: days - 1)));
+    final nights = <String>{};
+    var episodes = 0, titles = 0, seconds = 0.0;
+    for (final show in _stats.values) {
+      final here = days == 0
+          ? show.episodes
+          : [
+              for (final MapEntry(:key, :value) in show.nights.entries)
+                if (key.compareTo(since) >= 0) value[0],
+            ].fold(0, (a, b) => a + b);
+      nights.addAll(show.nights.keys);
+      if (here == 0) continue;
+      titles++;
+      episodes += here;
+      // Only the whole running time of a show is kept.
+      seconds += show.seconds * here / max(1, show.episodes);
+    }
+    var streak = 0;
+    // The night that has only begun does not end it.
+    for (var i = nights.contains(nightOf(today)) ? 0 : 1; ; i++) {
+      if (!nights.contains(nightOf(today.subtract(Duration(days: i))))) break;
+      streak++;
+    }
+    return (
+      episodes: episodes,
+      hours: (seconds / 3600).round(),
+      titles: titles,
+      nights: nights.where((night) => night.compareTo(since) >= 0).length,
+      streak: streak,
+    );
+  }
+
+  /// Whether anything was finished in each of the last [count] nights, the
+  /// last one at the end.
+  List<bool> lit(int count, {DateTime? now}) {
+    final today = now ?? DateTime.now();
+    final nights = {for (final show in _stats.values) ...show.nights.keys};
+    return [
+      for (var i = count - 1; i >= 0; i--)
+        nights.contains(nightOf(today.subtract(Duration(days: i)))),
+    ];
+  }
+
   /// An episode or film of [key] was finished: [seconds] long, on [screen].
   Future<void> finished(
     String key, {

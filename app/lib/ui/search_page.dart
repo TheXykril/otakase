@@ -685,8 +685,11 @@ class SearchPageState extends State<SearchPage> {
         child: Row(
           children: [
             if (!remote)
-              AppBackButton(
+              // The logo stands right above it already.
+              IconButton(
                 key: const Key('search-back'),
+                tooltip: tr('Back'),
+                icon: const Icon(LucideIcons.x),
                 onPressed: () => leave(),
               ),
             KanjiMark(kanji, size: widget.isTV ? 48 : 36),
@@ -920,7 +923,7 @@ class SearchDoor extends StatelessWidget {
               alignment: const Alignment(0, -.4),
             ),
             if (art.isNotEmpty)
-              const DecoratedBox(
+              DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [bgDeep90, bgDeep70, bgDeepClear],

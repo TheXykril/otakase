@@ -2,8 +2,9 @@ name: Build and release
 
 # Runs only when started by hand: the Actions tab ("Run workflow") or the
 # Discord bot's /github command. Each run checks the Go core and the app and
-# builds the Android APK and the desktop app for Windows, macOS and Linux
-# (app-build.yml); the files are on the run's page under Artifacts.
+# builds the Android APK, the Samsung TV app and the desktop app for Windows,
+# macOS and Linux (app-build.yml); the files are on the run's page under
+# Artifacts.
 #
 # "publish" picks what happens with the builds:
 # - nothing: a test build, files only under Artifacts (main or a PR).
@@ -150,7 +151,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          pattern: otakase-app-*
+          pattern: otakase-{app-*,samsung-tv}
           path: dist
           merge-multiple: true
 
@@ -165,8 +166,11 @@ jobs:
 
           Not a release: it can be broken, and it is replaced by the next dev build. Apps with Dev builds turned on (More, About & updates) update to it; others stay on stable releases.
           EOF
+          # The Samsung files can be missing.
+          shopt -s nullglob
           gh release create dev dist/otakase-android.apk dist/otakase-app-windows-setup.exe \
             dist/otakase-app-macos.zip dist/otakase-app-linux-x86_64.AppImage \
+            dist/otakase-samsung-tv.* \
             --target "$GITHUB_SHA" \
             --title "Otakase $DEV_VERSION" \
             --notes-file notes.md \
@@ -226,7 +230,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          pattern: otakase-app-*
+          pattern: otakase-{app-*,samsung-tv}
           path: dist
           merge-multiple: true
 
@@ -252,6 +256,7 @@ jobs:
             dist/otakase-app-windows-setup.exe
             dist/otakase-app-macos.zip
             dist/otakase-app-linux-x86_64.AppImage
+            dist/otakase-samsung-tv.*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

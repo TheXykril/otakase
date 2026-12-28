@@ -8,7 +8,7 @@ import '../data/problem_report.dart';
 import '../data/models.dart';
 import '../services.dart';
 import 'components.dart';
-import 'device_status.dart';
+import 'top_line.dart';
 import '../words/words.dart';
 import '../words/dates.dart';
 
@@ -110,7 +110,7 @@ class _ReportPageState extends State<ReportPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: pageBar(isTV: widget.isTV),
+    appBar: PageBar(isTV: widget.isTV),
     body: ListView(
       padding: pagePadding(context),
       children: [

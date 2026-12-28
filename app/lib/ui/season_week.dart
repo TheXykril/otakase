@@ -15,7 +15,7 @@ import 'settings.dart' show notificationSettingsShown;
 import '../words/words.dart';
 import '../words/dates.dart';
 
-const _band = BoxDecoration(
+BoxDecoration get _band => BoxDecoration(
   border: Border(right: BorderSide(color: hairline)),
   gradient: LinearGradient(colors: [bgDeep, panel, bgDeep], stops: [0, .55, 1]),
 );
@@ -324,7 +324,7 @@ class SeasonWeekPage extends StatelessWidget {
                 child: Column(
                   children: [
                     for (final (i, show) in shows.indexed) ...[
-                      if (i > 0) const Divider(height: 1, color: line),
+                      if (i > 0) Divider(height: 1, color: line),
                       _row(context, show, now),
                     ],
                   ],

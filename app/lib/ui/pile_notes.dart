@@ -277,17 +277,13 @@ class _AsksCardState extends State<_AsksCard> {
         }
         return PileCard(
           key: const Key('pile-asks'),
-          band: const ColoredBox(
+          band: ColoredBox(
             color: bgDeep,
             child: Center(child: KanjiMark('灯', size: 32)),
           ),
           title: who,
           caption: many ? tr('Want to be friends') : tr('Wants to be friends'),
-          trailing: const Icon(
-            LucideIcons.chevronRight,
-            size: 22,
-            color: muted,
-          ),
+          trailing: Icon(LucideIcons.chevronRight, size: 22, color: muted),
           onPressed: () =>
               unawaited(openLitWindows(context, widget.services, false)),
         );
@@ -345,7 +341,7 @@ class _NoticeCard extends StatelessWidget {
     ),
     title: notice.title,
     caption: notice.text,
-    trailing: const Icon(LucideIcons.chevronRight, size: 22, color: muted),
+    trailing: Icon(LucideIcons.chevronRight, size: 22, color: muted),
     onPressed: () {
       final services = pile.services;
       if (notice.action.isEmpty) {
@@ -369,11 +365,11 @@ class UpdateCard extends StatelessWidget {
     key: const Key('update-banner'),
     band: ColoredBox(
       color: context.accent,
-      child: const Center(child: KanjiMark('版', size: 34, color: bgDeep)),
+      child: Center(child: KanjiMark('版', size: 34, color: bgDeep)),
     ),
     title: tr('Otakase {version} is out', {'version': version}),
     caption: tr('Press to see what is new'),
-    trailing: const Icon(LucideIcons.chevronRight, size: 22, color: muted),
+    trailing: Icon(LucideIcons.chevronRight, size: 22, color: muted),
     onPressed: onPressed,
   );
 }
@@ -429,7 +425,7 @@ class _SavesCardState extends State<_SavesCard> {
               : tr('Saved for offline'),
           captionColor: running.isEmpty && failed.isNotEmpty ? warn : muted,
           trailing: running.isEmpty
-              ? const Icon(LucideIcons.chevronRight, size: 22, color: muted)
+              ? Icon(LucideIcons.chevronRight, size: 22, color: muted)
               : Text(
                   '${(first.progress * 100).round()}%',
                   style: uiStyle(context, size: 15, color: fg),

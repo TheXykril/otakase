@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otakase/data/sounds.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/tab_note.dart';
 
@@ -54,6 +55,27 @@ void main() {
       expect(find.text('Hello'), findsNothing);
     });
   }
+
+  testWidgets('the internet going and coming back each have a sound', (
+    tester,
+  ) async {
+    final heard = <String>[];
+    Sounds.instance.output = (file, _) async => heard.add(file);
+    addTearDown(() => Sounds.instance.output = null);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (_, child) => AppLayout(isTV: false, child: child!),
+        home: const Scaffold(),
+      ),
+    );
+    for (final mark in [TabNote.usual, TabNote.lost, TabNote.found]) {
+      say(tester, TabNote(mark: mark, content: Text(mark)));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    }
+    expect(heard, ['fail', 'on']);
+  });
 
   testWidgets('the button of a note works and closes it', (tester) async {
     await tester.pumpWidget(

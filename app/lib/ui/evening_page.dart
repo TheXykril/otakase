@@ -527,7 +527,7 @@ class _EveningPageState extends State<EveningPage> {
                               width: 3,
                               margin: const EdgeInsets.only(bottom: 6),
                               decoration: BoxDecoration(
-                                gradient: const LinearGradient(
+                                gradient: LinearGradient(
                                   begin: Alignment.topCenter,
                                   end: Alignment.bottomCenter,
                                   colors: [sealGold, goldRest],
@@ -762,7 +762,7 @@ class EveningBar extends StatelessWidget {
           ],
           if (free > 60) ...[
             const SizedBox(width: 4),
-            part(free, const ColoredBox(color: line)),
+            part(free, ColoredBox(color: line)),
           ],
         ],
       ),

@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/data/models.dart';
 import 'package:otakase/data/sky.dart';
-import 'package:otakase/ui/floating_world.dart';
+import 'package:otakase/ui/ruler_ring.dart';
 import 'package:otakase/ui/ruler_parts.dart';
 import 'package:otakase/ui/sky_side.dart';
 import 'package:otakase/ui/world_windows.dart';
@@ -16,10 +16,12 @@ import 'tv_focus_test.dart' show key;
 import 'world_test.dart' show FakeSession, hold, room;
 
 const _sky = '/owner/world/sky';
-final island = find.byKey(const Key('sky-island'));
+final app = find.byKey(const Key('sky-app'));
 final send = find.byKey(const Key('sky-hold'));
 
-/// The Sky page, with the weather that [says] calls.
+const _ring = ['sky', 'clear', 'clouds', 'rain', 'thunder', 'snow', 'fog'];
+
+/// The Sky page, turned to the weather [says].
 Future<FakeSession> page(
   WidgetTester tester, {
   String says = 'sky',
@@ -39,12 +41,22 @@ Future<FakeSession> page(
     still: still,
     owner: FakeSession()..sky = stands,
   );
-  final command = find.byKey(const Key('throne-command'));
-  await tester.ensureVisible(command);
-  await tester.enterText(command, says);
-  await tester.testTextInput.receiveAction(TextInputAction.go);
+  final power = find.byKey(const Key('power-sky'));
+  await tester.ensureVisible(power);
+  await tester.pump();
+  await tester.tap(power);
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
+  if (_ring.indexOf(says) case final turns when turns > 0) {
+    // Weathers stand a seventh of the ring apart.
+    final step = RulerRing.ringOf(floating(tester).size).width * 3.14 / 7;
+    await tester.drag(
+      find.byKey(const Key('sky-ring')),
+      Offset(-turns * step - kDragSlopDefault, 0),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
   expect(find.byType(SkyPage), findsOneWidget, reason: says);
   return session;
 }
@@ -69,14 +81,12 @@ List<(String, String, Object?)> sent(FakeSession session) =>
 }
 
 /// Where the world floats on the page.
-Rect floating(WidgetTester tester) =>
-    tester.getRect(find.byType(FloatingWorld));
+Rect floating(WidgetTester tester) => tester.getRect(find.byType(RulerRing));
 
 /// Moves the sun from [from] to [to] o'clock with a finger.
 Future<void> moveSun(WidgetTester tester, double from, double to) async {
   final world = floating(tester);
-  Offset at(double hour) =>
-      world.topLeft + FloatingWorld.bodyAt(world.size, hour);
+  Offset at(double hour) => world.topLeft + RulerRing.bodyAt(world.size, hour);
   final finger = await tester.startGesture(at(from));
   for (var i = 1; i <= 8; i++) {
     await finger.moveTo(at(from + (to - from) * i / 8));
@@ -96,12 +106,12 @@ void main() {
   ) async {
     final session = await page(tester);
     expect(find.text('Real sky'), findsOneWidget);
-    await hold(tester, island, const Duration(seconds: 2));
+    await hold(tester, app, const Duration(seconds: 2));
     expect(sent(session), isEmpty, reason: 'there is nothing to send');
 
     final ring = find.byKey(const Key('sky-ring'));
     // Weathers stand a seventh of the ring apart.
-    final step = FloatingWorld.ringOf(floating(tester).size).width * 3.14 / 7;
+    final step = RulerRing.ringOf(floating(tester).size).width * 3.14 / 7;
     await tester.drag(ring, Offset(-step - kDragSlopDefault, 0));
     await tester.pumpAndSettle();
     expect(find.text('Clear'), findsOneWidget);
@@ -112,19 +122,19 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('the island is held to send it, a tap is not enough', (
+  testWidgets('the screen is held to send it, a tap is not enough', (
     tester,
   ) async {
     final session = await page(tester, says: 'rain');
     expect(find.text('Rain'), findsOneWidget);
     expect(find.textContaining('Only you see it'), findsOneWidget);
-    await tester.tap(island);
+    await tester.tap(app);
     await tester.tap(send);
     await tester.pump(const Duration(seconds: 2));
     expect(sent(session), isEmpty);
 
     final before = DateTime.now();
-    await hold(tester, island, const Duration(seconds: 2));
+    await hold(tester, app, const Duration(seconds: 2));
     expect(last(session), ('rain', null), reason: 'at each app’s own hour');
     final until = (session.asked.last.$3! as Json)['until'] as int;
     expect(
@@ -145,7 +155,7 @@ void main() {
     expect(find.text('As long as you want'), findsOneWidget);
 
     // The kanji to the right of the front.
-    final ring = FloatingWorld.ringOf(floating(tester).size);
+    final ring = RulerRing.ringOf(floating(tester).size);
     await tester.tapAt(
       floating(tester).topLeft +
           ring.center +
@@ -168,10 +178,10 @@ void main() {
   testWidgets('a tap is lightning in every app once the storm is theirs', (
     tester,
   ) async {
-    final session = await page(tester, says: 'storm', still: false);
+    final session = await page(tester, says: 'thunder', still: false);
     tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
     Future<void> strike() async {
-      await tester.tap(island);
+      await tester.tap(app);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
     }
@@ -208,7 +218,7 @@ void main() {
     expect(sent(session), isEmpty);
 
     // Also over each app's own weather.
-    await hold(tester, island, const Duration(seconds: 2));
+    await hold(tester, app, const Duration(seconds: 2));
     final (kind, hour) = last(session);
     expect(kind, isNull);
     expect(hour, isA<double>().having((it) => it, 'hour', closeTo(18, .5)));
@@ -231,7 +241,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
 
     session = await page(tester, stands: stands);
-    final ring = FloatingWorld.ringOf(floating(tester).size);
+    final ring = RulerRing.ringOf(floating(tester).size);
     await tester.tapAt(
       floating(tester).topLeft +
           ring.center +
@@ -276,7 +286,7 @@ void main() {
       matching: find.byType(CustomPaint),
     );
     expect(wall, paintsNothing);
-    await hold(tester, island, const Duration(seconds: 2));
+    await hold(tester, app, const Duration(seconds: 2));
     expect(sent(session), hasLength(1));
     for (var i = 0; i < 50; i++) {
       await tester.pump(const Duration(milliseconds: 50));
@@ -299,7 +309,7 @@ void main() {
       FocusManager.instance.primaryFocus?.context
           ?.findAncestorWidgetOfExactType<HoldToFill>()
           ?.key,
-      const Key('sky-island'),
+      const Key('sky-app'),
     );
     await key(tester, LogicalKeyboardKey.arrowRight);
     expect(find.text('Clear'), findsOneWidget);
@@ -333,23 +343,8 @@ void main() {
       await key(tester, LogicalKeyboardKey.arrowLeft);
     }
     look();
-    expect(seen, contains(const Key('sky-island')));
+    expect(seen, contains(const Key('sky-app')));
     await tester.pumpWidget(const SizedBox());
-  });
-
-  testWidgets('a weather is called by its name', (tester) async {
-    for (final (says, label) in [
-      ('Clear', 'Clear'),
-      ('clouds', 'Clouds'),
-      ('lightning', 'Thunder'),
-      ('fog', 'Fog'),
-      ('weather', 'Real sky'),
-    ]) {
-      final session = await page(tester, says: says);
-      expect(find.text(label), findsOneWidget, reason: says);
-      expect(sent(session), isEmpty, reason: 'nothing goes out unheld');
-      await tester.pumpWidget(const SizedBox());
-    }
   });
 
   test('says what the apps are under', () {

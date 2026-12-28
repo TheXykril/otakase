@@ -558,7 +558,7 @@ class _ContinueCardState extends State<_ContinueCard> {
                                 color: context.accent,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 LucideIcons.play,
                                 color: bgDeep,
                                 size: 28,

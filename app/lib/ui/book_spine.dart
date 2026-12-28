@@ -4,17 +4,13 @@ import 'components.dart';
 
 /// A word down the spine of a book, every letter upright under the last.
 class SpineLetters extends StatelessWidget {
-  const SpineLetters(
-    this.word, {
-    super.key,
-    required this.step,
-    this.color = fgBright,
-  });
+  const SpineLetters(this.word, {super.key, required this.step, this._color});
   final String word;
 
   /// From one letter to the next. The letters are sized by it.
   final double step;
-  final Color color;
+  final Color? _color;
+  Color get color => _color ?? fgBright;
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Column(
@@ -139,7 +135,7 @@ Future<T?> openSpineMenu<T>(
       0,
     ),
     shape: RoundedRectangleBorder(
-      side: const BorderSide(color: lineStrong),
+      side: BorderSide(color: lineStrong),
       borderRadius: BorderRadius.circular(KageRadius.menu),
     ),
     items: items,

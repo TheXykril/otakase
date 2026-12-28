@@ -37,7 +37,7 @@ class SmallPlayer extends StatelessWidget {
     fit: StackFit.expand,
     children: [
       if (ended)
-        const ColoredBox(
+        ColoredBox(
           color: bgDeep,
           child: Center(child: KanjiMark('完', size: 64)),
         )
@@ -258,7 +258,7 @@ class SmallWindowCover extends StatelessWidget {
       children: [
         child!,
         if (small && !PhoneSmallWindow.instance.offered)
-          const ColoredBox(
+          ColoredBox(
             color: bgDeep,
             child: Center(child: OtakaseSeal(size: 56)),
           ),

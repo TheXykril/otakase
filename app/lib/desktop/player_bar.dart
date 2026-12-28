@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../ui/components.dart';
 import '../ui/progress_thread.dart';
-import '../ui/seal.dart';
 import 'window_frame.dart';
 import '../words/words.dart';
 
@@ -118,14 +117,11 @@ class DesktopPlayerBar extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  _BarIcon(
+                  AppBackButton(
                     key: const Key('player-back'),
-                    icon: LucideIcons.arrowLeft,
-                    tooltip: tr('Back'),
+                    short: true,
                     onPressed: onBack,
                   ),
-                  const SizedBox(width: 8),
-                  const OtakaseSeal(size: 26),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text.rich(
