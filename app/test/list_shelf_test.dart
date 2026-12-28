@@ -197,6 +197,36 @@ void main() {
     expect(shelf.opened, [paused.titles.first.anime]);
   });
 
+  testWidgets('on TV the list with the remote on it stands at the left edge', (
+    tester,
+  ) async {
+    final watching = list('CURRENT', 9);
+    await pump(tester, [list('PLANNING', 3), watching, completed], tv: true);
+    double left(String name) => tester.getRect(spine(name)).left;
+    for (var i = 0; i < 3; i++) {
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(left('Planning'), closeTo(48, 1));
+    }
+    expect(spine('Watching').hitTestable(), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(focusedWithin(spine('Watching')), isTrue);
+    for (var i = 0; i < 9; i++) {
+      expect(left('Watching'), closeTo(48, 1));
+      expect(spine('Planning').hitTestable(), findsNothing);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+    }
+    expect(focusedWithin(cover(watching, 8)), isTrue);
+    expect(left('Watching'), closeTo(48, 1));
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(focusedWithin(cover(completed, 0)), isTrue);
+    expect(left('Completed'), closeTo(48, 1));
+    for (var i = 0; i < 12; i++) {
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+    }
+    expect(left('Planning'), closeTo(48, 1));
+  });
+
   testWidgets('Tab never rests on a cover behind the spine', (tester) async {
     debugDesktopOverride = true;
     addTearDown(() => debugDesktopOverride = null);

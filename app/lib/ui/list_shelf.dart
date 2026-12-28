@@ -265,10 +265,10 @@ class _ListShelfState extends State<ListShelf> {
       spineWidth = BookSpine.widthOf(spineHeight);
       measure(cover);
       placeOnce();
-      // On a phone the last list can come up to the left edge too, however
-      // short it is.
+      // By finger and remote the last list can come up to the left edge too,
+      // however short it is.
       final last = slots[spineSlot(widget.lists.length - 1)].start - side;
-      final tail = widget.isTV
+      final tail = isDesktop
           ? side
           : math.max(side, side + last + box.maxWidth - end);
       return SizedBox(
@@ -283,7 +283,13 @@ class _ListShelfState extends State<ListShelf> {
             return (
               // A cover stops right of the spine that stays, not under it.
               s.start - (s.title == spine ? side : side + spineWidth + gap),
-              s.start + s.width,
+              // The list with the remote on it is the one at the left edge.
+              math.max(
+                s.start + s.width,
+                isDesktop
+                    ? 0
+                    : slots[spineSlot(s.list)].start - side + box.maxWidth,
+              ),
             );
           },
           child: ListenableBuilder(
