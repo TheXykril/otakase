@@ -28,17 +28,11 @@ class BotFailure implements Exception {
   final String message;
   @override
   String toString() => status == 401
-      ? tr('This app is no longer linked to Discord. Link it again.')
+      ? tr('This app is no longer linked to Discord. Sign in with Discord.')
       : tr('Discord bot: {message} (HTTP {status})', {
           'message': message,
           'status': status,
         });
-}
-
-class DiscordLinkCode {
-  const DiscordLinkCode(this.code, this.poll, this.expires);
-  final String code, poll;
-  final DateTime expires;
 }
 
 class WatchMeter {
@@ -124,7 +118,6 @@ class DiscordService extends ChangeNotifier {
   Json _link = {};
   bool closed = false, initialized = false;
   int _epoch = 0;
-  int _linkAttempt = 0;
   Timer? _inboxTimer, _watchTimer;
   Future<void> _heartbeats = Future.value();
   Future<void>? _linkWrites;
@@ -138,9 +131,17 @@ class DiscordService extends ChangeNotifier {
   /// Shows a short line for a new item from Discord, set by the app shell.
   void Function(String text)? notify;
 
+  /// What [item] says, with the name of who sent it.
+  static String words(Json item) {
+    final text = (item['text'] as String? ?? '').trim();
+    final from = (item['from'] as String? ?? '').trim();
+    if (from.isEmpty) return text;
+    return text.isEmpty ? tr('From {name}', {'name': from}) : '$from: $text';
+  }
+
   void _tell(Json item, String fallback) {
     final title = (item['title'] as String? ?? '').trim();
-    final text = (item['text'] as String? ?? '').trim();
+    final text = words(item);
     final line = [
       title.isEmpty ? fallback : title,
       text,
@@ -187,10 +188,43 @@ class DiscordService extends ChangeNotifier {
   /// uploads).
   String get linkToken => _link['token'] as String? ?? '';
   bool get revoked => _link['revoked'] == true;
-  List<Json> get inbox => (store.value('DiscordInbox') as List? ?? [])
+  List<Json> get _saved => (store.value('DiscordInbox') as List? ?? [])
       .whereType<Map>()
       .map((m) => m.cast<String, dynamic>())
       .toList();
+
+  /// Whether the app itself tells about this episode of an anime.
+  bool Function(int anilistId, int episode)? toldAlready;
+
+  bool _doubled(Json item) =>
+      item['kind'] == 'airing' &&
+      (toldAlready?.call(number(item['anilist_id']), number(item['episode'])) ??
+          false);
+
+  /// What came from Discord, without episodes the app tells about too.
+  List<Json> get inbox => [
+    for (final item in _saved)
+      if (!_doubled(item)) item,
+  ];
+
+  /// Items that came in since the list was last opened.
+  List<Json> get fresh => [
+    for (final item in inbox)
+      if (item['seen'] == false) item,
+  ];
+  int get unread => fresh.length;
+
+  Future<void> markInboxRead() async {
+    if (closed || unread == 0) return;
+    await store.set('DiscordInbox', [
+      for (final item in _saved) {...item, 'seen': true},
+    ]);
+    notifyListeners();
+  }
+
+  /// The account behind [bridge] got or lost its Discord sign-in.
+  void accountChanged() => notifyListeners();
+
   @override
   void notifyListeners() {
     if (!closed) super.notifyListeners();
@@ -335,57 +369,8 @@ class DiscordService extends ChangeNotifier {
     return {'_status': response.statusCode, ...value};
   }
 
-  Future<DiscordLinkCode> beginLink() async {
-    final r = await request(
-      'POST',
-      '/v1/link/start',
-      body: {},
-      authenticated: false,
-    );
-    final code = r['code'] as String? ?? '', poll = r['poll'] as String? ?? '';
-    if (code.isEmpty || poll.isEmpty) {
-      throw FormatException(tr('Discord bot: no link code in the answer'));
-    }
-    final seconds = number(r['expires_in']);
-    return DiscordLinkCode(
-      code,
-      poll,
-      now().add(Duration(seconds: seconds > 0 ? seconds : 600)),
-    );
-  }
-
-  Future<bool> pollLink(DiscordLinkCode pending) async {
-    if (!now().isBefore(pending.expires)) {
-      throw BotFailure(410, tr('The link code expired. Start again.'));
-    }
-    final attempt = _linkAttempt;
-    final r = await request(
-      'POST',
-      '/v1/link/poll',
-      body: {'poll': pending.poll},
-      authenticated: false,
-    );
-    if (attempt != _linkAttempt || closed) return false;
-    if (r['_status'] == 202) return false;
-    final token = (r['token'] as String? ?? '').trim();
-    if (r['_status'] != 200 || token.isEmpty) return false;
-    _epoch++;
-    await _saveLink({
-      'token': token,
-      'discord_name': r['discord_name'] ?? '',
-      'linked_at': now().toUtc().toIso8601String(),
-    });
-    _startLinked();
-    return true;
-  }
-
-  void cancelLink() {
-    _linkAttempt++;
-  }
-
   Future<bool> unlink() async {
     _epoch++;
-    _linkAttempt++;
     _inboxTimer?.cancel();
     var online = true;
     try {
@@ -521,10 +506,20 @@ class DiscordService extends ChangeNotifier {
   Future<void> handleInbox(List<Json> items) async {
     if (closed) throw StateError(tr('Profile closed'));
     final epoch = _epoch;
-    var kept = inbox;
-    for (final item in items) {
+    var kept = _saved;
+    for (final sent in items) {
+      final item = {
+        ...sent,
+        'at': (DateTime.tryParse('${sent['at']}') ?? now())
+            .millisecondsSinceEpoch,
+        'seen': false,
+      };
       final expiry = DateTime.tryParse(item['expires'] as String? ?? '');
       if (expiry != null && now().isAfter(expiry)) continue;
+      // Sent again when the bot missed that it arrived.
+      if (item['id'] case final String id when id.isNotEmpty) {
+        kept.removeWhere((k) => k['id'] == id);
+      }
       switch (item['kind']) {
         case 'queue':
           kept.removeWhere(
@@ -544,7 +539,7 @@ class DiscordService extends ChangeNotifier {
                 k['episode'] == item['episode'],
           );
           kept.insert(0, item);
-          _tell(item, tr('New episode'));
+          if (!_doubled(item)) _tell(item, tr('New episode'));
         case 'notice':
           kept.insert(0, item);
           _tell(item, tr('From Discord'));

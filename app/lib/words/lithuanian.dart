@@ -354,8 +354,7 @@ const lithuanianWords = <String, String>{
   'Ginkgo leaves': 'Ginkmedžio lapai',
   'Glass': 'Stiklas',
   'Glow': 'Švytėjimas',
-  'Go back, open Developer options.':
-      'Grįžk, atverk „Developer options“.',
+  'Go back, open Developer options.': 'Grįžk, atverk „Developer options“.',
   'Go down to the very end of Apps.': 'Nusileisk į patį „Apps“ galą.',
   'Go down to USB debugging.': 'Nusileisk iki „USB debugging“.',
   'Go down to Wireless debugging.': 'Nusileisk iki „Wireless debugging“.',
@@ -416,7 +415,8 @@ const lithuanianWords = <String, String>{
   'Is it off? Press the power button.': 'Išjungtas? Spausk įjungimo mygtuką.',
   'Is it on? It has to use the same Wi‑Fi as this phone.': 'Ar jis įjungtas? Jis turi būti tame pačiame Wi‑Fi tinkle kaip šis telefonas.',
   'Is the date on the TV right? Look in its settings, then try again.': 'Ar televizoriaus data teisinga? Pažiūrėk nustatymuose ir bandyk dar kartą.',
-  'Is this phone on the internet? Then try again.': 'Ar šis telefonas prisijungęs prie interneto? Tada bandyk dar kartą.',
+  'Is this phone on the internet? Then try again.':
+      'Ar šis telefonas prisijungęs prie interneto? Tada bandyk dar kartą.',
   'It came from somewhere else, so this phone cannot renew it. Replace it? Its profiles and settings on the TV go with it.': 'Ji įdiegta iš kitur, todėl šis telefonas negali jos atnaujinti. Pakeisti? Kartu dings jos profiliai ir nustatymai televizoriuje.',
   'It can take a few seconds.': 'Gali užtrukti kelias sekundes.',
   'It has to be on, and on the same Wi‑Fi as this phone. This page goes on by itself.': 'Jis turi būti įjungtas ir tame pačiame Wi‑Fi tinkle kaip šis telefonas. Toliau puslapis tęs pats.',
@@ -426,7 +426,8 @@ const lithuanianWords = <String, String>{
       'Ieškok žemiau, po antrašte „Debugging“.',
   'It takes a few minutes.': 'Užtruks kelias minutes.',
   'It takes about 10 minutes.': 'Užtruks apie 10 minučių.',
-  'It was there already, and newer than the one on this phone.': 'Ji ten jau buvo, ir naujesnė nei šiame telefone.',
+  'It was there already, and newer than the one on this phone.':
+      'Ji ten jau buvo, ir naujesnė nei šiame telefone.',
   'Its colours, from the top': 'Spalvos nuo viršaus',
   'Its days': 'Jos dienos',
   'Jellyfish': 'Medūzos',
@@ -434,7 +435,8 @@ const lithuanianWords = <String, String>{
   'Kanji numbers': 'Kandži skaičiai',
   'Kanji rain': 'Kandži lietus',
   'Kanji snow': 'Kandži sniegas',
-  'Keep the TV on and this phone close to it, then try again.': 'Palik televizorių įjungtą, laikyk telefoną netoli ir bandyk dar kartą.',
+  'Keep the TV on and this phone close to it, then try again.':
+      'Palik televizorių įjungtą, laikyk telefoną netoli ir bandyk dar kartą.',
   'Keep what is on now as a theme': 'Išsaugoti, kas dabar rodoma, kaip temą',
   'Koi': 'Koi karpiai',
   'Laid out': 'Išdėstymas',
@@ -541,7 +543,8 @@ const lithuanianWords = <String, String>{
   'Order of Home': 'Pradžios tvarka',
   'Otakase is on the TV already': 'Otakase televizoriuje jau yra',
   'Otakase is on your TV': 'Otakase jau tavo televizoriuje',
-  'Otakase needs a Samsung TV from 2021 or newer.': 'Otakase reikia 2021 metų arba naujesnio Samsung televizoriaus.',
+  'Otakase needs a Samsung TV from 2021 or newer.':
+      'Otakase reikia 2021 metų arba naujesnio Samsung televizoriaus.',
   'Otakase needs Android 7 or newer on the TV.':
       'Otakase televizoriuje reikia Android 7 arba naujesnės.',
   'Outline': 'Kontūras',
@@ -562,7 +565,8 @@ const lithuanianWords = <String, String>{
       'Naujai paskyrai spausk „Create account“.',
   'Press any part to change it': 'Paspausk bet kurią dalį ir keisk',
   'Press OK 7 times': 'Spausk OK 7 kartus',
-  'Press OK again and again, until the TV says you are a developer.': 'Spausk OK, kol televizorius parašys, kad esi „developer“.',
+  'Press OK again and again, until the TV says you are a developer.':
+      'Spausk OK, kol televizorius parašys, kad esi „developer“.',
   'Press OK on About.': 'Spausk OK ant „About“.',
   'Press OK on Allow.': 'Spausk OK ant „Allow“ (leisti).',
   'Press OK on App Settings.': 'Spausk OK ant „App Settings“.',
@@ -744,11 +748,16 @@ const lithuanianWords = <String, String>{
   'Christmas': 'Kalėdos',
   'Clear': 'Išvalyti',
   'Shown': 'Rodoma',
+  'Shown in the Otakase Discord. Off by default. Watch time is sent without title details.': 'Matysis Otakase Discord serveryje. Įprastai išjungta. Žiūrėjimo laikas siunčiamas be pavadinimų.',
   'Shown on': 'Kur rodoma',
   'Shown to': 'Kam rodoma',
   'Shows': 'Kūriniai',
   'Sign in once more': 'Prisijunk dar kartą',
   'Sign in to Samsung': 'Prisijunk prie Samsung',
+  'Sign in with Discord': 'Prisijungti per Discord',
+  'Sign in with Discord first.': 'Pirma prisijunk per Discord.',
+  'Sign in with Discord to have it back.':
+      'Prisijunk per Discord, kad vėl veiktų.',
   'Sits': 'Vieta',
   'Six digits from the TV': 'Šeši skaitmenys iš televizoriaus',
   'Size': 'Dydis',
@@ -791,11 +800,13 @@ const lithuanianWords = <String, String>{
   'Swirls': 'Sūkuriuoja',
   'Switch this on': 'Įjunk tai',
   'Tabs': 'Kortelės viršuje',
-  'Take an app you do not use off the TV, then try again.': 'Ištrink iš televizoriaus nenaudojamą programą ir bandyk dar kartą.',
+  'Take an app you do not use off the TV, then try again.':
+      'Ištrink iš televizoriaus nenaudojamą programą ir bandyk dar kartą.',
   'Take away': 'Pašalinti',
   'Take it': 'Paimti',
   'Take it out': 'Išimti',
-  'Take the remote of the TV. This phone shows what to press.': 'Paimk televizoriaus pultelį. Telefonas rodys, ką spausti.',
+  'Take the remote of the TV. This phone shows what to press.':
+      'Paimk televizoriaus pultelį. Telefonas rodys, ką spausti.',
   'Takes about 20 seconds': 'Užtruks apie 20 sekundžių',
   'Text size': 'Teksto dydis',
   'That opens a hidden page in the settings, called Developer options. A TV with a PIN asks for it first. Does the TV say "No need, you are already a developer"? That is fine too, go on.': 'Taip nustatymuose atsiveria paslėptas puslapis „Developer options“ (kūrėjo parinktys). Televizorius su PIN kodu pirma jo paprašys. Rašo „No need, you are already a developer“? Irgi gerai, tęsk.',
@@ -808,7 +819,8 @@ const lithuanianWords = <String, String>{
   'The gear opens the settings of the TV. It is at the top right of Home; on some TVs behind your picture there. Some remotes have a button with a gear. About can also be in the settings themselves, at the end.': 'Krumpliaratis atveria televizoriaus nustatymus. Jis pradžios ekrano viršuje dešinėje, kai kur už tavo nuotraukos. Kai kurie pulteliai turi mygtuką su krumpliaračiu. „About“ gali būti ir pačiuose nustatymuose, gale.',
   'The last number is wrong': 'Paskutinis skaičius neteisingas',
   'The last one they picked': 'Paskutinis pasirinktas',
-  'The names are the ones the TVs give themselves, in their settings.': 'Tokius pavadinimus televizoriai turi savo nustatymuose.',
+  'The names are the ones the TVs give themselves, in their settings.':
+      'Tokius pavadinimus televizoriai turi savo nustatymuose.',
   'The newest Otakase comes without an app for Samsung TVs. If somebody gave you the app file, you can use that.': 'Naujausia Otakase išleista be programos Samsung televizoriams. Jei kas nors davė tau programos failą, gali naudoti jį.',
   'The number is not right yet': 'Skaičius dar neteisingas',
   'The number is the address of this phone in your home.':
@@ -819,7 +831,8 @@ const lithuanianWords = <String, String>{
   'The third number is wrong': 'Trečias skaičius neteisingas',
   'The title': 'Kūrinys',
   'The TV asks once whether it may take apps from this phone. The long number in the question is this phone\'s name for the TV. On some TVs the button is called OK.': 'Televizorius vieną kartą klausia, ar gali priimti programas iš šio telefono. Ilgas skaičius klausime yra šio telefono vardas televizoriui. Kai kur mygtukas vadinasi „OK“.',
-  'The TV closed its window. Open it again for new digits.': 'Televizorius uždarė langą. Atverk iš naujo ir gausi naujus skaitmenis.',
+  'The TV closed its window. Open it again for new digits.':
+      'Televizorius uždarė langą. Atverk iš naujo ir gausi naujus skaitmenis.',
   'The TV did not take it': 'Televizorius programos nepriėmė',
   'The TV has to be on, and on the same Wi‑Fi as this phone. Otakase works on Samsung TVs from 2021 and newer, and on TVs and boxes with Android TV or Google TV.': 'Televizorius turi būti įjungtas ir prijungtas prie to paties Wi‑Fi kaip šis telefonas. Otakase veikia Samsung televizoriuose nuo 2021 metų ir televizoriuose bei priedėliuose su Android TV arba Google TV.',
   'The TV is full': 'Televizoriuje nebėra vietos',
@@ -831,7 +844,8 @@ const lithuanianWords = <String, String>{
   'The TV went off, but it did not restart.':
       'Televizorius išsijungė, bet nepasileido iš naujo.',
   'The window is gone': 'Lango nebėra',
-  'The year is in the name of the model, in the TV\'s settings.': 'Metai yra modelio pavadinime, televizoriaus nustatymuose.',
+  'The year is in the name of the model, in the TV\'s settings.':
+      'Metai yra modelio pavadinime, televizoriaus nustatymuose.',
   'Their numbers': 'Jų skaičiai',
   'Their own': 'Asmeniška',
   'Themes': 'Temos',
@@ -839,10 +853,13 @@ const lithuanianWords = <String, String>{
   'They are under the words Wi-Fi pairing code. Leave that window open on the TV until this page goes on. The longer number below them is not needed.': 'Jie yra po žodžiais „Wi-Fi pairing code“. Neuždaryk to lango televizoriuje, kol šis puslapis netęs. Ilgesnio skaičiaus po jais nereikia.',
   'Thickness': 'Storis',
   'Thin': 'Plona',
+  'This app is no longer linked to Discord. Sign in with Discord.':
+      'Programa nebesusieta su Discord. Prisijunk per Discord.',
   'This is a picture. Use the remote of your TV.':
       'Tai tik paveikslėlis. Naudok televizoriaus pultelį.',
   'This one': 'Šis',
-  'This phone and the TV have to use the same Wi‑Fi.': 'Šis telefonas ir televizorius turi būti tame pačiame Wi‑Fi tinkle.',
+  'This phone and the TV have to use the same Wi‑Fi.':
+      'Šis telefonas ir televizorius turi būti tame pačiame Wi‑Fi tinkle.',
   'This phone could not fill it in. You can.':
       'Telefonui užpildyti nepavyko. Bet gali tu.',
   'This takes a few minutes, longer on slow Wi‑Fi. If the TV asks about the app, choose Install.': 'Užtruks kelias minutes, su lėtu Wi‑Fi ilgiau. Jei televizorius paklaus apie programą, rinkis „Install“ (įdiegti).',
@@ -855,7 +872,8 @@ const lithuanianWords = <String, String>{
   'Tilt': 'Pasvirimas',
   'Titles': 'Kūriniai',
   'Tonight’s menu': 'Šio vakaro meniu',
-  'Too many tries in a short time. Try again in an hour.': 'Per daug bandymų per trumpą laiką. Bandyk po valandos.',
+  'Too many tries in a short time. Try again in an hour.':
+      'Per daug bandymų per trumpą laiką. Bandyk po valandos.',
   'Touch': 'Lietimas',
   'Town': 'Miestelis',
   'Translating…': 'Verčiama…',
@@ -881,6 +899,8 @@ const lithuanianWords = <String, String>{
   'Use an email address': 'Naudok el. pašto adresą',
   'Volcano': 'Ugnikalnis',
   'Waiting for your TV': 'Laukiama televizoriaus',
+  'Watch parties need your Discord sign-in.':
+      'Bendriems žiūrėjimams reikia prisijungti per Discord.',
   'Water': 'Vanduo',
   'Wave': 'Banga',
   'Wave pattern': 'Bangų raštas',
@@ -1029,8 +1049,6 @@ const lithuanianWords = <String, String>{
   'Did you fall asleep to {name}?': 'Užmigai žiūrint {name}?',
   'Did you fall asleep?': 'Užmigai?',
   'Disconnect': 'Atsijungti',
-  'Discord bot: no link code in the answer':
-      'Discord botas: atsakyme nėra susiejimo kodo',
   'Discord bot: unreadable answer': 'Discord botas: neįskaitomas atsakymas',
   'Discord bot: {message} (HTTP {status})':
       'Discord botas: {message} (HTTP {status})',
@@ -1256,6 +1274,7 @@ const lithuanianWords = <String, String>{
   'From {code}': 'Nuo {code}',
   'From {day}': 'Nuo {day}',
   'From {from}': 'Nuo {from}',
+  'From {name}': 'Nuo {name}',
   'From {from} to {to}': 'Nuo {from} iki {to}',
   'From {month}': 'Nuo {month}',
   'Full screen': 'Visas ekranas',
@@ -1370,7 +1389,6 @@ const lithuanianWords = <String, String>{
   'In sync on every device': 'Viskas sutampa visuose įrenginiuose',
   'In the app': 'Jau programoje',
   'in the middle of {unfinished}': 'viduryje: {unfinished}',
-  'In the Otakase Discord, run:\n/link-app code:{code}\n\nReturn to your TV after linking. This code expires in 10 minutes.': 'Otakase Discord serveryje įvesk:\n/link-app code:{code}\n\nSusiejęs grįžk prie televizoriaus. Kodas galioja 10 minučių.',
   'in {length}': 'po {length}',
   'In {show}': 'Dabar: {show}',
   'Increase': 'Didinti',
@@ -1466,7 +1484,6 @@ const lithuanianWords = <String, String>{
       'Abu įrenginiai turi būti tame pačiame namų tinkle.',
   'Keep holding': 'Laikyk toliau',
   'Keep it': 'Palikti',
-  'Keep linked': 'Palikti susietą',
   'Keep looking': 'Ieškoti toliau',
   'Keep looking, nothing is tied yet.':
       'Ieškokite toliau, dar niekas nesutapo.',
@@ -1529,14 +1546,8 @@ const lithuanianWords = <String, String>{
   'Link copied.': 'Nuoroda nukopijuota.',
   'Link copied. Open it in any browser on this device.':
       'Nuoroda nukopijuota. Atidaryk ją bet kurioje šio įrenginio naršyklėje.',
-  'Link Discord': 'Susieti Discord',
   'Link revoked': 'Susiejimas panaikintas',
-  'Link this profile': 'Susieti šį profilį',
-  'Link this profile to Discord first.': 'Pirma susiek šį profilį su Discord.',
-  'Link this profile with /link-app in the Otakase Discord.':
-      'Susiek šį profilį Otakase Discord serveryje su /link-app.',
   'Linked': 'Susieta',
-  'Linked to this profile': 'Susieta su šiuo profiliu',
   'Linked · {name}': 'Susieta · {name}',
   'List': 'Sąrašas',
   'List status': 'Būsena sąraše',
@@ -1882,8 +1893,6 @@ const lithuanianWords = <String, String>{
   'of openings and endings': 'įžangų ir pabaigų',
   'of {size}': 'iš {size}',
   'Off': 'Išjungta',
-  'Off by default. Watch time is sent without title details.':
-      'Įprastai išjungta. Žiūrėjimo laikas siunčiamas be pavadinimų.',
   'Off, or Otakase is closed': 'Išjungta arba Otakase uždaryta',
   'OK pauses, and held down it plays at double speed. Up or down shows everything else.': 'OK pristabdo, o laikant rodo dvigubu greičiu. Aukštyn arba žemyn parodo visa kita.',
   'on both your lists': 'abiejų sąrašuose',
@@ -1950,7 +1959,6 @@ const lithuanianWords = <String, String>{
   'Open apps not counted': 'Atidarytos programos nesuskaičiuotos',
   'Open at least one stall': 'Atidaryk bent vieną kioską',
   'Open browser': 'Atidaryti naršyklę',
-  'Open Discord': 'Atidaryti Discord',
   'Open download page': 'Atidaryti atsisiuntimo puslapį',
   'Open for friends': 'Atitraukta draugams',
   'Open full app': 'Atidaryti visą programą',
@@ -2096,7 +2104,8 @@ const lithuanianWords = <String, String>{
   'Planning': 'Planuoju',
   'Play': 'Žiūrėti',
   'control|Play': 'Leisti',
-  'Play on them, or put Otakase on a TV': 'Žiūrėk juose arba įdiek Otakase į televizorių',
+  'Play on them, or put Otakase on a TV':
+      'Žiūrėk juose arba įdiek Otakase į televizorių',
   'Press to put Otakase on it': 'Paspausk ir įdiek Otakase',
   'Play / pause': 'Rodyti / pristabdyti',
   'Play episode 1': 'Žiūrėti 1 seriją',
@@ -2152,14 +2161,17 @@ const lithuanianWords = <String, String>{
   'News': 'Naujienos',
   'News and your screens': 'Naujienos ir tavo ekranai',
   'Nothing new': 'Nieko naujo',
-  'What you did on the TV stays done. You can go on another time.': 'Kas televizoriuje padaryta, tas liks. Galėsi tęsti kitą kartą.',
+  'What you did on the TV stays done. You can go on another time.':
+      'Kas televizoriuje padaryta, tas liks. Galėsi tęsti kitą kartą.',
   'Which one is your TV?': 'Kuris tavo televizorius?',
   'With the digits the TV knows that this phone is in the same room. They change every time.': 'Iš skaitmenų televizorius supranta, kad telefonas yra tame pačiame kambaryje. Jie kaskart kiti.',
   'Yes, fill it in': 'Taip, užpildyk',
   'Yes, I see it': 'Taip, matau',
   'You can now switch Developer options off again on the TV: Settings, {system}, Developer options. Otakase stays on the TV.': 'Dabar televizoriuje vėl gali išjungti „Developer options“: „Settings“, „{system}“, „Developer options“. Otakase televizoriuje liks.',
-  'You need a Samsung account. You can make one on the way.': 'Reikės Samsung paskyros. Galėsi ją susikurti pakeliui.',
-  'Your profiles, accounts and watch progress stay on this TV.': 'Profiliai, paskyros ir žiūrėjimo eiga lieka šiame televizoriuje.',
+  'You need a Samsung account. You can make one on the way.':
+      'Reikės Samsung paskyros. Galėsi ją susikurti pakeliui.',
+  'Your profiles, accounts and watch progress stay on this TV.':
+      'Profiliai, paskyros ir žiūrėjimo eiga lieka šiame televizoriuje.',
   'Your TV does not answer': 'Televizorius neatsako',
   'Your TV is starting': 'Televizorius įsijungia',
   'Your TV is starting. Sign in meanwhile, here on the phone, with email and password. The Google button does not work here.': 'Televizorius įsijungia. Kol kas prisijunk čia, telefone, su el. paštu ir slaptažodžiu. Google mygtukas čia neveikia.',
@@ -2295,8 +2307,6 @@ const lithuanianWords = <String, String>{
   'Right times?': 'Laikai teisingi?',
   'Right-click the Otakase shortcut in the Start menu, open its file location, then Properties: put the command below in Target and pick a Shortcut key.': 'Meniu „Pradėti“ dešiniu klavišu spustelėk Otakase, atverk failo vietą, tada „Ypatybės“: į „Paskirtis“ įrašyk žemiau esančią komandą ir pasirink klavišus.',
   'Romance': 'Romantika',
-  'Run this command in the Otakase Discord:':
-      'Įvesk šią komandą Otakase Discord serveryje:',
   'Runtime': 'Trukmė',
   'Russian': 'Rusų',
   'Same arrows again': 'Dar kartą tos pačios rodyklės',
@@ -2340,8 +2350,6 @@ const lithuanianWords = <String, String>{
   'Scan with their phone': 'Nuskenuok jų telefonu',
   'Scan with your phone': 'Nuskenuok telefonu',
   'Scan with your phone and sign in with Discord or Google. Or open Accounts in Otakase on your phone or computer, pick Add a TV and type the digits.': 'Nuskenuok telefonu ir prisijunk per Discord arba Google. Arba telefone ar kompiuteryje atverk Otakase „Paskyras“, pasirink „Pridėti televizorių“ ir įvesk skaitmenis.',
-  'Scan with your phone on the same Wi-Fi.':
-      'Nuskenuok telefonu, kuris yra tame pačiame Wi-Fi tinkle.',
   'Scan with your phone on the same Wi-Fi. This page closes in 10 minutes.': 'Nuskenuok telefonu, kuris yra tame pačiame Wi-Fi tinkle. Puslapis užsidarys po 10 minučių.',
   'Scan with your phone, the code is filled in. Or go to {address} and enter': 'Nuskenuok telefonu, kodas jau bus įrašytas. Arba atverk {address} ir įvesk',
   'Scan with your phone.': 'Nuskenuok telefonu.',
@@ -2481,7 +2489,6 @@ const lithuanianWords = <String, String>{
   'Show what can be changed': 'Parodyti, ką galima keisti',
   'Show what I watch in Discord': 'Rodyti Discord, ką žiūriu',
   'Show {episodes} more': 'Rodyti dar {episodes}',
-  'Shows and movies sent to you, new episodes of shows you follow and replies appear here.': 'Čia matysi tau atsiųstus serialus ir filmus, naujas sekamų serialų serijas ir atsakymus.',
   'Side stories': 'Šalutinės istorijos',
   'Side story': 'Šalutinė istorija',
   'Side story of {title}': 'Šalutinė istorija: {title}',
@@ -2814,8 +2821,6 @@ const lithuanianWords = <String, String>{
       'Greitajam langui nepavyko paleisti vaizdo įrašo.',
   'The launcher is a small window like the old rofi menu: type, pick, watch.':
       'Greitasis langas yra mažas: rašyk, rinkis, žiūrėk.',
-  'The link code expired. Start again.':
-      'Susiejimo kodo laikas baigėsi. Pradėk iš naujo.',
   'The list of towns does not answer. Try again later.':
       'Miestų sąrašas neatsako. Bandyk vėliau.',
   'The market is open': 'Turgus atidarytas',
@@ -2938,8 +2943,6 @@ const lithuanianWords = <String, String>{
   'This Android can only share it': 'Šis Android gali tik pasidalinti',
   'This AniList data is unavailable or private.':
       'Šių AniList duomenų nėra arba jie privatūs.',
-  'This app is no longer linked to Discord. Link it again.':
-      'Programa nebesusieta su Discord. Susiek iš naujo.',
   'This book is written from AniList, MyAnimeList, Trakt and what you watch on this device.': 'Ši knyga rašoma iš AniList, MyAnimeList, Trakt ir to, ką žiūri šiame įrenginyje.',
   'This computer': 'Šis kompiuteris',
   'This copy is far shorter than the episode':
@@ -2968,15 +2971,11 @@ const lithuanianWords = <String, String>{
   'This is the last night of the street.': 'Tai paskutinė gatvės naktis.',
   'This list': 'Šis sąrašas',
   'This login opens no Otakase account. Go back and use the one you signed in to Otakase with.': 'Šis prisijungimas neatveria jokios Otakase paskyros. Grįžk ir naudok tą, kuriuo prisijungei prie Otakase.',
-  'This needs your Discord account linked to this profile.':
-      'Tam reikia, kad Discord paskyra būtų susieta su šiuo profiliu.',
   'This phone': 'Šis telefonas',
   'This phone is a TV remote': 'Šis telefonas yra televizoriaus pultelis',
   'This phone is not connected to your Otakase account right now, so {name} can only be reached on the same Wi-Fi. Check its internet connection.': 'Šis telefonas dabar neprisijungęs prie tavo Otakase paskyros, todėl {name} pasiekiamas tik tame pačiame Wi-Fi tinkle. Patikrink telefono internetą.',
   'This profile hides 18+ titles.': 'Šis profilis slepia 18+ kūrinius.',
   'This profile shows': 'Šis profilis rodo',
-  'This profile’s link was revoked. Link again to continue.':
-      'Šio profilio susiejimas panaikintas. Susiek iš naujo.',
   'This removes the profile’s accounts, history and settings from this device.': 'Iš šio įrenginio bus pašalintos profilio paskyros, istorija ir nustatymai.',
   'This removes your synced profiles, settings and sealed logins from the server for every device. Profiles on this device stay as local profiles. It cannot be undone.': 'Iš serverio visiems įrenginiams bus ištrinti sinchronizuoti profiliai, nustatymai ir užrakinti prisijungimai. Šio įrenginio profiliai liks tik jame. Atšaukti nebus galima.',
   'This show has no MyAnimeList id, which AniSkip files times under, so times cannot be sent for it.': 'Šis serialas neturi MyAnimeList numerio, pagal kurį AniSkip saugo laikus, todėl jų siųsti negalima.',
@@ -3279,8 +3278,6 @@ const lithuanianWords = <String, String>{
   'Wait this many seconds before an automatic skip.':
       'Kiek sekundžių palaukti prieš praleidžiant.',
   'Waiting': 'Laukia',
-  'Waiting for Discord. The code expires in 10 minutes.':
-      'Laukiama Discord. Kodas galioja 10 minučių.',
   'Waiting for password…': 'Laukiama slaptažodžio…',
   'Waiting for the browser…': 'Laukiama naršyklės…',
   'Waiting for the second phone': 'Laukiama antro telefono',

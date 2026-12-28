@@ -8,17 +8,35 @@ import 'package:otakase/core.dart';
 import 'package:otakase/data/app_updates.dart';
 import 'package:otakase/data/auth.dart';
 import 'package:otakase/data/catalog.dart';
+import 'package:otakase/data/discord.dart';
 import 'package:otakase/data/store.dart';
 import 'package:otakase/main.dart';
 import 'package:otakase/services.dart';
-import 'package:otakase/ui/community_page.dart';
+import 'package:otakase/ui/more_page.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/home_page.dart';
 import 'package:otakase/ui/movie_page.dart';
+import 'package:otakase/ui/notices_page.dart';
+import 'package:otakase/ui/watch_party_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_test.dart' show MemoryTokens, account, json;
+import 'household.dart' show newcomer, withShows;
+import 'site_fixture.dart' show readShows;
 import 'widget_test.dart' as fixture;
+
+class _Member implements DiscordBridge {
+  @override
+  bool get ready => true;
+  @override
+  String get name => 'Dana';
+  @override
+  String get base => 'https://account.otakase.com';
+  @override
+  Future<String> token() async => 'token';
+  @override
+  bool heartbeat(Map<String, dynamic> body) => true;
+}
 
 Future<AppServices> communityApp(
   WidgetTester tester, {
@@ -29,10 +47,6 @@ Future<AppServices> communityApp(
   await tester.pumpWidget(const SizedBox());
   final client = MockClient((r) async {
     if (r.url.host == 'bot.xyverion.com') {
-      if (r.url.path == '/v1/link/start') {
-        return json({'code': 'ABCD', 'poll': 'secret', 'expires_in': 600});
-      }
-      if (r.url.path == '/v1/link/poll') return json({}, 202);
       return json({});
     }
     final query = jsonDecode(r.body)['query'] as String;
@@ -129,37 +143,92 @@ void main() {
       },
     );
   }
-  testWidgets('More opens Discord link with remote, Back cancels polling', (
+  for (final tv in [false, true]) {
+    testWidgets('what Discord sends waits behind the bell (tv: $tv)', (
+      tester,
+    ) async {
+      final s = await communityApp(tester, tv: tv);
+      expect(s.newsUnread, 0);
+      await s.discord.handleInbox([
+        {
+          'id': 'q1',
+          'kind': 'queue',
+          'anilist_id': 7,
+          'title': 'Shared story',
+          'text': 'You will like it',
+          'from': 'Dana',
+          'at': '2026-12-01T10:00:00Z',
+        },
+      ]);
+      expect(
+        s.discord.inbox.single['at'],
+        DateTime.utc(2026, 12, 1, 10).millisecondsSinceEpoch,
+      );
+      expect(s.newsUnread, 1);
+      await tester.pumpWidget(
+        AppLayout(
+          isTV: tv,
+          child: MaterialApp(
+            theme: ThemeData.dark(),
+            home: NoticesPage(services: s, isTV: tv),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Shared story'), findsOneWidget);
+      expect(find.text('Dana: You will like it'), findsOneWidget);
+      expect(find.text('New'), findsOneWidget);
+      expect(s.newsUnread, 0, reason: 'opening the page reads it');
+      await tester.pumpWidget(const SizedBox());
+      await s.close();
+    });
+  }
+  testWidgets('the account page holds what is shared with Discord', (
     tester,
   ) async {
-    final s = await communityApp(tester, tv: true);
-    await tester.tap(find.byKey(const Key('nav-More')));
-    await tester.pumpAndSettle();
-    final row = find.byKey(const Key('more-Discord'));
-    await tester.scrollUntilVisible(
-      row,
-      150,
-      scrollable: find
-          .descendant(
-            of: find.byKey(const PageStorageKey('more-scroll')),
-            matching: find.byType(Scrollable),
-          )
-          .first,
+    readShows();
+    final m = await newcomer(isTV: false);
+    final s = withShows(m);
+    await tester.pumpWidget(
+      AppLayout(
+        isTV: false,
+        child: MaterialApp(
+          theme: ThemeData.dark(),
+          home: AccountsPage(services: s, isTV: false),
+        ),
+      ),
     );
-    await tester.ensureVisible(row);
-    final node = Focus.of(tester.element(row), scopeOk: true);
-    node.requestFocus();
-    await tester.pump();
-    await tester.tap(row);
     await tester.pumpAndSettle();
-    expect(find.byType(DiscordPage), findsOneWidget);
-    await tester.tap(find.text('Link Discord'));
+    expect(find.text('Sign in with Discord or Google'), findsOneWidget);
+    expect(find.text('Share what I’m watching'), findsNothing);
+    s.discord.bridge = _Member();
     await tester.pumpAndSettle();
-    expect(find.text('/link-app code:ABCD'), findsOneWidget);
-    expect(find.textContaining('secret'), findsNothing);
-    await tester.binding.handlePopRoute();
+    final share = find.text('Share what I’m watching');
+    expect(share, findsOneWidget);
+    expect(find.text('Ask to share finished scores'), findsOneWidget);
+    expect(s.store.flag('DiscordShareWatching'), false);
+    await tester.tap(share);
     await tester.pumpAndSettle();
-    expect(s.discord.linked, false);
+    expect(s.store.flag('DiscordShareWatching'), true);
+    await tester.pumpWidget(const SizedBox());
+    await s.discord.close();
+  });
+  testWidgets('watch parties ask for the Discord sign-in, not a command', (
+    tester,
+  ) async {
+    final s = await communityApp(tester);
+    await tester.pumpWidget(
+      AppLayout(
+        isTV: false,
+        child: MaterialApp(
+          theme: ThemeData.dark(),
+          home: WatchPartiesPage(services: s, isTV: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in with Discord'), findsOneWidget);
+    expect(find.textContaining('/link-app'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await s.close();
   });

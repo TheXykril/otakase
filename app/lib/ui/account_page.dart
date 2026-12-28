@@ -16,7 +16,9 @@ import '../data/account_vault.dart';
 import '../data/models.dart';
 import '../desktop/desktop_core.dart';
 import '../services.dart';
+import 'community_page.dart' show communityMessage;
 import 'components.dart';
+import 'notices_page.dart' show showLinkCode;
 import 'top_line.dart';
 import '../words/words.dart';
 
@@ -140,33 +142,66 @@ class _OtakaseAccountSectionState extends State<OtakaseAccountSection> {
     }
   }
 
-  Future<void> signIn() => run(() async {
-    final c = center!;
-    // A TV shows a QR code; a phone or computer signs in in the browser.
-    if (widget.isTV && !isDesktop) {
-      await showDialog<void>(
-        context: context,
-        builder: (_) => PairDialog(manager: c.manager),
-      );
-      return;
-    }
-    final url = await c.manager.begin(desktop: isDesktop);
-    await widget.services.auth.launch(url);
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (_) => _WaitDialog(manager: c.manager, url: url),
+  Future<void> signIn() =>
+      run(() => _signIn(context, widget.services, isTV: widget.isTV));
+
+  /// What this profile tells the Otakase Discord.
+  List<Widget> _discord(BuildContext context) {
+    final store = widget.services.store;
+    return [
+      PageSwitch(
+        title: tr('Share what I’m watching'),
+        subtitle: tr(
+          'Shown in the Otakase Discord. Off by default. Watch time is sent '
+          'without title details.',
+        ),
+        isTV: widget.isTV,
+        value: store.flag('DiscordShareWatching'),
+        onChanged: (v) => store.set('DiscordShareWatching', v),
+      ),
+      PageSwitch(
+        title: tr('Ask to share finished scores'),
+        isTV: widget.isTV,
+        value: store.text('DiscordShareRatings') != 'never',
+        onChanged: (v) => store.set('DiscordShareRatings', v ? 'ask' : 'never'),
+      ),
+    ];
+  }
+
+  /// Ends a link made with /link-app before the account took its place.
+  Future<void> unlink() async {
+    final sure = await _confirm(
+      context,
+      tr('Unlink this profile?'),
+      tr('Sign in with Discord to have it back.'),
+      tr('Unlink'),
     );
-    await c.manager.cancel();
-  });
+    if (sure != true) return;
+    final online = await widget.services.discord.unlink();
+    if (!mounted) return;
+    communityMessage(
+      context,
+      online
+          ? tr('Discord unlinked.')
+          : tr(
+              'Local link removed. The bot was unreachable. Use /unlink-app in Discord to revoke it there.',
+            ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = center;
     if (c == null) return const SizedBox.shrink();
     return ListenableBuilder(
-      listenable: Listenable.merge([c, c.manager]),
+      listenable: Listenable.merge([
+        c,
+        c.manager,
+        widget.services.discord,
+        widget.services.store,
+      ]),
       builder: (context, _) {
+        final d = widget.services.discord;
         final p = widget.services.profiles!;
         final profile = p.profiles
             .where((x) => x.id == widget.services.profileId)
@@ -221,7 +256,16 @@ class _OtakaseAccountSectionState extends State<OtakaseAccountSection> {
                 autofocus: widget.isTV,
                 onTap: busy ? null : signIn,
               ),
+              if (d.linked)
+                AccountRow(
+                  icon: LucideIcons.unlink,
+                  title: tr('Unlink Discord'),
+                  subtitle: tr('Linked · {name}', {'name': d.name}),
+                  isTV: widget.isTV,
+                  onTap: busy ? null : unlink,
+                ),
             ],
+            if (d.linked) ..._discord(context),
             if (error ?? c.manager.lastError case final message?) ...[
               const SizedBox(height: 8),
               Text(message, style: uiStyle(context, size: 15, color: warn)),
@@ -347,6 +391,59 @@ class _OtakaseAccountSectionState extends State<OtakaseAccountSection> {
               },
       ),
     ];
+  }
+}
+
+Future<void> _signIn(
+  BuildContext context,
+  AppServices services, {
+  required bool isTV,
+  String? provider,
+}) async {
+  final manager = services.profiles!.accounts!.manager;
+  // A TV shows a QR code; a phone or computer signs in in the browser.
+  if (isTV && !isDesktop) {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => PairDialog(manager: manager),
+    );
+    return;
+  }
+  final url = await manager.begin(desktop: isDesktop, provider: provider);
+  await services.auth.launch(url);
+  if (!context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    builder: (_) => _WaitDialog(manager: manager, url: url),
+  );
+  await manager.cancel();
+}
+
+/// Signs in with Discord, or adds Discord to the account of this profile.
+Future<void> signInWithDiscord(
+  BuildContext context,
+  AppServices services, {
+  required bool isTV,
+}) async {
+  final center = services.profiles?.accounts;
+  if (center == null) return;
+  final run = center.activeRun;
+  if (run == null) {
+    center.askUpload = (session) async =>
+        context.mounted ? askUpload(context, session) : null;
+    await _signIn(context, services, isTV: isTV, provider: 'discord');
+    return;
+  }
+  final r = await run.session.request(
+    'POST',
+    '/attach',
+    body: {'provider': 'discord'},
+  );
+  final url = Uri.parse(r['url'] as String);
+  if (!isTV || isDesktop) {
+    await services.auth.launch(url);
+  } else if (context.mounted) {
+    await showLinkCode(context, url);
   }
 }
 

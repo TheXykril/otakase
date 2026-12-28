@@ -425,7 +425,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   /// A new episode of a followed show, a shared show or a reply arrived
-  /// from Discord: say so; it waits under Community, From Discord. New
+  /// from Discord: say so; it waits behind the bell with the rest. New
   /// episode alerts on computers use it too.
   void fromDiscord(String text) {
     if (!mounted || widget.services.playerStatus != null) return;
@@ -1547,8 +1547,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     await closeDesktopWindow();
   }
 
-  int get unread =>
-      widget.services.notices.unread + widget.services.episodeAlerts.unread;
+  int get unread => widget.services.newsUnread;
 
   Widget nav(int index) {
     final label = rootTabs[index];
@@ -1663,8 +1662,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               : ListenableBuilder(
                   listenable: Listenable.merge([
                     FocusRings.instance,
-                    widget.services.notices,
-                    widget.services.episodeAlerts,
+                    widget.services.news,
                   ]),
                   builder: (context, _) => _PhoneTab(
                     label: tr(label),

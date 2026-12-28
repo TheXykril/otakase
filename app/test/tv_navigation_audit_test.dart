@@ -325,7 +325,6 @@ void main() {
     'Playback',
     'Subtitles & languages',
     'Schedule',
-    'Discord',
     'Watch parties',
     'Report a problem',
     'Phone remote',

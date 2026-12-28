@@ -371,7 +371,7 @@ class WatchParties extends ChangeNotifier {
       );
     }
     if (!discord.linked) {
-      throw PartyGone(tr('Link this profile to Discord first.'));
+      throw PartyGone(tr('Sign in with Discord first.'));
     }
     if (id == partyId) return;
     await leave();

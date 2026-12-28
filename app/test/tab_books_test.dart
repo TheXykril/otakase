@@ -61,9 +61,7 @@ void main() {
     await fixture.launch(tester, tv: false);
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures();
-    addTearDown(
-      tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
-    );
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pump();
     final seam = find.byType(HoldSeam);
     final more = find.text('MORE');

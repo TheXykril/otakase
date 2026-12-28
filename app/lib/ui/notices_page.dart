@@ -4,13 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../core.dart';
+import '../data/discord.dart' show DiscordService;
 import '../data/episode_alerts.dart';
 import '../data/models.dart';
 import '../data/notices.dart';
 import '../data/release_notes.dart';
 import '../desktop/desktop_core.dart';
 import '../services.dart';
-import 'community_page.dart' show communityMessage;
+import 'community_page.dart'
+    show communityMessage, fromDiscordLink, openFromDiscord;
 import 'components.dart';
 import 'top_line.dart';
 import 'episode_out.dart';
@@ -37,9 +39,9 @@ class NoticeBell extends StatelessWidget {
   final double? size;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([services.notices, services.episodeAlerts]),
+    listenable: services.news,
     builder: (context, _) {
-      final unread = services.notices.unread + services.episodeAlerts.unread;
+      final unread = services.newsUnread;
       return Stack(
         clipBehavior: Clip.none,
         children: [
@@ -137,7 +139,8 @@ class NoticesPage extends StatefulWidget {
 class _NoticesPageState extends State<NoticesPage> {
   Notices get notices => widget.services.notices;
   EpisodeAlerts get episodes => widget.services.episodeAlerts;
-  late final inbox = Listenable.merge([notices, episodes]);
+  DiscordService get discord => widget.services.discord;
+  late final inbox = widget.services.news;
 
   /// What was new when the page opened keeps its mark while it is open.
   final fresh = <String>{};
@@ -166,12 +169,16 @@ class _NoticesPageState extends State<NoticesPage> {
         if (!notices.isRead(n)) n.id,
       for (final e in episodes.fresh) e.id,
       if (notices.updatedUnread) _updated,
+      for (final item in discord.fresh) _discordId(item),
     ];
     if (unread.isEmpty) return;
     setState(() => fresh.addAll(unread));
     unawaited(notices.markAllRead());
     episodes.markRead();
+    unawaited(discord.markInboxRead());
   }
+
+  static String _discordId(Json item) => 'discord ${item['id']}';
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -185,6 +192,12 @@ class _NoticesPageState extends State<NoticesPage> {
                 (id: n.id, at: n.sent, row: () => message(n)),
               for (final e in episodes.out)
                 (id: e.id, at: e.aired, row: () => episode(e)),
+              for (final item in discord.inbox)
+                (
+                  id: _discordId(item),
+                  at: DateTime.fromMillisecondsSinceEpoch(number(item['at'])),
+                  row: () => sent(item),
+                ),
               if (notices.updated case final at?)
                 (id: _updated, at: at, row: updated),
             ]..sort((a, b) {
@@ -285,6 +298,25 @@ class _NoticesPageState extends State<NoticesPage> {
     onPressed: () =>
         unawaited(actOnNotice(context, widget.services, n, isTV: widget.isTV)),
   );
+
+  _Row sent(Json item) {
+    final title =
+        (item['imdb'] as String? ?? '').isNotEmpty ||
+        number(item['anilist_id']) > 0;
+    return book(
+      _discordId(item),
+      kanji: '話',
+      title: item['title'] as String? ?? tr('From Discord'),
+      text: switch (DiscordService.words(item)) {
+        '' => tr('From Discord'),
+        final words => words,
+      },
+      leads: title || fromDiscordLink(item) != null,
+      onPressed: () => unawaited(
+        openFromDiscord(context, widget.services, item, isTV: widget.isTV),
+      ),
+    );
+  }
 
   _Row updated() => book(
     _updated,

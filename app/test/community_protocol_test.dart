@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -68,41 +67,6 @@ void main() {
       m.observe(0, date.add(const Duration(seconds: 8)));
       m.observe(.8, date.add(const Duration(milliseconds: 8800)));
       expect(m.take(), 1);
-    },
-  );
-  test(
-    'link uses CLI code and poll API, secure key, cancellation and expiry',
-    () async {
-      final calls = <http.Request>[];
-      var pending = true;
-      final f = await discordFixture((r) async {
-        calls.add(r);
-        if (r.url.path == '/v1/link/start') {
-          return json({'code': 'ABCD', 'poll': 'poll-secret', 'expires_in': 0});
-        }
-        if (r.url.path == '/v1/link/poll') {
-          expect(jsonDecode(r.body), {'poll': 'poll-secret'});
-          if (pending) return json({}, 202);
-          return json({'token': 'new-token', 'discord_name': 'New name'});
-        }
-        if (r.url.path == '/v1/inbox') return Completer<http.Response>().future;
-        return json({});
-      }, linked: false);
-      final code = await f.discord.beginLink();
-      expect(code.expires, date.add(const Duration(minutes: 10)));
-      expect(await f.discord.pollLink(code), false);
-      pending = false;
-      expect(await f.discord.pollLink(code), true);
-      expect(
-        jsonDecode(f.tokens.values['discord.link']!)['token'],
-        'new-token',
-      );
-      expect(f.discord.name, 'New name');
-      expect(calls.first.headers.containsKey('authorization'), false);
-      await expectLater(
-        f.discord.pollLink(DiscordLinkCode('old', 'x', date)),
-        throwsA(isA<BotFailure>().having((e) => e.status, 'status', 410)),
-      );
     },
   );
   test('heartbeat defaults hide watching, opt-in uses exact fields and serial closing', () async {
@@ -201,7 +165,14 @@ void main() {
       expect(f.store.flag('DevBuilds'), true);
       expect(f.store.adultAllowed, false);
       expect(f.discord.inbox.where((i) => i['kind'] == 'queue').length, 1);
-      expect(f.discord.inbox.where((i) => i['kind'] == 'notice').length, 2);
+      // The same message sent twice stands there once.
+      expect(f.discord.inbox.where((i) => i['kind'] == 'notice').length, 1);
+      // Once the app tells about that episode itself, Discord's one goes.
+      f.discord.toldAlready = (id, episode) => id == 7 && episode == 5;
+      told.clear();
+      await f.discord.pollInbox();
+      expect(f.discord.inbox.where((i) => i['kind'] == 'airing'), isEmpty);
+      expect(told, isNot(contains('Followed: Episode 5 is out')));
     },
   );
   test('401 forgets the token with revoked identity, offline unlink forgets it too', () async {

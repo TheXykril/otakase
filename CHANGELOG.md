@@ -33,11 +33,16 @@
   something is new.
 - **Put Otakase on a TV with your phone.** Your screens shows the TVs on your
   Wi-Fi that can have it: TVs with Android TV or Google TV, and Samsung TVs from
-  2021 on. Press one and the phone brings Otakase to it. One thing to do per page, with your TV and its remote drawn
-  as they should look. On a Samsung TV the phone does most of it by itself; you
+  2021 on. Press one and the phone brings Otakase to it. One thing to do per
+  page, with your TV and its remote drawn as they should look. On a Samsung TV the phone does most of it by itself; you
   need a Samsung account. Android phones and tablets only.
 - **Otakase for Samsung TVs.** New, and tried on few TVs so far. It updates
   itself like the other versions.
+- **Discord comes with your account.** Sign in with Discord and watch parties
+  just work, with no command to type. What friends send you, episodes of shows
+  you follow there and replies now wait in News, and what you share with the
+  server is set in Accounts. The Discord page in More is gone. An app linked
+  before stays linked.
 - **Your list snaps into place.** Slide through your lists on a phone and they
   stop with a list or a whole cover at the edge. A hard swipe goes to the next
   list.

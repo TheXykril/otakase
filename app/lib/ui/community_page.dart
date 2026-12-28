@@ -5,14 +5,16 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../core.dart';
-import '../data/discord.dart';
+import '../data/app_log.dart';
+import '../data/discord.dart' show clipRunes;
 import '../desktop/desktop_core.dart';
 import '../data/lan_page.dart';
 import '../data/models.dart';
 import '../services.dart';
+import 'account_page.dart' show signInWithDiscord;
 import 'components.dart';
-import 'top_line.dart';
 import 'movies_pages.dart' show openTitle;
+import 'notices_page.dart' show showLinkCode;
 import 'show_page.dart';
 import '../words/words.dart';
 import 'tab_note.dart';
@@ -23,446 +25,142 @@ void communityMessage(BuildContext context, String text) {
   }
 }
 
-class DiscordPage extends StatelessWidget {
-  const DiscordPage({super.key, required this.services, required this.isTV});
-  final AppServices services;
-  final bool isTV;
-
-  Future<void> unlink(BuildContext context) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(tr('Unlink this profile?')),
-        actions: [
-          TextButton(
-            autofocus: true,
-            onPressed: () => Navigator.pop(c, false),
-            child: Text(tr('Keep linked')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(tr('Unlink')),
-          ),
-        ],
-      ),
-    );
-    if (yes != true) return;
-    final online = await services.discord.unlink();
-    if (context.mounted) {
-      communityMessage(
-        context,
-        online
-            ? tr('Discord unlinked.')
-            : tr(
-                'Local link removed. The bot was unreachable. Use /unlink-app in Discord to revoke it there.',
-              ),
+/// Opens what an item from Discord is about: a title, or a link of ours.
+Future<void> openFromDiscord(
+  BuildContext context,
+  AppServices services,
+  Json item, {
+  required bool isTV,
+}) async {
+  try {
+    final imdb = item['imdb'] as String? ?? '';
+    if (imdb.isNotEmpty) {
+      // A film or series shared with /share-title.
+      final title = await services.trakt.byImdb(
+        imdb,
+        kind: item['key'] == 'show' ? 'show' : 'movie',
       );
+      if (!context.mounted) return;
+      if (title == null) {
+        communityMessage(context, tr('Couldn\'t find this title on Trakt.'));
+        return;
+      }
+      await openTitle(context, services, title, isTV);
+      return;
     }
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([services.discord, services.store]),
-    builder: (context, _) {
-      final d = services.discord;
-      return Scaffold(
-        appBar: PageBar(isTV: isTV),
-        body: ListView(
-          padding: pagePadding(context),
-          children: [
-            const PageHeading('Discord', '話'),
-            const SizedBox(height: 16),
-            BookTile(
-              isTV: isTV,
-              bandColor: discordFill,
-              edge: d.linked ? discordFill : lineStrong,
-              band: ExcludeSemantics(
-                child: Image.asset(
-                  'assets/brand/discord.png',
-                  width: 30,
-                  height: 30,
-                  filterQuality: FilterQuality.medium,
-                ),
-              ),
-              title: d.linked ? d.name : tr('Not linked'),
-              caption: d.linked
-                  ? tr('Linked to this profile')
-                  : d.revoked
-                  ? tr(
-                      'This profile’s link was revoked. Link again to continue.',
-                    )
-                  : tr(
-                      'Link this profile with /link-app in the Otakase Discord.',
-                    ),
-              children: [
-                const SizedBox(height: 12),
-                FrameOutdent(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: d.linked
-                        ? AppButton(
-                            label: tr('Unlink Discord'),
-                            size: ButtonSize.sm,
-                            isTV: isTV,
-                            onPressed: () => unlink(context),
-                          )
-                        : AppButton(
-                            label: tr('Link Discord'),
-                            filled: true,
-                            autofocus: true,
-                            isTV: isTV,
-                            onPressed: () => showDialog<void>(
-                              context: context,
-                              builder: (_) => DiscordLinkDialog(
-                                services: services,
-                                isTV: isTV,
-                              ),
-                            ),
-                          ),
-                  ),
-                ),
-              ],
-            ),
-            if (d.linked) ...[
-              const SizedBox(height: 16),
-              PageSwitch(
-                title: tr('Share what I’m watching'),
-                subtitle: tr(
-                  'Off by default. Watch time is sent without title details.',
-                ),
-                isTV: isTV,
-                value: services.store.flag('DiscordShareWatching'),
-                onChanged: (v) => services.store.set('DiscordShareWatching', v),
-              ),
-              PageSwitch(
-                title: tr('Ask to share finished scores'),
-                isTV: isTV,
-                value: services.store.text('DiscordShareRatings') != 'never',
-                onChanged: (v) => services.store.set(
-                  'DiscordShareRatings',
-                  v ? 'ask' : 'never',
-                ),
-              ),
-            ],
-            if (d.lastError != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  d.lastError!,
-                  style: uiStyle(context, color: muted, size: 15),
-                ),
-              ),
-            const SizedBox(height: 28),
-            SectionLabel(tr('From Discord'), kanji: '報'),
-            if (d.inbox.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  tr(
-                    'Shows and movies sent to you, new episodes of shows you follow and replies appear here.',
-                  ),
-                  style: uiStyle(context, color: muted),
-                ),
-              ),
-            for (final item in d.inbox)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: FocusBox(
-                  isTV: isTV,
-                  onPressed: () async {
-                    final imdb = item['imdb'] as String? ?? '';
-                    if (imdb.isNotEmpty) {
-                      // A film or series shared with /share-title.
-                      try {
-                        final kind = item['key'] == 'show' ? 'show' : 'movie';
-                        final title = await services.trakt.byImdb(
-                          imdb,
-                          kind: kind,
-                        );
-                        if (!context.mounted) return;
-                        if (title == null) {
-                          communityMessage(
-                            context,
-                            tr('Couldn\'t find this title on Trakt.'),
-                          );
-                          return;
-                        }
-                        await openTitle(context, services, title, isTV);
-                      } catch (e) {
-                        if (context.mounted) {
-                          communityMessage(context, errorMessage(e));
-                        }
-                      }
-                    } else if (number(item['anilist_id']) > 0) {
-                      final a = Anime(
-                        id: number(item['anilist_id']),
-                        title: item['title'] as String? ?? tr('From Discord'),
-                      );
-                      await Navigator.push(
-                        context,
-                        OtakaseRoute<void>(
-                          builder: (_) => ShowPage(
-                            services: services,
-                            anime: a,
-                            isTV: isTV,
-                          ),
-                        ),
-                      );
-                    } else {
-                      final url = Uri.tryParse(item['url'] as String? ?? '');
-                      if (url != null &&
-                          url.scheme == 'https' &&
-                          const [
-                            'discord.com',
-                            'discord.gg',
-                            'otakase.com',
-                            'bot.xyverion.com',
-                          ].contains(url.host)) {
-                        try {
-                          await services.auth.launch(url);
-                        } catch (e) {
-                          if (context.mounted) {
-                            communityMessage(context, errorMessage(e));
-                          }
-                        }
-                      }
-                    }
-                  },
-                  radius: KageRadius.spine,
-                  frameGap: 2,
-                  child: BookTile(
-                    isTV: isTV,
-                    bandWidth: 52,
-                    band: Icon(
-                      (item['imdb'] as String? ?? '').isNotEmpty
-                          ? LucideIcons.clapperboard
-                          : number(item['anilist_id']) > 0
-                          ? LucideIcons.tv
-                          : LucideIcons.messageCircle,
-                      size: 22,
-                      color: context.accentText,
-                    ),
-                    title: item['title'] as String? ?? tr('From Discord'),
-                    caption: item['text'] as String?,
-                    lines: 4,
-                  ),
-                ),
-              ),
-          ],
+    if (number(item['anilist_id']) > 0) {
+      final anime = Anime(
+        id: number(item['anilist_id']),
+        title: item['title'] as String? ?? tr('From Discord'),
+      );
+      await Navigator.push(
+        context,
+        OtakaseRoute<void>(
+          builder: (_) =>
+              ShowPage(services: services, anime: anime, isTV: isTV),
         ),
       );
-    },
-  );
+      return;
+    }
+    if (fromDiscordLink(item) case final url?) {
+      // A TV has no browser to speak of: a phone opens the link.
+      if (isTV && !isDesktop) {
+        await showLinkCode(context, url);
+      } else {
+        await services.auth.launch(url);
+      }
+    }
+  } catch (e) {
+    if (context.mounted) communityMessage(context, errorMessage(e));
+  }
 }
 
-class DiscordLinkDialog extends StatefulWidget {
-  const DiscordLinkDialog({
-    super.key,
-    required this.services,
-    required this.isTV,
-  });
+/// The link of an item from Discord, when it leads to a place of ours.
+Uri? fromDiscordLink(Json item) {
+  final url = Uri.tryParse(item['url'] as String? ?? '');
+  const ours = ['discord.com', 'discord.gg', 'otakase.com', 'bot.xyverion.com'];
+  return url != null && url.scheme == 'https' && ours.contains(url.host)
+      ? url
+      : null;
+}
+
+/// Shown where a feature needs Discord: says so and signs in right there.
+class DiscordFirst extends StatefulWidget {
+  const DiscordFirst({super.key, required this.services, required this.isTV});
   final AppServices services;
   final bool isTV;
   @override
-  State<DiscordLinkDialog> createState() => _DiscordLinkDialogState();
+  State<DiscordFirst> createState() => _DiscordFirstState();
 }
 
-class _DiscordLinkDialogState extends State<DiscordLinkDialog> {
-  /// A TV hands the command to a phone; a computer has its own keyboard
-  /// and Discord, so it skips the phone page.
-  bool get handOff => widget.isTV && !isDesktop;
-  bool copied = false;
-  DiscordLinkCode? code;
-  final phone = LanPage();
-  Uri? url;
+class _DiscordFirstState extends State<DiscordFirst>
+    with WidgetsBindingObserver {
   String? error;
-  Timer? timer;
-  bool polling = false;
+  bool busy = false;
+
   @override
   void initState() {
     super.initState();
-    unawaited(begin());
-  }
-
-  Future<void> begin() async {
-    timer?.cancel();
-    widget.services.discord.cancelLink();
-    setState(() {
-      error = null;
-      code = null;
-      url = null;
-    });
-    try {
-      final pending = await widget.services.discord.beginLink();
-      if (!mounted) return;
-      setState(() => code = pending);
-      if (handOff) {
-        try {
-          final uri = await phone.open(
-            title: tr('Link Discord'),
-            message: tr(
-              'In the Otakase Discord, run:\n/link-app code:{code}\n\nReturn to your TV after linking. This code expires in 10 minutes.',
-              {'code': pending.code},
-            ),
-          );
-          if (!mounted) {
-            await phone.closeServer();
-            return;
-          }
-          setState(() => url = uri);
-        } catch (e) {
-          if (mounted) setState(() => error = errorMessage(e));
-        }
-      }
-      timer = Timer.periodic(const Duration(seconds: 3), (_) => poll());
-      unawaited(poll());
-    } catch (e) {
-      if (mounted) setState(() => error = errorMessage(e));
-    }
-  }
-
-  Future<void> poll() async {
-    if (polling || code == null) return;
-    polling = true;
-    try {
-      final done = await widget.services.discord.pollLink(code!);
-      if (done && mounted) {
-        Navigator.pop(context);
-        return;
-      }
-    } catch (e) {
-      if (e is BotFailure && e.status == 410) timer?.cancel();
-      if (mounted) setState(() => error = errorMessage(e));
-    } finally {
-      polling = false;
-    }
+    WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
-    timer?.cancel();
-    widget.services.discord.cancelLink();
-    unawaited(phone.close());
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(tr('Link Discord')),
-    content: SizedBox(
-      width: 420,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (code == null && error == null)
-              const SkeletonShimmer(
-                child: SkeletonBlock(width: 260, height: 48),
-              ),
-            if (code != null) ...[
-              Text(
-                tr('Run this command in the Otakase Discord:'),
-                style: uiStyle(context),
-              ),
-              const SizedBox(height: 12),
-              SelectableText(
-                '/link-app code:${code!.code}',
-                style: mono.copyWith(fontSize: 20, color: context.accentText),
-              ),
-              if (!handOff) ...[
-                const SizedBox(height: 8),
-                AppButton(
-                  label: copied ? tr('Copied') : tr('Copy command'),
-                  icon: copied ? LucideIcons.check : LucideIcons.copy,
-                  isTV: widget.isTV,
-                  onPressed: () async {
-                    await Clipboard.setData(
-                      ClipboardData(text: '/link-app code:${code!.code}'),
-                    );
-                    if (mounted) setState(() => copied = true);
-                  },
-                ),
-              ],
-              const SizedBox(height: 12),
-              if (url != null) ...[
-                Center(
-                  child: ColoredBox(
-                    color: qrPaper,
-                    child: QrImageView(data: url.toString(), size: 184),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  tr('Scan with your phone on the same Wi-Fi.'),
-                  style: uiStyle(context, color: muted),
-                ),
-              ],
-              Text(
-                tr('Waiting for Discord. The code expires in 10 minutes.'),
-                style: uiStyle(context, color: muted, size: 15),
-              ),
-            ],
-            if (error != null)
-              Text(error!, style: uiStyle(context, color: warn)),
-          ],
-        ),
-      ),
-    ),
-    actions: [
-      TextButton(
-        autofocus: true,
-        onPressed: () => Navigator.pop(context),
-        child: Text(tr('Cancel')),
-      ),
-      if (code != null && !handOff)
-        TextButton(
-          onPressed: () async {
-            try {
-              await widget.services.auth.launch(Uri.parse(discordInviteUrl));
-            } catch (e) {
-              if (mounted) setState(() => error = errorMessage(e));
-            }
-          },
-          child: Text(tr('Open Discord')),
-        ),
-      if (error != null)
-        TextButton(onPressed: begin, child: Text(tr('New code'))),
-    ],
-  );
-}
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Back from the browser after Discord was added to the account.
+    if (state == AppLifecycleState.resumed) unawaited(look());
+  }
 
-/// Shown where a feature needs Discord: says so and links right there.
-class LinkDiscordFirst extends StatelessWidget {
-  const LinkDiscordFirst({
-    super.key,
-    required this.services,
-    required this.isTV,
-  });
-  final AppServices services;
-  final bool isTV;
+  Future<void> look() async {
+    try {
+      await widget.services.profiles?.accounts?.activeRun?.session.logins();
+    } catch (caught) {
+      logCaught('discord', caught);
+    }
+  }
+
+  Future<void> signIn() async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await signInWithDiscord(context, widget.services, isTV: widget.isTV);
+      await look();
+    } catch (e) {
+      if (mounted) setState(() => error = errorMessage(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(
-        tr('This needs your Discord account linked to this profile.'),
+        tr('Watch parties need your Discord sign-in.'),
         style: uiStyle(context, color: muted),
       ),
       const SizedBox(height: 12),
       FrameOutdent(
         child: AppButton(
-          label: tr('Link Discord'),
+          label: tr('Sign in with Discord'),
           filled: true,
           autofocus: true,
-          isTV: isTV,
-          onPressed: () => showDialog<void>(
-            context: context,
-            builder: (_) => DiscordLinkDialog(services: services, isTV: isTV),
-          ),
+          isTV: widget.isTV,
+          onPressed: busy ? null : signIn,
         ),
       ),
+      if (error case final message?) ...[
+        const SizedBox(height: 8),
+        Text(message, style: uiStyle(context, size: 15, color: warn)),
+      ],
     ],
   );
 }

@@ -178,7 +178,9 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
     sync.addListener(notifyListeners);
     vault.addListener(notifyListeners);
     live.addListener(notifyListeners);
-    session.addListener(notifyListeners);
+    session
+      ..addListener(notifyListeners)
+      ..addListener(_accountChanged);
     _wire(run);
     if (_foreground) {
       live.start();
@@ -187,6 +189,8 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
     }
     return run;
   }
+
+  void _accountChanged() => profiles.session?.discord.accountChanged();
 
   Future<void> _signedIn(AccountSession session, {required bool first}) async {
     final run = _start(session);

@@ -314,7 +314,7 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
             PageHeading(tr('Watch parties'), '宴'),
             const SizedBox(height: 12),
             if (!widget.services.discord.linked)
-              LinkDiscordFirst(services: widget.services, isTV: widget.isTV)
+              DiscordFirst(services: widget.services, isTV: widget.isTV)
             else ...[
               if (widget.invite case final id? when id != party.id)
                 invited(context, id),

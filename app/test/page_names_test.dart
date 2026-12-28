@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/community_extras_page.dart';
-import 'package:otakase/ui/community_page.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/downloads_page.dart';
 import 'package:otakase/ui/episode_controls.dart';
@@ -32,7 +31,6 @@ import 'small_screens_test.dart' show whole;
 final pages = <String, Widget Function(AppServices, bool tv)>{
   'Accounts': (s, tv) => AccountsPage(services: s, isTV: tv),
   'Diagnostics': (s, tv) => DiagnosticsHub(services: s, isTV: tv),
-  'Discord': (s, tv) => DiscordPage(services: s, isTV: tv),
   'Downloads': (s, tv) => DownloadsPage(services: s, isTV: tv),
   'Genres you like': (s, tv) => GenresPage(services: s, isTV: tv),
   'Notifications': (s, tv) => NoticesPage(services: s, isTV: tv),
@@ -130,7 +128,10 @@ void main() {
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
       await tester.pump();
     }
-    expect(books.keys, containsAll(['Playback', 'Discord', 'Diagnostics']));
+    expect(
+      books.keys,
+      containsAll(['Playback', 'Watch parties', 'Diagnostics']),
+    );
     expect(
       books.values.map((book) => book.icon).toSet(),
       hasLength(books.length),

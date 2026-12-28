@@ -204,7 +204,6 @@ void main() {
     'Playback',
     'Subtitles & languages',
     'Schedule',
-    'Discord',
     'Watch parties',
     'Report a problem',
     'Phone remote',
@@ -376,7 +375,7 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       });
     }
-    for (final title in ['Schedule', 'Discord']) {
+    for (final title in ['Schedule', 'Watch parties']) {
       testWidgets('TV More $title has no unreachable controls ($state)', (
         tester,
       ) async {

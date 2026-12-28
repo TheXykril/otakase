@@ -72,6 +72,8 @@ class AppServices {
       storage: this.auth.storage,
       store: store,
     );
+    discord.toldAlready = (id, episode) =>
+        episodeAlerts.out.any((e) => e.anime?.id == id && e.episode == episode);
     heritage = Heritage(store, StatsRepository(this.auth));
     party = WatchParties(discord: discord, store: store);
     // A watch party follows anime only; a film playing is no party state.
@@ -295,6 +297,11 @@ class AppServices {
   bool _hostsRemote = false;
 
   /// Notifications from Otakase and the inbox behind the bell.
+  /// Everything behind the bell: messages from Otakase, new episodes and
+  /// what came from Discord.
+  late final news = Listenable.merge([notices, episodeAlerts, discord]);
+  int get newsUnread => notices.unread + episodeAlerts.unread + discord.unread;
+
   late final notices = Notices(
     client: catalog.client,
     preferences: store.preferences,

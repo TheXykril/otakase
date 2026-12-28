@@ -30,7 +30,6 @@ import 'profiles_page.dart';
 import 'red_thread_page.dart';
 import 'red_thread_tv.dart';
 import 'ruler_touch.dart' show EditScope;
-import 'community_page.dart';
 import 'community_extras_page.dart';
 import 'watch_party_page.dart';
 import 'screens_page.dart';
@@ -119,8 +118,7 @@ class MorePage extends StatelessWidget {
       listenable: Listenable.merge([
         services.updates,
         services.litWindows,
-        services.notices,
-        services.episodeAlerts,
+        services.news,
       ]),
       builder: (context, _) => ListView(
         key: const PageStorageKey('more-scroll'),
@@ -211,11 +209,10 @@ class MorePage extends StatelessWidget {
 }
 
 /// What the way to the notifications says about them.
-String newsCaption(AppServices services) =>
-    switch (services.notices.unread + services.episodeAlerts.unread) {
-      0 => tr('Nothing new'),
-      final unread => tr('{n} new', {'n': unread}),
-    };
+String newsCaption(AppServices services) => switch (services.newsUnread) {
+  0 => tr('Nothing new'),
+  final unread => tr('{n} new', {'n': unread}),
+};
 
 /// Where one of the books on the More page leads: a settings section
 /// ([section]) or a page of its own ([open]).
@@ -518,15 +515,6 @@ List<(String, List<MoreDestination>)> everyDestination(
       tr('Community'),
       [
         MoreDestination(
-          'Discord',
-          LucideIcons.messagesSquare,
-          '話',
-          subtitle: services.discord.linked
-              ? services.discord.name
-              : tr('Link this profile'),
-          open: () => detail(DiscordPage(services: services, isTV: isTV)),
-        ),
-        MoreDestination(
           'Watch parties',
           LucideIcons.partyPopper,
           '宴',
@@ -588,7 +576,7 @@ List<(String, List<MoreDestination>)> everyDestination(
 
 /// Desktop settings: sections in a sidebar, the chosen settings section
 /// beside it as grouped cards. Pages that are more than settings, such as
-/// Discord, still open on their own.
+/// Watch parties, still open on their own.
 class DesktopMore extends StatefulWidget {
   const DesktopMore({super.key, required this.services, required this.onOpen});
   final AppServices services;
