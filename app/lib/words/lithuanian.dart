@@ -1339,6 +1339,8 @@ const lithuanianWords = <String, String>{
   'Hold mouse': 'Laikyti pelę',
   'Hold OK on an episode for more':
       'Palaikyk OK ant serijos ir pamatysi daugiau',
+  'Hold OK on one to remove it.':
+      'Palaikyk OK ant pranešimo, kad jį pašalintum.',
   'Hold OK until the box gives one.':
       'Laikyk OK, kol iš dėžutės iškris lapelis.',
   'Hold the box until it gives one.': 'Laikyk dėžutę, kol iškris lapelis.',
@@ -2260,6 +2262,7 @@ const lithuanianWords = <String, String>{
   'Releasing': 'Rodoma',
   'Remember it. {name} is in no Otakase account, so a forgotten code cannot be reset.': 'Įsimink jį. {name} nepriklauso jokiai Otakase paskyrai, todėl pamiršto kodo atkurti nepavyks.',
   'Remove': 'Pašalinti',
+  'Remove all': 'Pašalinti visus',
   'Remove binding': 'Atlaisvinti klavišus',
   'Remove code': 'Pašalinti kodą',
   'Remove device': 'Pašalinti įrenginį',
@@ -2271,6 +2274,7 @@ const lithuanianWords = <String, String>{
   'Removed from the watchlist.': 'Išimta iš norų sąrašo.',
   'Removed the binding. Backup: {backup}':
       'Klavišai atlaisvinti. Atsarginė kopija: {backup}',
+  'Removed.': 'Pašalinta.',
   'Removes it for every device. Cannot be undone.':
       'Pašalina visuose įrenginiuose. Atšaukti nebus galima.',
   'Rename': 'Pervadinti',
@@ -2686,6 +2690,7 @@ const lithuanianWords = <String, String>{
   'Surprise me': 'Nustebink mane',
   'Swipe or tap your arrows. It opens by itself.':
       'Brauk arba liesk savo rodykles. Atsirakins pats.',
+  'Swipe to remove one.': 'Perbrauk į šoną, kad pašalintum.',
   'Swipe works too. {friend} never sees your No.':
       'Galima ir braukti. {friend} tavo „Ne“ nemato.',
   'Switch profile': 'Keisti profilį',

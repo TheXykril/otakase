@@ -29,8 +29,8 @@
   beside the camera, so pages start higher.
 - **Hold More for news and your screens.** On phones the bell and the TV button
   left the top of the page. Hold More until its gold line closes and both slide
-  up out of the tabs: move your finger to one and let go. A dot on More says when
-  something is new.
+  up out of the tabs: move your finger to one and let go. Letting go anywhere
+  else puts them back. A dot on More says when something is new.
 - **Put Otakase on a TV with your phone.** Your screens shows the TVs on your
   Wi-Fi that can have it: TVs with Android TV or Google TV, and Samsung TVs from
   2021 on. Press one and the phone brings Otakase to it. One thing to do per
@@ -43,6 +43,8 @@
   you follow there and replies now wait in News, and what you share with the
   server is set in Accounts. The Discord page in More is gone. An app linked
   before stays linked.
+- **Clear out News.** Swipe an entry away, with Undo, or remove all at once. On
+  a TV, hold OK on one. Old "Otakase is out" messages no longer pile up.
 - **Your list snaps into place.** Slide through your lists on a phone and they
   stop with a list or a whole cover at the edge. A hard swipe goes to the next
   list.

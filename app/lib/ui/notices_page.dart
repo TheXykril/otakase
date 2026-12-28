@@ -17,6 +17,7 @@ import 'components.dart';
 import 'top_line.dart';
 import 'episode_out.dart';
 import 'show_page.dart';
+import 'tab_note.dart';
 import 'update_page.dart';
 import '../words/words.dart';
 
@@ -180,6 +181,52 @@ class _NoticesPageState extends State<NoticesPage> {
 
   static String _discordId(Json item) => 'discord ${item['id']}';
 
+  /// Takes the rows called [ids] away, with a way back.
+  void remove(Set<String> ids) {
+    final sent = [
+      for (final item in discord.inbox)
+        if (ids.contains(_discordId(item))) item,
+    ];
+    void put({required bool back}) {
+      unawaited(notices.remove(ids, back: back));
+      episodes.remove(ids, back: back);
+      if (ids.contains(_updated)) notices.removeUpdated(back: back);
+      if (sent.isEmpty) return;
+      unawaited(
+        back
+            ? discord.putBack(sent)
+            : discord.removeFromInbox({
+                for (final item in sent) item['id'] as String? ?? '',
+              }),
+      );
+    }
+
+    put(back: false);
+    // A remote does not reach the button of a note.
+    if (widget.isTV && !isDesktop) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        TabNote(
+          mark: '報',
+          content: Text(tr('Removed.')),
+          action: SnackBarAction(
+            label: tr('Undo'),
+            onPressed: () => put(back: true),
+          ),
+        ),
+      );
+  }
+
+  /// A remote goes on to the row below, or the one above the last.
+  void removeByRemote(String id) {
+    final here = FocusManager.instance.primaryFocus;
+    if (here != null && !here.focusInDirection(TraversalDirection.down)) {
+      here.focusInDirection(TraversalDirection.up);
+    }
+    remove({id});
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: PageBar(isTV: widget.isTV),
@@ -195,7 +242,7 @@ class _NoticesPageState extends State<NoticesPage> {
               for (final item in discord.inbox)
                 (
                   id: _discordId(item),
-                  at: DateTime.fromMillisecondsSinceEpoch(number(item['at'])),
+                  at: DiscordService.cameAt(item),
                   row: () => sent(item),
                 ),
               if (notices.updated case final at?)
@@ -224,6 +271,30 @@ class _NoticesPageState extends State<NoticesPage> {
                   'appear here.',
                 ),
               ),
+            if (items.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: KageSpace.s3),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.isTV && !isDesktop
+                            ? tr('Hold OK on one to remove it.')
+                            : tr('Swipe to remove one.'),
+                        style: roleStyle(context, TextRole.meta),
+                      ),
+                    ),
+                    const SizedBox(width: KageSpace.s3),
+                    AppButton(
+                      key: const Key('notices-remove-all'),
+                      label: tr('Remove all'),
+                      variant: ButtonVariant.text,
+                      isTV: widget.isTV,
+                      onPressed: () => remove({for (final i in items) i.id}),
+                    ),
+                  ],
+                ),
+              ),
             for (final (i, item) in items.indexed) ...[
               if (i == 0 || groups[i - 1] != groups[i])
                 Padding(
@@ -247,14 +318,27 @@ class _NoticesPageState extends State<NoticesPage> {
   );
 
   /// Focusable without a button too, so a remote can scroll past it.
-  Widget row(String id, _Row row, {required bool first}) => FocusBox(
-    key: ValueKey('notice-$id'),
-    isTV: widget.isTV,
-    autofocus: first && widget.isTV,
-    radius: KageRadius.spine,
-    onPressed: row.onPressed,
-    child: row.book,
-  );
+  Widget row(String id, _Row row, {required bool first}) {
+    final remote = widget.isTV && !isDesktop;
+    final box = FocusBox(
+      key: ValueKey('notice-$id'),
+      isTV: widget.isTV,
+      autofocus: first && widget.isTV,
+      radius: KageRadius.spine,
+      onPressed: row.onPressed,
+      onLongPress: remote ? () => removeByRemote(id) : null,
+      child: row.book,
+    );
+    if (remote) return CardMenu(onMenu: () => removeByRemote(id), child: box);
+    return Semantics(
+      onDismiss: () => remove({id}),
+      child: Dismissible(
+        key: ValueKey('swipe-$id'),
+        onDismissed: (_) => remove({id}),
+        child: box,
+      ),
+    );
+  }
 
   static Icon get _more =>
       Icon(LucideIcons.chevronRight, size: 22, color: muted);

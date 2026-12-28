@@ -196,16 +196,51 @@ class DiscordService extends ChangeNotifier {
   /// Whether the app itself tells about this episode of an anime.
   bool Function(int anilistId, int episode)? toldAlready;
 
-  bool _doubled(Json item) =>
-      item['kind'] == 'airing' &&
-      (toldAlready?.call(number(item['anilist_id']), number(item['episode'])) ??
-          false);
+  static final _version = RegExp(r'^Otakase \S+ is out$');
 
-  /// What came from Discord, without episodes the app tells about too.
-  List<Json> get inbox => [
-    for (final item in _saved)
-      if (!_doubled(item)) item,
-  ];
+  /// The app has its own news of episodes and of its versions.
+  bool _doubled(Json item) => switch (item['kind']) {
+    'airing' =>
+      toldAlready?.call(number(item['anilist_id']), number(item['episode'])) ??
+          false,
+    'notice' => _version.hasMatch(item['title'] as String? ?? ''),
+    _ => false,
+  };
+
+  /// How long messages stay. What a friend sent stays until it is removed.
+  static const kept = Duration(days: 30);
+
+  /// When [item] came. Older versions of the app kept the time as text.
+  static DateTime cameAt(Json item) => switch (item['at']) {
+    final String text => DateTime.tryParse(text)?.toLocal() ?? DateTime(1970),
+    final at => DateTime.fromMillisecondsSinceEpoch(number(at)),
+  };
+
+  /// What came from Discord, without what the app tells about too.
+  List<Json> get inbox {
+    final since = now().subtract(kept);
+    return [
+      for (final item in _saved)
+        if (!_doubled(item) &&
+            (item['kind'] == 'queue' || cameAt(item).isAfter(since)))
+          item,
+    ];
+  }
+
+  /// Takes the ones called [ids] away for good.
+  Future<void> removeFromInbox(Set<String> ids) async {
+    await store.set('DiscordInbox', [
+      for (final item in _saved)
+        if (!ids.contains(item['id'])) item,
+    ]);
+    notifyListeners();
+  }
+
+  /// Puts [items] back that were taken away a moment ago.
+  Future<void> putBack(List<Json> items) async {
+    await store.set('DiscordInbox', [...items, ..._saved]);
+    notifyListeners();
+  }
 
   /// Items that came in since the list was last opened.
   List<Json> get fresh => [
@@ -542,7 +577,7 @@ class DiscordService extends ChangeNotifier {
           if (!_doubled(item)) _tell(item, tr('New episode'));
         case 'notice':
           kept.insert(0, item);
-          _tell(item, tr('From Discord'));
+          if (!_doubled(item)) _tell(item, tr('From Discord'));
         case 'setting':
           if (item['key'] == 'DevBuilds') {
             await store.set('DevBuilds', item['value'] == 'true');

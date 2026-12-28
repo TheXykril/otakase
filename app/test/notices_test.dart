@@ -276,10 +276,17 @@ void main() {
         if (tv) {
           await tester.tap(find.byKey(const Key('nav-notices')));
         } else {
-          await tester.longPress(find.text('MORE'));
+          final hold = await tester.startGesture(
+            tester.getCenter(find.text('MORE')),
+          );
+          await tester.pump(const Duration(milliseconds: 600));
           await tester.pump(const Duration(seconds: 1));
           expect(find.text('1 new'), findsOneWidget);
-          await tester.tap(find.byKey(const ValueKey('tab-book-notices')));
+          await hold.moveTo(
+            tester.getCenter(find.byKey(const ValueKey('tab-book-notices'))),
+          );
+          await tester.pump();
+          await hold.up();
         }
         for (var i = 0; i < 8; i++) {
           await tester.pump(const Duration(milliseconds: 100));

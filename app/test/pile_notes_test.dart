@@ -190,9 +190,14 @@ void main() {
 
     // The bell still has it, and as new.
     expect(find.byKey(const Key('more-dot')), findsOneWidget);
-    await tester.longPress(find.text('MORE'));
+    final hold = await tester.startGesture(tester.getCenter(find.text('MORE')));
+    await tester.pump(const Duration(milliseconds: 600));
     await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('tab-book-notices')));
+    await hold.moveTo(
+      tester.getCenter(find.byKey(const ValueKey('tab-book-notices'))),
+    );
+    await tester.pump();
+    await hold.up();
     await settle(tester);
     expect(find.byType(NoticesPage), findsOneWidget);
     expect(find.text('Episode 6 is out'), findsOneWidget);

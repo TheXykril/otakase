@@ -230,14 +230,15 @@ shows nothing there.
 
 ## Notifications
 
-On a phone, hold **More** and **News** slides up out of the tabs, or press
-**More**, then **News**. On a TV or computer it is the bell beside the tabs. It
+On a phone, hold **More**: **News** slides up out of the tabs. Move your finger
+to it and let go; anywhere else puts it back. Or press **More**, then **News**. On a TV or computer it is the bell beside the tabs. It
 has news about Otakase and new versions. With **New episode alerts** on, it
 also has the episodes that came out: anime from your
 lists, and series if you use Trakt. If you signed in with Discord, what friends
 send you from the Otakase server is there too. What is new stands first, then the rest of
 the week. Press the play button to watch one right away. One you have watched
-has a gold 済 stamp. A dot on **More** or the bell marks something you have not read.
+has a gold 済 stamp. Swipe an entry sideways to remove it, or press **Remove
+all**; on a TV, hold OK on it. A dot on **More** or the bell marks something you have not read.
 
 - **Android phones** show each one once as a notification, even with Otakase
   closed. News is checked about once an hour, new episodes of anime every three

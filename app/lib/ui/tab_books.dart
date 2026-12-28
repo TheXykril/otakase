@@ -24,8 +24,8 @@ class TabBook {
 }
 
 /// Books that slide up from behind a phone's tabs while a finger holds one of
-/// them. The finger can go on to a book and let go there, or let go at once
-/// and press.
+/// them. The finger goes on to a book and lets go there; anywhere else they go
+/// back. A screen reader opens them without a finger, so they stay for it.
 class TabBooks extends StatefulWidget {
   const TabBooks({
     super.key,
@@ -111,7 +111,7 @@ class TabBooksState extends State<TabBooks>
 
   void letGo() {
     final book = books.where((b) => b.id == under).firstOrNull;
-    if (book != null) pick(book);
+    book == null ? close() : pick(book);
   }
 
   void pick(TabBook book) {

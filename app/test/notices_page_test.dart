@@ -2,6 +2,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otakase/data/continuation.dart';
 import 'package:otakase/data/discord.dart' show appVersion;
@@ -130,5 +131,100 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await openBell(tester, await bell());
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a swipe takes one away and Undo brings it back', (tester) async {
+    setUpView(tester, const Size(412, 1400));
+    final app = await bell();
+    await app.discord.handleInbox([
+      {'id': 'q', 'kind': 'queue', 'anilist_id': 42, 'title': 'A friend’s tip'},
+    ]);
+    await openBell(tester, app);
+    final snow = find.text('Snow on Home');
+    for (final row in [
+      snow,
+      find.text(shows.first.title),
+      find.text('New in Otakase $appVersion'),
+      find.text('A friend’s tip'),
+    ]) {
+      await tester.drag(row, const Offset(-400, 0));
+      await settle(tester);
+      expect(row, findsNothing);
+      await tester.tap(find.text('Undo'));
+      await settle(tester);
+      expect(row, findsOneWidget);
+    }
+    // Gone for good, also when the lists are read again.
+    await tester.drag(snow, const Offset(400, 0));
+    await tester.drag(find.text(shows.first.title), const Offset(400, 0));
+    await settle(tester);
+    final alerts = EpisodeAlerts(
+      app.store.preferences,
+      namespace: app.episodeAlerts.namespace,
+    );
+    expect(alerts.out.map((e) => e.title), isNot(contains(shows.first.title)));
+    expect(alerts.tells(shows.first.id, 6), true);
+    expect(app.store.preferences.getStringList('Notices.removed'), ['n1']);
+    await check(tester);
+  });
+
+  testWidgets('Remove all empties the page', (tester) async {
+    setUpView(tester, const Size(412, 1400));
+    final app = await bell();
+    await openBell(tester, app);
+    await tester.tap(find.byKey(const Key('notices-remove-all')));
+    await settle(tester);
+    expect(find.byType(EmptyState), findsOneWidget);
+    expect(find.byKey(const Key('notices-remove-all')), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect(find.text('Snow on Home'), findsOneWidget);
+    expect(find.text('Severance'), findsOneWidget);
+  });
+
+  testWidgets('a remote takes one away and goes on to the next', (
+    tester,
+  ) async {
+    setUpView(tester, const Size(960, 1400));
+    final app = await bell();
+    await openBell(tester, app, isTV: true);
+    expect(find.text('Hold OK on one to remove it.'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+    await settle(tester);
+    expect(find.text(shows.first.title), findsNothing);
+    final focused = FocusManager.instance.primaryFocus!.context!;
+    expect(
+      focused.findAncestorWidgetOfExactType<BookTile>() != null ||
+          focused.findAncestorWidgetOfExactType<FocusBox>() != null,
+      true,
+    );
+    expect(find.text('Snow on Home'), findsOneWidget);
+  });
+
+  test('old and doubled messages from Discord are left out', () async {
+    final app = await services(shows.first);
+    final now = DateTime.now();
+    String before(int days) =>
+        now.subtract(Duration(days: days)).toUtc().toIso8601String();
+    // As versions before 27.1.0 kept them.
+    await app.store.set('DiscordInbox', [
+      {
+        'id': 'v',
+        'kind': 'notice',
+        'title': 'Otakase 26.4.0 is out',
+        'at': before(1),
+      },
+      {'id': 'r', 'kind': 'notice', 'title': 'A reply', 'at': before(2)},
+      {'id': 'o', 'kind': 'notice', 'title': 'Old reply', 'at': before(40)},
+      {'id': 'q', 'kind': 'queue', 'title': 'A tip', 'at': before(40)},
+    ]);
+    expect([for (final i in app.discord.inbox) i['id']], ['r', 'q']);
+    final told = <String>[];
+    app.discord.notify = told.add;
+    await app.discord.handleInbox([
+      {'id': 'w', 'kind': 'notice', 'title': 'Otakase 27.1.0 is out'},
+    ]);
+    expect(told, isEmpty);
+    await app.discord.close();
   });
 }

@@ -22,16 +22,49 @@ void main() {
     expect(book.bottom, lessThanOrEqualTo(bar.top));
     expect(book.right, closeTo(bar.right, 4));
 
-    // Let go over the tab: they stay, and a press beside them closes them.
+    // Let go on the tab itself: they go back.
     await hold.up();
+    await tester.pumpAndSettle();
+    expect(books, findsNothing);
+
+    // The same anywhere else, also after a finger was on a book.
+    for (final end in [const Offset(40, 300), bar.centerLeft]) {
+      final again = await tester.startGesture(
+        tester.getCenter(find.text('MORE')),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(books, findsNWidgets(2));
+      await again.moveTo(tester.getCenter(screens));
+      await tester.pump();
+      await again.moveTo(end);
+      await tester.pump();
+      await again.up();
+      await tester.pumpAndSettle();
+      expect(books, findsNothing);
+      expect(find.byType(ScreensPage), findsNothing);
+    }
+
+    // A finger that the system takes away leaves nothing behind.
+    final taken = await tester.startGesture(
+      tester.getCenter(find.text('MORE')),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    await taken.cancel();
+    await tester.pumpAndSettle();
+    expect(books, findsNothing);
+
+    // Opened without a finger they stay; a press beside them or Back closes
+    // them, and nothing else.
+    void open() => tester.state<TabBooksState>(find.byType(TabBooks)).open();
+    open();
     await tester.pumpAndSettle();
     expect(books, findsNWidgets(2));
     await tester.tapAt(const Offset(40, 300));
     await tester.pumpAndSettle();
     expect(books, findsNothing);
-
-    // Back closes them too, and nothing else.
-    await tester.longPress(find.text('MORE'));
+    open();
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -96,10 +129,11 @@ void main() {
     expect(books, findsNothing);
     await hold.up();
 
-    await tester.longPress(more);
+    final kept = await tester.startGesture(tester.getCenter(more));
+    await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
     expect(gold(), greaterThan(40), reason: 'closed while the books are out');
-    await tester.tapAt(const Offset(40, 300));
+    await kept.up();
     await tester.pumpAndSettle();
     expect(gold(), 0);
     await tester.pumpWidget(const SizedBox());

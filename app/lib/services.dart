@@ -72,8 +72,7 @@ class AppServices {
       storage: this.auth.storage,
       store: store,
     );
-    discord.toldAlready = (id, episode) =>
-        episodeAlerts.out.any((e) => e.anime?.id == id && e.episode == episode);
+    discord.toldAlready = (id, episode) => episodeAlerts.tells(id, episode);
     heritage = Heritage(store, StatsRepository(this.auth));
     party = WatchParties(discord: discord, store: store);
     // A watch party follows anime only; a film playing is no party state.

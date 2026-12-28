@@ -38,6 +38,7 @@ class EpisodeOut {
       episode = number(j['episode']),
       at = number(j['at']),
       read = j['read'] == true,
+      removed = j['removed'] == true,
       watched = j['watched'] == true;
 
   /// One of the two is there.
@@ -50,6 +51,9 @@ class EpisodeOut {
 
   /// Seen behind the bell.
   bool read = false;
+
+  /// Taken away by the viewer. Kept, so that it does not come back.
+  bool removed = false;
   bool watched = false;
 
   String get id => series == null
@@ -95,6 +99,7 @@ class EpisodeOut {
     'episode': episode,
     'at': at,
     'read': read,
+    if (removed) 'removed': true,
     if (watched) 'watched': true,
   };
 }
@@ -136,8 +141,21 @@ class EpisodeAlerts extends ChangeNotifier {
     final since = now().subtract(kept);
     return [
       for (final e in _out)
-        if (e.aired.isAfter(since)) e,
+        if (e.aired.isAfter(since) && !e.removed) e,
     ];
+  }
+
+  /// Whether an episode of an anime is or was here.
+  bool tells(int anilistId, int episode) =>
+      _out.any((e) => e.anime?.id == anilistId && e.episode == episode);
+
+  /// Takes the ones called [ids] away, or puts them back.
+  void remove(Set<String> ids, {bool back = false}) {
+    for (final e in _out) {
+      if (ids.contains(e.id)) e.removed = !back;
+    }
+    _save(_outKey, _out);
+    notifyListeners();
   }
 
   int get unread => fresh.length;

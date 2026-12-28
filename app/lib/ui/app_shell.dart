@@ -942,6 +942,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         onLongPressMoveUpdate: (at) =>
             tabBooks.currentState?.point(at.globalPosition),
         onLongPressEnd: (_) => tabBooks.currentState?.letGo(),
+        onLongPressCancel: () => tabBooks.currentState?.close(),
         child: HoldSeam(open: booksOpen, quiet: edit.on, child: tab),
       ),
     ),

@@ -94,6 +94,7 @@ class Notices extends ChangeNotifier {
   }) : popups = popups ?? SystemPopups.instance,
        now = now ?? DateTime.now {
     _read = (preferences.getStringList(_readKey) ?? const []).toSet();
+    _removed = (preferences.getStringList(_removedKey) ?? const []).toSet();
     try {
       load(jsonDecode(preferences.getString(_listKey) ?? '[]') as List);
     } catch (caught) {
@@ -112,6 +113,7 @@ class Notices extends ChangeNotifier {
 
   static const _listKey = 'Notices.list',
       _readKey = 'Notices.read',
+      _removedKey = 'Notices.removed',
       _versionKey = 'Notices.version',
       _askedKey = 'Notices.asked',
       _updatedKey = 'Notices.updated';
@@ -119,7 +121,7 @@ class Notices extends ChangeNotifier {
   static const every = Duration(hours: 1);
 
   List<Notice> _items = const [];
-  late Set<String> _read;
+  late Set<String> _read, _removed;
   Timer? _timer;
   DateTime? _checked;
   Future<void>? _running;
@@ -132,8 +134,26 @@ class Notices extends ChangeNotifier {
     final at = now().millisecondsSinceEpoch;
     return [
       for (final n in _items)
-        if (n.expires > at) n,
+        if (n.expires > at && !_removed.contains(n.id)) n,
     ];
+  }
+
+  /// Takes the ones called [ids] out of the inbox, or puts them back.
+  Future<void> remove(Set<String> ids, {bool back = false}) async {
+    back
+        ? _removed.removeAll(ids)
+        : _removed.addAll([
+            for (final n in _items)
+              if (ids.contains(n.id)) n.id,
+          ]);
+    if (!_closed) notifyListeners();
+    await preferences.setStringList(_removedKey, _removed.toList());
+  }
+
+  /// The same for the news of the version that runs.
+  void removeUpdated({bool back = false}) {
+    _saveUpdated({..._updated, 'removed': !back});
+    if (!_closed) notifyListeners();
   }
 
   bool isRead(Notice n) => _read.contains(n.id);
@@ -164,6 +184,7 @@ class Notices extends ChangeNotifier {
   DateTime? get updated {
     final at = DateTime.fromMillisecondsSinceEpoch(number(_updated['at']));
     return _updated['version'] == version &&
+            _updated['removed'] != true &&
             changes.isNotEmpty &&
             now().difference(at) < updatedKept
         ? at
@@ -292,6 +313,8 @@ class Notices extends ChangeNotifier {
       final ids = {for (final n in _items) n.id};
       _read.retainAll(ids);
       await preferences.setStringList(_readKey, _read.toList());
+      _removed.retainAll(ids);
+      await preferences.setStringList(_removedKey, _removed.toList());
       if (!_closed) notifyListeners();
       if (Host.android) {
         if (!Host.tv) await _hand(list, at);
@@ -329,7 +352,8 @@ class Notices extends ChangeNotifier {
     for (final n in _items.reversed) {
       // Claimed even when it won't show, so it can't come up later.
       if (!await claim(n.id)) continue;
-      if (_read.contains(n.id) || n.expires <= at) continue;
+      if (_read.contains(n.id) || _removed.contains(n.id)) continue;
+      if (n.expires <= at) continue;
       if (at - n.at > age.inMilliseconds) continue;
       fresh.add(n);
     }
