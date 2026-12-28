@@ -28,9 +28,10 @@
   arrow, at the same spot as on Home. On phones the logo and the clock moved up
   beside the camera, so pages start higher.
 - **Hold More for news and your screens.** On phones the bell and the TV button
-  left the top of the page. Hold More until its gold line closes and both slide
-  up out of the tabs: move your finger to one and let go. Letting go anywhere
-  else puts them back. A dot on More says when something is new.
+  left the top of the page. Hold More: a gold line runs around it, and once it
+  closes both slide up out of the tabs. Move your finger to one and let go.
+  Letting go anywhere else puts them back. A dot on More says when something is new, and
+  the same dot shows you which place it is.
 - **Put Otakase on a TV with your phone.** Your screens shows the TVs on your
   Wi-Fi that can have it: TVs with Android TV or Google TV, and Samsung TVs from
   2021 on. Press one and the phone brings Otakase to it. One thing to do per

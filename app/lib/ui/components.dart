@@ -4169,6 +4169,26 @@ class PageSwitch extends StatelessWidget {
   );
 }
 
+/// The dot on an icon behind which something waits to be seen.
+class WaitingDot extends StatelessWidget {
+  const WaitingDot({
+    super.key,
+    required this.shown,
+    this.color,
+    required this.child,
+  });
+  final bool shown;
+  final Color? color;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Badge(
+    isLabelVisible: shown,
+    backgroundColor: color ?? context.accent,
+    smallSize: 8,
+    child: child,
+  );
+}
+
 /// A book lying on its side, as in "Who's watching?": what it is on the band
 /// at its spine, its title, and a thin line in its colour near the far edge.
 class BookTile extends StatelessWidget {

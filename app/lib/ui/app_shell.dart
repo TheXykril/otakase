@@ -892,10 +892,31 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   final booksOpen = ValueNotifier(false);
 
   /// What is new and the way to its screens, which a phone keeps behind More.
+  /// Whatever puts the dot on More is among them.
   List<TabBook> moreBooks() {
     final services = widget.services;
     final link = services.remoteLink.value;
     return [
+      if (updateShown case final name?)
+        TabBook(
+          'update',
+          LucideIcons.circleArrowUp,
+          '版',
+          tr('Update Otakase'),
+          showUpdate,
+          caption: tr('{name} is out', {'name': name}),
+          waiting: true,
+        ),
+      if (services.litWindows.asking > 0)
+        TabBook(
+          'windows',
+          LucideIcons.lampDesk,
+          '灯',
+          tr('Lit windows'),
+          () => unawaited(openLitWindows(context, services, false)),
+          caption: windowsCaption(services),
+          waiting: true,
+        ),
       TabBook(
         'notices',
         LucideIcons.bell,
@@ -903,7 +924,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         tr('News'),
         () => openPage('notices'),
         caption: newsCaption(services),
-        lit: unread > 0,
+        waiting: unread > 0,
       ),
       // To the TV it controls, else to all of them.
       TabBook(
@@ -1664,6 +1685,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   listenable: Listenable.merge([
                     FocusRings.instance,
                     widget.services.news,
+                    widget.services.litWindows,
                   ]),
                   builder: (context, _) => _PhoneTab(
                     label: tr(label),
@@ -1675,6 +1697,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                         ? tr('Update available')
                         : unread > 0
                         ? tr('Notifications, {unread} new', {'unread': unread})
+                        : widget.services.litWindows.asking > 0
+                        ? windowsCaption(widget.services)
                         : null,
                     focused: FocusRings.show && focusedNav == index,
                   ),
@@ -2355,7 +2379,8 @@ class _PhoneTab extends StatelessWidget {
   final IconData icon;
   final bool active, focused;
 
-  /// What a dot on it says: a new version of the app, or something unread.
+  /// What a dot on it says: a new version of the app, something unread, or
+  /// someone who asks to be a friend.
   final String? mark;
 
   @override
@@ -2373,11 +2398,9 @@ class _PhoneTab extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Badge(
+            WaitingDot(
               key: mark == null ? null : const Key('more-dot'),
-              isLabelVisible: mark != null,
-              backgroundColor: context.accent,
-              smallSize: 8,
+              shown: mark != null,
               child: Icon(
                 icon,
                 size: 22,

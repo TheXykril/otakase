@@ -7,9 +7,9 @@ import 'package:flutter/material.dart';
 import 'components.dart';
 import 'gold_fire.dart';
 
-/// Says that a tab can be held: a short line of molten gold on its top edge.
-/// Under a finger the gold runs around the tab, and once it is closed the
-/// hold counts. It stays closed while what the hold opened is [open].
+/// Molten gold that runs around a tab while a finger holds it. Once it is
+/// closed the hold counts, and it stays closed while what the hold opened is
+/// [open]. At rest and for a tap there is none.
 class HoldSeam extends StatefulWidget {
   const HoldSeam({
     super.key,
@@ -99,7 +99,7 @@ class _HoldSeamState extends State<HoldSeam>
     onPointerCancel: (_) => back(),
     child: CustomPaint(
       foregroundPainter: widget.quiet ? null : _Seam(run),
-      // The gold answers the finger here, so no ink spreads under it.
+      // No ink either, which would spread under the gold.
       child: Theme(
         data: Theme.of(context).copyWith(
           splashFactory: NoSplash.splashFactory,
@@ -114,10 +114,15 @@ class _HoldSeamState extends State<HoldSeam>
 class _Seam extends CustomPainter {
   _Seam(this.run) : super(repaint: run);
   final Animation<double> run;
-  static const _width = 2.4, _rest = 34.0;
+  static const _width = 2.4;
+
+  /// The part of the hold in which it still can be a tap.
+  static const _tap = .45;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final closed = (run.value - _tap) / (1 - _tap);
+    if (closed <= 0) return;
     // Along the middle of the edge of the tile behind the chosen tab.
     final box = (Offset.zero & size).deflate(2 + _width / 2);
     final radius = math.min(KageRadius.navTile - _width / 2, box.height / 2);
@@ -137,10 +142,7 @@ class _Seam extends CustomPainter {
       )
       ..lineTo(box.center.dx, box.bottom);
     final way = half.computeMetrics().single;
-    final right = way.extractPath(
-      0,
-      _rest / 2 + (way.length - _rest / 2) * run.value,
-    );
+    final right = way.extractPath(0, way.length * closed);
     final left = right.transform(
       (Matrix4.identity()
             ..translateByDouble(size.width, 0, 0, 1)
@@ -169,7 +171,7 @@ class _Seam extends CustomPainter {
           ..maskFilter = null
           ..shader = MoltenGold.shader(
             box,
-            // It flows with the finger and stands still at rest.
+            // It flows with the finger.
             seconds: run.value,
             grain: 22,
           ),

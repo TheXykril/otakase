@@ -11,6 +11,7 @@ import 'package:otakase/data/store.dart';
 import 'package:otakase/desktop/desktop_core.dart';
 import 'package:otakase/desktop/popups.dart';
 import 'package:otakase/ui/app_shell.dart';
+import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/notices_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -282,6 +283,10 @@ void main() {
           await tester.pump(const Duration(milliseconds: 600));
           await tester.pump(const Duration(seconds: 1));
           expect(find.text('1 new'), findsOneWidget);
+          final waits = tester.widget<WaitingDot>(
+            find.byKey(const ValueKey('tab-book-dot-notices')),
+          );
+          expect(waits.shown, isTrue);
           await hold.moveTo(
             tester.getCenter(find.byKey(const ValueKey('tab-book-notices'))),
           );

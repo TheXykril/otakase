@@ -214,6 +214,14 @@ String newsCaption(AppServices services) => switch (services.newsUnread) {
   final unread => tr('{n} new', {'n': unread}),
 };
 
+/// What the way to Lit windows says: who asks to be a friend, if anyone.
+String windowsCaption(AppServices services) =>
+    switch (services.litWindows.asking) {
+      0 => tr('See what friends watch, join them'),
+      1 => tr('Someone wants to be your friend'),
+      final asks => tr('{asks} people want to be your friends', {'asks': asks}),
+    };
+
 /// Where one of the books on the More page leads: a settings section
 /// ([section]) or a page of its own ([open]).
 class MoreDestination {
@@ -222,6 +230,7 @@ class MoreDestination {
     this.icon,
     this.kanji, {
     this.subtitle = '',
+    this.waiting = false,
     this.section,
     this.open,
   }) : assert((section == null) != (open == null));
@@ -230,6 +239,9 @@ class MoreDestination {
   /// viewer's language.
   final String title;
   final String subtitle;
+
+  /// Whether something there waits to be seen, which gives it a dot.
+  final bool waiting;
   final IconData icon;
 
   /// The one before the name of the page it leads to.
@@ -277,10 +289,13 @@ class MoreBook extends StatelessWidget {
           bandWidth: size,
           bandColor: chosen ? context.accent : panelRaised,
           edge: chosen ? context.accent : lineStrong,
-          band: Icon(
-            to.icon,
-            size: isDesktop ? 20 : 26,
-            color: chosen ? bgDeep : fg,
+          band: WaitingDot(
+            shown: to.waiting,
+            child: Icon(
+              to.icon,
+              size: isDesktop ? 20 : 26,
+              color: chosen ? bgDeep : fg,
+            ),
           ),
           title: tr(to.title),
           caption: caption,
@@ -364,6 +379,7 @@ List<(String, List<MoreDestination>)> everyDestination(
             LucideIcons.circleArrowUp,
             '版',
             subtitle: tr('{name} is out', {'name': updates.update!.name}),
+            waiting: true,
             open: () => unawaited(openUpdate(context, services, isTV)),
           ),
         ],
@@ -403,6 +419,7 @@ List<(String, List<MoreDestination>)> everyDestination(
             LucideIcons.bellRing,
             '報',
             subtitle: newsCaption(services),
+            waiting: services.newsUnread > 0,
             open: () => detail(NoticesPage(services: services, isTV: isTV)),
           ),
         MoreDestination(
@@ -427,13 +444,8 @@ List<(String, List<MoreDestination>)> everyDestination(
           'Lit windows',
           LucideIcons.lampDesk,
           '灯',
-          subtitle: switch (services.litWindows.asking) {
-            0 => tr('See what friends watch, join them'),
-            1 => tr('Someone wants to be your friend'),
-            final asks => tr('{asks} people want to be your friends', {
-              'asks': asks,
-            }),
-          },
+          subtitle: windowsCaption(services),
+          waiting: services.litWindows.asking > 0,
           open: () => unawaited(openLitWindows(context, services, isTV)),
         ),
         if (contentModeOf(store) != ContentMode.movies)

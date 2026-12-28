@@ -13,13 +13,17 @@ class TabBook {
     this.title,
     this.onOpen, {
     this.caption = '',
+    this.waiting = false,
     this.lit = false,
   });
   final String id, kanji, title, caption;
   final IconData icon;
   final VoidCallback onOpen;
 
-  /// Whether something waits there.
+  /// Whether something there waits to be seen.
+  final bool waiting;
+
+  /// Whether it stands out without that.
   final bool lit;
 }
 
@@ -179,7 +183,7 @@ class TabBooksState extends State<TabBooks>
       curve: Interval(late, late + .6, curve: KageMotion.enter),
       reverseCurve: KageMotion.exit,
     );
-    final chosen = under == book.id;
+    final chosen = under == book.id, lit = book.waiting || book.lit;
     return SlideTransition(
       position: Tween(
         begin: Offset(0, books.length - index + .3),
@@ -198,13 +202,18 @@ class TabBooksState extends State<TabBooks>
             height: 62,
             bandWidth: 62,
             bandColor: chosen ? context.accent : panelRaised,
-            edge: chosen || book.lit ? context.accent : lineStrong,
+            edge: chosen || lit ? context.accent : lineStrong,
             color: panel,
-            band: Icon(book.icon, size: 24, color: chosen ? bgDeep : fg),
+            band: WaitingDot(
+              key: ValueKey('tab-book-dot-${book.id}'),
+              shown: book.waiting,
+              color: chosen ? bgDeep : null,
+              child: Icon(book.icon, size: 24, color: chosen ? bgDeep : fg),
+            ),
             title: book.title,
             caption: book.caption,
             lines: 2,
-            captionColor: book.lit ? fgBright : muted,
+            captionColor: lit ? fgBright : muted,
             trailing: KanjiMark(book.kanji, size: 26),
           ),
         ),

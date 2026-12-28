@@ -8,6 +8,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:otakase/data/app_updates.dart';
 import 'package:otakase/ui/app_shell.dart';
+import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/tab_books.dart';
 import 'package:otakase/ui/update_page.dart';
 
 import 'app_updates_test.dart' show UpdateHost, asset;
@@ -72,8 +74,22 @@ void main() {
         await settle();
         expect(banner, findsNothing);
         expect(sign, findsOneWidget);
+        tester.state<TabBooksState>(find.byType(TabBooks)).open();
+        await settle();
+        bool dot(String key) => tester
+            .widget<WaitingDot>(
+              find.descendant(
+                of: find.byKey(ValueKey(key)),
+                matching: find.byType(WaitingDot),
+              ),
+            )
+            .shown;
+        expect(dot('tab-book-update'), isTrue);
+        tester.state<TabBooksState>(find.byType(TabBooks)).close();
+        await settle();
         await tester.tap(find.byKey(const Key('nav-More')));
         await settle();
+        expect(dot('more-Update Otakase'), isTrue);
         await tester.tap(find.text('Update Otakase'));
       }
       await settle();

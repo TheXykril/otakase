@@ -242,6 +242,7 @@ send you from the Otakase server is there too. What is new stands first, then th
 the week. Press the play button to watch one right away. One you have watched
 has a gold 済 stamp. Swipe an entry sideways to remove it, or press **Remove
 all**; on a TV, hold OK on it. A dot on **More** or the bell marks something you have not read.
+Hold or open **More**, and the same dot shows where it is.
 
 - **Android phones** show each one once as a notification, even with Otakase
   closed. News is checked about once an hour, new episodes of anime every three

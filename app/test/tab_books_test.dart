@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otakase/desktop/desktop_core.dart';
+import 'package:otakase/ui/app_shell.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/hold_seam.dart';
 import 'package:otakase/ui/screens_page.dart';
 import 'package:otakase/ui/tab_books.dart';
 
+import 'community_widget_test.dart' show communityApp;
 import 'widget_test.dart' as fixture;
 
 void main() {
@@ -90,7 +93,67 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('gold on More runs with the finger and back', (tester) async {
+  testWidgets('what lights the dot on More has a dot itself', (tester) async {
+    debugDesktopOverride = null;
+    final s = await communityApp(tester, tv: false);
+    await tester.pumpWidget(
+      MaterialApp(home: AppShell(services: s, isTV: false)),
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await settle();
+    bool dot(Finder of) => tester
+        .widget<WaitingDot>(
+          find.descendant(of: of, matching: find.byType(WaitingDot)),
+        )
+        .shown;
+    Finder book(String id) => find.byKey(ValueKey('tab-book-$id'));
+    final tab = find.byKey(const Key('more-dot'));
+    void open() => tester.state<TabBooksState>(find.byType(TabBooks)).open();
+    void close() => tester.state<TabBooksState>(find.byType(TabBooks)).close();
+
+    expect(tab, findsNothing);
+    open();
+    await settle();
+    expect(dot(book('notices')), isFalse);
+    expect(book('windows'), findsNothing);
+    close();
+
+    s.litWindows
+      ..asking = 1
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      ..notifyListeners();
+    await settle();
+    expect(tab, findsOneWidget);
+    open();
+    await settle();
+    expect(dot(book('windows')), isTrue);
+    expect(dot(book('notices')), isFalse);
+    expect(dot(book('tv')), isFalse);
+    close();
+    await settle();
+
+    await tester.tap(find.text('MORE'));
+    await settle();
+    final windows = find.byKey(const ValueKey('more-Lit windows'));
+    await tester.scrollUntilVisible(
+      windows,
+      200,
+      scrollable: find.descendant(
+        of: find.byKey(const PageStorageKey('more-scroll')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(dot(windows), isTrue);
+    expect(dot(find.byKey(const ValueKey('more-News'))), isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('gold on More comes only while it is held', (tester) async {
     await fixture.launch(tester, tv: false);
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures();
@@ -104,22 +167,22 @@ void main() {
       reason: 'the gold lies in the middle over the word',
     );
     double gold() {
-      var width = 0.0;
-      expect(
-        seam,
-        paints..something((method, arguments) {
+      var height = 0.0;
+      // What does not match has drawn no gold.
+      final pattern = paints
+        ..something((method, arguments) {
           if (method != #drawPath) return false;
-          width = (arguments.first as Path).getBounds().height;
+          height = (arguments.first as Path).getBounds().longestSide;
           return true;
-        }),
-      );
-      return width;
+        });
+      (pattern as Matcher).matches(seam, {});
+      return height;
     }
 
-    expect(gold(), 0, reason: 'a short straight line');
+    expect(gold(), 0);
     final hold = await tester.startGesture(tester.getCenter(more));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(gold(), greaterThan(20));
     // Going away ends it, and nothing opens.
     await hold.moveBy(const Offset(0, -60));
@@ -136,6 +199,18 @@ void main() {
     await kept.up();
     await tester.pumpAndSettle();
     expect(gold(), 0);
+
+    final tap = await tester.startGesture(tester.getCenter(more));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(gold(), 0, reason: 'it still can be a tap');
+    }
+    await tap.up();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(gold(), 0, reason: 'nothing comes after a tap');
+    }
+    await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
   });
 }
