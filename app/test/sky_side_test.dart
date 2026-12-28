@@ -375,6 +375,7 @@ void main() {
       for (final stands in [
         null,
         {'kind': 'thunder', 'hour': 18.3, 'until': null},
+        {'kind': 'clear', 'hour': 23.0, 'until': null},
       ]) {
         await page(
           tester,
@@ -390,7 +391,8 @@ void main() {
         if (!desktop && !tv) {
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         }
-        await expectReadable(tester);
+        // A star can sit right beside a word.
+        await expectReadable(tester, specks: .1);
         for (final name in [
           'sky-stay-mine',
           stands == null ? 'sky-hold' : 'ruler-take-back',
@@ -398,7 +400,7 @@ void main() {
           await tester.ensureVisible(find.byKey(Key(name)));
           await tester.pumpAndSettle();
         }
-        await expectReadable(tester);
+        await expectReadable(tester, specks: .1);
         expect(tester.takeException(), isNull, reason: '$size x$scale');
         await tester.pumpWidget(const SizedBox());
       }
