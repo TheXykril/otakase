@@ -122,13 +122,13 @@
   It plays through by itself, says "Kitchen is closed" and turns the screen
   dark. A phone can serve it on your TV. It is under More, and in the evening
   on Home.
-- **Pick together.** Two people can't agree what to watch? Open More, Pick
-  together on both phones, or scan the code on the TV, and go through the same
+- **Pick together.** Two people can't agree what to watch? Open More,
+  Together, Pick together on both phones, or scan the code on the TV, and go through the same
   titles, half from your lists and half from theirs. Say yes or no to each.
   Nobody sees your no. As soon as you both say yes to one, a gold bow is tied
   around it on the TV and you can play it right there.
-- **Lit windows.** See when friends watch something, and what. Open More, Lit
-  windows, and give a friend your code or the link. Each of them is a window on
+- **Lit windows.** See when friends watch something, and what. Open More,
+  Together, Lit windows, and give a friend your code or the link. Each of them is a window on
   a street at night, lit while something plays there. Sit down, and your player
   follows theirs: the same spot, their pauses, the next episode. Or just knock.
   Your own curtain is closed until you open it, and 18+ and private titles are
@@ -146,8 +146,8 @@
   new anime like a stack of cards. Swipe right to keep one, left to skip it.
   What goes on from an anime you finished comes first. Kept ones land on your
   Planning list and make up your week, day by day, and their first episodes
-  show up in Next episodes on Home. It is under More, and on Home around the
-  start of a season.
+  show up in Next episodes on Home. It is under More, Schedule, and on Home
+  around the start of a season.
 - **A small window that stays on top.** Leave the app while a video plays on an
   Android phone and it goes on in a small window over your other apps. There is
   a button for it in the player too. On a computer press T: the player becomes
@@ -221,6 +221,11 @@
   on the corner, and your numbers stand beside it. Your score is one golden
   number with − and +. When you are caught up, the time to the next episode
   stands there in flowing gold.
+- **Fewer pages in More.** Pages that belong together share one now, with tabs
+  at the top. Accounts has Profiles beside it, and Schedule has In season. The
+  new page Together holds Watch parties with everything from the Otakase server,
+  Lit windows and Pick together. News has its settings beside it. On a computer,
+  Show what I watch in Discord is under Accounts.
 - **The same Home for everybody.** Anime only, films and series only, with or
   without an account: a big banner, then your shelves, then what is popular.
   Home no longer asks you to link AniList, MyAnimeList or Trakt. Signing in is
@@ -258,7 +263,7 @@
 - **Don't ask on this device.** Tick it on a phone or computer only you use
   and that profile opens there without its code. Your other devices keep
   asking, and a new code is asked for once everywhere. The switch is also in
-  More, Profiles.
+  More, Accounts, Profiles.
 - **Forgot a profile code?** Sign in to the Otakase account the profile is in
   once more, on a TV with your phone, and set a new one. A profile in no
   account can be deleted from the same page.
@@ -364,6 +369,12 @@
   notifications are for when it is closed or behind another app.
 - **A film's name comes first** where a phone shows what plays. The year took
   the large line.
+- **Scrolling no longer sticks** when the app's window changes while a remote or
+  the arrow keys move a page.
+- **A remote starts on the page.** Schedule and other pages with nothing to
+  pick yet put it on the logo.
+- **Put Otakase on a TV works again** after its saved keys for a Samsung TV were
+  damaged, and a failed Samsung sign-in page no longer closes the app.
 - **No green frame around the app** when you use a remote or a keyboard.
 - **Leaving Otakase on a TV asks nothing any more.** Back closes what is open,
   then goes to the page before, then to Home. On Home, press it twice within

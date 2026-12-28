@@ -11,11 +11,11 @@ your Linux launcher) and `otakase` opens it from a terminal; `otakase
 
 - **Windows:** the installer does both, and adds **Otakase Launcher** to the
   Start menu.
-- **macOS:** with Otakase in Applications, choose **Settings > Playback > Add
+- **macOS:** with Otakase in Applications, choose **More > Playback > Add
   to apps and terminal** for the command. macOS asks for your password when
   `/usr/local/bin` needs it.
 - **Linux:** run the AppImage with `--install`, or accept the offer the app
-  makes on its first start (also under **Settings > Playback > Add to apps
+  makes on its first start (also under **More > Playback > Add to apps
   and terminal**). It moves to `~/.local/share/otakase-app`, links
   `~/.local/bin/otakase` and adds the app menu entry and icon. If your
   terminal cannot find `otakase`, add `~/.local/bin` to your `PATH`.
@@ -37,7 +37,7 @@ is selected, which goes away when you use the mouse.
 the mouse or the outline. Holding the mouse button on an episode, or pressing
 the Menu key, opens the same details.
 
-Turn on **Settings > Playback > Hide episode spoilers** to hide the titles and
+Turn on **More > Playback > Hide episode spoilers** to hide the titles and
 blur the pictures of episodes you have not watched. **Reveal this episode** in
 the details shows that one until you leave the page.
 
@@ -89,7 +89,7 @@ The player takes mpv's keys. **?** shows this list in the player.
 ## The launcher
 
 The launcher is a small popup you open with a keyboard shortcut from anywhere.
-**Settings > Playback > Launcher shortcut** sets it up. On Hyprland it adds
+**More > Playback > Launcher shortcut** sets it up. On Hyprland it adds
 Super+Shift+A for you. On other desktops it shows the command to bind in the
 system's keyboard settings, which is the app with `--launcher`. Pressing the
 shortcut again closes the popup.
@@ -106,7 +106,7 @@ episode closes the popup and opens the player in a normal window. If your
 profile is locked, that window may ask for the code again. Tick **Don't ask on
 this computer** there to stop that.
 
-When your profile shows movies & shows (**Settings > Look & sound > This profile
+When your profile shows movies & shows (**More > Look & sound > This profile
 shows**), the launcher lists the films and series you are watching and your
 Trakt watchlist, searches them along with anime, and has a **Trending movies &
 shows** list.
@@ -119,8 +119,8 @@ Hyprland versions, and on Sway and i3, it is a floating window.
 With the Discord app open on the same computer, your Discord status shows
 what is playing: the show, the episode, its cover and the time left, with
 links to AniList and MyAnimeList (or a **Watch with me** button while Watch with
-me is on). Films and series show too. Turn it off under **Settings >
-Playback > Show what I watch in Discord**.
+me is on). Films and series show too. Turn it off under **More >
+Accounts > Show what I watch in Discord**.
 
 ## Updates
 
@@ -133,5 +133,5 @@ The app checks for new releases and installs them:
   after `--install`, so the menu entry and `otakase` stay the same). If it can't
   replace the file, it links to the download page instead.
 
-**Dev builds** (**Settings > About & updates**) also offers test builds of the
+**Dev builds** (**More > About & updates**) also offers test builds of the
 next version. Turn it off and the next stable release replaces the test build.

@@ -860,6 +860,7 @@ const lithuanianWords = <String, String>{
       'Programa nebesusieta su Discord. Prisijunk per Discord.',
   'This is a picture. Use the remote of your TV.':
       'Tai tik paveikslėlis. Naudok televizoriaus pultelį.',
+  'This list is empty now.': 'Šis sąrašas dabar tuščias.',
   'This one': 'Šis',
   'This phone and the TV have to use the same Wi‑Fi.':
       'Šis telefonas ir televizorius turi būti tame pačiame Wi‑Fi tinkle.',
@@ -870,10 +871,13 @@ const lithuanianWords = <String, String>{
       'Užtruks kelias minutes, su lėtu Wi‑Fi ilgiau.',
   'This takes about a minute.': 'Užtruks apie minutę.',
   'This TV is too old': 'Šis televizorius per senas',
+  'This week, and the new anime of {name}':
+      'Ši savaitė ir naujas sezono anime: {name}',
   'Through the kanji': 'Pro kandži',
   'Tick "Always allow".': 'Pažymėk „Always allow“ (visada leisti).',
   'Tilt': 'Pasvirimas',
   'Titles': 'Kūriniai',
+  'Together': 'Kartu',
   'Tonight’s menu': 'Šio vakaro meniu',
   'Too many tries in a short time. Try again in an hour.':
       'Per daug bandymų per trumpą laiką. Bandyk po valandos.',
@@ -904,6 +908,8 @@ const lithuanianWords = <String, String>{
   'Waiting for your TV': 'Laukiama televizoriaus',
   'Watch parties need your Discord sign-in.':
       'Bendriems žiūrėjimams reikia prisijungti per Discord.',
+  'Watch parties, friends, two phones picking one title':
+      'Bendri žiūrėjimai, draugai, pasirinkimas dviem telefonais',
   'Water': 'Vanduo',
   'Wave': 'Banga',
   'Wave pattern': 'Bangų raštas',
@@ -1970,9 +1976,9 @@ const lithuanianWords = <String, String>{
   'Open in Discord': 'Atidaryti Discord',
   'Open in full app': 'Atidaryti visoje programoje',
   'Open Lit windows first.': 'Pirma atverk „Šviečiantys langai“.',
-  'Open More, then Pick together, on both phones. Or scan the code with the camera.': 'Abiejuose telefonuose atverkite „Daugiau“, tada „Renkamės kartu“. Arba kamera nuskenuokite kodą.',
-  'Open More, then Pick together, on it too. Or scan the code on {tv} with its camera.': 'Jame irgi atverk „Daugiau“, tada „Renkamės kartu“. Arba jo kamera nuskenuok kodą ekrane {tv}.',
-  'Open More, then Pick together, on it. Or scan the code with the camera.': 'Jame atverkite „Daugiau“, tada „Renkamės kartu“. Arba kamera nuskenuokite kodą.',
+  'Open More, Together, then Pick together, on both phones. Or scan the code with the camera.': 'Abiejuose telefonuose atverkite „Daugiau“, „Kartu“, tada „Renkamės kartu“. Arba kamera nuskenuokite kodą.',
+  'Open More, Together, then Pick together, on it too. Or scan the code on {tv} with its camera.': 'Jame irgi atverk „Daugiau“, „Kartu“, tada „Renkamės kartu“. Arba jo kamera nuskenuok kodą ekrane {tv}.',
+  'Open More, Together, then Pick together, on it. Or scan the code with the camera.': 'Jame atverkite „Daugiau“, „Kartu“, tada „Renkamės kartu“. Arba kamera nuskenuokite kodą.',
   'Open on your phone': 'Atidaryk telefone',
   'Open one to read about it and play it. What you start waits at the top of Home.': 'Atversk ir skaityk apie jį arba žiūrėk. Kas pradėta, lauks pradžios puslapio viršuje.',
   'Open Otakase from its app to add this.':

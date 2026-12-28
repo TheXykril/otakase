@@ -12,7 +12,8 @@ import 'package:otakase/ui/more_page.dart';
 import 'auth_test.dart' show MemoryTokens, account;
 import 'list_shelf_test.dart' show spine;
 import 'tv_focus_test.dart' show key, launch, listResponse, navigation;
-import 'tv_navigation_audit_test.dart' show focusedWithin, launchAudit, moreRow;
+import 'tv_navigation_audit_test.dart'
+    show focusedWithin, launchAudit, moreRow, pageTab;
 import 'widget_test.dart' as fixture;
 
 const arrows = [
@@ -204,7 +205,7 @@ void main() {
     'Playback',
     'Subtitles & languages',
     'Schedule',
-    'Watch parties',
+    'Together',
     'Report a problem',
     'Phone remote',
     'Look & sound',
@@ -268,13 +269,21 @@ void main() {
     });
   }
 
-  testWidgets('TV Profiles has no unreachable controls', (tester) async {
-    await launchAudit(tester);
-    await moreRow(tester, 'Profiles');
-    expect(onTopPage(), isTrue);
-    expect(await unreachable(tester), isEmpty);
-    await tester.pumpWidget(const SizedBox());
-  });
+  for (final (page, name, kanji) in [
+    ('Accounts', 'Profiles', '人'),
+    ('Schedule', 'In season', '旬'),
+    ('Together', 'Lit windows', '灯'),
+    ('Together', 'Pick together', '縁'),
+  ]) {
+    testWidgets('TV $name has no unreachable controls', (tester) async {
+      await launchAudit(tester);
+      await moreRow(tester, page);
+      await pageTab(tester, kanji);
+      expect(onTopPage(), isTrue);
+      expect(await unreachable(tester), isEmpty);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 
   Future<void> openShow(WidgetTester tester, {bool signedIn = true}) async {
     final auth = AuthService(
@@ -375,7 +384,7 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       });
     }
-    for (final title in ['Schedule', 'Watch parties']) {
+    for (final title in ['Schedule', 'Together']) {
       testWidgets('TV More $title has no unreachable controls ($state)', (
         tester,
       ) async {

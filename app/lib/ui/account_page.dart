@@ -19,6 +19,7 @@ import '../services.dart';
 import 'community_page.dart' show communityMessage;
 import 'components.dart';
 import 'notices_page.dart' show showLinkCode;
+import 'settings.dart' show settingLabel;
 import 'top_line.dart';
 import '../words/words.dart';
 
@@ -168,6 +169,23 @@ class _OtakaseAccountSectionState extends State<OtakaseAccountSection> {
     ];
   }
 
+  /// Discord on this computer, which needs no link.
+  Widget _status() {
+    final store = widget.services.store;
+    return PageSwitch(
+      key: const Key('discord-status'),
+      title: settingLabel('DiscordPresence'),
+      subtitle: store.adultAllowed
+          ? tr(
+              'Your Discord status shows the show and episode playing. 18+ titles never show.',
+            )
+          : tr('Your Discord status shows the show and episode playing.'),
+      isTV: widget.isTV,
+      value: store.flag('DiscordPresence'),
+      onChanged: (v) => store.set('DiscordPresence', v),
+    );
+  }
+
   /// Ends a link made with /link-app before the account took its place.
   Future<void> unlink() async {
     final sure = await _confirm(
@@ -266,6 +284,7 @@ class _OtakaseAccountSectionState extends State<OtakaseAccountSection> {
                 ),
             ],
             if (d.linked) ..._discord(context),
+            if (isDesktop) _status(),
             if (error ?? c.manager.lastError case final message?) ...[
               const SizedBox(height: 8),
               Text(message, style: uiStyle(context, size: 15, color: warn)),
@@ -881,14 +900,17 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(tr('Rename device')),
-        content: FieldName(
-          tr('Device name'),
-          controller: controller,
-          child: TextField(
+        content: DisposeText(
+          controller,
+          child: FieldName(
+            tr('Device name'),
             controller: controller,
-            autofocus: true,
-            maxLength: 48,
-            onSubmitted: (v) => Navigator.pop(context, v),
+            child: TextField(
+              controller: controller,
+              autofocus: true,
+              maxLength: 48,
+              onSubmitted: (v) => Navigator.pop(context, v),
+            ),
           ),
         ),
         actions: [
@@ -903,7 +925,6 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
         ],
       ),
     );
-    controller.dispose();
     if (name == null || name.trim().isEmpty) return;
     await act(
       () => session.request(

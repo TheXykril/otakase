@@ -413,7 +413,7 @@ class _SchedulePageState extends State<SchedulePage> {
     return ListView(
       padding: EdgeInsets.fromLTRB(
         widget.isTV ? 48 : 20,
-        8,
+        widget.isTV ? 16 : 8,
         widget.isTV ? 48 : 20,
         contentBottom(context),
       ),

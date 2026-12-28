@@ -17,7 +17,7 @@ import '../services.dart';
 import 'components.dart';
 import 'home_strip.dart';
 import 'gold.dart';
-import 'more_page.dart' show openAccounts;
+import 'page_groups.dart' show openAccounts;
 import 'profile_books.dart' show BooksHeader;
 import 'turning_book.dart';
 import 'year_leaves.dart';

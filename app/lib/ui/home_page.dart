@@ -36,7 +36,8 @@ import 'market.dart';
 import 'bento_page.dart' show BentoStrip;
 import 'block_cards.dart';
 import 'evening_page.dart' show EveningStrip, openEvening;
-import 'season_page.dart' show SeasonStrip, openSeason, stackOf;
+import 'season_page.dart' show SeasonStrip, stackOf;
+import 'page_groups.dart' show openSchedule;
 import 'nap_page.dart' show NapCard;
 import 'next_episodes.dart';
 import 'page_builder.dart';
@@ -1404,7 +1405,9 @@ class _HomePageState extends State<HomePage>
               ),
               child: SeasonStrip(
                 services: s,
-                onOpen: () => unawaited(openSeason(context, s, widget.isTV)),
+                onOpen: () => unawaited(
+                  openSchedule(context, s, widget.isTV, season: true),
+                ),
               ),
             ),
           if (YearStrip.shown(s) && strips.contains('year'))

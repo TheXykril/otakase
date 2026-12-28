@@ -30,7 +30,6 @@ import 'community_extras_page.dart';
 import 'components.dart';
 import 'device_status.dart';
 import 'home_page.dart';
-import 'lit_windows_page.dart';
 import 'more_page.dart';
 import 'show_page.dart';
 import 'tour.dart';
@@ -45,10 +44,10 @@ import 'movie_page.dart';
 import 'movies_pages.dart';
 import 'note_pile.dart';
 import 'notices_page.dart';
+import 'page_groups.dart';
 import 'kitchen_closed.dart' show kitchenClosedRoute;
 import 'page_builder.dart';
 import 'rate_prompt.dart';
-import 'red_thread_page.dart';
 import 'red_thread_tv.dart';
 import 'remote_end_picks.dart';
 import 'add_tv_page.dart';
@@ -71,7 +70,6 @@ import 'look_arrival.dart' show pageNow, showLookArrival;
 import 'year_page.dart';
 import 'tv_remote_page.dart';
 import 'update_page.dart';
-import 'watch_party_page.dart';
 import '../data/tv_remote.dart';
 import '../data/to_play.dart';
 import '../data/world.dart';
@@ -450,7 +448,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       WindowNews.knock => (tr('Wave back'), () => windows.wave(note.who)),
       WindowNews.asked => (
         tr('See who'),
-        () => openLitWindows(context, widget.services, widget.isTV),
+        () => openTogether(
+          context,
+          widget.services,
+          widget.isTV,
+          first: Together.windows,
+        ),
       ),
       _ => (null, null),
     };
@@ -666,18 +669,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       case PlayLink(:final anilistId, :final episode):
         await openShowLink(anilistId, episode);
       case FriendLink(:final code):
-        await openLitWindows(context, widget.services, widget.isTV, code: code);
-      case PartyLink(:final id):
-        await Navigator.push(
+        await openTogether(
           context,
-          OtakaseRoute<void>(
-            builder: (_) => WatchPartiesPage(
-              services: widget.services,
-              isTV: widget.isTV,
-              invite: id,
-            ),
-          ),
+          widget.services,
+          widget.isTV,
+          first: Together.windows,
+          friend: code,
         );
+      case PartyLink(:final id):
+        await openTogether(context, widget.services, widget.isTV, invite: id);
     }
   }
 
@@ -914,7 +914,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           LucideIcons.lampDesk,
           '灯',
           tr('Lit windows'),
-          () => unawaited(openLitWindows(context, services, false)),
+          () => unawaited(
+            openTogether(context, services, false, first: Together.windows),
+          ),
           caption: windowsCaption(services),
           waiting: true,
         ),
@@ -1263,12 +1265,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       final code = RemotePairCode.fromUri(uri);
       if (!mounted) return;
       if (uri.queryParameters['page'] == 'thread') {
-        await Navigator.push(
+        await openTogether(
           context,
-          OtakaseRoute<void>(
-            builder: (_) =>
-                RedThreadPage(services: widget.services, pairCode: code),
-          ),
+          widget.services,
+          false,
+          first: Together.thread,
+          tv: code,
         );
         return;
       }

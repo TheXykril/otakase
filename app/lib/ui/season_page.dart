@@ -24,17 +24,6 @@ import '../words/words.dart';
 import '../words/dates.dart';
 import 'tab_note.dart';
 
-Future<void> openSeason(
-  BuildContext context,
-  AppServices services,
-  bool isTV,
-) => Navigator.push(
-  context,
-  OtakaseRoute<void>(
-    builder: (_) => SeasonPage(services: services, isTV: isTV),
-  ),
-);
-
 const _offers = HomeOffers('SeasonOffers');
 
 /// [anime]'s list, as AniList names it, or nothing.
@@ -282,31 +271,24 @@ class _SeasonPageState extends State<SeasonPage> {
     return (tr('Goes on from {title}', {'title': before.title}), false);
   }
 
-  Widget heading(SeasonStack? stack) => Row(
-    children: [
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            PageHeading(season.name, '旬'),
-            if (stack != null)
-              Text(counted(stack), style: roleStyle(context, TextRole.meta)),
-          ],
-        ),
+  Widget heading(SeasonStack? stack) => PageHeading(
+    season.name,
+    '旬',
+    note: stack == null ? null : counted(stack),
+    action: switch (last) {
+      final last? => AppButton(
+        key: const Key('season-back'),
+        label: wide
+            ? tr('Take back')
+            : tr('Take back {title}', {'title': last.show.anime.title}),
+        icon: LucideIcons.undo2,
+        iconOnly: !wide,
+        variant: ButtonVariant.secondary,
+        isTV: widget.isTV,
+        onPressed: takeBack,
       ),
-      if (last case final last?)
-        AppButton(
-          key: const Key('season-back'),
-          label: wide
-              ? tr('Take back')
-              : tr('Take back {title}', {'title': last.show.anime.title}),
-          icon: LucideIcons.undo2,
-          iconOnly: !wide,
-          variant: ButtonVariant.secondary,
-          isTV: widget.isTV,
-          onPressed: takeBack,
-        ),
-    ],
+      null => null,
+    },
   );
 
   Widget about(SeasonShow show, {required int lines}) {
@@ -440,7 +422,7 @@ class _SeasonPageState extends State<SeasonPage> {
       final height = math.min(tall, 520.0), width = height * .7;
       final show = stack.left.firstOrNull;
       return SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(desktopSide, 12, desktopSide, 24),
+        padding: const EdgeInsets.fromLTRB(desktopSide, 0, desktopSide, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -502,7 +484,7 @@ class _SeasonPageState extends State<SeasonPage> {
     final show = stack.left.firstOrNull;
     if (show == null) {
       return ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
           heading(stack),
           const SizedBox(height: KageSpace.s5),
@@ -517,13 +499,13 @@ class _SeasonPageState extends State<SeasonPage> {
           child: LayoutBuilder(
             builder: (context, box) {
               final height = math.min(
-                math.max(220.0, box.maxHeight - 280 * text),
+                math.max(220.0, box.maxHeight - 320 * text),
                 (box.maxWidth - 90) / .7,
               );
               return SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: box.maxHeight - 28),
+                  constraints: BoxConstraints(minHeight: box.maxHeight - 20),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -572,19 +554,30 @@ class _SeasonPageState extends State<SeasonPage> {
         BooksHeader(isTV: wide, back: true),
         Expanded(
           child: failed
-              ? FailureView(
-                  message: tr(
-                    'The new anime could not be loaded. Check your '
-                    'connection and retry.',
-                  ),
-                  onRetry: () => unawaited(load()),
-                  isTV: widget.isTV,
-                )
-              : shows == null
-              ? Padding(
+              ? ListView(
                   padding: EdgeInsets.symmetric(
                     horizontal: wide ? desktopSide : 20,
-                    vertical: 16,
+                    vertical: wide ? 0 : 8,
+                  ),
+                  children: [
+                    heading(null),
+                    FailureView(
+                      message: tr(
+                        'The new anime could not be loaded. Check your '
+                        'connection and retry.',
+                      ),
+                      onRetry: () => unawaited(load()),
+                      isTV: widget.isTV,
+                    ),
+                  ],
+                )
+              : shows == null
+              // Taller than a phone on its side.
+              ? SingleChildScrollView(
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: wide ? desktopSide : 20,
+                    vertical: wide ? 0 : 8,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

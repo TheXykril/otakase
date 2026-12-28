@@ -10,39 +10,26 @@ import '../host.dart';
 import '../data/in_season.dart';
 import '../data/models.dart';
 import '../services.dart';
-import 'catalog_pages.dart';
 import 'components.dart';
 import 'top_line.dart';
 import 'seal.dart';
 import 'tracker_sign_in.dart';
 import 'update_page.dart';
-import 'notices_page.dart';
+import 'page_groups.dart';
 import 'settings.dart';
 import 'downloads_page.dart';
 import 'evening_page.dart' show openEvening;
-import 'lit_windows_page.dart' show openLitWindows;
-import 'season_page.dart' show openSeason;
 import '../data/movies.dart';
 import '../words/words.dart';
-import 'movies_pages.dart' show openTitle, titleCardsOf, traktSignIn;
-import 'show_page.dart';
+import 'movies_pages.dart' show traktSignIn;
 import 'profiles_page.dart';
-import 'red_thread_page.dart';
-import 'red_thread_tv.dart';
 import 'ruler_touch.dart' show EditScope;
 import 'community_extras_page.dart';
-import 'watch_party_page.dart';
 import 'screens_page.dart';
 import 'tv_remote_page.dart';
 import 'account_sync_status.dart';
 import 'account_page.dart';
 import 'your_year.dart';
-
-Future<void> openAccounts(
-  BuildContext context,
-  AppServices services,
-  bool isTV,
-) => openDetail(context, AccountsPage(services: services, isTV: isTV), isTV);
 
 /// The names of every signed-in tracker: AniList, MAL, then Trakt.
 List<String> accountNames(AppServices services) => [
@@ -51,45 +38,25 @@ List<String> accountNames(AppServices services) => [
     services.trakt.username.isEmpty ? 'Trakt' : services.trakt.username,
 ];
 
-/// The airing schedule as its own page, opened from More.
-Future<void> openSchedule(
-  BuildContext context,
-  AppServices services,
-  bool isTV,
-) => Navigator.push(
-  context,
-  OtakaseRoute<void>(
-    builder: (_) => Scaffold(
-      appBar: PageBar(isTV: isTV),
-      body: SchedulePage(
-        services: services,
-        isTV: isTV,
-        onOpen: (a) {
-          // Series rows open their own page.
-          if (titleCardsOf(services).title(a) case final title?) {
-            unawaited(openTitle(context, services, title, isTV));
-            return;
-          }
-          unawaited(
-            Navigator.push(
-              context,
-              OtakaseRoute<void>(
-                builder: (_) =>
-                    ShowPage(services: services, anime: a, isTV: isTV),
-              ),
-            ),
-          );
-        },
-      ),
+/// The profile and its trackers, on the card that leads to both.
+List<Widget> _who(BuildContext context, AppServices services, {int? lines}) {
+  final names = accountNames(services).join(' · ');
+  final person = services.profiles?.active.name;
+  Text line(String text, TextStyle style) => Text(
+    text,
+    maxLines: lines,
+    overflow: lines == null ? null : TextOverflow.ellipsis,
+    style: style,
+  );
+  return [
+    line(
+      person ?? (names.isEmpty ? tr('Your accounts') : names),
+      uiStyle(context, weight: FontWeight.w600),
     ),
-  ),
-);
-
-/// Schedule shows anime airing, and the viewer's series once movies &
-/// shows are on and Trakt is signed in.
-bool scheduleShown(AppServices services) =>
-    contentModeOf(services.store) != ContentMode.movies ||
-    services.trakt.signedIn;
+    if (person != null && names.isNotEmpty)
+      line(names, uiStyle(context, size: 15)),
+  ];
+}
 
 Future<void> openDetail(BuildContext context, Widget page, bool isTV) =>
     openSubPage<void>(context, page, isTV: isTV);
@@ -111,7 +78,6 @@ class MorePage extends StatelessWidget {
     if (isDesktop || isTV) {
       return DesktopMore(services: services, onOpen: onOpen);
     }
-    final identity = accountNames(services).join(' · ');
     // The About row says when an update is waiting, and Lit windows when
     // someone asks to be a friend.
     return ListenableBuilder(
@@ -156,10 +122,7 @@ class MorePage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            identity.isEmpty ? tr('Your accounts') : identity,
-                            style: uiStyle(context, weight: FontWeight.w600),
-                          ),
+                          ..._who(context, services),
                           AccountSyncStatus(services: services),
                         ],
                       ),
@@ -420,7 +383,7 @@ List<(String, List<MoreDestination>)> everyDestination(
             '報',
             subtitle: newsCaption(services),
             waiting: services.newsUnread > 0,
-            open: () => detail(NoticesPage(services: services, isTV: isTV)),
+            open: () => unawaited(openNotices(context, services, isTV)),
           ),
         MoreDestination(
           "Tonight's menu",
@@ -430,40 +393,27 @@ List<(String, List<MoreDestination>)> everyDestination(
           open: () => unawaited(openEvening(context, services, isTV)),
         ),
         MoreDestination(
-          'Pick together',
-          LucideIcons.spool,
+          'Together',
+          LucideIcons.users,
           '縁',
-          subtitle: tr('Two phones, one title'),
-          open: () => detail(
-            isTV
-                ? ThreadTVPage(services: services)
-                : RedThreadPage(services: services),
-          ),
-        ),
-        MoreDestination(
-          'Lit windows',
-          LucideIcons.lampDesk,
-          '灯',
-          subtitle: windowsCaption(services),
+          subtitle: services.party.active
+              ? tr('In {show}', {'show': services.party.show})
+              : services.litWindows.asking > 0
+              ? windowsCaption(services)
+              : tr('Watch parties, friends, two phones picking one title'),
           waiting: services.litWindows.asking > 0,
-          open: () => unawaited(openLitWindows(context, services, isTV)),
+          open: () => unawaited(openTogether(context, services, isTV)),
         ),
-        if (contentModeOf(store) != ContentMode.movies)
-          MoreDestination(
-            'In season',
-            LucideIcons.leaf,
-            '旬',
-            subtitle: tr('The new anime of {name}', {
-              'name': Season.due(seasonClock()).name,
-            }),
-            open: () => unawaited(openSeason(context, services, isTV)),
-          ),
         if (scheduleShown(services))
           MoreDestination(
             'Schedule',
             LucideIcons.calendarDays,
             '暦',
-            subtitle: tr('This week · {zone}', {'zone': Host.timeZoneName}),
+            subtitle: seasonShown(services)
+                ? tr('This week, and the new anime of {name}', {
+                    'name': Season.due(seasonClock()).name,
+                  })
+                : tr('This week · {zone}', {'zone': Host.timeZoneName}),
             open: () => openSchedule(context, services, isTV),
           ),
       ],
@@ -471,14 +421,6 @@ List<(String, List<MoreDestination>)> everyDestination(
     (
       tr('Your profile'),
       [
-        if (services.profiles case final manager?)
-          MoreDestination(
-            'Profiles',
-            LucideIcons.users,
-            '人',
-            subtitle: manager.active.name,
-            open: () => push(ProfilesPage(manager: manager)),
-          ),
         MoreDestination(
           'Your year',
           LucideIcons.bookOpen,
@@ -493,14 +435,6 @@ List<(String, List<MoreDestination>)> everyDestination(
           subtitle: contentLabels[store.text('Content')] ?? '',
           section: 'Look & sound',
         ),
-        if (notificationSettingsShown)
-          MoreDestination(
-            'Notifications',
-            LucideIcons.bell,
-            '鈴',
-            subtitle: tr('New episodes, news & versions'),
-            section: 'Notifications',
-          ),
       ],
     ),
     (
@@ -521,28 +455,6 @@ List<(String, List<MoreDestination>)> everyDestination(
                 : ScreensPage(services: services),
           ),
         ),
-      ],
-    ),
-    (
-      tr('Community'),
-      [
-        MoreDestination(
-          'Watch parties',
-          LucideIcons.partyPopper,
-          '宴',
-          subtitle: services.party.active
-              ? tr('In {show}', {'show': services.party.show})
-              : tr('Planned in the Discord · watch in sync'),
-          open: () => detail(WatchPartiesPage(services: services, isTV: isTV)),
-        ),
-        if (services.extras.club case final club?)
-          MoreDestination(
-            'Server club',
-            LucideIcons.flag,
-            '友',
-            subtitle: clubLabel(club),
-            open: () => onOpen(Anime(id: club.anilistId, title: club.title)),
-          ),
       ],
     ),
     (
@@ -640,7 +552,6 @@ class _DesktopMoreState extends State<DesktopMore> {
 
   @override
   Widget build(BuildContext context) {
-    final identity = accountNames(services).join(' · ');
     final destinations = [
       for (final (_, items) in moreDestinations(
         context,
@@ -684,12 +595,7 @@ class _DesktopMoreState extends State<DesktopMore> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          identity.isEmpty ? tr('Your accounts') : identity,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: uiStyle(context, weight: FontWeight.w600),
-                        ),
+                        ..._who(context, services, lines: 1),
                         AccountSyncStatus(services: services),
                       ],
                     ),

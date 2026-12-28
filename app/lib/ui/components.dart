@@ -304,7 +304,7 @@ class _TVViewportState extends State<TVViewport> {
 
   static bool hasControl(FocusScopeNode scope) => controls(scope).isNotEmpty;
 
-  /// Focuses the control nearest the top left of the visible page.
+  /// Focuses the page's tabs, or else its control nearest the top left.
   static void landFocus(FocusScopeNode scope) {
     final remembered = scope.focusedChild;
     if (remembered != null &&
@@ -317,6 +317,13 @@ class _TVViewportState extends State<TVViewport> {
     final all = controls(scope).toList();
     final visible = all.where((node) => node.rect.bottom > 0).toList();
     final pool = visible.isEmpty ? all : visible;
+    // A page with tabs starts on them, not on the logo above.
+    for (final node in pool) {
+      final tabs = node.context!.findAncestorStateOfType<PageTabsState>();
+      if (tabs == null || node != tabs._focus[tabs.chosen]) continue;
+      node.requestFocus();
+      return;
+    }
     final top = pool.reduce((a, b) => b.rect.top < a.rect.top ? b : a);
     // The controls of one row can start a little higher or lower.
     pool
@@ -1945,6 +1952,27 @@ class KeyHint extends StatelessWidget {
   );
 }
 
+/// Lets go of a dialog's text once its field is gone, which is after the
+/// dialog has answered and faded out.
+class DisposeText extends StatefulWidget {
+  const DisposeText(this.controller, {super.key, required this.child});
+  final TextEditingController controller;
+  final Widget child;
+  @override
+  State<DisposeText> createState() => _DisposeTextState();
+}
+
+class _DisposeTextState extends State<DisposeText> {
+  @override
+  void dispose() {
+    widget.controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// A number with − and + on either side. Holding a button repeats it,
 /// faster the longer it is held; tapping the number types a value.
 class AppStepper extends StatefulWidget {
@@ -2039,27 +2067,30 @@ class _AppStepperState extends State<AppStepper> {
             Navigator.pop(context, int.tryParse(controller.text.trim()));
         return AlertDialog(
           title: Text(widget.label),
-          content: RemoteTextInput(
-            isTV: widget.isTV,
-            builder: (focus) => FieldName(
-              widget.label,
-              controller: controller,
-              child: TextField(
-                key: const Key('stepper-input'),
-                focusNode: focus,
-                autofocus: true,
+          content: DisposeText(
+            controller,
+            child: RemoteTextInput(
+              isTV: widget.isTV,
+              builder: (focus) => FieldName(
+                widget.label,
                 controller: controller,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: InputDecoration(
-                  hintText: top == null
-                      ? tr('From {from}', {'from': widget.min})
-                      : tr('From {from} to {to}', {
-                          'from': widget.min,
-                          'to': top,
-                        }),
+                child: TextField(
+                  key: const Key('stepper-input'),
+                  focusNode: focus,
+                  autofocus: true,
+                  controller: controller,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(
+                    hintText: top == null
+                        ? tr('From {from}', {'from': widget.min})
+                        : tr('From {from} to {to}', {
+                            'from': widget.min,
+                            'to': top,
+                          }),
+                  ),
+                  onSubmitted: (_) => done(),
                 ),
-                onSubmitted: (_) => done(),
               ),
             ),
           ),
@@ -2080,9 +2111,6 @@ class _AppStepperState extends State<AppStepper> {
         );
       },
     );
-    // The dialog can still paint the field for a moment after it closes.
-    await Future<void>.delayed(const Duration(milliseconds: 250));
-    controller.dispose();
     if (result != null && mounted) widget.onChanged(clamp(result));
   }
 
@@ -2476,14 +2504,57 @@ EdgeInsets pagePadding(BuildContext context) {
 /// The title at the top of a page, behind the same big red kanji as the
 /// rows of Home.
 class PageHeading extends StatelessWidget {
-  const PageHeading(this.title, this.kanji, {super.key, this.note});
+  const PageHeading(
+    this.title,
+    this.kanji, {
+    super.key,
+    this.note,
+    this.action,
+    this.tabs = true,
+  });
   final String title, kanji;
 
   /// A smaller line under the title.
   final String? note;
+
+  /// A button at the far end.
+  final Widget? action;
+
+  /// False while leaving the page for its neighbour would end something.
+  final bool tabs;
   @override
   Widget build(BuildContext context) {
     final wide = AppLayout.tvOf(context);
+    if (PageTabs.of(context) case final all? when tabs) {
+      final said = all.tabs[all.chosen].titled && title.isNotEmpty;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const PageTabRow(),
+            if (said || note != null || action != null) ...[
+              const SizedBox(height: KageSpace.s3),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (said) SectionLabel(title),
+                        if (note case final note?)
+                          Text(note, style: roleStyle(context, TextRole.meta)),
+                      ],
+                    ),
+                  ),
+                  ?action,
+                ],
+              ),
+            ],
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -2515,7 +2586,247 @@ class PageHeading extends StatelessWidget {
               ],
             ),
           ),
+          ?action,
         ],
+      ),
+    );
+  }
+}
+
+/// One of the pages that share a place under More.
+class PageTab {
+  const PageTab(
+    this.name,
+    this.kanji,
+    this.page, {
+    this.titled = false,
+    this.waiting = false,
+  });
+
+  /// In the viewer's language.
+  final String name;
+  final String kanji;
+  final WidgetBuilder page;
+
+  /// Whether the page's own title says more than [name], such as which week.
+  final bool titled;
+
+  /// Whether something there waits to be seen.
+  final bool waiting;
+}
+
+/// Pages that belong together, one at a time. Their [PageHeading] shows the
+/// way to the others in place of the title.
+class PageTabs extends StatefulWidget {
+  const PageTabs(this.tabs, {super.key, this.first = 0});
+  final List<PageTab> tabs;
+  final int first;
+
+  static PageTabsState? of(BuildContext context) {
+    final state = context
+        .dependOnInheritedWidgetOfExactType<_PageTabsScope>()
+        ?.state;
+    return state == null || state.tabs.length < 2 ? null : state;
+  }
+
+  @override
+  State<PageTabs> createState() => PageTabsState();
+}
+
+class PageTabsState extends State<PageTabs> {
+  late int chosen = widget.first;
+  late final _focus = [
+    for (final tab in tabs) FocusNode(debugLabel: 'Tab ${tab.kanji}'),
+  ];
+  List<PageTab> get tabs => widget.tabs;
+
+  void choose(int i) {
+    if (i == chosen) return;
+    Sounds.instance.play(Sound.tab, i);
+    setState(() => chosen = i);
+    // The new page may ask for the focus itself. It stays on the tabs.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus[i].requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final node in _focus) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _PageTabsScope(
+    state: this,
+    chosen: chosen,
+    tabs: tabs,
+    child: KeyedSubtree(
+      key: ValueKey(chosen),
+      child: Builder(builder: tabs[chosen].page),
+    ),
+  );
+}
+
+class _PageTabsScope extends InheritedWidget {
+  const _PageTabsScope({
+    required this.state,
+    required this.chosen,
+    required this.tabs,
+    required super.child,
+  });
+  final PageTabsState state;
+  final int chosen;
+  final List<PageTab> tabs;
+  @override
+  bool updateShouldNotify(_PageTabsScope old) =>
+      old.chosen != chosen || old.tabs != tabs;
+}
+
+/// The names of the pages in [PageTabs], as books standing side by side.
+class PageTabRow extends StatelessWidget {
+  const PageTabRow({super.key});
+
+  /// Whether every word of [names] fits its share of a phone or a panel.
+  static bool _fits(BuildContext context, List<String> names) {
+    final room =
+        (SubPanelScope.of(context)
+                ? SubPanelScope.width(context) - 48
+                : MediaQuery.sizeOf(context).width - 40) /
+            names.length -
+        KageSpace.s1 -
+        2 * KageSpace.s2 -
+        5;
+    final painter = TextPainter(
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    final style = uiStyle(context, size: 15, weight: FontWeight.w700);
+    final fits = names.expand((name) => name.split(' ')).every((word) {
+      painter
+        ..text = TextSpan(text: word, style: style)
+        ..layout();
+      return painter.width <= room;
+    });
+    painter.dispose();
+    return fits;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final all = PageTabs.of(context);
+    if (all == null) return const SizedBox.shrink();
+    final wide = AppLayout.tvOf(context);
+    // A panel beside the page is as narrow as a phone.
+    final roomy = wide && !SubPanelScope.of(context);
+    final stacked =
+        !roomy && !_fits(context, [for (final tab in all.tabs) tab.name]);
+    final beside = roomy || stacked;
+    Widget book(int i) {
+      final tab = all.tabs[i], chosen = i == all.chosen;
+      final name = Text(
+        tab.name,
+        textAlign: beside ? TextAlign.start : TextAlign.center,
+        style: uiStyle(
+          context,
+          size: roomy ? 22 : 15,
+          weight: chosen ? FontWeight.w700 : FontWeight.w500,
+          color: chosen ? fgBright : muted,
+          height: 1.2,
+        ),
+      );
+      final mark = WaitingDot(
+        shown: tab.waiting && !chosen,
+        child: KanjiMark(
+          tab.kanji,
+          size: roomy ? 30 : 24,
+          color: chosen ? null : muted,
+        ),
+      );
+      return FocusBox(
+        key: ValueKey('tab-${tab.kanji}'),
+        isTV: wide,
+        focusNode: all._focus[i],
+        radius: KageRadius.spine,
+        frameGap: 2,
+        selected: chosen,
+        onPressed: () => all.choose(i),
+        // Screen readers say the chosen one when the page opens.
+        child: Semantics(
+          header: chosen,
+          namesRoute: chosen,
+          child: ClipRRect(
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(KageRadius.spine),
+              right: Radius.circular(KageRadius.thumb),
+            ),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 56),
+              padding: EdgeInsets.symmetric(
+                horizontal: beside ? KageSpace.s4 : KageSpace.s2,
+                vertical: KageSpace.s2,
+              ),
+              decoration: BoxDecoration(
+                color: chosen ? panelRaised : panel,
+                border: Border(
+                  left: BorderSide(
+                    color: chosen ? context.accent : lineStrong,
+                    width: 3,
+                  ),
+                ),
+              ),
+              child: beside
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        mark,
+                        const SizedBox(width: KageSpace.s3),
+                        Flexible(child: name),
+                      ],
+                    )
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [mark, const SizedBox(height: 4), name],
+                    ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (stacked) {
+      return FrameOutdent(
+        by: 2,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [for (var i = 0; i < all.tabs.length; i++) book(i)],
+        ),
+      );
+    }
+    if (roomy) {
+      return FrameOutdent(
+        by: 2,
+        child: Wrap(
+          spacing: KageSpace.s2,
+          runSpacing: KageSpace.s2,
+          children: [for (var i = 0; i < all.tabs.length; i++) book(i)],
+        ),
+      );
+    }
+    return FrameOutdent(
+      by: 2,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < all.tabs.length; i++) ...[
+              if (i > 0) const SizedBox(width: KageSpace.s1),
+              Expanded(child: book(i)),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -3128,7 +3439,7 @@ Future<T?> openSubPage<T>(
       child: Align(
         alignment: Alignment.centerRight,
         child: Container(
-          width: (MediaQuery.sizeOf(context).width * .35).clamp(432, 560),
+          width: SubPanelScope.width(context),
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: bg,
@@ -3176,6 +3487,10 @@ class SubPanelScope extends InheritedWidget {
   const SubPanelScope({super.key, required super.child});
   static bool of(BuildContext context) =>
       context.getInheritedWidgetOfExactType<SubPanelScope>() != null;
+
+  /// How wide a panel is in this window.
+  static double width(BuildContext context) =>
+      (MediaQuery.sizeOf(context).width * .35).clamp(432, 560);
   @override
   bool updateShouldNotify(SubPanelScope old) => false;
 }
@@ -3206,23 +3521,26 @@ class _SynopsisState extends State<Synopsis> {
         )..layout(maxWidth: constraints.maxWidth);
         final long = painter.didExceedMaxLines;
         painter.dispose();
+        final words = Text(
+          widget.text,
+          key: const Key('synopsis'),
+          maxLines: open ? null : widget.lines,
+          overflow: open ? null : TextOverflow.ellipsis,
+          style: style,
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AnimatedSize(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : KageMotion.base,
-              curve: KageMotion.enter,
-              alignment: Alignment.topLeft,
-              child: Text(
-                widget.text,
-                key: const Key('synopsis'),
-                maxLines: open ? null : widget.lines,
-                overflow: open ? null : TextOverflow.ellipsis,
-                style: style,
+            // An AnimatedSize that takes no time fails as it folds.
+            if (MediaQuery.disableAnimationsOf(context))
+              words
+            else
+              AnimatedSize(
+                duration: KageMotion.base,
+                curve: KageMotion.enter,
+                alignment: Alignment.topLeft,
+                child: words,
               ),
-            ),
             if (long)
               FrameOutdent(
                 by: 4,

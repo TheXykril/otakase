@@ -21,6 +21,7 @@ import 'auth_test.dart' show MemoryTokens;
 import 'profiles_widget_test.dart' show prepare;
 import 'movies_test.dart' show MovieCore;
 import 'tv_focus_test.dart' show key, navigation;
+import 'tv_navigation_audit_test.dart' show moreRow, pageTab;
 import 'tv_reachability_test.dart' show describe, focusedOn, onTopPage;
 import 'widget_test.dart' as fixture;
 
@@ -246,14 +247,11 @@ void main() {
     final second = await m.add('Other');
     await tester.pumpWidget(ProfileHost(manager: m));
     await tester.pumpAndSettle();
-    navigation(tester, 'More').requestFocus();
-    await tester.pump();
-    await key(tester, LogicalKeyboardKey.select);
-    for (var i = 0; i < 30 && !focusedOn('Profiles'); i++) {
+    await moreRow(tester, 'Accounts');
+    await pageTab(tester, '人');
+    for (var i = 0; i < 6 && !focusedOn('Switch profile'); i++) {
       await key(tester, LogicalKeyboardKey.arrowDown);
     }
-    expect(focusedOn('Profiles'), isTrue);
-    await key(tester, LogicalKeyboardKey.select);
     expect(focusedOn('Switch profile'), isTrue);
     await key(tester, LogicalKeyboardKey.select);
     final target = find.byKey(ValueKey('profile-${second.id}'));

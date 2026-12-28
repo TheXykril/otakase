@@ -26,6 +26,46 @@ void main() {
     );
   });
 
+  testWidgets('synopsis opens and closes with animations off', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpWidget(host(Synopsis('word ' * 200, lines: 2)));
+    for (final name in ['More', 'Less', 'More']) {
+      await tester.ensureVisible(find.text(name));
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('a typed number arrives, and its window closes cleanly', (
+    tester,
+  ) async {
+    int? typed;
+    await tester.pumpWidget(
+      host(
+        AppStepper(
+          label: 'Episode',
+          value: 3,
+          text: '3',
+          max: 12,
+          onChanged: (v) => typed = v,
+        ),
+      ),
+    );
+    await tester.tap(find.text('3'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('stepper-input')), '9');
+    await tester.tap(find.text('Set'));
+    // A slow device still draws the window for a while.
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(tester.takeException(), isNull);
+    }
+    expect(typed, 9);
+  });
+
   testWidgets('short synopsis has no More', (tester) async {
     await tester.pumpWidget(host(const Synopsis('Short.')));
     expect(find.text('More'), findsNothing);

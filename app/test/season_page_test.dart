@@ -13,6 +13,7 @@ import 'package:otakase/data/models.dart';
 import 'package:otakase/data/store.dart';
 import 'package:otakase/services.dart';
 import 'package:otakase/ui/components.dart';
+import 'package:otakase/ui/page_groups.dart';
 import 'package:otakase/ui/season_page.dart';
 import 'package:otakase/ui/season_week.dart';
 import 'package:otakase/ui/show_page.dart';
@@ -143,7 +144,8 @@ Future<AppServices> open(
             builder: (context) => Center(
               child: TextButton(
                 autofocus: true,
-                onPressed: () => openSeason(context, s, isTV && !desktop),
+                onPressed: () =>
+                    openSchedule(context, s, isTV && !desktop, season: true),
                 child: const Text('Home'),
               ),
             ),
@@ -403,7 +405,7 @@ void main() {
     expect(find.text('From Monday 4 January, 15:00'), findsOneWidget);
     expect(on(keep), isTrue);
     await key(LogicalKeyboardKey.arrowUp);
-    expect(on(back), isTrue);
+    expect(on(find.byKey(const ValueKey('tab-旬'))), isTrue);
     await key(LogicalKeyboardKey.arrowDown);
     expect(on(keep), isTrue);
     await key(LogicalKeyboardKey.arrowLeft);

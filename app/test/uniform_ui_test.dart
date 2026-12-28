@@ -90,14 +90,16 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('notification settings open from More, not on a TV', (
+  testWidgets('notification settings open from News, not on a TV', (
     tester,
   ) async {
     desktop();
     await fixture.launch(tester, tv: true);
     await tester.tap(find.byKey(const Key('nav-More')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('more-Notifications')));
+    await tester.tap(find.byIcon(LucideIcons.bell).hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tab-設')));
     await tester.pumpAndSettle();
     expect(find.text('New episode alerts'), findsOneWidget);
     expect(find.text('News and new versions'), findsOneWidget);
@@ -108,7 +110,9 @@ void main() {
     await tester.tap(find.byKey(const Key('nav-More')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('more-Look & sound')), findsOneWidget);
-    expect(find.byKey(const ValueKey('more-Notifications')), findsNothing);
+    await tester.tap(find.byIcon(LucideIcons.bell).hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.byType(PageTabRow), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

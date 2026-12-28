@@ -234,14 +234,15 @@ class _ProfilesPageState extends State<ProfilesPage> {
       body: ListView(
         // A wide window keeps the list a readable width instead of
         // stretching every button edge to edge.
-        padding:
-            EdgeInsets.symmetric(
-              horizontal: math.max(
-                widget.manager.isTV ? 48 : 20,
-                (MediaQuery.sizeOf(context).width - 760) / 2,
-              ),
-            ) +
-            EdgeInsets.only(top: 8, bottom: contentBottom(context)),
+        padding: SubPanelScope.of(context)
+            ? pagePadding(context)
+            : EdgeInsets.symmetric(
+                    horizontal: math.max(
+                      widget.manager.isTV ? 48 : 20,
+                      (MediaQuery.sizeOf(context).width - 760) / 2,
+                    ),
+                  ) +
+                  EdgeInsets.only(top: 8, bottom: contentBottom(context)),
         children: [
           PageHeading(tr('Profiles'), '人'),
           const SizedBox(height: 12),

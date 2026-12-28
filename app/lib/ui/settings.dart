@@ -226,17 +226,20 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title ?? settingLabel(key)),
-        content: RemoteTextInput(
-          isTV: widget.isTV,
-          builder: (focus) => FieldName(
-            title ?? settingLabel(key),
-            controller: controller,
-            child: TextField(
-              focusNode: focus,
-              autofocus: true,
+        content: DisposeText(
+          controller,
+          child: RemoteTextInput(
+            isTV: widget.isTV,
+            builder: (focus) => FieldName(
+              title ?? settingLabel(key),
               controller: controller,
-              decoration: InputDecoration(hintText: tr('Enter a value')),
-              onSubmitted: (v) => Navigator.pop(context, v),
+              child: TextField(
+                focusNode: focus,
+                autofocus: true,
+                controller: controller,
+                decoration: InputDecoration(hintText: tr('Enter a value')),
+                onSubmitted: (v) => Navigator.pop(context, v),
+              ),
             ),
           ),
         ),
@@ -256,9 +259,6 @@ class _SettingsPageState extends State<SettingsPage> {
       await store.set(key, result.trim());
       widget.services.catalog.clear();
     }
-    // Dialog transitions can still paint the text field after its future completes.
-    await Future<void>.delayed(const Duration(milliseconds: 250));
-    controller.dispose();
   }
 
   Future<void> choose(String key, List<String> values) async {
@@ -489,7 +489,7 @@ class _SettingsPageState extends State<SettingsPage> {
     children: [
       Padding(
         padding: EdgeInsets.fromLTRB(
-          widget.embedded ? 0 : 20,
+          widget.embedded ? 0 : pagePadding(context).left,
           widget.embedded ? 0 : 8,
           widget.embedded ? 0 : 20,
           16,
@@ -880,15 +880,6 @@ class _SettingsPageState extends State<SettingsPage> {
             'and pair without a code. Needs your Otakase account.',
           ),
         ),
-        if (isDesktop)
-          toggle(
-            'DiscordPresence',
-            store.adultAllowed
-                ? tr(
-                    'Your Discord status shows the show and episode playing. 18+ titles never show.',
-                  )
-                : tr('Your Discord status shows the show and episode playing.'),
-          ),
         if (isDesktop) ...[
           if (systemInstall.available)
             FutureBuilder<bool>(

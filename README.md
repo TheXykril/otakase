@@ -64,7 +64,7 @@ Otakase to the Start menu and the `otakase` command to your terminal.
 Download [otakase-app-macos.zip](https://github.com/TheXykril/otakase/releases/latest/download/otakase-app-macos.zip),
 unzip it and move **Otakase** to Applications. It works on Apple Silicon and
 Intel. The app is not signed by Apple yet, so the first time, right-click it
-and choose **Open**. For the `otakase` terminal command, choose **Settings >
+and choose **Open**. For the `otakase` terminal command, choose **More >
 Playback > Add to apps and terminal** in the app.
 
 ### Linux
@@ -109,12 +109,11 @@ under **Accounts**.
 
 Pick a show, pick an episode, and it plays. **Sub/Dub** and the **Tracks**
 button in the player (the subtitles icon on phones and TVs) choose the audio
-and subtitles. Skips, quality and volume are under **More > Playback**, or
-**Settings > Playback** on a computer.
+and subtitles. Skips, quality and volume are under **More > Playback**.
 
 On a computer, the launcher is a small popup you open with a keyboard shortcut
 from anywhere: type to filter, Enter to pick, Esc to go back. Set the shortcut
-under **Settings > Playback > Launcher shortcut**.
+under **More > Playback > Launcher shortcut**.
 
 More on the [help pages](https://otakase.com/help/).
 

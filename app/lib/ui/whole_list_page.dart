@@ -332,7 +332,9 @@ class _WholeListPageState extends State<WholeListPage> {
     if (titles.isEmpty) {
       return SingleChildScrollView(
         child: EmptyState(
-          message: tr('Nothing found. Try another title or spelling.'),
+          message: query.text.trim().isEmpty
+              ? tr('This list is empty now.')
+              : tr('Nothing found. Try another title or spelling.'),
         ),
       );
     }

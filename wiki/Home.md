@@ -3,14 +3,19 @@
 The [website](https://otakase.com/#download) has the downloads for every
 system. These pages cover using Otakase.
 
-## More and Settings
+## More
 
-Everything besides Home and Search is under **More** on phones and TVs and
-under **Settings** on computers, in the same groups: **Watching**, **Your
-profile**, **Devices**, **Community** and **Help & app**. Where these pages say
-More, a computer has Settings.
+Everything besides Home and Search is under **More**: the settings, your
+accounts, what you do with friends, and the schedule.
 
-**Schedule**, under Watching, lists the anime airing each day. With movies &
+Some pages have tabs at the top:
+
+- **Accounts**: your accounts and **Profiles**.
+- **Schedule**: what airs each day and **In season**.
+- **Together**: **Watch parties**, **Lit windows** and **Pick together**.
+- **News**: what is new and, on phones and computers, its **Settings**.
+
+**Schedule** lists the anime airing each day. With movies &
 shows on and Trakt signed in, it also lists new episodes of the series you
 watch or have on your Trakt watchlist.
 
@@ -106,8 +111,8 @@ evenings, Home stops asking.
 **Pick together** finds something two people both want to watch. You need a TV
 or a computer with Otakase, and two phones.
 
-1. On both phones open **More > Pick together** and pick the TV. If a phone is
-   not paired with it yet, scan the code that the TV shows.
+1. On both phones open **More > Together > Pick together** and pick the TV. If a
+   phone is not paired with it yet, scan the code that the TV shows.
 2. Go through the titles. Swipe right or press **Yes**, swipe left or press
    **No**. The arrow at the top takes your last answer back.
 3. When you both said yes to the same title, the TV ties a gold bow around it.
@@ -117,12 +122,12 @@ The titles come from both your lists, and popular ones fill them up. The last
 ones you each said yes to hang on the thread on the TV. A no is never shown to
 anyone.
 
-You can also open **More > Pick together** on the TV first. While a video plays
-there, the phone asks before it stops it.
+You can also open **More > Together > Pick together** on the TV first. While a
+video plays there, the phone asks before it stops it.
 
 ## Lit windows
 
-**More > Lit windows** shows when friends watch something with Otakase, and
+**More > Together > Lit windows** shows when friends watch something with Otakase, and
 what. Each friend is a window on a street, lit while something plays there. You
 need an Otakase account.
 
@@ -171,7 +176,7 @@ once a day while Otakase is open.
 
 ## In season
 
-**More > In season** has the new anime of the season as a stack of cards. From
+**More > Schedule > In season** has the new anime of the season as a stack of cards. From
 three weeks before a season starts it is the coming one.
 
 - Swipe a card right or press **Keep** to put it on your Planning list. Swipe
@@ -274,8 +279,8 @@ plays, new episodes, messages from Otakase, downloads and a new version.
 - A new card comes up from behind the one in front for a few seconds. Press it
   to bring it forward. A gold edge marks a card you have not looked at yet.
 
-**More > Notifications** switches the pop-ups about news off, and **New episode
-alerts** on. On Android 13 and later, allow notifications for Otakase when it asks.
+**More > News > Settings** switches the pop-ups about news off, and **New
+episode alerts** on. On Android 13 and later, allow notifications for Otakase when it asks.
 
 ## Using Otakase
 

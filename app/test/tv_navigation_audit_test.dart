@@ -105,6 +105,20 @@ Future<void> moreRow(WidgetTester tester, String title) async {
   await key(tester, LogicalKeyboardKey.select);
 }
 
+/// From anywhere on a page with tabs to the one with [kanji].
+Future<void> pageTab(WidgetTester tester, String kanji) async {
+  final row = find.byType(PageTabRow);
+  final tab = find.byKey(ValueKey('tab-$kanji'));
+  for (var i = 0; i < 24 && !focusedWithin(row); i++) {
+    await key(tester, LogicalKeyboardKey.arrowUp);
+  }
+  for (var i = 0; i < 4 && !focusedWithin(tab); i++) {
+    await key(tester, LogicalKeyboardKey.arrowRight);
+  }
+  expect(focusedWithin(tab), isTrue, reason: 'Unreachable tab: $kanji');
+  await key(tester, LogicalKeyboardKey.select);
+}
+
 void main() {
   testWidgets('TV Search voice control and filters sit beside the field', (
     tester,
@@ -269,7 +283,8 @@ void main() {
     tester,
   ) async {
     await launchAudit(tester);
-    await moreRow(tester, 'Profiles');
+    await moreRow(tester, 'Accounts');
+    await pageTab(tester, '人');
     final manage = find.byKey(const ValueKey('manage-profile-2'));
     for (var i = 0; i < 24 && !focusedWithin(manage); i++) {
       await key(tester, LogicalKeyboardKey.arrowDown);
@@ -321,11 +336,10 @@ void main() {
 
   for (final title in [
     'Accounts',
-    'Profiles',
     'Playback',
     'Subtitles & languages',
     'Schedule',
-    'Watch parties',
+    'Together',
     'Report a problem',
     'Phone remote',
     'Look & sound',

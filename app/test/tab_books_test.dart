@@ -139,7 +139,7 @@ void main() {
 
     await tester.tap(find.text('MORE'));
     await settle();
-    final windows = find.byKey(const ValueKey('more-Lit windows'));
+    final windows = find.byKey(const ValueKey('more-Together'));
     await tester.scrollUntilVisible(
       windows,
       200,

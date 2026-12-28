@@ -23,13 +23,13 @@ import '../words/dates.dart';
 import '../words/words.dart';
 import 'block_cards.dart';
 import 'components.dart';
+import 'page_groups.dart' show openSchedule;
 import 'downloads_page.dart' show openDownloads;
 import 'effects.dart';
 import 'evening_page.dart' show openEvening;
 import 'gold.dart';
 import 'list_shelf.dart' show ShelfTitle;
 import 'movies_pages.dart' show titleCardsOf;
-import 'season_page.dart' show openSeason;
 import 'slow_ticker.dart';
 import 'surprise_pick.dart';
 import 'your_year.dart' show openYourYear;
@@ -181,7 +181,7 @@ class BlockHands {
       case 'downloads':
         unawaited(openDownloads(context, services, isTV));
       case 'season':
-        unawaited(openSeason(context, services, isTV));
+        unawaited(openSchedule(context, services, isTV, season: true));
       case 'evening':
         unawaited(openEvening(context, services, isTV));
       case 'year':

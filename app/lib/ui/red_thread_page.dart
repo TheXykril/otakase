@@ -292,19 +292,21 @@ class _RedThreadPageState extends State<RedThreadPage>
             'friend': otherName,
             'name': link.tv.name,
           });
-    return Row(
-      children: [
-        Expanded(child: PageHeading(tr('Pick together'), '縁', note: note)),
-        if (view?.state == ThreadState.picking && at > 0)
-          AppButton(
-            key: const Key('thread-back'),
-            label: tr('Take back the last answer'),
-            icon: LucideIcons.undo2,
-            iconOnly: true,
-            variant: ButtonVariant.secondary,
-            onPressed: link!.live ? takeBack : null,
-          ),
-      ],
+    return PageHeading(
+      tr('Pick together'),
+      '縁',
+      note: note,
+      tabs: view?.other == null,
+      action: view?.state == ThreadState.picking && at > 0
+          ? AppButton(
+              key: const Key('thread-back'),
+              label: tr('Take back the last answer'),
+              icon: LucideIcons.undo2,
+              iconOnly: true,
+              variant: ButtonVariant.secondary,
+              onPressed: link!.live ? takeBack : null,
+            )
+          : null,
     );
   }
 
@@ -315,7 +317,7 @@ class _RedThreadPageState extends State<RedThreadPage>
     Widget? above,
     List<Widget> buttons = const [],
   }) => ListView(
-    padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
     children: [
       heading(),
       const SizedBox(height: KageSpace.s5),
@@ -411,7 +413,7 @@ class _RedThreadPageState extends State<RedThreadPage>
       alone ? tr('Waiting for the second phone') : tr('One moment'),
       alone
           ? tr(
-              'Open More, then Pick together, on it too. Or scan the code on {tv} with its camera.',
+              'Open More, Together, then Pick together, on it too. Or scan the code on {tv} with its camera.',
               {'tv': tv},
             )
           : tr('Looking through both lists.'),
@@ -468,9 +470,9 @@ class _RedThreadPageState extends State<RedThreadPage>
                 (box.maxWidth - 90) / .7,
               );
               return SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: box.maxHeight - 28),
+                  constraints: BoxConstraints(minHeight: box.maxHeight - 20),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [

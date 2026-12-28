@@ -13,25 +13,12 @@ import '../desktop/desktop_home.dart' show desktopSide;
 import '../services.dart';
 import 'community_page.dart' show communityMessage;
 import 'components.dart';
-import 'more_page.dart' show openAccounts;
+import 'page_groups.dart' show openAccounts;
 import 'profile_books.dart' show BooksHeader;
 import 'seal_controls.dart';
 import 'window_art.dart';
 import 'your_window_page.dart';
 import '../words/words.dart';
-
-/// [code] is a friend's, from a link: the page asks whether to use it.
-Future<void> openLitWindows(
-  BuildContext context,
-  AppServices services,
-  bool isTV, {
-  String? code,
-}) => Navigator.push(
-  context,
-  OtakaseRoute<void>(
-    builder: (_) => LitWindowsPage(services: services, isTV: isTV, code: code),
-  ),
-);
 
 /// "Mio is watching Frieren".
 String watchingLine(Neighbour who, Light? light) => light == null
@@ -76,6 +63,8 @@ class LitWindowsPage extends StatefulWidget {
   });
   final AppServices services;
   final bool isTV;
+
+  /// A friend's, from a link: the page asks whether to use it.
   final String? code;
 
   @override
@@ -214,7 +203,7 @@ class _LitWindowsPageState extends State<LitWindowsPage> {
     final asked = asks.isNotEmpty;
     // Large letters need the whole width of a phone.
     final large = !wide && MediaQuery.textScalerOf(context).scale(100) > 125;
-    final title = PageHeading(
+    PageHeading title([Widget? action]) => PageHeading(
       tr('Lit windows'),
       '灯',
       note: street == null
@@ -222,8 +211,9 @@ class _LitWindowsPageState extends State<LitWindowsPage> {
           : street.open
           ? tr('Your curtain is open')
           : tr('Your curtain is closed'),
+      action: action,
     );
-    if (street == null) return title;
+    if (street == null) return title();
     final own = AppButton(
       key: const Key('own-window'),
       label: wide && asked ? askingLine(asks) : tr('Your window'),
@@ -233,19 +223,12 @@ class _LitWindowsPageState extends State<LitWindowsPage> {
       isTV: widget.isTV,
       onPressed: openOwn,
     );
-    if (large) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          title,
-          FrameOutdent(child: own),
-        ],
-      );
-    }
-    return Row(
+    if (!large) return title(own);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: title),
-        own,
+        title(),
+        FrameOutdent(child: own),
       ],
     );
   }
@@ -516,7 +499,7 @@ class _LitWindowsPageState extends State<LitWindowsPage> {
         Expanded(
           child: LayoutBuilder(
             builder: (context, box) => ListView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
               children: [
                 heading(),
                 if (windows.street!.asks.isNotEmpty) ...[
@@ -604,7 +587,7 @@ class _LitWindowsPageState extends State<LitWindowsPage> {
   Widget apart(Widget child) => ListView(
     padding: EdgeInsets.fromLTRB(
       wide ? desktopSide : 20,
-      wide ? 0 : 16,
+      wide ? 0 : 8,
       wide ? desktopSide : 20,
       24,
     ),

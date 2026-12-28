@@ -33,7 +33,7 @@ final pages = <String, Widget Function(AppServices, bool tv)>{
   'Diagnostics': (s, tv) => DiagnosticsHub(services: s, isTV: tv),
   'Downloads': (s, tv) => DownloadsPage(services: s, isTV: tv),
   'Genres you like': (s, tv) => GenresPage(services: s, isTV: tv),
-  'Notifications': (s, tv) => NoticesPage(services: s, isTV: tv),
+  'News': (s, tv) => NoticesPage(services: s, isTV: tv),
   'Report a problem': (s, tv) => ReportPage(services: s, isTV: tv),
   'Watch parties': (s, tv) => WatchPartiesPage(services: s, isTV: tv),
   'Your town': (s, tv) => SkyTownPage(services: s, isTV: tv),
@@ -128,10 +128,7 @@ void main() {
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
       await tester.pump();
     }
-    expect(
-      books.keys,
-      containsAll(['Playback', 'Watch parties', 'Diagnostics']),
-    );
+    expect(books.keys, containsAll(['Playback', 'Together', 'Diagnostics']));
     expect(
       books.values.map((book) => book.icon).toSet(),
       hasLength(books.length),

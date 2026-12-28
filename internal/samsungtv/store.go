@@ -34,8 +34,9 @@ func openStore(folder string) (*store, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := json.Unmarshal(saved, s); err != nil {
-		return nil, err
+	if json.Unmarshal(saved, s) != nil {
+		// Nothing in it is worth more than a TV that can be set up again.
+		return &store{path: s.path, TVs: map[string]known{}}, nil
 	}
 	if s.TVs == nil {
 		s.TVs = map[string]known{}

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../data/app_log.dart';
 import '../data/community_extras.dart';
 import '../data/problem_report.dart';
-import '../data/models.dart';
 import '../services.dart';
 import 'components.dart';
 import 'top_line.dart';
@@ -208,74 +207,5 @@ Future<void> offerCrashReport(
         crash: true,
       ),
     ),
-  );
-}
-
-/// The server club row: plays the club's show.
-Widget? clubTile(
-  BuildContext context,
-  AppServices s,
-  bool isTV,
-  void Function(Anime) open,
-) {
-  final c = s.extras.club;
-  if (c == null) return null;
-  return ListTile(
-    contentPadding: EdgeInsets.zero,
-    leading: const Icon(Icons.groups_outlined),
-    title: Text(tr('Server club')),
-    subtitle: Text(
-      tr('{club} · {caughtUp} of {joined} caught up', {
-        'club': clubLabel(c),
-        'caughtUp': c.caughtUp,
-        'joined': c.joined,
-      }),
-    ),
-    onTap: () => open(Anime(id: c.anilistId, title: c.title)),
-  );
-}
-
-/// The Community extras for the Discord page: club and report.
-class CommunityExtrasSection extends StatelessWidget {
-  const CommunityExtrasSection({
-    super.key,
-    required this.services,
-    required this.isTV,
-    required this.open,
-  });
-  final AppServices services;
-  final bool isTV;
-  final void Function(Anime) open;
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: services.extras,
-    builder: (context, _) {
-      final club = clubTile(context, services, isTV, open);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ?club,
-          FrameOutdent(
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                AppButton(
-                  label: tr('Report a problem'),
-                  isTV: isTV,
-                  onPressed: () => Navigator.push(
-                    context,
-                    OtakaseRoute<void>(
-                      builder: (_) =>
-                          ReportPage(services: services, isTV: isTV),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      );
-    },
   );
 }

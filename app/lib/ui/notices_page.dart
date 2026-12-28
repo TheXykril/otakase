@@ -21,17 +21,6 @@ import 'tab_note.dart';
 import 'update_page.dart';
 import '../words/words.dart';
 
-Future<void> openNotices(
-  BuildContext context,
-  AppServices services,
-  bool isTV,
-) => openSubPage<void>(
-  context,
-  NoticesPage(services: services, isTV: isTV),
-  isTV: isTV,
-  label: tr('Notifications'),
-);
-
 /// The bell with a dot while something in the inbox is unread.
 class NoticeBell extends StatelessWidget {
   const NoticeBell({super.key, required this.services, this.color, this.size});
@@ -263,7 +252,7 @@ class _NoticesPageState extends State<NoticesPage> {
         return ListView(
           padding: pagePadding(context),
           children: [
-            PageHeading(tr('Notifications'), '鈴'),
+            PageHeading(tr('News'), '報'),
             if (items.isEmpty)
               EmptyState(
                 message: tr(

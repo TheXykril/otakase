@@ -1,8 +1,7 @@
 # Skip times
 
 Openings, endings and recaps skip on their own, as set under **More >
-Playback** (**Settings > Playback** on a computer). Otakase first uses the
-times that come with the video. If the opening or ending is missing there, it
+Playback**. Otakase first uses the times that come with the video. If the opening or ending is missing there, it
 asks [AniSkip](https://api.aniskip.com/api-docs), [TheIntroDB](https://theintrodb.org)
 and [Anime-Skip](https://anime-skip.com). Some episodes have times for only one
 of the two, or for neither.

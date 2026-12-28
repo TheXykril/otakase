@@ -33,12 +33,12 @@ Future<ProfileManager> prepare(WidgetTester tester, {bool tv = false}) async {
   return m;
 }
 
-/// From Home to More, Profiles.
+/// From Home to More, Accounts, Profiles.
 Future<void> openProfiles(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('nav-More')));
   await tester.pumpAndSettle();
   await tester.scrollUntilVisible(
-    find.byKey(const ValueKey('more-Profiles')),
+    find.byKey(const ValueKey('more-Accounts')),
     150,
     scrollable: find
         .descendant(
@@ -48,11 +48,13 @@ Future<void> openProfiles(WidgetTester tester) async {
         .first,
   );
   await Scrollable.ensureVisible(
-    tester.element(find.byKey(const ValueKey('more-Profiles'))),
+    tester.element(find.byKey(const ValueKey('more-Accounts'))),
     alignment: .5,
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('more-Profiles')));
+  await tester.tap(find.byKey(const ValueKey('more-Accounts')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('tab-人')));
   await tester.pumpAndSettle();
 }
 

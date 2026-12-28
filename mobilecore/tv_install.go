@@ -180,8 +180,12 @@ func (i *tvInstaller) start(ctx context.Context, in tvInstallRequest) (any, erro
 		return nil, err
 	}
 	i.mu.Lock()
-	defer i.mu.Unlock()
+	late := i.running
 	i.running = next
+	i.mu.Unlock()
+	if late != nil {
+		late.close()
+	}
 	return next.status(), nil
 }
 

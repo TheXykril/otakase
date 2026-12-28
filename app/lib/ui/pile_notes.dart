@@ -10,9 +10,9 @@ import '../data/notices.dart';
 import '../data/tv_remote.dart';
 import '../services.dart';
 import 'components.dart';
+import 'page_groups.dart';
 import 'downloads_page.dart';
 import 'episode_out.dart';
-import 'lit_windows_page.dart';
 import 'note_pile.dart';
 import 'notices_page.dart';
 import 'playing_card.dart';
@@ -284,8 +284,14 @@ class _AsksCardState extends State<_AsksCard> {
           title: who,
           caption: many ? tr('Want to be friends') : tr('Wants to be friends'),
           trailing: Icon(LucideIcons.chevronRight, size: 22, color: muted),
-          onPressed: () =>
-              unawaited(openLitWindows(context, widget.services, false)),
+          onPressed: () => unawaited(
+            openTogether(
+              context,
+              widget.services,
+              false,
+              first: Together.windows,
+            ),
+          ),
         );
       },
     );

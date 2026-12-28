@@ -15,7 +15,7 @@ class Glide extends ScrollActivity {
     _ticker = _position.context.vsync.createTicker(_tick)..start();
   }
 
-  final ScrollPositionWithSingleContext _position;
+  ScrollPositionWithSingleContext _position;
 
   /// Where the page should stop, and the nearest place it can reach.
   double _wanted, _goal;
@@ -76,6 +76,16 @@ class Glide extends ScrollActivity {
     // Moving the page can have started another activity.
     if (_running[_position] != this) return;
     if (over != 0 || _spring.isDone(_t)) _position.goBallistic(0);
+  }
+
+  // A list that gets a new position, as when its window changes, hands the
+  // motion on to it.
+  @override
+  void updateDelegate(ScrollActivityDelegate value) {
+    super.updateDelegate(value);
+    if (value is! ScrollPositionWithSingleContext) return;
+    if (_running[_position] == this) _running.remove(_position);
+    _running[_position = value] = this;
   }
 
   // A lazy list learns its real length on the way, so a goal past the end

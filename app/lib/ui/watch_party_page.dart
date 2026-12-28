@@ -5,10 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core.dart';
+import '../data/community_extras.dart' show ServerClub;
+import '../data/models.dart' show Anime;
 import '../data/watch_party.dart';
 import '../services.dart';
 import 'community_page.dart';
+import 'community_extras_page.dart' show clubLabel;
 import 'components.dart';
+import 'show_page.dart';
 import 'top_line.dart';
 import '../words/words.dart';
 
@@ -297,11 +301,45 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
     );
   }
 
+  /// What the Discord server watches together, week by week.
+  Widget clubBook(ServerClub club) => FrameOutdent(
+    by: 3,
+    child: FocusBox(
+      key: const Key('server-club'),
+      isTV: widget.isTV,
+      radius: KageRadius.spine,
+      onPressed: () => unawaited(
+        Navigator.push(
+          context,
+          OtakaseRoute<void>(
+            builder: (_) => ShowPage(
+              services: widget.services,
+              anime: Anime(id: club.anilistId, title: club.title),
+              isTV: widget.isTV,
+            ),
+          ),
+        ),
+      ),
+      child: BookTile(
+        isTV: widget.isTV,
+        band: const KanjiMark('友', size: 30),
+        title: tr('Server club'),
+        caption: tr('{club} · {caughtUp} of {joined} caught up', {
+          'club': clubLabel(club),
+          'caughtUp': club.caughtUp,
+          'joined': club.joined,
+        }),
+        trailing: Icon(LucideIcons.chevronRight, size: 22, color: muted),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([
       party,
       widget.services.discord,
+      widget.services.extras,
       widget.services.store,
     ]),
     builder: (context, _) {
@@ -309,7 +347,9 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
       return Scaffold(
         appBar: PageBar(isTV: widget.isTV),
         body: ListView(
-          padding: pagePadding(context),
+          padding: AppLayout.tvOf(context)
+              ? EdgeInsets.fromLTRB(48, 16, 48, contentBottom(context))
+              : pagePadding(context),
           children: [
             PageHeading(tr('Watch parties'), '宴'),
             const SizedBox(height: 12),
@@ -530,6 +570,10 @@ class _WatchPartiesPageState extends State<WatchPartiesPage> {
                     style: uiStyle(context, color: muted, size: 15),
                   ),
                 ),
+            ],
+            if (widget.services.extras.club case final club?) ...[
+              const SizedBox(height: 24),
+              clubBook(club),
             ],
           ],
         ),

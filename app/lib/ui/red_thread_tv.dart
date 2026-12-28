@@ -118,14 +118,14 @@ class _ThreadTVPageState extends State<ThreadTVPage>
     ThreadState.waiting when thread.people.isEmpty => (
       tr('Pick a title together'),
       tr(
-        'Open More, then Pick together, on both phones. Or scan the code with '
+        'Open More, Together, then Pick together, on both phones. Or scan the code with '
         'the camera.',
       ),
     ),
     ThreadState.waiting when !thread.taken => (
       tr('Waiting for the second phone'),
       tr(
-        'Open More, then Pick together, on it. Or scan the code with the camera.',
+        'Open More, Together, then Pick together, on it. Or scan the code with the camera.',
       ),
     ),
     ThreadState.waiting => (
@@ -198,6 +198,15 @@ class _ThreadTVPageState extends State<ThreadTVPage>
       body: Column(
         children: [
           const BooksHeader(isTV: true, back: true),
+          // Leaving would send everyone away.
+          if (thread.people.isEmpty && PageTabs.of(context) != null)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(48, 8, 48, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: PageTabRow(),
+              ),
+            ),
           Expanded(
             child: LayoutBuilder(
               builder: (context, box) => SingleChildScrollView(

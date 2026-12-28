@@ -272,6 +272,7 @@ class _ListShelfState extends State<ListShelf> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
+      if (widget.lists.isEmpty) return const SizedBox.shrink();
       side = widget.isTV ? 48 : 20;
       gap = widget.isTV ? 26 : 12;
       final cover = isDesktop
