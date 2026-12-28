@@ -46,10 +46,26 @@ func (l ownOnly) Accept() (net.Conn, error) {
 	}
 }
 
-// own reports whether a connection comes from this device: one to its own
-// address comes from that same address.
+// own reports whether a connection comes from this device. One to its own
+// address usually comes from that same address, but a firewall that rewrites
+// senders, as Docker sets up, can make it any other address of the device.
 func own(local, remote net.Addr) bool {
 	to, ok := local.(*net.TCPAddr)
 	from, ok2 := remote.(*net.TCPAddr)
-	return ok && ok2 && (from.IP.IsLoopback() || from.IP.Equal(to.IP))
+	if !ok || !ok2 {
+		return false
+	}
+	if from.IP.IsLoopback() || from.IP.Equal(to.IP) {
+		return true
+	}
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return false
+	}
+	for _, a := range addrs {
+		if n, ok := a.(*net.IPNet); ok && n.IP.Equal(from.IP) {
+			return true
+		}
+	}
+	return false
 }

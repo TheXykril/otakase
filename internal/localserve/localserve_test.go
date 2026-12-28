@@ -90,3 +90,12 @@ func TestOwn(t *testing.T) {
 		}
 	}
 }
+
+// Docker rewrites the sender of a connection to the device's own address to
+// another address of the device.
+func TestOwnTakesAnotherAddressOfTheDevice(t *testing.T) {
+	home := net.ParseIP(networkAddress(t))
+	if !own(&net.TCPAddr{IP: net.IPv4(198, 51, 100, 7)}, &net.TCPAddr{IP: home}) {
+		t.Fatalf("%s is this device", home)
+	}
+}
