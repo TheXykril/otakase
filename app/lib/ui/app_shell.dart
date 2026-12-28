@@ -223,7 +223,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
     updates.addListener(updateFound);
     updateTimer = Timer.periodic(const Duration(hours: 1), (_) {
-      lookForUpdate();
+      if (!outOfSight()) lookForUpdate();
       lookForSeries();
     });
     lockScreen = LockScreen(widget.services);

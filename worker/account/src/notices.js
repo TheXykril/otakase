@@ -1,5 +1,5 @@
 // Notifications for the apps. The owner writes one with the bot's /notify;
-// the apps ask GET /v1/notices about once an hour and show what is new. No
+// the apps ask GET /v1/notices now and then and show what is new. No
 // sign-in is needed and nothing about who asked is kept. The app decides
 // what pops up: it remembers the ids it showed, and old ones only go in its
 // inbox.

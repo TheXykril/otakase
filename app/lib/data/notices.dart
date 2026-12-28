@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,10 +19,10 @@ import 'release_notes.dart';
 import 'store.dart';
 
 // Notifications from Otakase: the account server lists them
-// (worker/account/src/notices.js), the app asks about once an hour. All of
-// them stay in the inbox behind the bell; the new ones also pop up, on
-// phones from a background job (Notices.kt) and on computers while the app
-// runs. TVs only have the inbox.
+// (worker/account/src/notices.js), the open app asks about once an hour. All
+// of them stay in the inbox behind the bell; the new ones also pop up, on
+// phones from a job that runs twice a day (Notices.kt) and on computers while
+// the app runs. TVs only have the inbox.
 //
 // Each one pops up once at most. An id is marked as handled before it shows,
 // for the whole device and across windows and profiles, and one that is not
@@ -40,6 +41,15 @@ const freshPopupAge = Duration(days: 1);
 
 /// At most this many pop up at once; the inbox has the rest.
 const popupsAtOnce = 3;
+
+/// A phone or TV has the app behind another one, where nobody sees what it
+/// would ask the server for.
+bool outOfSight() =>
+    Host.smallDevice &&
+    switch (SchedulerBinding.instance.lifecycleState) {
+      AppLifecycleState.hidden || AppLifecycleState.paused => true,
+      _ => false,
+    };
 
 class Notice {
   Notice.fromJson(Json j)
@@ -90,6 +100,7 @@ class Notices extends ChangeNotifier {
     required this.claim,
     SystemPopups? popups,
     this.version = appVersion,
+    this.behind = outOfSight,
     DateTime Function()? now,
   }) : popups = popups ?? SystemPopups.instance,
        now = now ?? DateTime.now {
@@ -109,6 +120,7 @@ class Notices extends ChangeNotifier {
   final NoticeClaim claim;
   final SystemPopups popups;
   final String version;
+  final bool Function() behind;
   final DateTime Function() now;
 
   static const _listKey = 'Notices.list',
@@ -223,10 +235,12 @@ class Notices extends ChangeNotifier {
         n,
   ];
 
-  /// Checks now and every hour from here on.
+  /// Checks now and every hour from here on, except out of sight.
   void start() {
     if (_closed || _timer != null) return;
-    _timer = Timer.periodic(every, (_) => unawaited(refresh()));
+    _timer = Timer.periodic(every, (_) {
+      if (!behind()) unawaited(refresh());
+    });
     unawaited(refresh());
   }
 

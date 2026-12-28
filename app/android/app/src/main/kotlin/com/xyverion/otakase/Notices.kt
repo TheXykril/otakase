@@ -13,8 +13,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/// Notifications from Otakase and new versions. About once an hour Android
-/// runs this job, which asks the account server for the list; the open app
+/// Notifications from Otakase and new versions. Twice a day Android runs this
+/// job, which asks the account server for the list; the open app
 /// hands over the list it got too. Both go through [show], which remembers
 /// what it handled, so each one pops up once at most. While the app is on the
 /// screen it shows them itself and none pops up. No sign-in, no push service.
@@ -39,6 +39,9 @@ class Notices : JobService() {
         private const val channelId = "news"
         private const val hour = 60 * 60 * 1000L
 
+        /// Every run is a request to the account server.
+        private const val every = 12 * hour
+
         // The same ages as in app/lib/data/notices.dart: old news never pops
         // up, and right after an install or update only the last day counts.
         private const val popupAge = 72 * hour
@@ -56,10 +59,11 @@ class Notices : JobService() {
                 jobs.cancel(jobId)
                 return
             }
-            if (jobs.getPendingJob(jobId) != null) return
+            // Older versions left one that runs every hour.
+            if (jobs.getPendingJob(jobId)?.intervalMillis == every) return
             jobs.schedule(
                 JobInfo.Builder(jobId, ComponentName(context, Notices::class.java))
-                    .setPeriodic(hour)
+                    .setPeriodic(every)
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                     .setPersisted(true)
                     .build()

@@ -246,8 +246,8 @@ Hold or open **More**, and the same dot shows where it is.
 
 - **Android phones** show each one once as a notification while Otakase is
   closed or behind another app. While it is open, you only see it in the app.
-  News is checked about once an hour, new episodes of anime every three
-  hours. Series are only checked while Otakase is open.
+  News and new versions are checked about twice a day then, new episodes of
+  anime every three hours. Series are only checked while Otakase is open.
 - **Computers** show a pop-up while Otakase is open.
 - **TVs** show a small card at the top right for a new episode, while Otakase
   is open and no video plays. News waits behind the bell.

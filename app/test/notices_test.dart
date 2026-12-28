@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -61,7 +62,11 @@ class Device {
   final asked = <Uri>[];
   int status = 200;
 
-  Notices start({String version = '26.7.0', String profile = ''}) {
+  Notices start({
+    String version = '26.7.0',
+    String profile = '',
+    bool Function() behind = outOfSight,
+  }) {
     final client = MockClient((r) async {
       asked.add(r.url);
       return http.Response(
@@ -83,6 +88,7 @@ class Device {
       claim: folderClaims(() async => folder),
       popups: popups,
       version: version,
+      behind: behind,
       now: () => clock,
     );
     addTearDown(n.dispose);
@@ -228,6 +234,22 @@ void main() {
     next.learnChanges('- **Fixed.** The next one.');
     expect(next.unread, 1);
     expect(d.start(version: '0.0.0').updated, isNull);
+  });
+
+  test('asks every hour, but not behind another app', () async {
+    final device = await Device.make();
+    fakeAsync((async) {
+      var behind = false;
+      device.start(behind: () => behind).start();
+      async.elapse(const Duration(hours: 2));
+      expect(device.asked, hasLength(3));
+      behind = true;
+      async.elapse(const Duration(hours: 5));
+      expect(device.asked, hasLength(3));
+      behind = false;
+      async.elapse(const Duration(hours: 1));
+      expect(device.asked, hasLength(4));
+    });
   });
 
   test('asks for new versions as the update settings say', () async {

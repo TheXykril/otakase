@@ -274,9 +274,9 @@
   Otakase closes while it updates; a notification opens the new version.
 - **Notifications from Otakase.** News and new versions pop up once on phones
   and computers, and stay in the new inbox behind the bell at the top. After
-  an update it lists what changed. Phones check in the background about once
-  an hour; computers while Otakase is open. TVs have the inbox only. Turn the pop-ups off in
-  Settings, Notifications.
+  an update it lists what changed. Phones check about twice a day while
+  Otakase is closed; computers while Otakase is open. TVs have the inbox
+  only. Turn the pop-ups off in Settings, Notifications.
 - **New episode alerts pop up on computers.** They only showed as a line
   inside the app, and the switch for them was missing there. It is in
   Settings, Notifications.
