@@ -49,6 +49,9 @@ Each profile has its own language. Change it in **More > Subtitles & languages
   like a book. Press a spine to pick another list, or scroll along the shelf.
   It opens at the list you picked last. What you watch again has a list of its
   own, **Rewatching**. Films and series stand on the same lists.
+  The last tile of a long list, such as **+400**, opens all its titles on a page
+  of their own. There you can find one by name, sort them, or press the name on
+  top to go to another list.
 - **Picked for you**: what is popular now in the genres you like. Choose them in
   **More > Look & sound > Genres you like**.
 - **Trending**: what is popular now, without the shows you already have.

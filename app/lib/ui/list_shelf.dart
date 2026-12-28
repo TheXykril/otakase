@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../desktop/desktop_core.dart';
 import 'book_spine.dart';
 import 'components.dart';
+import 'whole_list_page.dart';
 import '../words/words.dart';
 
 /// One title on a list.
@@ -90,7 +91,8 @@ class ListShelf extends StatefulWidget {
   final String start;
   final ValueChanged<String>? onPicked;
 
-  /// Covers a list shows before its "Show all" tile.
+  /// Covers a list shows before its "Show all" tile, which opens the whole
+  /// list on a page of its own.
   final int few;
 
   /// How big the covers are, against the usual.
@@ -108,7 +110,9 @@ class _ListShelfState extends State<ListShelf> {
   final scroll = ScrollController();
   final row = GlobalKey<RemoteFocusRowState>();
   final spines = <String, GlobalKey>{};
-  final whole = <String>{};
+
+  /// What the page of a whole list shows, kept as new as the shelf.
+  late final latest = ValueNotifier(widget.lists);
   bool placed = false;
 
   /// The list whose menu is open.
@@ -124,8 +128,30 @@ class _ListShelfState extends State<ListShelf> {
     super.dispose();
   }
 
-  bool folds(ShelfList l) =>
-      l.titles.length > widget.few + 1 && !whole.contains(l.status);
+  @override
+  void didUpdateWidget(ListShelf old) {
+    super.didUpdateWidget(old);
+    // A page that listens cannot be rebuilt while this one is.
+    final lists = widget.lists;
+    WidgetsBinding.instance.addPostFrameCallback((_) => latest.value = lists);
+  }
+
+  bool folds(ShelfList l) => l.titles.length > widget.few + 1;
+
+  void openWhole(ShelfList l) => unawaited(
+    Navigator.push(
+      context,
+      OtakaseRoute<void>(
+        builder: (_) => WholeListPage(
+          lists: latest,
+          status: l.status,
+          isTV: widget.isTV,
+          onOpen: widget.onOpen,
+          scored: widget.scored,
+        ),
+      ),
+    ),
+  );
 
   void measure(double cover) {
     slots = [];
@@ -406,9 +432,7 @@ class _ListShelfState extends State<ListShelf> {
             width: s.width,
             child: RemoteFocusItem(
               index: i,
-              child: more
-                  ? showAll(l, i, height)
-                  : card(l, l.titles[s.title], s),
+              child: more ? showAll(l, height) : card(l, l.titles[s.title], s),
             ),
           ),
         );
@@ -431,7 +455,7 @@ class _ListShelfState extends State<ListShelf> {
     scored: widget.scored,
   );
 
-  Widget showAll(ShelfList l, int slot, double height) => FocusBox(
+  Widget showAll(ShelfList l, double height) => FocusBox(
     key: ValueKey('${widget.id}-${l.status}-all'),
     isTV: widget.isTV,
     outsideFrame: true,
@@ -440,13 +464,7 @@ class _ListShelfState extends State<ListShelf> {
       'titles': l.titles.length,
       'name': l.name,
     }),
-    onPressed: () {
-      setState(() => whole.add(l.status));
-      // The cover that takes the tile's place takes its focus too.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) row.currentState?.focusItem(slot);
-      });
-    },
+    onPressed: () => openWhole(l),
     child: Container(
       height: height,
       alignment: Alignment.center,

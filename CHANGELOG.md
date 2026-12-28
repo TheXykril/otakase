@@ -49,6 +49,9 @@
   stop with a list or a whole cover at the edge. A hard swipe goes to the next
   list. On TV the bar of the list you are in moves to the left edge and stays
   there.
+- **A long list has a page of its own.** The last tile of a list on Home, such
+  as +400, opens all its titles at once. Find one by name, sort them, or press
+  the name on top to go to another list.
 - **Otakase in Lithuanian.** Every page, message, notification and widget is
   there in English and in Lithuanian. The first start asks which one before
   anything else, in both languages. Each profile has its own, so one person's

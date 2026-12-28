@@ -5,6 +5,7 @@ import 'package:otakase/data/models.dart';
 import 'package:otakase/desktop/desktop_core.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/list_shelf.dart';
+import 'package:otakase/ui/whole_list_page.dart';
 
 import 'tv_focus_test.dart' show key;
 import 'tv_navigation_audit_test.dart' show focusedWithin;
@@ -150,10 +151,10 @@ void main() {
     });
   });
 
-  testWidgets('a long list shows ten titles until you ask for all', (
+  testWidgets('a long list shows ten titles, and all of them on a page', (
     tester,
   ) async {
-    await pump(tester, [planning]);
+    await pump(tester, [planning, paused]);
     final all = find.byKey(const ValueKey('mine-PLANNING-all'));
     final row = find.descendant(
       of: find.byKey(const PageStorageKey('lists-mine')),
@@ -166,9 +167,10 @@ void main() {
     expect(cover(planning, 10), findsNothing);
     await tester.tap(all);
     await tester.pumpAndSettle();
-    expect(all, findsNothing);
-    await tester.scrollUntilVisible(cover(planning, 13), 200, scrollable: row);
-    expect(cover(planning, 13), findsOneWidget);
+    expect(find.byType(WholeListPage), findsOneWidget);
+    final page = tester.widget<WholeListPage>(find.byType(WholeListPage));
+    expect(page.status, 'PLANNING');
+    expect(page.lists.value, [planning, paused]);
   });
 
   testWidgets('the shelf opens at the list picked last time', (tester) async {
