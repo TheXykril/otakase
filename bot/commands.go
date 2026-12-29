@@ -317,7 +317,7 @@ func helpEmbed() *discordgo.MessageEmbed {
 		"`/rank` your level from chatting, `/levels` the most active members",
 		"`/compare` your AniList next to another member's",
 		"`/recommend` five shows for you; `/server-top` what members here watch",
-		"`/link-app` link the Otakase app (`/linked-apps`, `/unlink-app`), then `/whos-watching` and `/watch-time`",
+		"`/whos-watching` and `/watch-time` once you sign in with Discord in the app (`/linked-apps`, `/unlink-app`)",
 		"Right-click a message → **Apps → Report to mods** to flag it",
 		"",
 		"In the support forum, press **Mark solved** when your problem is fixed.",

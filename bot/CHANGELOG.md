@@ -1,5 +1,10 @@
 # Changelog
 
+## 27.1.0
+
+- Texts name the app's menus as they are in Otakase 27.1.0: **More → Accounts** to sign in with Discord and for "Share what I'm watching", **More → News** for what others send, **More → Together** for "Watch with me".
+- Linking the app needs no code any more: sign in with Discord in the app. `/link-app` stays for Otakase 26.6.0 and older.
+
 ## 26.6.0
 
 - The pictures above the welcome, rules and FAQ posts are about 6 KB smaller each: hidden file data that nothing used is gone. They look the same.

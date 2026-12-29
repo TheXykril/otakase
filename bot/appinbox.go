@@ -276,7 +276,7 @@ func withQueueButton(rows []discordgo.MessageComponent, anilistID int) []discord
 }
 
 // queueButton sends a show to the presser's linked apps: it shows up under
-// More → Discord, ready to play, the next time the app looks.
+// More → News, ready to play, the next time the app looks.
 func (b *bot) queueButton(i *discordgo.InteractionCreate, arg string) {
 	u := interactionUser(i)
 	id, err := strconv.Atoi(arg)
@@ -284,7 +284,7 @@ func (b *bot) queueButton(i *discordgo.InteractionCreate, arg string) {
 		return
 	}
 	if !b.hasApp(u.ID) {
-		b.respond(i, true, errorEmbed("Link the Otakase app first with **More → Discord** in the app, then press this again."))
+		b.respond(i, true, errorEmbed("Sign in with Discord first, under **More → Accounts** in the app, then press this again."))
 		return
 	}
 	info, ok := appShowInfo(id)
@@ -303,6 +303,6 @@ func (b *bot) queueButton(i *discordgo.InteractionCreate, arg string) {
 	}
 	n := b.sendToApps(u.ID, inboxItem{Kind: "queue", AniListID: id, Title: clip(title, 100), URL: playURL(id, 0)})
 	log.Printf("queued %d for %s on %d apps", id, u.ID, n)
-	b.respond(i, true, &discordgo.MessageEmbed{Color: shu, Description: fmt.Sprintf("Queued **%s** in Otakase (%s). Find it under **More → Discord**.",
+	b.respond(i, true, &discordgo.MessageEmbed{Color: shu, Description: fmt.Sprintf("Queued **%s** in Otakase (%s). Find it under **More → News**.",
 		mdEscape(title), dashPlural(n, "app"))})
 }

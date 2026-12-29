@@ -12,6 +12,7 @@ package main
 //	GET  /v1/news                      → latest announcement and member counts, cached 5 min (appnews.go)
 //	POST /v1/report (auth, multipart)  → {"url"} of a new support post, 3/hour per member (appreport.go)
 //
+// Apps from 27.1.0 on sign in with Discord instead; this is for older ones.
 // Linking: the app starts a link and shows the code; the member runs
 // /link-app code:ABCD-2345 in Discord; the app's next poll gets a token,
 // which the bot keeps only as its hash in AppLinks. Pending codes live in
@@ -341,7 +342,7 @@ func (b *bot) appCommand(i *discordgo.InteractionCreate) {
 		case errLinkTooMany:
 			b.respond(i, true, errorEmbed("Too many wrong codes. Wait a few minutes and start the link again in Otakase."))
 		default:
-			b.respond(i, true, errorEmbed("That code is wrong or expired. Codes last 10 minutes; start again from **More → Discord** in the app for a new one."))
+			b.respond(i, true, errorEmbed("That code is wrong or expired. Codes last 10 minutes, so ask Otakase for a new one. Otakase 27.1.0 and newer need no code: sign in with Discord under **More → Accounts**."))
 		}
 	case "unlink-app":
 		account := b.hasAccount(user)
@@ -430,7 +431,7 @@ func osLabel(goos string) string {
 // linkedAppsView lists a member's apps with an unlink button each.
 func linkedAppsView(apps []memberApp) (*discordgo.MessageEmbed, []discordgo.MessageComponent) {
 	if len(apps) == 0 {
-		return &discordgo.MessageEmbed{Color: shu, Description: "No Otakase app is linked. Open **More → Discord** in the app and follow it."},
+		return &discordgo.MessageEmbed{Color: shu, Description: "No Otakase app is linked. Sign in with Discord under **More → Accounts** in the app."},
 			[]discordgo.MessageComponent{}
 	}
 	var lines []string

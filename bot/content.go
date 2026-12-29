@@ -69,8 +69,8 @@ var faqs = []faqEntry{
 	{"cast", "Casting can't find my TV", "Phone or computer and TV need to be on the same network. On a computer, a firewall often drops the TV's answer. " +
 		"See [Casting](" + wikiURL + "/Casting)."},
 	{"mac", "macOS says the app can't be opened", "It is not signed by Apple yet. Right-click **Otakase** in Applications and choose **Open** the first time."},
-	{"discord", "How do I link the app to Discord?", "Open **More → Discord** in the app and follow it, or run `/link-app` here. " +
-		"Linking lets you follow shows and report problems straight from the app."},
+	{"discord", "How do I link the app to Discord?", "Sign in with Discord under **More → Accounts** in the app. If you signed in with Google, add Discord there. " +
+		"What members send you then shows up under **More → News**. Before 27.1.0 it was **More → Discord** and `/link-app`."},
 	{"dev-builds", "Can I try new features early?", "Test builds are posted in the test-builds channel. They may break, so keep the normal release if you want things to just work."},
 }
 

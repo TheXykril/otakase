@@ -237,7 +237,7 @@ func (b *bot) apiHeartbeat(w http.ResponseWriter, r *http.Request) {
 		}
 	})
 	if !linked {
-		apiError(w, http.StatusUnauthorized, "link this app to Discord first (More → Discord)")
+		apiError(w, http.StatusUnauthorized, "sign in with Discord first (More → Accounts)")
 		return
 	}
 	show := cleanShow(hb.Watching)
@@ -447,7 +447,7 @@ func (b *bot) watchTimeEmbed(user string, self bool) *discordgo.MessageEmbed {
 func watchTimeView(user string, self bool, st appStats, now time.Time) *discordgo.MessageEmbed {
 	if st.Seconds < 60 {
 		if self {
-			return errorEmbed("Nothing yet. Link the app with **More → Discord** in the app and what you play counts here.")
+			return errorEmbed("Nothing yet. Sign in with Discord under **More → Accounts** in the app and what you play counts here.")
 		}
 		return errorEmbed("<@%s> hasn't watched anything in Otakase with a linked app yet.", user)
 	}
@@ -557,7 +557,7 @@ func whosWatchingView(list []nowWatching, lookup func(int) (airingShowInfo, bool
 	}
 	if len(lines) == 0 {
 		return &discordgo.MessageEmbed{Color: shu, Description: "Nobody is sharing what they watch right now.\n" +
-			"Turn on **Share what I'm watching** in Otakase (**More → Discord**) to show up here."}
+			"Turn on **Share what I'm watching** in Otakase (**More → Accounts**) to show up here."}
 	}
 	e := &discordgo.MessageEmbed{Title: "Watching in Otakase now", Color: shu, Description: strings.Join(lines, "\n"),
 		Footer: &discordgo.MessageEmbedFooter{Text: "Only members who turned on Share what I'm watching"}}

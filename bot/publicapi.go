@@ -194,7 +194,7 @@ func (b *bot) appUser(r *http.Request) (string, error) {
 func (b *bot) requireApp(w http.ResponseWriter, r *http.Request) string {
 	u, err := b.appUser(r)
 	if err != nil {
-		apiError(w, http.StatusUnauthorized, "link this app to Discord first (More → Discord)")
+		apiError(w, http.StatusUnauthorized, "sign in with Discord first (More → Accounts)")
 		return ""
 	}
 	return u

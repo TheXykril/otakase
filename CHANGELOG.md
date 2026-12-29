@@ -1,9 +1,32 @@
 # Changelog
 
-## Unreleased
+## 27.1.0 - 2026-12-30
 
 ### Added
 
+- **Fireworks for everybody at once.** Every open app counts down from ten and
+  lights up on the same second. They never interrupt a video.
+- **A night market on your Home.** For a few nights Home can turn into a
+  street with lanterns and stalls. Scoop a show out of a pond, shoot one off
+  a shelf, draw your show for the coming year, or put on a mask that stays on
+  your profile when the street is gone. New tries come every night.
+- **A new page for anime, series and films.** Each one stands there as an open
+  book, its name down the spine. Episodes are big pictures side by side, and
+  the page opens at the one you watch next. Press the spine to change season.
+  Watched episodes carry a gold stamp. Everything else for an episode is
+  behind its three dots, a long press, or holding OK on a TV.
+- **Put Otakase on a TV with your phone.** Your screens shows the TVs on your
+  Wi-Fi that can have it: TVs with Android TV or Google TV, and Samsung TVs from
+  2021 on. Press one and the phone brings Otakase to it. One thing to do per
+  page, with your TV and its remote drawn as they should look. On a Samsung TV the phone does most of it by itself; you
+  need a Samsung account. Android phones and tablets only.
+- **Otakase in Lithuanian.** Every page, message, notification and widget is
+  there in English and in Lithuanian. The first start asks which one before
+  anything else, in both languages. Each profile has its own, so one person's
+  Otakase can be Lithuanian and another's English on the same TV. Change it
+  any time in More, Subtitles & languages, App language. Until then, a
+  profile you already have follows the language of its device. Names of shows
+  and what they are about stay as they are.
 - **A wallpaper of what you watch.** Android phones can have the show you are on
   as their wallpaper, with the next episode and when it comes out. Four looks:
   the whole poster, a window in the first kanji of its Japanese name, a book on
@@ -51,11 +74,6 @@
   closes both slide up out of the tabs. Move your finger to one and let go.
   Letting go anywhere else puts them back. A dot on More says when something is new, and
   the same dot shows you which place it is.
-- **Put Otakase on a TV with your phone.** Your screens shows the TVs on your
-  Wi-Fi that can have it: TVs with Android TV or Google TV, and Samsung TVs from
-  2021 on. Press one and the phone brings Otakase to it. One thing to do per
-  page, with your TV and its remote drawn as they should look. On a Samsung TV the phone does most of it by itself; you
-  need a Samsung account. Android phones and tablets only.
 - **Otakase for Samsung TVs.** New, and tried on few TVs so far. It updates
   itself like the other versions.
 - **Discord comes with your account.** Sign in with Discord and watch parties
@@ -77,13 +95,6 @@
 - **A long list has a page of its own.** The last tile of a list on Home, such
   as +400, opens all its titles at once. Find one by name, sort them, or press
   the name on top to go to another list.
-- **Otakase in Lithuanian.** Every page, message, notification and widget is
-  there in English and in Lithuanian. The first start asks which one before
-  anything else, in both languages. Each profile has its own, so one person's
-  Otakase can be Lithuanian and another's English on the same TV. Change it
-  any time in More, Subtitles & languages, App language. Until then, a
-  profile you already have follows the language of its device. Names of shows
-  and what they are about stay as they are.
 - **A first start that asks what you like.** A new install no longer drops you
   on an empty Home. Sign in with Discord or Google, or go on without an
   account, then pick your name and kanji, the genres you like, AniList,
@@ -115,10 +126,6 @@
   over a shrine gate at New Year, and three more. When one starts, its kanji
   fills with gold and you fall through it. It never interrupts a video, and
   your phone's setting for less motion stops everything that falls.
-- **A night market on your Home.** For a few nights Home can turn into a
-  street with lanterns and stalls. Scoop a show out of a pond, shoot one off
-  a shelf, draw your show for the coming year, or put on a mask that stays on
-  your profile when the street is gone. New tries come every night.
 - **Your year as a small gold book.** Around New Year Home leads to it, and
   it stays under More. Turn its pages: how much you watched, what each month
   was about, your longest night, what took the most time, and your weekday. It
@@ -215,8 +222,6 @@
 - **The Shihaisha rules the weather.** Now and then the same rain, snow or
   sunset comes over everybody's Home, and lightning strikes in every app at
   once. After that you have your own sky again.
-- **Fireworks for everybody at once.** Every open app counts down from ten and
-  lights up on the same second. They never interrupt a video.
 - **You vote on what comes next.** The Shihaisha can ask everybody a question.
   Every answer is a gate, and the votes push it open. You can change your vote
   or write your own answer. Votes and answers are sent without your name.
@@ -225,11 +230,6 @@
   to you. Your lists stand on one shelf like books: press a spine and jump
   to Planning, Paused or any other list. Next episodes shows the day and time
   in place of a countdown, and on the last day how long is left.
-- **A new page for anime, series and films.** Each one stands there as an open
-  book, its name down the spine. Episodes are big pictures side by side, and
-  the page opens at the one you watch next. Press the spine to change season.
-  Watched episodes carry a gold stamp. Everything else for an episode is
-  behind its three dots, a long press, or holding OK on a TV.
 - **More pages in the new look.** Manage profiles, Accounts, Discord, Watch
   parties, Phone remote, Notifications and Play on list things as books, and
   so does More: every row there has its icon at one end and the kanji of its

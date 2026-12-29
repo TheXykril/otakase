@@ -110,7 +110,7 @@ func partyPost(eventID string, p watchParty) (*discordgo.MessageEmbed, []discord
 	}
 	if p.Sync {
 		e.Description += "\n\nEveryone watches in their own Otakase, synced to the host. Press **Join in Otakase** " +
-			"(link the app first with **More → Discord** in the app)."
+			"(sign in with Discord first, under **More → Accounts** in the app)."
 	}
 	if p.Image != "" {
 		e.Image = &discordgo.MessageEmbedImage{URL: p.Image}

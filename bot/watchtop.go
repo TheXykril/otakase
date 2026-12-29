@@ -144,7 +144,7 @@ func serverTopView(title string, shows map[int]serverShow, lookup func(int) (air
 		lines = append(lines, fmt.Sprintf("**%d.** %s · %s · %s", len(lines)+1, name, watchDuration(s.Seconds), dashPlural(len(s.Viewers), "member")))
 	}
 	if len(lines) == 0 {
-		e.Description = "Nothing shared yet. Turn on **Share what I'm watching** in Otakase (**More → Discord**) to count here."
+		e.Description = "Nothing shared yet. Turn on **Share what I'm watching** in Otakase (**More → Accounts**) to count here."
 		return e, 0
 	}
 	e.Description = strings.Join(lines, "\n")

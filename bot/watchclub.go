@@ -304,9 +304,9 @@ func (b *bot) clubJoin(i *discordgo.InteractionCreate, arg string) {
 	if b.hasApp(u.ID) {
 		b.sendToApps(u.ID, inboxItem{Kind: "queue", AniListID: c.AniListID, Title: c.Title, URL: playURL(c.AniListID, 0),
 			Text: fmt.Sprintf("Server club: up to episode %d", c.Episode)})
-		text += "\nIt's in your Otakase under **More → Discord**."
+		text += "\nIt's in your Otakase under **More → News**."
 	} else {
-		text += "\nLink Otakase (`/link-app`) and your watching counts as caught up on its own."
+		text += "\nSign in with Discord in Otakase (**More → Accounts**) and your watching counts as caught up on its own."
 	}
 	b.respond(i, true, &discordgo.MessageEmbed{Color: shu, Description: text})
 	if joined {
