@@ -1357,7 +1357,6 @@ const lithuanianWords = <String, String>{
   'Hindi': 'Hindi',
   'History': 'Istorija',
   'Hit it, watch it': 'Pataikei, žiūrėk',
-  'HLS / ASS probe': 'HLS / ASS bandymas',
   'Hold a gate to open it for everybody':
       'Palaikyk vartus ir atverk juos visiems',
   'Hold mouse': 'Laikyti pelę',

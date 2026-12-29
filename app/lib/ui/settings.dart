@@ -7,7 +7,6 @@ import '../data/app_log.dart';
 import '../core.dart';
 import '../data/sounds.dart';
 import 'progress_thread.dart';
-import '../diagnostics.dart';
 import '../services.dart';
 import '../data/crash_reports.dart';
 import '../data/movies.dart';
@@ -1400,30 +1399,16 @@ class _DiagnosticsHubState extends State<DiagnosticsHub> {
             style: uiStyle(context, color: muted),
           ),
           const SizedBox(height: 24),
-          // Both buttons sit above the source list, so a remote reaches
-          // them without scrolling past every source.
+          // Above the source list, so a remote reaches it without scrolling
+          // past every source.
           FrameOutdent(
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                AppButton(
-                  label: checking ? tr('Checking') : tr('Check all'),
-                  onPressed: checking ? null : check,
-                  isTV: widget.isTV,
-                ),
-                AppButton(
-                  label: tr('HLS / ASS probe'),
-                  variant: ButtonVariant.secondary,
-                  onPressed: () => Navigator.push(
-                    context,
-                    OtakaseRoute<void>(
-                      builder: (_) => const DiagnosticsPage(probe: true),
-                    ),
-                  ),
-                  isTV: widget.isTV,
-                ),
-              ],
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton(
+                label: checking ? tr('Checking') : tr('Check all'),
+                onPressed: checking ? null : check,
+                isTV: widget.isTV,
+              ),
             ),
           ),
           if (!crashes.isEmpty) ...crashSection(context),

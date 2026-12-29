@@ -567,7 +567,8 @@
   this one. The schedule is right in weeks the clocks change. The launcher's
   episode list opens on the next episode, and its shortcut works from a
   folder with a space in its name. Holding + or - on a score no longer adds
-  one more when you let go.
+  one more when you let go. Diagnostics has lost a test page that was only
+  meant for building the app.
 - **Crash reports say more on Android 12 and later.** When the player or the
   screen drawing closes the app, the report now includes what failed and
   where, instead of only "native crash".

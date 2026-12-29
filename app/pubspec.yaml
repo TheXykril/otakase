@@ -51,10 +51,8 @@ flutter:
     - assets/otakase.png
     - assets/mark.png
     - assets/brand/
-    - assets/probe/
     - assets/shaders/
     - assets/sounds/
-    - assets/spike.ass
     - assets/fonts/
   fonts:
     - family: ArchivoBlack
