@@ -7,10 +7,14 @@
 // alerts, shared titles, support replies) until a device takes it, and
 // passes playback heartbeats on to the Discord bot.
 //
+// It also keeps the push address of each closed TV that may open itself, and
+// rings there when a phone of the account wants to play on it.
+//
 // For Lit windows it knows what plays on its devices while it plays, tells
 // the hubs of friends, and who sits down with whom.
 
 import { DurableObject } from 'cloudflare:workers';
+import { isAddress, keptDays, push } from './push.js';
 import { applyPush } from './sync.js';
 import { HttpError, RateLimit, json, errorResponse, now, readJSON } from './util.js';
 import { cleanPlaying, dropWindows, friendOf, hubOf, neighbours, windowOf, windowsAt } from './windows.js';
@@ -28,6 +32,7 @@ export class AccountHub extends DurableObject {
     // A player tells of every pause and jump, so the first is wide.
     this.lights = new RateLimit(60, 60 * 1000);
     this.knocks = new RateLimit(1, 15 * 1000);
+    this.rings = new RateLimit(6, 60 * 1000);
     this.turn = Promise.resolve();
   }
 
@@ -60,9 +65,17 @@ export class AccountHub extends DurableObject {
             return json({ ok: true });
           }
           for (const ws of this.ctx.getWebSockets(device)) ws.close(4001, 'removed');
+          await this.ctx.storage.delete(`door:${device}`);
           this.broadcast({ t: 'devices' });
           return json({ ok: true });
         }
+        case '/door': {
+          const door = await readJSON(request, 2048);
+          if (door.off) await this.ctx.storage.delete(`door:${door.device}`);
+          else await this.ctx.storage.put(`door:${door.device}`, { address: door.address, remote: door.remote, at: now() });
+          return json({ ok: true });
+        }
+        case '/ring': return json({ ring: await this.ring((await readJSON(request, 2048)).remote) });
         case '/inbox': {
           const { item } = await readJSON(request, 8192);
           return json(await this.addInbox(item));
@@ -189,6 +202,22 @@ export class AccountHub extends DurableObject {
     await this.webSocketClose(ws);
   }
 
+  /**
+   * Has the closed TV with this remote id open the app: 'rung', 'failed', or
+   * 'none' when it never said that it can, or can't any more.
+   */
+  async ring(remote) {
+    if (!this.rings.allow(remote)) throw new HttpError(429, 'Too many tries. Wait a minute.');
+    const doors = await this.ctx.storage.list({ prefix: 'door:' });
+    for (const [key, door] of doors) {
+      if (door.remote !== remote) continue;
+      const answer = now() - door.at > keptDays * 24 * 60 * 60 * 1000 ? 'gone' : await push(this.env).ring(door.address);
+      if (answer !== 'gone') return answer;
+      await this.ctx.storage.delete(key);
+    }
+    return 'none';
+  }
+
   async inbox() {
     const box = (await this.ctx.storage.get('inbox')) || [];
     const fresh = box.filter((it) => now() - it.at < inboxTTL);
@@ -303,3 +332,31 @@ export class AccountHub extends DurableObject {
     }
   }
 }
+
+/**
+ * POST /devices/door {address, key, remote}: this TV opens the app when a push
+ * comes to that address. {off: true} takes it back.
+ */
+export async function keepDoor(request, env, auth) {
+  const { address, key, remote, off } = await readJSON(request);
+  if (off !== true) {
+    if (!isAddress(address) || !isRemote(remote)) throw new HttpError(400, 'bad address');
+    if (key !== (await push(env).key())) throw new HttpError(409, 'That key is over.');
+  }
+  return askHub(env, auth, '/door', { device: auth.device, address, remote, off: off === true });
+}
+
+/** POST /devices/ring {remote}: a phone wants the closed TV to open the app. */
+export async function ringDoor(request, env, auth) {
+  const { remote } = await readJSON(request);
+  if (!isRemote(remote)) throw new HttpError(400, 'bad device');
+  return askHub(env, auth, '/ring', { remote });
+}
+
+const isRemote = (remote) => typeof remote === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(remote);
+
+const askHub = (env, auth, path, body) => hubOf(env, auth.account).fetch(`https://hub${path}`, {
+  method: 'POST',
+  headers: { 'x-account': auth.account },
+  body: JSON.stringify(body),
+});

@@ -3,7 +3,7 @@
 // Served at account.otakase.com, and at otakase.xyverion.com/account for
 // networks that still block the new domain.
 
-import { AccountHub } from './hub.js';
+import { AccountHub, keepDoor, ringDoor } from './hub.js';
 import { loginPage, loginStart, callback, attachConfirm, providers } from './login.js';
 import { authorize, requireRole, token, pairStart, pairApprove, pairPoll, removeDevice, roles } from './sessions.js';
 import { pull } from './sync.js';
@@ -165,6 +165,8 @@ async function route(request, env, ctx, url, path, base) {
     return json({ url: `${base}/login?return=attach&provider=${body.provider}&attach=${encodeURIComponent(ticket)}` });
   }
   if (path === '/devices' && method === 'GET') return json({ devices: (await me(env, auth)).devices, online: await hubOf(env, auth.account).fetch('https://hub/online', { headers: { 'x-account': auth.account } }).then((r) => r.json()).then((d) => d.online) });
+  if (path === '/devices/door' && method === 'POST') return keepDoor(request, env, auth);
+  if (path === '/devices/ring' && method === 'POST') return ringDoor(request, env, auth);
   const dev = path.match(/^\/devices\/([A-Za-z0-9-]{1,64})$/);
   if (dev && method === 'PATCH') {
     const body = await readJSON(request);

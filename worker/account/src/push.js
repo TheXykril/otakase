@@ -107,6 +107,30 @@ export class Push extends DurableObject {
     if (next.length) await storage.setAlarm(Math.max(Math.min(...next), now()));
   }
 
+  /**
+   * Rings at one device now, for its phone's sake: no queue, and no use in
+   * coming late. 'gone' when the address leads nowhere any more.
+   */
+  async ring(address) {
+    try {
+      const status = await this.post(address, await this.sign(), { ttl: '60', topic: 'door' });
+      if (status === 404 || status === 410) return 'gone';
+      return status >= 200 && status < 300 ? 'rung' : 'failed';
+    } catch {
+      return 'failed';
+    }
+  }
+
+  async post(address, authorization, headers) {
+    const r = await fetch(`${service}/fcm/send/${address}`, {
+      method: 'POST',
+      headers: { authorization, urgency: 'high', ...headers },
+      signal: AbortSignal.timeout(10000),
+    });
+    await r.body?.cancel();
+    return r.status;
+  }
+
   /** Sends to the next phones. True when some have to be tried again. */
   async send() {
     const batch = this.sql.exec('SELECT address, tries FROM queue ORDER BY tries LIMIT ?', atOnce).toArray();
@@ -116,13 +140,7 @@ export class Push extends DurableObject {
     await Promise.all(batch.map(async ({ address, tries }) => {
       let status = 0;
       try {
-        const r = await fetch(`${service}/fcm/send/${address}`, {
-          method: 'POST',
-          headers: { authorization, ttl: String(day / 1000), urgency: 'high', topic: 'news' },
-          signal: AbortSignal.timeout(10000),
-        });
-        status = r.status;
-        await r.body?.cancel();
+        status = await this.post(address, authorization, { ttl: String(day / 1000), topic: 'news' });
       } catch { /* tried again */ }
       // The app is gone from that phone, or it has a newer address.
       if (status === 404 || status === 410) return this.forget(address);
@@ -148,6 +166,9 @@ export class Push extends DurableObject {
   }
 }
 
+/** It becomes part of an address on Google's server, so nothing else fits in. */
+export const isAddress = (address) => typeof address === 'string' && /^[A-Za-z0-9_:-]{20,400}$/.test(address);
+
 export const push = (env) => env.PUSH.get(env.PUSH.idFromName('push'));
 
 /**
@@ -160,8 +181,7 @@ export async function pushRoute(request, env) {
   if (request.method === 'GET') return json({ key: await push(env).key() });
   if (request.method !== 'POST') throw new HttpError(404, 'not found');
   const { address, key, updates, dev, off } = await readJSON(request);
-  // It becomes part of an address on Google's server, so nothing else fits in.
-  if (typeof address !== 'string' || !/^[A-Za-z0-9_:-]{20,400}$/.test(address)) throw new HttpError(400, 'bad address');
+  if (!isAddress(address)) throw new HttpError(400, 'bad address');
   if (off === true) await push(env).forget(address);
   else if (!(await push(env).tell({ address, key, updates: updates === true, dev: dev === true }))) throw new HttpError(409, 'That key is over.');
   return json({ ok: true });
