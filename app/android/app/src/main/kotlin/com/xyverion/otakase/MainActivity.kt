@@ -50,6 +50,7 @@ class MainActivity : FlutterActivity() {
     private var smallWindow: SmallWindow? = null
     private var playingOn: PlayingOn? = null
     private var playingHere: PlayingHere? = null
+    private var phoneCalls: PhoneCalls? = null
     private var screenReader: ScreenReader? = null
     private var sounds: Sounds? = null
     private var deviceChannel: MethodChannel? = null
@@ -304,6 +305,7 @@ class MainActivity : FlutterActivity() {
         WorkService.pressed = { deviceChannel?.invokeMethod("open", "downloads:$it") }
         playingOn = PlayingOn(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         playingHere = PlayingHere(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        phoneCalls = PhoneCalls(this, flutterEngine.dartExecutor.binaryMessenger)
         screenReader = ScreenReader(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         CarPlayer.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         pendingLogin = pendingLogin ?: loginUri(intent)
@@ -536,6 +538,11 @@ class MainActivity : FlutterActivity() {
         tvInstall?.onActivityResult(requestCode, resultCode, data)
     }
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        phoneCalls?.answered(requestCode)
+    }
+
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         appUpdates?.close()
         smallWindow?.close()
@@ -544,6 +551,8 @@ class MainActivity : FlutterActivity() {
         playingOn = null
         playingHere?.close()
         playingHere = null
+        phoneCalls?.close()
+        phoneCalls = null
         screenReader?.close()
         screenReader = null
         sounds?.close()

@@ -36,6 +36,8 @@ extension SyncPartText on SyncPart {
 /// Settings that belong to this device only.
 const deviceOnlySettings = {
   'KeepScreenOn',
+  'PauseOnCall',
+  'PauseOnSilentCall',
   'EpisodeAlerts',
   'NoticePopups',
   'TorrentOnMobileData',

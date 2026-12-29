@@ -4,6 +4,11 @@
 
 ### Added
 
+- **The TV pauses when your phone rings.** Turn it on in Settings, Playback,
+  on an Android phone: a TV it casts to or controls pauses during the call and
+  plays on after it. A phone on silent pauses it once you answer. A second
+  switch does it as soon as a silent call comes in; that one needs a
+  permission, and the app first says what for.
 - **Back by itself after an update.** On Android, Otakase can open again when
   its update is done. Press Allow once on the update page.
 - **Play on a TV where Otakase is closed.** Press play on your phone and the

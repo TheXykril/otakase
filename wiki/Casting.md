@@ -28,6 +28,17 @@ tap to see it again.
 Downloaded episodes and films cast the same way: the TV fetches the file
 from this device, so keep it on and on the same network while it plays.
 
+## Pause when the phone rings
+
+On an Android phone, turn on **Pause the TV when the phone rings** in
+Settings, Playback. The TV pauses while you are called and plays on after the
+call. It works for a TV this phone casts to and for one it controls on the
+same Wi-Fi.
+
+A phone on silent pauses the TV once you answer. To pause it as soon as such a
+call comes in, turn on **Also when the phone is silent**. Android then asks
+about phone calls. Otakase uses that only to know that the phone rings.
+
 ## No TVs found
 
 - The TV must be on (not in deep standby) and on the same network as this

@@ -14,6 +14,9 @@
     <!-- The controls of what a TV plays, on the lock screen. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Only asked for by "Also when the phone is silent": to pause the TV as
+         the phone rings without a sound. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- News while the app is closed, on phones with Google's services. -->
     <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE" />
@@ -22,6 +25,7 @@
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
     <uses-permission android:name="com.google.android.gms.permission.CAR_SPEED" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <application

@@ -116,6 +116,10 @@ const settingDefaults = <String, dynamic>{
   // pre-release). The Discord bot's /beta switches it too.
   'DevBuilds': false,
   'KeepScreenOn': false,
+  // The TV or cast device this phone controls pauses while the phone rings.
+  'PauseOnCall': false,
+  // Also when it rings without a sound, which takes a permission.
+  'PauseOnSilentCall': false,
   'EpisodeAlerts': false,
   // Notifications from Otakase and new versions also pop up on the device.
   'NoticePopups': true,

@@ -11,6 +11,7 @@ import '../host.dart';
 import '../services.dart';
 import '../words/words.dart';
 import 'cast_session.dart';
+import 'phone_calls.dart';
 
 /// The controls of what a TV or a cast device plays on the lock screen of an
 /// Android phone, and among its notifications. PlayingOn.kt draws them.
@@ -20,6 +21,7 @@ class LockScreen {
     _channel.setMethodCallHandler(_pressed);
     services.casting.addListener(_follow);
     services.remoteLink.addListener(_follow);
+    services.store.addListener(_followCalls);
     _lifecycle = AppLifecycleListener(onResume: _tell);
     _follow();
   }
@@ -38,6 +40,7 @@ class LockScreen {
   CastSession? _cast;
   RemoteLink? _link;
   AppLifecycleListener? _lifecycle;
+  late final _calls = PhoneCalls((action) => _steer(action, const {}));
   Timer? _paused;
 
   /// The TV whose controls were closed here, until it plays nothing.
@@ -60,12 +63,26 @@ class LockScreen {
     final now = _now();
     _watchPause(now);
     final next = _forgotten ? null : now;
+    _held = next;
+    _followCalls();
     if (ranOn(next, _shown, _since.elapsedMilliseconds)) return;
     _shown = next;
     _since
       ..reset()
       ..start();
     unawaited(_show(next));
+  }
+
+  /// What the controls hold, up to date.
+  Json? _held;
+
+  /// A phone that reaches the TV from another network is not beside it.
+  void _followCalls() {
+    final store = services.store, near = _cast != null || _link?.away != true;
+    _calls.follow(
+      near && store.flag('PauseOnCall') ? _held : null,
+      silent: store.flag('PauseOnSilentCall'),
+    );
   }
 
   Future<void> _show(Json? next) async {
@@ -128,18 +145,22 @@ class LockScreen {
     if (call.method != 'pressed') return;
     final args = (call.arguments as Map).cast<String, dynamic>();
     final (name, with_) = pressedNote(args);
-    final cast = _cast, link = _link;
     try {
-      if (cast != null) {
-        await cast.control(name == 'close' ? 'stop' : name, with_);
-      } else if (link != null && name == 'close') {
-        _closed = link;
-        _tell();
-      } else {
-        await link?.send(name, args: with_);
-      }
+      await _steer(name, with_);
     } catch (caught) {
       logCaught('lock_screen', caught);
+    }
+  }
+
+  Future<void> _steer(String name, Json with_) async {
+    final cast = _cast, link = _link;
+    if (cast != null) {
+      await cast.control(name == 'close' ? 'stop' : name, with_);
+    } else if (link != null && name == 'close') {
+      _closed = link;
+      _tell();
+    } else {
+      await link?.send(name, args: with_);
     }
   }
 
@@ -149,6 +170,8 @@ class LockScreen {
     _lifecycle?.dispose();
     services.casting.removeListener(_follow);
     services.remoteLink.removeListener(_follow);
+    services.store.removeListener(_followCalls);
+    _calls.dispose();
     _cast?.removeListener(_tell);
     _link?.removeListener(_tell);
     _channel.setMethodCallHandler(null);

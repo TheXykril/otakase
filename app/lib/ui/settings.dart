@@ -22,10 +22,12 @@ import 'downloads_page.dart' show fileSize;
 import 'app_updates.dart';
 import 'over_others_offer.dart';
 import 'genre_grid.dart';
+import 'silent_calls.dart';
 import 'sky_town.dart';
 import 'update_page.dart';
 import '../desktop/desktop_core.dart';
 import '../desktop/launcher_shortcut.dart';
+import '../player/lock_screen.dart' show LockScreen;
 import '../player/track_labels.dart' show languageLabel;
 import '../desktop/system_install.dart';
 import '../host.dart';
@@ -86,6 +88,7 @@ Map<String, String> get settingLabels => {
   'CheckUpdates': tr('Check for updates'),
   'DevBuilds': tr('Dev builds'),
   'KeepScreenOn': tr('Keep screen on'),
+  'PauseOnCall': tr('Pause the TV when the phone rings'),
   'EpisodeAlerts': tr('New episode alerts'),
   'NoticePopups': tr('News and new versions'),
   'RemoteAnywhere': tr('Phone remote from anywhere'),
@@ -882,6 +885,20 @@ class _SettingsPageState extends State<SettingsPage> {
             'and pair without a code. Needs your Otakase account.',
           ),
         ),
+        if (LockScreen.phone) ...[
+          toggle(
+            'PauseOnCall',
+            tr(
+              'While this phone controls or casts to a TV. It plays on after '
+              'the call.',
+            ),
+          ),
+          if (store.flag('PauseOnCall'))
+            Padding(
+              padding: rowPadding,
+              child: SilentCallsRow(store: store),
+            ),
+        ],
         if (isDesktop) ...[
           if (systemInstall.available)
             FutureBuilder<bool>(
