@@ -27,6 +27,7 @@ import '../player/cast_session.dart';
 import '../player/lock_screen.dart';
 import '../services.dart';
 import 'community_extras_page.dart';
+import 'back_twice.dart';
 import 'components.dart';
 import 'device_status.dart';
 import 'home_page.dart';
@@ -807,7 +808,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     night?.close();
     lockScreen.dispose();
     catalogRead?.cancel();
-    exitArmed?.cancel();
+    exitBack.dispose();
     tabSwipe.dispose();
     if (widget.services.party.open == partyOpen) {
       widget.services.party.open = null;
@@ -1456,8 +1457,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
-  /// Runs for two seconds after the first Back on Home.
-  Timer? exitArmed;
+  final exitBack = BackTwice();
 
   /// Reads a source's catalog once the app has settled.
   Timer? catalogRead;
@@ -1494,6 +1494,22 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void handleCancelBackGesture() => tabSwipe.value = 0;
 
+  /// Also forgets the place in the page, so that Down starts from the top.
+  void toTopOfHome() {
+    final place = scopes[0].focusedChild;
+    if (place?.context case final from?) {
+      final page = Scrollable.maybeOf(from, axis: Axis.vertical)?.position;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        page?.jumpTo(0);
+      } else {
+        unawaited(
+          page?.animateTo(0, duration: KageMotion.slow, curve: KageMotion.move),
+        );
+      }
+    }
+    place?.unfocus();
+  }
+
   Future<void> back() async {
     if (MediaQuery.viewInsetsOf(context).bottom > 0) {
       FocusManager.instance.primaryFocus?.unfocus();
@@ -1510,8 +1526,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
     if (widget.isTV && BackTo.handle()) return;
     if (selected == 1 && (searchPage.currentState?.leave() ?? false)) return;
-    // Esc on a computer first leaves the page for the tabs above it.
-    if (isDesktop && scopes[selected].hasFocus) {
+    // Esc on a computer first leaves the page for the tabs above it, and so
+    // does Back on a TV's Home.
+    if ((isDesktop || widget.isTV && selected == 0) &&
+        scopes[selected].hasFocus) {
+      if (!isDesktop) toTopOfHome();
       navFocus[selected].requestFocus();
       return;
     }
@@ -1521,25 +1540,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
     // Esc on Home leaves the window open; the close button closes it.
     if (isDesktop || leaving) return;
-    // Leaves on a second Back within two seconds, the usual Android way.
-    final again = exitArmed?.isActive ?? false;
-    exitArmed?.cancel();
+    final again = exitBack.press(context, tr('Press Back again to exit'));
     if (!again) {
-      exitArmed = Timer(const Duration(seconds: 2), () {});
       // Asked for now, so that the second Back does not wait for it.
       if (otakaseMovieEnabled) widget.services.heritage.prepareExit();
-      ScaffoldMessenger.maybeOf(context)
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(
-          TabNote(
-            mark: TabNote.out,
-            content: Text(tr('Press Back again to exit')),
-            duration: const Duration(seconds: 2),
-          ),
-        );
       return;
     }
-    ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
     leaving = true;
     try {
       await leave();

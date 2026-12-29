@@ -191,16 +191,21 @@ class _RulerPageState extends State<RulerPage> {
       FieldName(
         tr('Words under it'),
         controller: _draft.words,
-        child: TextField(
-          key: const Key('ruler-words'),
-          controller: _draft.words,
-          maxLength: rulerWords,
-          minLines: 1,
-          maxLines: 3,
-          style: uiStyle(context),
-          decoration: InputDecoration(
-            hintText: tr('Words under it, if you want'),
-            counterText: '',
+        child: RemoteTextInput(
+          multiline: true,
+          builder: (focus, resting) => TextField(
+            focusNode: focus,
+            readOnly: resting,
+            key: const Key('ruler-words'),
+            controller: _draft.words,
+            maxLength: rulerWords,
+            minLines: 1,
+            maxLines: 3,
+            style: uiStyle(context),
+            decoration: InputDecoration(
+              hintText: tr('Words under it, if you want'),
+              counterText: '',
+            ),
           ),
         ),
       ),
@@ -483,29 +488,34 @@ class _BoardState extends State<_Board> with SingleTickerProviderStateMixin {
               controller: draft.text,
               // Big already, and a word must not break.
               child: MediaQuery.withNoTextScaling(
-                child: TextField(
-                  key: const Key('ruler-text'),
-                  controller: draft.text,
-                  expands: true,
-                  maxLines: null,
-                  maxLength: rulerWords,
-                  textAlign: TextAlign.center,
-                  textAlignVertical: TextAlignVertical.center,
-                  textCapitalization: TextCapitalization.sentences,
-                  cursorColor: sealGold,
-                  style: display.copyWith(fontSize: size, color: sealGold),
-                  decoration: InputDecoration(
-                    hintText: tr('Write to everybody'),
-                    hintStyle: display.copyWith(
-                      fontSize: size,
-                      color: disabled,
+                child: RemoteTextInput(
+                  multiline: true,
+                  builder: (focus, resting) => TextField(
+                    focusNode: focus,
+                    readOnly: resting,
+                    key: const Key('ruler-text'),
+                    controller: draft.text,
+                    expands: true,
+                    maxLines: null,
+                    maxLength: rulerWords,
+                    textAlign: TextAlign.center,
+                    textAlignVertical: TextAlignVertical.center,
+                    textCapitalization: TextCapitalization.sentences,
+                    cursorColor: sealGold,
+                    style: display.copyWith(fontSize: size, color: sealGold),
+                    decoration: InputDecoration(
+                      hintText: tr('Write to everybody'),
+                      hintStyle: display.copyWith(
+                        fontSize: size,
+                        color: disabled,
+                      ),
+                      counterText: '',
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: const EdgeInsets.all(20),
                     ),
-                    counterText: '',
-                    filled: false,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    contentPadding: const EdgeInsets.all(20),
                   ),
                 ),
               ),

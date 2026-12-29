@@ -443,8 +443,9 @@ class _PairDialogState extends State<_PairDialog> {
     title: Text(tr('Pair with {name}', {'name': widget.name})),
     content: RemoteTextInput(
       isTV: AppLayout.tvOf(context),
-      builder: (focus) => TextField(
+      builder: (focus, resting) => TextField(
         focusNode: focus,
+        readOnly: resting,
         key: const Key('tv-pair-code'),
         controller: text,
         autofocus: true,
@@ -502,35 +503,43 @@ class _CodeDialogState extends State<_CodeDialog> {
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        TextField(
-          key: const Key('tv-code'),
-          controller: code,
-          autofocus: true,
-          maxLength: 6,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: InputDecoration(labelText: tr('Code shown on TV')),
-          onChanged: (_) => setState(() {}),
-          onSubmitted: (_) => submit(),
-        ),
-        TextField(
-          key: const Key('tv-address'),
-          controller: address,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9.:]')),
-          ],
-          decoration: InputDecoration(
-            labelText: tr('Address shown on TV (optional)'),
-            hintText: '192.168.1.20',
-            errorText:
-                address.text.trim().isEmpty ||
-                    parseTVAddress(address.text) != null
-                ? null
-                : tr('Use the numbers shown under the code'),
+        RemoteTextInput(
+          builder: (focus, resting) => TextField(
+            focusNode: focus,
+            readOnly: resting,
+            key: const Key('tv-code'),
+            controller: code,
+            autofocus: true,
+            maxLength: 6,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(labelText: tr('Code shown on TV')),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => submit(),
           ),
-          onChanged: (_) => setState(() {}),
-          onSubmitted: (_) => submit(),
+        ),
+        RemoteTextInput(
+          builder: (focus, resting) => TextField(
+            focusNode: focus,
+            readOnly: resting,
+            key: const Key('tv-address'),
+            controller: address,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9.:]')),
+            ],
+            decoration: InputDecoration(
+              labelText: tr('Address shown on TV (optional)'),
+              hintText: '192.168.1.20',
+              errorText:
+                  address.text.trim().isEmpty ||
+                      parseTVAddress(address.text) != null
+                  ? null
+                  : tr('Use the numbers shown under the code'),
+            ),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => submit(),
+          ),
         ),
       ],
     ),

@@ -430,23 +430,31 @@ class _WordsFieldState extends State<WordsField> {
       FieldName(
         widget.label,
         controller: text,
-        child: TextField(
-          controller: text,
-          maxLength: widget.most,
-          minLines: 1,
-          maxLines: widget.short ? 1 : 4,
-          textCapitalization: TextCapitalization.sentences,
-          style: uiStyle(context, size: 17, weight: FontWeight.w600),
-          decoration: InputDecoration(labelText: widget.label, counterText: ''),
-          onChanged: (words) {
-            if (widget.short) {
-              return widget.onChanged(
-                words.trim().isEmpty ? Said.none : Said({'en': words.trim()}),
-              );
-            }
-            widget.onChanged(tongues.of(words));
-            tongues.typed([words]);
-          },
+        child: RemoteTextInput(
+          multiline: true,
+          builder: (focus, resting) => TextField(
+            focusNode: focus,
+            readOnly: resting,
+            controller: text,
+            maxLength: widget.most,
+            minLines: 1,
+            maxLines: widget.short ? 1 : 4,
+            textCapitalization: TextCapitalization.sentences,
+            style: uiStyle(context, size: 17, weight: FontWeight.w600),
+            decoration: InputDecoration(
+              labelText: widget.label,
+              counterText: '',
+            ),
+            onChanged: (words) {
+              if (widget.short) {
+                return widget.onChanged(
+                  words.trim().isEmpty ? Said.none : Said({'en': words.trim()}),
+                );
+              }
+              widget.onChanged(tongues.of(words));
+              tongues.typed([words]);
+            },
+          ),
         ),
       ),
       if (!widget.short) OtherTongues(tongues, [text]),
@@ -619,20 +627,25 @@ class _TongueState extends State<_Tongue> {
   }
 
   @override
-  Widget build(BuildContext context) => TextField(
-    key: Key('tongue-${widget.language.code}'),
-    controller: words,
+  Widget build(BuildContext context) => RemoteTextInput(
     focusNode: focus,
-    minLines: 1,
-    maxLines: 4,
-    style: uiStyle(context),
-    decoration: InputDecoration(
-      labelText: widget.label,
-      hintText: widget.tongues.waits(widget.text) ? tr('Translating…') : null,
-      floatingLabelBehavior: FloatingLabelBehavior.always,
+    multiline: true,
+    builder: (focus, resting) => TextField(
+      key: Key('tongue-${widget.language.code}'),
+      controller: words,
+      focusNode: focus,
+      readOnly: resting,
+      minLines: 1,
+      maxLines: 4,
+      style: uiStyle(context),
+      decoration: InputDecoration(
+        labelText: widget.label,
+        hintText: widget.tongues.waits(widget.text) ? tr('Translating…') : null,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+      ),
+      onChanged: (value) =>
+          widget.tongues.mend(widget.text, widget.language.code, value),
     ),
-    onChanged: (value) =>
-        widget.tongues.mend(widget.text, widget.language.code, value),
   );
 }
 
@@ -751,22 +764,26 @@ class _ColorFieldState extends State<ColorField> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextField(
-                    key: const Key('color-hex'),
-                    controller: hex,
+                  RemoteTextInput(
                     focusNode: typing,
-                    autocorrect: false,
-                    style: mono.copyWith(fontSize: 16, color: fgBright),
-                    decoration: InputDecoration(labelText: tr('Code')),
-                    onChanged: (text) {
-                      final typed = readColor(
-                        text.startsWith('#') ? text : '#$text',
-                      );
-                      if (typed != null) {
-                        set(HSVColor.fromColor(typed));
-                        keep();
-                      }
-                    },
+                    builder: (focus, resting) => TextField(
+                      key: const Key('color-hex'),
+                      controller: hex,
+                      focusNode: focus,
+                      readOnly: resting,
+                      autocorrect: false,
+                      style: mono.copyWith(fontSize: 16, color: fgBright),
+                      decoration: InputDecoration(labelText: tr('Code')),
+                      onChanged: (text) {
+                        final typed = readColor(
+                          text.startsWith('#') ? text : '#$text',
+                        );
+                        if (typed != null) {
+                          set(HSVColor.fromColor(typed));
+                          keep();
+                        }
+                      },
+                    ),
                   ),
                   const SizedBox(height: KageSpace.s3),
                   Wrap(

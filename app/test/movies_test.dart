@@ -465,6 +465,47 @@ void main() {
     },
   );
 
+  test('a spot Trakt refuses is not sent again on every sync', () async {
+    var answer = 503, pauses = 0;
+    final movies = MovieService(
+      trakt: Trakt(
+        client: MockClient((r) async {
+          if (r.url.path != '/scrobble/pause') return http.Response('[]', 200);
+          pauses++;
+          return http.Response('', answer);
+        }),
+        storage: MemoryTokens()
+          ..values[traktTokenKey] = jsonEncode({
+            'access_token': 'tok',
+            'expires_in': 0,
+          }),
+      ),
+      core: MovieCore(),
+      store: await freshStore(),
+      pushGap: Duration.zero,
+    );
+    await movies.trakt.load();
+    do {
+      await pumpEventQueue();
+    } while (movies.syncing);
+    await movies.progress(film, 70, 9000);
+    pauses = 0;
+    // Away for a moment: it waits.
+    await movies.sync();
+    expect(pauses, 1);
+    answer = 422;
+    await movies.sync();
+    expect(pauses, 2);
+    await movies.sync();
+    expect(pauses, 2);
+    // Watched on, it goes up again.
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    answer = 201;
+    await movies.progress(film, 900, 9000);
+    await movies.sync();
+    expect(pauses, 3);
+  });
+
   test('a film finished on another device clears the spot left here', () async {
     final now = DateTime.now();
     Json? watchedRow;

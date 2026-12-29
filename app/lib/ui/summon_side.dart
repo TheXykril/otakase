@@ -82,16 +82,20 @@ class SummonField extends StatelessWidget {
   Widget build(BuildContext context) => FieldName(
     _hint,
     controller: search.name,
-    child: TextField(
-      key: const Key('summon-search'),
-      controller: search.name,
-      textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        hintText: _hint,
-        prefixIcon: const Icon(LucideIcons.search),
+    child: RemoteTextInput(
+      builder: (focus, resting) => TextField(
+        focusNode: focus,
+        readOnly: resting,
+        key: const Key('summon-search'),
+        controller: search.name,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: _hint,
+          prefixIcon: const Icon(LucideIcons.search),
+        ),
+        onChanged: (_) => search.typed(),
+        onSubmitted: (_) => unawaited(search.look()),
       ),
-      onChanged: (_) => search.typed(),
-      onSubmitted: (_) => unawaited(search.look()),
     ),
   );
 }

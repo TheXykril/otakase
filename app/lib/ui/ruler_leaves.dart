@@ -709,11 +709,18 @@ class _LettersState extends State<_Letters> {
     child: FieldName(
       tr('Letters'),
       controller: text,
-      child: TextField(
-        controller: text,
-        maxLength: 24,
-        decoration: InputDecoration(labelText: tr('Letters'), counterText: ''),
-        onChanged: widget.onChanged,
+      child: RemoteTextInput(
+        builder: (focus, resting) => TextField(
+          focusNode: focus,
+          readOnly: resting,
+          controller: text,
+          maxLength: 24,
+          decoration: InputDecoration(
+            labelText: tr('Letters'),
+            counterText: '',
+          ),
+          onChanged: widget.onChanged,
+        ),
       ),
     ),
   );

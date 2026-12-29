@@ -616,10 +616,11 @@ class _WishSide extends StatelessWidget {
                 child: RemoteTextInput(
                   isTV: wide && !isDesktop,
                   multiline: true,
-                  builder: (focus) => TextField(
+                  builder: (focus, resting) => TextField(
                     key: const Key('wish'),
                     controller: wish,
                     focusNode: focus,
+                    readOnly: resting,
                     autofocus: true,
                     minLines: 2,
                     maxLines: 4,

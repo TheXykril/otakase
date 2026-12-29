@@ -119,9 +119,10 @@ class WhoStep extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: isTV ? 480 : double.infinity),
         child: RemoteTextInput(
           isTV: isTV,
-          builder: (focus) => TextField(
+          builder: (focus, resting) => TextField(
             key: const Key('setup-name'),
             focusNode: focus,
+            readOnly: resting,
             controller: answers.name,
             maxLength: 32,
             textCapitalization: TextCapitalization.words,

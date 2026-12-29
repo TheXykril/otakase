@@ -905,11 +905,15 @@ class _DevicesPageState extends State<DevicesPage> with WidgetsBindingObserver {
           child: FieldName(
             tr('Device name'),
             controller: controller,
-            child: TextField(
-              controller: controller,
-              autofocus: true,
-              maxLength: 48,
-              onSubmitted: (v) => Navigator.pop(context, v),
+            child: RemoteTextInput(
+              builder: (focus, resting) => TextField(
+                focusNode: focus,
+                readOnly: resting,
+                controller: controller,
+                autofocus: true,
+                maxLength: 48,
+                onSubmitted: (v) => Navigator.pop(context, v),
+              ),
             ),
           ),
         ),

@@ -496,6 +496,7 @@ void main() {
         expect(tester.takeException(), isNull, reason: reason);
         await tap(tester, 'answer-question');
         await tap(tester, 'gate-5');
+        if (tv) await tap(tester, 'wish');
         await tester.enterText(keyed('wish'), 'W' * wishLetters);
         await tap(tester, 'send-wish');
         expect(find.byType(VoteStamp), findsOneWidget, reason: reason);

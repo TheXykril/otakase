@@ -12,11 +12,11 @@ it switches to a layout made for the remote.
   from a show returns to the cover you opened.
 - On a show's page the episodes are in rows of four. Left and Right move
   along a row, Up and Down between rows.
-- The keyboard stays closed in Search until you press **OK** on the search
-  field. Submit to reach the filters and results.
+- The keyboard stays closed until you press **OK** on a text box. In Search,
+  submit to reach the filters and results.
 - On a long page, **Down** past the last button in view scrolls on.
-- In the player, **Back** hides the controls. With the controls hidden it
-  leaves the player. The play, pause, seek and next buttons on the remote
+- In the player, **Back** hides the controls. With the controls hidden,
+  press it twice within two seconds to leave the video. The play, pause, seek and next buttons on the remote
   work too.
 - Two minutes after you pause, the picture goes dark so that it does not burn
   into the screen. **OK** or play plays on, any other button shows the picture
@@ -25,7 +25,8 @@ it switches to a layout made for the remote.
   TVs keep them for themselves.
 - Hold **OK** while something plays and it runs twice as fast until you let go.
 - **Back** closes what is open, then goes to the page before, then to Home.
-  On Home, press it twice within two seconds to leave Otakase.
+  On Home it first goes up to the bar. From there, press it twice within two
+  seconds to leave Otakase.
 
 Menus scale to your screen by themselves, and Android's larger text setting
 still applies.

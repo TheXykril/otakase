@@ -944,6 +944,11 @@ class MovieService extends ChangeNotifier {
         );
         _markPushed(e.title.key, e.updated);
         _progressSent(account);
+      } on TraktFailure catch (caught) {
+        logCaught('movies', caught);
+        // Trakt takes no pause in the first percent. Sent again on every
+        // sync, refused spots would hold up the older ones behind them.
+        if (!_retry(caught)) _markPushed(e.title.key, e.updated);
       } catch (caught) {
         logCaught('movies', caught);
         /* Tried again on the next sync. */

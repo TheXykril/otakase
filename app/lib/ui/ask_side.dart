@@ -167,10 +167,11 @@ class _AskPageState extends State<AskPage> {
               controller: plan.name,
               child: RemoteTextInput(
                 isTV: isTV && !isDesktop,
-                builder: (focus) => TextField(
+                builder: (focus, resting) => TextField(
                   key: Key('ask-name-$place'),
                   controller: plan.name,
                   focusNode: focus,
+                  readOnly: resting,
                   maxLength: answerLetters,
                   textAlign: TextAlign.center,
                   textCapitalization: TextCapitalization.sentences,
@@ -257,10 +258,11 @@ class _AskPageState extends State<AskPage> {
           child: RemoteTextInput(
             isTV: isTV && !isDesktop,
             multiline: true,
-            builder: (focus) => TextField(
+            builder: (focus, resting) => TextField(
               key: const Key('ask-question'),
               controller: draft.text,
               focusNode: focus,
+              readOnly: resting,
               minLines: 1,
               maxLines: 3,
               maxLength: questionLetters,

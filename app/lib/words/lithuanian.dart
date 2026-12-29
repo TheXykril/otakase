@@ -2209,6 +2209,8 @@ const lithuanianWords = <String, String>{
   'Position {time} of {total}': '{time} iš {total}',
   'Press a title and it starts there.': 'Paspausk kūrinį, ir jis pasileis ten.',
   'Press Back again to exit': 'Kad išeitum, spausk „Atgal“ dar kartą',
+  'Press Back again to leave the video':
+      'Kad paliktum vaizdo įrašą, spausk „Atgal“ dar kartą',
   'Hold More, and Your screens comes up. Find your TV there, then play, pause and pick titles from the sofa.': 'Palaikyk „Daugiau“, ir iškils „Tavo ekranai“. Rask ten televizorių, tada rinkis, leisk ir stabdyk nuo sofos.',
   'News': 'Naujienos',
   'News and your screens': 'Naujienos ir tavo ekranai',

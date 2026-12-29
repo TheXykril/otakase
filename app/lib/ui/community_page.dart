@@ -293,8 +293,9 @@ class _CommunityTextDialogState extends State<CommunityTextDialog> {
             RemoteTextInput(
               isTV: widget.isTV,
               multiline: true,
-              builder: (focus) => TextField(
+              builder: (focus, resting) => TextField(
                 focusNode: focus,
+                readOnly: resting,
                 key: const Key('community-text'),
                 controller: text,
                 minLines: 3,

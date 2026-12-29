@@ -175,7 +175,7 @@ class _WholeListPageState extends State<WholeListPage> {
     onFocusChanged: (focused) {
       if (mounted && !focused && editing) setState(() => editing = false);
     },
-    builder: (focus) => FieldName(
+    builder: (focus, _) => FieldName(
       tr('Search titles'),
       controller: query,
       child: TextField(

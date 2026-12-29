@@ -454,7 +454,7 @@ class SearchPageState extends State<SearchPage> {
         if (mounted && !focused && editing) setState(() => editing = false);
       },
       // Rebuilt as the text changes, for the clear button.
-      builder: (focus) => ListenableBuilder(
+      builder: (focus, _) => ListenableBuilder(
         listenable: query,
         builder: (context, _) => FieldName(
           hint,

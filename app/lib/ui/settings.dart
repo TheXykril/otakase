@@ -237,11 +237,12 @@ class _SettingsPageState extends State<SettingsPage> {
           controller,
           child: RemoteTextInput(
             isTV: widget.isTV,
-            builder: (focus) => FieldName(
+            builder: (focus, resting) => FieldName(
               title ?? settingLabel(key),
               controller: controller,
               child: TextField(
                 focusNode: focus,
+                readOnly: resting,
                 autofocus: true,
                 controller: controller,
                 decoration: InputDecoration(hintText: tr('Enter a value')),

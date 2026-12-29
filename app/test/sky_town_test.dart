@@ -124,6 +124,9 @@ void main() {
       );
       expect(find.textContaining(weatherSource), findsWidgets);
 
+      // On a TV the box takes no letters before it is pressed.
+      await tester.tap(find.byKey(const Key('town-name')));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('town-name')), 'Kau');
       await tester.pump(KageMotion.typing);
       await tester.pumpAndSettle();

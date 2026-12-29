@@ -123,9 +123,10 @@ class _SkyTownPageState extends State<SkyTownPage> {
           const SizedBox(height: KageSpace.s4),
           RemoteTextInput(
             isTV: widget.isTV,
-            builder: (focus) => TextField(
+            builder: (focus, resting) => TextField(
               key: const Key('town-name'),
               focusNode: focus,
+              readOnly: resting,
               controller: name,
               maxLength: 60,
               textInputAction: TextInputAction.search,

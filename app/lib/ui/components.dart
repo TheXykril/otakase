@@ -1631,7 +1631,7 @@ class RemoteFocusItem extends InheritedWidget {
 class RemoteTextInput extends StatefulWidget {
   const RemoteTextInput({
     super.key,
-    required this.isTV,
+    this.isTV,
     required this.builder,
     this.onUp,
     this.onActivate,
@@ -1639,12 +1639,20 @@ class RemoteTextInput extends StatefulWidget {
     this.multiline = false,
     this.focusNode,
   });
-  final bool isTV, multiline;
-  final Widget Function(FocusNode) builder;
+
+  /// A TV with a remote when left out.
+  final bool? isTV;
+  final bool multiline;
+
+  /// The field is read-only while [resting]: on a TV the remote only passes
+  /// over it, and OK opens the keyboard.
+  final Widget Function(FocusNode focus, bool resting) builder;
 
   /// Lets the owner move focus into the field. Its key handler is replaced.
   final FocusNode? focusNode;
   final VoidCallback? onUp;
+
+  /// For an owner that needs to know when typing starts.
   final ValueChanged<FocusNode>? onActivate;
   final ValueChanged<bool>? onFocusChanged;
   @override
@@ -1660,19 +1668,41 @@ class _RemoteTextInputState extends State<RemoteTextInput> {
     focus.addListener(focusChanged);
   }
 
-  void focusChanged() => widget.onFocusChanged?.call(focus.hasFocus);
+  bool typing = false;
+
+  bool get isTV => widget.isTV ?? AppLayout.tvOf(context) && !isDesktop;
+
+  void focusChanged() {
+    if (typing && !focus.hasFocus) setState(() => typing = false);
+    widget.onFocusChanged?.call(focus.hasFocus);
+  }
+
+  void type() {
+    if (widget.onActivate case final activate?) return activate(focus);
+    setState(() => typing = true);
+    focus.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !typing || !focus.hasFocus) return;
+      focus.context
+          ?.findAncestorStateOfType<EditableTextState>()
+          ?.requestKeyboard();
+    });
+  }
 
   KeyEventResult key(FocusNode node, KeyEvent event) {
-    if (!widget.isTV ||
+    if (!isTV ||
         (event is! KeyDownEvent && event is! KeyRepeatEvent) ||
         widget.multiline && View.of(context).viewInsets.bottom > 0) {
       return KeyEventResult.ignored;
     }
-    if (widget.onActivate case final activate?) {
+    // Enter of a real keyboard still ends the typing it is part of.
+    final enter =
+        event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.numpadEnter;
+    if (widget.onActivate != null || !isDesktop) {
       if (event.logicalKey == LogicalKeyboardKey.select ||
-          event.logicalKey == LogicalKeyboardKey.enter ||
-          event.logicalKey == LogicalKeyboardKey.numpadEnter) {
-        if (event is KeyDownEvent) activate(node);
+          enter && (widget.onActivate != null || !typing)) {
+        if (event is KeyDownEvent) type();
         return KeyEventResult.handled;
       }
     }
@@ -1714,7 +1744,16 @@ class _RemoteTextInputState extends State<RemoteTextInput> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(focus);
+  Widget build(BuildContext context) {
+    final rests = isTV && !isDesktop && widget.onActivate == null;
+    final field = widget.builder(
+      focus,
+      // A screen reader presses the field itself, not a key.
+      rests && !typing && !MediaQuery.accessibleNavigationOf(context),
+    );
+    if (!rests) return field;
+    return Listener(onPointerUp: (_) => type(), child: field);
+  }
 }
 
 /// How much a button asks for attention. One [primary] per screen.
@@ -2071,12 +2110,13 @@ class _AppStepperState extends State<AppStepper> {
             controller,
             child: RemoteTextInput(
               isTV: widget.isTV,
-              builder: (focus) => FieldName(
+              builder: (focus, resting) => FieldName(
                 widget.label,
                 controller: controller,
                 child: TextField(
                   key: const Key('stepper-input'),
                   focusNode: focus,
+                  readOnly: resting,
                   autofocus: true,
                   controller: controller,
                   keyboardType: TextInputType.number,

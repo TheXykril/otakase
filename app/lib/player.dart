@@ -4,6 +4,7 @@ import 'data/sounds.dart';
 import 'data/tv_remote.dart';
 import 'ui/tv_page.dart';
 import 'ui/community_page.dart' show communityMessage;
+import 'ui/back_twice.dart';
 import 'ui/play_on.dart';
 
 import 'dart:convert';
@@ -529,6 +530,7 @@ class _PlayerPageState extends State<PlayerPage>
   }
 
   Timer? hideTimer, loadingTimer;
+  final leaveBack = BackTwice();
   final stall = PlaybackStallWatchdog();
   bool playRequested = false;
 
@@ -2261,6 +2263,10 @@ class _PlayerPageState extends State<PlayerPage>
     });
   }
 
+  /// On a TV one Back too many would lose the picture, so it takes two.
+  bool get leavesOnSecondBack =>
+      hasRemote && !busy && error.isEmpty && endStage == null;
+
   /// The remote goes to the picture, or to the skip button that stays on it.
   void focusPicture() {
     surface.requestFocus();
@@ -3610,6 +3616,7 @@ class _PlayerPageState extends State<PlayerPage>
     generation++;
     scope.cancel();
     stopLookingForAudio();
+    leaveBack.dispose();
     hideTimer?.cancel();
     watchProgress.cancel();
     stall.cancel();
@@ -4592,6 +4599,7 @@ class _PlayerPageState extends State<PlayerPage>
 
   Widget page(BuildContext context) => PopScope(
     canPop:
+        !leavesOnSecondBack &&
         !covered &&
         !stillPicture.covered &&
         (endStage != null ||
@@ -4611,9 +4619,12 @@ class _PlayerPageState extends State<PlayerPage>
         closeMarker();
       } else if (!popped && jumpNote) {
         closeJumpNote();
-      } else if (!popped) {
+      } else if (!popped && overlay) {
         setState(() => overlay = false);
         surface.requestFocus();
+      } else if (!popped &&
+          leaveBack.press(context, tr('Press Back again to leave the video'))) {
+        Navigator.pop(context);
       }
     },
     child: Scaffold(

@@ -50,6 +50,9 @@ void main() {
 
   testWidgets('TV leaves on a second Back, without a question', (tester) async {
     await launch(tester, tv: true);
+    // Home opens on its first button; this Back goes up to the tabs.
+    await back(tester);
+    expect(find.text(note), findsNothing);
     await back(tester);
     expect(find.text(note), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
@@ -65,6 +68,8 @@ void main() {
   ) async {
     await launch(tester, tv: true);
     await back(tester);
+    await back(tester);
+    expect(find.text(note), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 2100));
     await tester.pumpAndSettle();
     expect(find.text(note), findsNothing);
@@ -74,14 +79,36 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('TV Back keeps the place in Home while it warns', (tester) async {
+  testWidgets('TV Back goes from a title up to Home first, then warns', (
+    tester,
+  ) async {
     await launch(tester, tv: true);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await tester.pumpAndSettle();
-    final place = FocusManager.instance.primaryFocus;
+    final home = tester
+        .widget<FocusBox>(find.byKey(const ValueKey('nav-Home')))
+        .focusNode!;
+    for (var i = 0; i < 6; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+    }
+    final deep = FocusManager.instance.primaryFocus;
+    final page = Scrollable.of(
+      FocusManager.instance.primaryFocus!.context!,
+      axis: Axis.vertical,
+    ).position;
+    expect(page.pixels, greaterThan(0));
+    expect(home.hasPrimaryFocus, isFalse);
+    await back(tester);
+    expect(home.hasPrimaryFocus, isTrue);
+    expect(page.pixels, 0);
+    expect(find.text(note), findsNothing);
     await back(tester);
     expect(find.text(note), findsOneWidget);
-    expect(FocusManager.instance.primaryFocus, place);
+    expect(exits, 0);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(home.hasPrimaryFocus, isFalse);
+    expect(FocusManager.instance.primaryFocus, isNot(deep));
+    expect(page.pixels, 0);
     await tester.pumpWidget(const SizedBox());
   });
 

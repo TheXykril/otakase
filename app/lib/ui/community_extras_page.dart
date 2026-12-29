@@ -117,8 +117,9 @@ class _ReportPageState extends State<ReportPage> {
         const SizedBox(height: 12),
         RemoteTextInput(
           isTV: widget.isTV,
-          builder: (focus) => TextField(
+          builder: (focus, resting) => TextField(
             focusNode: focus,
+            readOnly: resting,
             controller: title,
             maxLength: 100,
             decoration: InputDecoration(
@@ -130,8 +131,9 @@ class _ReportPageState extends State<ReportPage> {
         RemoteTextInput(
           isTV: widget.isTV,
           multiline: true,
-          builder: (focus) => TextField(
+          builder: (focus, resting) => TextField(
             focusNode: focus,
+            readOnly: resting,
             controller: body,
             maxLength: 4000,
             minLines: 3,

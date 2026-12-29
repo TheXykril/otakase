@@ -480,8 +480,9 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
         children: [
           RemoteTextInput(
             isTV: widget.isTV,
-            builder: (focus) => TextField(
+            builder: (focus, resting) => TextField(
               focusNode: focus,
+              readOnly: resting,
               controller: name,
               maxLength: 32,
               autofocus: !widget.isTV,

@@ -386,6 +386,13 @@
   in Continue watching it could stop, and hold up your settings with it.
   Two devices partway through different episodes of a show now both know every
   spot.
+- **The TV keyboard waits for OK.** Moving over a text box with the remote no
+  longer opens it, on any page.
+- **Back on a TV asks before it leaves a video.** The first Back hides the
+  controls or says to press it again, a second within two seconds leaves. On
+  Home, Back goes up to the tabs first and only then offers to exit.
+- **Films stopped in their first minutes no longer block Trakt.** Trakt refuses
+  such spots, and the app sent them again and again before the others.
 - **Closing the app closes it.** On a phone the second Back no longer asks you
   to close a goodbye message, and Otakase leaves the list of recent apps.
 - **The player's controls go away again.** On a TV with an app that watches
