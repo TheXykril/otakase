@@ -9,24 +9,25 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
-/// Notifications from Otakase and new versions. Twice a day Android runs this
-/// job, which asks the account server for the list; the open app
-/// hands over the list it got too. Both go through [show], which remembers
-/// what it handled, so each one pops up once at most. While the app is on the
-/// screen it shows them itself and none pops up. No sign-in, no push service.
+/// Notifications from Otakase and new versions. This job asks the account
+/// server for the list: at once when a push says that there is news ([Push]),
+/// and by itself now and then. The open app hands over the list it got too.
+/// All go through [show], which remembers what it handled, so each one pops up
+/// once at most. While the app is on the screen it shows them itself and none
+/// pops up. No sign-in.
 class Notices : JobService() {
     override fun onStartJob(params: JobParameters?): Boolean {
         Thread {
-            try {
+            val done = try {
                 check(this)
             } catch (_: Exception) {
-                // Tried again at the next run.
+                false
             }
-            jobFinished(params, false)
+            // The one that runs now and then waits for its next turn.
+            jobFinished(params, !done && params?.jobId == nowId)
         }.start()
         return true
     }
@@ -35,31 +36,37 @@ class Notices : JobService() {
 
     companion object {
         private const val jobId = 47615
+        private const val nowId = 47617
         private const val prefsName = "otakase_notices"
         private const val channelId = "news"
         private const val hour = 60 * 60 * 1000L
 
-        /// Every run is a request to the account server.
-        private const val every = 12 * hour
+        /// Every run is a request to the account server. A phone that a push
+        /// wakes only checks in case one got lost.
+        private fun every(context: Context) = (if (Push.works(context)) 24 else 12) * hour
 
         // The same ages as in app/lib/data/notices.dart: old news never pops
         // up, and right after an install or update only the last day counts.
         private const val popupAge = 72 * hour
         private const val freshAge = 24 * hour
         private const val atOnce = 3
-        private val hosts = listOf("https://account.otakase.com", "https://otakase.xyverion.com/account")
 
         /// The open app's settings and the list it got.
         fun update(context: Context, on: Boolean, updates: Boolean, dev: Boolean, list: String) {
             context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit()
                 .putBoolean("on", on).putBoolean("updates", updates).putBoolean("dev", dev).apply()
             show(context, JSONObject(list))
+            try {
+                Push.keep(context, on, updates, dev)
+            } catch (_: Exception) {
+                // The next list tries again.
+            }
             val jobs = context.getSystemService(JobScheduler::class.java) ?: return
             if (!on) {
                 jobs.cancel(jobId)
                 return
             }
-            // Older versions left one that runs every hour.
+            val every = every(context)
             if (jobs.getPendingJob(jobId)?.intervalMillis == every) return
             jobs.schedule(
                 JobInfo.Builder(jobId, ComponentName(context, Notices::class.java))
@@ -70,36 +77,31 @@ class Notices : JobService() {
             )
         }
 
+        /// A push came: asks as soon as there is a connection.
+        fun now(context: Context) {
+            val job = JobInfo.Builder(nowId, ComponentName(context, Notices::class.java))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+            if (Build.VERSION.SDK_INT >= 31) job.setExpedited(true)
+            context.getSystemService(JobScheduler::class.java)?.schedule(job.build())
+        }
+
         private fun version(context: Context): String = try {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
         } catch (_: Exception) { "" }
 
-        private fun check(context: Context) {
+        /// False when the server could not be asked.
+        private fun check(context: Context): Boolean {
             val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
-            if (!prefs.getBoolean("on", false)) return
-            // The open app asks by itself and shows them.
-            if (MainActivity.inFront) return
+            if (!prefs.getBoolean("on", false)) return true
+            // The open app hears of them by itself and shows them.
+            if (MainActivity.inFront) return true
             var query = "os=android&v=" + Uri.encode(version(context))
             if (prefs.getBoolean("updates", false)) query += "&updates=1"
             if (prefs.getBoolean("dev", false)) query += "&dev=1"
-            for (host in hosts) {
-                val body = try {
-                    val connection = URL("$host/v1/notices?$query").openConnection() as HttpURLConnection
-                    connection.connectTimeout = 15000
-                    connection.readTimeout = 15000
-                    connection.setRequestProperty("Accept", "application/json")
-                    try {
-                        if (connection.responseCode != 200) return
-                        connection.inputStream.bufferedReader().use { it.readText() }
-                    } finally {
-                        connection.disconnect()
-                    }
-                } catch (_: java.io.IOException) {
-                    continue
-                }
-                show(context, JSONObject(body))
-                return
-            }
+            val (status, text) = AccountServer.ask("/v1/notices?$query") ?: return false
+            if (status != 200) return false
+            show(context, JSONObject(text))
+            return true
         }
 
         /// Pops up what is new and recent, oldest first. Everything listed

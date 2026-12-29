@@ -372,6 +372,7 @@ void main() {
           asked.add('$uri');
           throw const SocketException('blocked');
         },
+        whileHidden: false,
       )..start();
       await tester.pump(const Duration(seconds: 4));
       expect(asked, ['wss://one.test/world', 'wss://two.test/world']);
@@ -392,6 +393,40 @@ void main() {
       }
       await tester.pump();
       expect(asked, hasLength(3));
+      world.dispose();
+    });
+
+    testWidgets('of a computer keeps listening for news with its window '
+        'hidden, and shows the rest once it is seen', (tester) async {
+      final news = <Json>[];
+      final world = World(
+        preferences,
+        connect: nowhere,
+        whileHidden: true,
+        onNews: news.add,
+      )..start();
+      expect(world.bringsNews, isFalse);
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      world
+        ..hear('{"t":"notices","now":1,"notices":[],"releases":[]}')
+        ..hear('{"t":"strike","at":7}')
+        ..hear(said('a', text: 'First'))
+        ..hear(said('b', text: 'Second'));
+      expect(news.single['now'], 1);
+      expect(world.message, isNull);
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      expect(world.message?.text, 'Second');
+      expect(world.struck.value, 0);
       world.dispose();
     });
   });

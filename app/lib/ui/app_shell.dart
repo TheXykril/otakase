@@ -228,7 +228,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     widget.services.party.open = partyOpen;
     widget.services.discord.notify = fromDiscord;
     widget.services.episodeAlerts.show = episodeOut;
-    widget.services.notices.fallback = fromDiscord;
+    widget.services.notices
+      ..fallback = fromDiscord
+      ..addListener(versionTold);
     widget.services.auth.openPage = openPage;
     AppLinks.instance.addListener(openLink);
     SystemPopups.instance.onOpen = openPopup;
@@ -519,6 +521,26 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
+  /// The server told of a new version. The site may still give the old one for
+  /// some minutes, so a second look follows.
+  void versionTold() {
+    final told = widget.services.notices.newVersion;
+    if (told == null ||
+        told == toldVersion ||
+        updates.available && updates.update?.name == told) {
+      return;
+    }
+    toldVersion = told;
+    unawaited(updates.check());
+    toldAgain?.cancel();
+    toldAgain = Timer(const Duration(minutes: 6), () {
+      if (!updates.available) unawaited(updates.check());
+    });
+  }
+
+  String? toldVersion;
+  Timer? toldAgain;
+
   void lookForSeries() {
     if (mounted && noticesEnabled) unawaited(widget.services.lookForSeries());
   }
@@ -796,6 +818,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (widget.services.episodeAlerts.show == episodeOut) {
       widget.services.episodeAlerts.show = null;
     }
+    toldAgain?.cancel();
+    widget.services.notices.removeListener(versionTold);
     if (widget.services.notices.fallback == fromDiscord) {
       widget.services.notices.fallback = null;
     }

@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { callJSON, fakeOutside, signedIn } from './helpers.js';
 import { compareVersions, versionParts } from '../src/notices.js';
 
@@ -23,9 +23,6 @@ function fakeReleases(files) {
   return spy;
 }
 
-beforeEach(async () => {
-  for (const f of ['latest.json', 'dev.json']) await caches.default.delete(`https://account.otakase.com/v1/notices/${f}`);
-});
 afterEach(() => vi.restoreAllMocks());
 
 describe('notifications', () => {

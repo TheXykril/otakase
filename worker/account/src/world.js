@@ -5,6 +5,7 @@
 // pings are answered without waking the hub.
 
 import { DurableObject } from 'cloudflare:workers';
+import { allNews } from './notices.js';
 import { isOwner } from './owner.js';
 import { authorize } from './sessions.js';
 import { skyKinds } from './sky.js';
@@ -59,6 +60,12 @@ export class World extends DurableObject {
     server.send(await this.frame());
     const [house] = await this.houses(1);
     if (house) server.send(houseFrame(house.house));
+    try {
+      server.send(newsFrame(await this.news()));
+    } catch (e) {
+      // The app asks for the list itself when it does not hear it here.
+      console.error('news for an app', e && e.message);
+    }
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -202,6 +209,21 @@ export class World extends DurableObject {
     return this.tell();
   }
 
+  /** The notifications and versions that are out, read again only when they change. */
+  async news() {
+    return (await this.ctx.storage.get('news')) ?? this.readNews();
+  }
+
+  async readNews() {
+    const news = await allNews(this.env);
+    await this.ctx.storage.put('news', news);
+    return news;
+  }
+
+  async tellNews() {
+    this.send(newsFrame(await this.readNews()));
+  }
+
   /** Tells every app how the world stands now. */
   async tell() {
     this.send(await this.frame());
@@ -230,6 +252,7 @@ export class World extends DurableObject {
   }
 }
 
+const newsFrame = ({ notices, releases }) => JSON.stringify({ t: 'notices', now: now(), notices: notices.filter((n) => n.expires > now()), releases });
 const houseFrame = (house) => JSON.stringify({ t: 'house', house });
 
 export const world = (env) => env.WORLD.get(env.WORLD.idFromName('world'));

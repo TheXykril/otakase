@@ -21,13 +21,15 @@
   "durable_objects": {
     "bindings": [
       { "name": "HUB", "class_name": "AccountHub" },
-      { "name": "WORLD", "class_name": "World" }
+      { "name": "WORLD", "class_name": "World" },
+      { "name": "PUSH", "class_name": "Push" }
     ]
   },
   "ai": { "binding": "TRANSLATOR" },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["AccountHub"] },
-    { "tag": "v2", "new_sqlite_classes": ["World"] }
+    { "tag": "v2", "new_sqlite_classes": ["World"] },
+    { "tag": "v3", "new_sqlite_classes": ["Push"] }
   ],
   "vars": {
     "DISCORD_CLIENT_ID": "",

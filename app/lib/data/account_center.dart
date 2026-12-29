@@ -174,6 +174,9 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
         if (sync.switches.on(SyncPart.logins)) unawaited(vault.sync());
       }
       ..onDevices = notifyListeners
+      ..onNotices = () {
+        unawaited(profiles.session?.notices.refresh());
+      }
       ..onInbox = (items) => _inbox(run, items);
     sync.addListener(notifyListeners);
     vault.addListener(notifyListeners);

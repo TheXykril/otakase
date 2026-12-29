@@ -64,7 +64,10 @@ describe('the question', () => {
     const question = await ask();
     const { webSocket } = await call('/world', { headers: { upgrade: 'websocket' } });
     const heard = [];
-    webSocket.addEventListener('message', (e) => { heard.push(JSON.parse(e.data).question.votes); });
+    webSocket.addEventListener('message', (e) => {
+      const said = JSON.parse(e.data);
+      if (said.t === 'world') heard.push(said.question.votes);
+    });
     webSocket.accept();
     for (let i = 0; i < 5; i++) await vote(question, i, i % 2);
     expect(await runDurableObjectAlarm(stub())).toBe(true);

@@ -61,11 +61,14 @@ class Device {
   List<Map<String, dynamic>> listed = [];
   final asked = <Uri>[];
   int status = 200;
+  static bool _no() => false;
 
   Notices start({
     String version = '26.7.0',
     String profile = '',
     bool Function() behind = outOfSight,
+    bool Function() live = _no,
+    bool Function() owner = _no,
   }) {
     final client = MockClient((r) async {
       asked.add(r.url);
@@ -89,6 +92,8 @@ class Device {
       popups: popups,
       version: version,
       behind: behind,
+      live: live,
+      owner: owner,
       now: () => clock,
     );
     addTearDown(n.dispose);
@@ -249,6 +254,119 @@ void main() {
       behind = false;
       async.elapse(const Duration(hours: 1));
       expect(device.asked, hasLength(4));
+    });
+  });
+
+  test(
+    'asks nothing while the connection tells, and again without it',
+    () async {
+      final device = await Device.make();
+      fakeAsync((async) {
+        var live = true;
+        final n = device.start(live: () => live)..start();
+        async.elapse(const Duration(hours: 3));
+        n
+          ..resumed()
+          ..look();
+        async.elapse(const Duration(minutes: 1));
+        expect(device.asked, isEmpty);
+        live = false;
+        async.elapse(const Duration(hours: 1));
+        expect(device.asked, hasLength(1));
+        // Tests come only to those who ask.
+        live = true;
+        device.start(live: () => live, owner: () => true).start();
+        async.flushMicrotasks();
+        expect(device.asked, hasLength(2));
+      });
+    },
+  );
+
+  group('told over the connection', () {
+    Map<String, dynamic> told(
+      List<Map<String, dynamic>> notices, [
+      List<Map<String, dynamic>> releases = const [],
+    ]) => {
+      't': 'notices',
+      'now': clock.millisecondsSinceEpoch,
+      'notices': notices,
+      'releases': releases,
+    };
+    Map<String, dynamic> release(String version, {bool dev = false}) => {
+      'version': version,
+      'dev': dev,
+      'notice': notice('v$version', 0, action: {'kind': 'update'}),
+    };
+
+    test('it takes what is for this system and version', () async {
+      final d = await Device.make();
+      final n = d.start();
+      await n.hear(
+        told([
+          {...notice('all', 1), 'platforms': [], 'from': '', 'to': ''},
+          {
+            ...notice('here', 1),
+            'platforms': [Platform.operatingSystem],
+          },
+          {
+            ...notice('tv', 1),
+            'platforms': ['tv'],
+          },
+          {...notice('new', 1), 'from': '26.8.0'},
+          {...notice('old', 1), 'to': '26.6.9'},
+          {...notice('range', 1), 'from': '26.7.0', 'to': '26.7.0'},
+          {...notice('odd', 1), 'from': 'soon'},
+        ]),
+      );
+      expect(n.items.map((n) => n.id), ['all', 'here', 'range']);
+      expect(d.popups.shown, ['Title range', 'Title here', 'Title all']);
+      expect(d.asked, isEmpty);
+    });
+
+    test('nothing pops up twice, also when it asks as well', () async {
+      final d = await Device.make()
+        ..listed = [notice('n1', 1)];
+      final n = d.start();
+      final frame = told([notice('n1', 1)]);
+      await Future.wait([n.hear(frame), n.refresh(), n.hear(frame)]);
+      expect(d.popups.shown, ['Title n1']);
+      await n.hear(told([]));
+      expect(n.items, isEmpty);
+    });
+
+    test('a version is news only when it is newer and wanted', () async {
+      final d = await Device.make();
+      final n = d.start();
+      final frame = told([], [
+        release('26.7.1'),
+        release('26.8.0-dev.4', dev: true),
+      ]);
+      await n.hear(frame);
+      expect(n.newVersion, '26.7.1');
+      expect(n.items.single.id, 'v26.7.1');
+      await n.store.set('DevBuilds', true);
+      expect(n.newVersion, '26.8.0-dev.4');
+      await n.store.set('CheckUpdates', false);
+      await n.hear(frame);
+      expect(n.newVersion, isNull);
+      expect(n.items, isEmpty);
+      final newer = d.start(version: '26.8.0');
+      await newer.hear(frame);
+      expect(newer.newVersion, isNull);
+      final own = d.start(version: '0.0.0');
+      await own.hear(frame);
+      expect(own.newVersion, isNull);
+    });
+
+    test('a test stays, which others are not told of', () async {
+      final d = await Device.make()
+        ..listed = [
+          {...notice('n1', 1), 'test': true},
+        ];
+      final n = d.start();
+      await n.refresh();
+      await n.hear(told([notice('n2', 0)]));
+      expect(n.items.map((n) => n.id), ['n2', 'n1']);
     });
   });
 

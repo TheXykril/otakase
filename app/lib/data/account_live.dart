@@ -77,6 +77,9 @@ class AccountLive extends ChangeNotifier {
   void Function(int version)? onSync;
   void Function()? onVault;
   void Function()? onDevices;
+
+  /// A notification was sent to this account only.
+  void Function()? onNotices;
   Future<void> Function(List<Json> items)? onInbox;
 
   bool get connected => _socket.connected;
@@ -146,6 +149,8 @@ class AccountLive extends ChangeNotifier {
         onVault?.call();
       case 'devices':
         onDevices?.call();
+      case 'notices':
+        onNotices?.call();
       case 'inbox':
         final items = [
           for (final i in j['items'] as List? ?? const [])

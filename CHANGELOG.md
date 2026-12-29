@@ -44,6 +44,11 @@
   you follow there and replies now wait in News, and what you share with the
   server is set in Accounts. The Discord page in More is gone. An app linked
   before stays linked.
+- **News arrives right away.** An open app shows news and new versions the
+  moment they are out, on every device. Closed Android phones with Google Play
+  services are woken for them, and a computer shows them with its window hidden
+  too. Google only learns that a phone has Otakase, not what the news says. Turn
+  it off in More, News, Settings.
 - **Clear out News.** Swipe an entry away, with Undo, or remove all at once. On
   a TV, hold OK on one. Old "Otakase is out" messages no longer pile up.
 - **Your list snaps into place.** Slide through your lists on a phone and they

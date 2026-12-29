@@ -140,7 +140,7 @@ class _NoticesPageState extends State<NoticesPage> {
     super.initState();
     inbox.addListener(read);
     WidgetsBinding.instance.addPostFrameCallback((_) => read());
-    if (noticesEnabled) unawaited(notices.refresh());
+    if (noticesEnabled) notices.look();
   }
 
   @override

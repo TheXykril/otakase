@@ -9,6 +9,7 @@ import { authorize, requireRole, token, pairStart, pairApprove, pairPoll, remove
 import { pull } from './sync.js';
 import { getVault, putKeys, putCheck, restoreKey, putServerKey, putBlob, deleteBlob } from './vault.js';
 import { notices } from './notices.js';
+import { Push, pushRoute, released } from './push.js';
 import { relay, relayRoute, news, botRoutes, backup } from './bot.js';
 import { takeReport } from './report.js';
 import { ownerTranslate } from './translate.js';
@@ -20,7 +21,7 @@ import { sign } from './jwt.js';
 import { HttpError, json, errorResponse, readJSON, clip } from './util.js';
 import { page } from './pages.js';
 
-export { AccountHub, World };
+export { AccountHub, Push, World };
 
 const prefix = '/account';
 
@@ -119,9 +120,11 @@ async function route(request, env, ctx, url, path, base) {
   if (path === '/pair/poll' && method === 'POST') return pairPoll(request, env);
   if (path === '/report' && method === 'POST') return takeReport(request, env);
   if (path === '/backup' && method === 'GET') return backup(request, env);
-  if (path.startsWith('/bot/')) return botRoutes(request, env, path);
+  if (path.startsWith('/bot/')) return botRoutes(request, env, ctx, path);
   if (path === '/v1/news' && method === 'GET') return news(request, env, ctx);
   if (path === '/v1/notices' && method === 'GET') return notices(request, env, ctx);
+  if (path === '/v1/push') return pushRoute(request, env);
+  if (path === '/v1/release' && method === 'POST') return released(request, env);
   if (path === '/v1/sky' && method === 'GET') return skyHere(request, ctx, url);
   if (path === '/v1/sky/towns' && method === 'GET') return skyTowns(request, ctx, url);
   if (path === '/world' && method === 'GET') return joinWorld(request, env);

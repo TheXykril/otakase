@@ -251,9 +251,11 @@ Hold or open **More**, and the same dot shows where it is.
 
 - **Android phones** show each one once as a notification while Otakase is
   closed or behind another app. While it is open, you only see it in the app.
-  News and new versions are checked about twice a day then, new episodes of
-  anime every three hours. Series are only checked while Otakase is open.
-- **Computers** show a pop-up while Otakase is open.
+  On phones with Google Play services, news and new versions arrive soon after
+  they are out. Other phones look for them about twice a day. New episodes of
+  anime are checked every three hours, series only while Otakase is open.
+- **Computers** show a pop-up while Otakase is open, also with its window
+  hidden.
 - **TVs** show a small card at the top right for a new episode, while Otakase
   is open and no video plays. News waits behind the bell.
 
@@ -278,6 +280,11 @@ plays, new episodes, messages from Otakase, downloads and a new version.
 - What plays on your TV stays there until it stops.
 - A new card comes up from behind the one in front for a few seconds. Press it
   to bring it forward. A gold edge marks a card you have not looked at yet.
+
+To wake a closed phone, Otakase's server keeps the address that Google's push
+service gave it, and Google knows that the phone has Otakase. The message itself
+is empty, so Google does not see the news. The address is deleted after
+you switch the pop-ups about news off.
 
 **More > News > Settings** switches the pop-ups about news off, and **New
 episode alerts** on. On Android 13 and later, allow notifications for Otakase when it asks.

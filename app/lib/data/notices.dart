@@ -12,6 +12,7 @@ import '../desktop/desktop_core.dart';
 import '../desktop/popups.dart';
 import '../host.dart';
 import 'account.dart' show accountHosts, unreachable;
+import 'app_updates.dart' show AppVersion;
 import 'app_log.dart';
 import 'discord.dart' show DiscordService, appVersion;
 import 'models.dart';
@@ -19,10 +20,11 @@ import 'release_notes.dart';
 import 'store.dart';
 
 // Notifications from Otakase: the account server lists them
-// (worker/account/src/notices.js), the open app asks about once an hour. All
-// of them stay in the inbox behind the bell; the new ones also pop up, on
-// phones from a job that runs twice a day (Notices.kt) and on computers while
-// the app runs. TVs only have the inbox.
+// (worker/account/src/notices.js) and tells the open app over the connection
+// the world keeps (world.dart). Without that connection the app asks once an
+// hour. All of them stay in the inbox behind the bell; the new ones also pop
+// up, on computers while the app runs and on phones while it is closed
+// (Notices.kt and Push.kt). TVs only have the inbox.
 //
 // Each one pops up once at most. An id is marked as handled before it shows,
 // for the whole device and across windows and profiles, and one that is not
@@ -58,11 +60,15 @@ class Notice {
       text = j['text'] as String? ?? '',
       at = number(j['at']),
       expires = number(j['expires']),
+      test = j['test'] == true,
       action = (j['action'] as Map?)?.cast<String, dynamic>() ?? const {};
   final String id, title, text;
 
   /// When it was sent and when it leaves the inbox, in milliseconds.
   final int at, expires;
+
+  /// Sent to this account only, to see how it looks.
+  final bool test;
 
   /// What its button does: kind (link, show or update), label, and url or
   /// anilist_id.
@@ -101,6 +107,8 @@ class Notices extends ChangeNotifier {
     SystemPopups? popups,
     this.version = appVersion,
     this.behind = outOfSight,
+    this.live = _never,
+    this.owner = _never,
     DateTime Function()? now,
   }) : popups = popups ?? SystemPopups.instance,
        now = now ?? DateTime.now {
@@ -121,6 +129,14 @@ class Notices extends ChangeNotifier {
   final SystemPopups popups;
   final String version;
   final bool Function() behind;
+
+  /// Whether the server tells what is new by itself now.
+  final bool Function() live;
+
+  /// Whether the account signed in here can send tests, which only come to
+  /// those who ask.
+  final bool Function() owner;
+  static bool _never() => false;
   final DateTime Function() now;
 
   static const _listKey = 'Notices.list',
@@ -132,11 +148,18 @@ class Notices extends ChangeNotifier {
   static const _device = MethodChannel('otakase/device');
   static const every = Duration(hours: 1);
 
+  /// How long the connection may take before the app asks by itself.
+  static const patience = Duration(seconds: 20);
+
   List<Notice> _items = const [];
   late Set<String> _read, _removed;
-  Timer? _timer;
+  Timer? _timer, _soon;
   DateTime? _checked;
   Future<void>? _running;
+  Future<void> _taking = Future.value();
+
+  /// What the server told last over the connection.
+  Json? _told;
   bool _closed = false;
 
   /// Shows a line in the app when the system can't show a pop-up.
@@ -235,13 +258,22 @@ class Notices extends ChangeNotifier {
         n,
   ];
 
-  /// Checks now and every hour from here on, except out of sight.
+  /// Listens from here on, and asks every hour while nothing is to be heard,
+  /// except out of sight.
   void start() {
     if (_closed || _timer != null) return;
-    _timer = Timer.periodic(every, (_) {
-      if (!behind()) unawaited(refresh());
-    });
-    unawaited(refresh());
+    _timer = Timer.periodic(every, (_) => look());
+    owner() ? unawaited(refresh()) : _lookSoon();
+  }
+
+  /// Asks the server, unless it tells by itself or nobody would see it.
+  void look() {
+    if (!live() && !behind()) unawaited(refresh());
+  }
+
+  void _lookSoon() {
+    _soon?.cancel();
+    _soon = Timer(patience, look);
   }
 
   /// The app came back to the front.
@@ -250,17 +282,15 @@ class Notices extends ChangeNotifier {
     final last = _checked;
     if (last == null ||
         now().difference(last).abs() > const Duration(minutes: 15)) {
-      unawaited(refresh());
+      _lookSoon();
     }
   }
 
   String get _query => Uri(
     queryParameters: {
-      'os': Host.tv ? 'tv' : Host.name,
+      'os': _os,
       'v': version,
-      // A build made by hand has no version to compare.
-      if (store.flag('CheckUpdates') && !version.startsWith('0.0.'))
-        'updates': '1',
+      if (_wantsUpdates) 'updates': '1',
       if (store.flag('DevBuilds')) 'dev': '1',
     },
   ).query;
@@ -308,12 +338,88 @@ class Notices extends ChangeNotifier {
   Future<void> _refresh() async {
     try {
       final answer = await _fetch();
-      final list = answer['notices'];
-      if (_closed || list is! List) return;
+      if (answer['notices'] case final List list) {
+        await _take(list, number(answer['now']));
+      }
+    } catch (caught) {
+      logCaught('notices', caught);
+    }
+  }
+
+  /// The server told everything that is out, over the connection. This device
+  /// picks what is for it, as the server does for an app that asks.
+  Future<void> hear(Json frame) {
+    _told = frame;
+    return _take([
+      for (final n in frame['notices'] as List? ?? const [])
+        if (n is Map && _forThis(n)) n,
+      ?_newest(frame['releases'])?['notice'],
+      // Everybody hears the same, so a test is not in it.
+      for (final n in _kept)
+        if (n['test'] == true) n,
+    ], number(frame['now']));
+  }
+
+  String get _os => Host.tv ? 'tv' : Host.name;
+
+  bool _forThis(Map notice) {
+    final platforms = notice['platforms'] as List? ?? const [];
+    if (platforms.isNotEmpty && !platforms.contains(_os)) return false;
+    final from = notice['from'] as String? ?? '';
+    final to = notice['to'] as String? ?? '';
+    if (from.isEmpty && to.isEmpty) return true;
+    final own = AppVersion.tryParse(version);
+    if (own == null) return false;
+    bool past(String limit, int side) {
+      final at = AppVersion.tryParse(limit);
+      return limit.isNotEmpty && (at == null || own.compareTo(at) == side);
+    }
+
+    return !past(from, -1) && !past(to, 1);
+  }
+
+  bool get _wantsUpdates =>
+      // A build made by hand has no version to compare.
+      store.flag('CheckUpdates') && !version.startsWith('0.0.');
+
+  /// The newest of [releases] this app would update to, or null.
+  Map? _newest(Object? releases) {
+    var best = AppVersion.tryParse(version);
+    if (best == null || !_wantsUpdates || releases is! List) return null;
+    Map? newest;
+    for (final release in releases.whereType<Map>()) {
+      if (release['dev'] == true && !store.flag('DevBuilds')) continue;
+      final next = AppVersion.tryParse('${release['version']}');
+      if (next == null || next.compareTo(best!) <= 0) continue;
+      best = next;
+      newest = release;
+    }
+    return newest;
+  }
+
+  /// The version the server told of that this app does not have yet, or null.
+  String? get newVersion => _newest(_told?['releases'])?['version'] as String?;
+
+  List<Map> get _kept {
+    try {
+      final list = jsonDecode(preferences.getString(_listKey) ?? '[]') as List;
+      return list.whereType<Map>().toList();
+    } catch (caught) {
+      logCaught('notices', caught);
+      return const [];
+    }
+  }
+
+  /// One list after another: an answer and what was heard can come together.
+  Future<void> _take(List list, int clock) =>
+      _taking = _taking.then((_) => _takeIn(list, clock));
+
+  Future<void> _takeIn(List list, int clock) async {
+    if (_closed) return;
+    try {
       _checked = now();
       load(list);
       // By the server's clock: the device's own can be wrong.
-      final clock = number(answer['now']);
       final at = clock > 0 ? clock : now().millisecondsSinceEpoch;
       await preferences.setString(_listKey, jsonEncode(list));
       if (preferences.getString(_versionKey) == null) {
@@ -347,7 +453,7 @@ class Notices extends ChangeNotifier {
     try {
       await _device.invokeMethod<void>('notices', {
         'on': store.flag('NoticePopups'),
-        'updates': store.flag('CheckUpdates') && !version.startsWith('0.0.'),
+        'updates': _wantsUpdates,
         'dev': store.flag('DevBuilds'),
         'list': jsonEncode({'now': at, 'notices': list}),
       });
@@ -385,10 +491,12 @@ class Notices extends ChangeNotifier {
     }
   }
 
-  /// Saves a changed switch where the background job reads it, by running
-  /// the check once more.
+  /// Saves a changed switch where the background job reads it, by going
+  /// through the list once more.
   void settingChanged() {
-    if (_timer != null) unawaited(refresh());
+    if (_timer == null) return;
+    final told = _told;
+    unawaited(live() && told != null ? hear(told) : refresh());
   }
 
   /// Android 13 and later show nothing until the viewer allows it. Asked
@@ -427,6 +535,7 @@ class Notices extends ChangeNotifier {
     _closed = true;
     _timer?.cancel();
     _timer = null;
+    _soon?.cancel();
     super.dispose();
   }
 }

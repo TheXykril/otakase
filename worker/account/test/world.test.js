@@ -33,6 +33,8 @@ async function app(path = '/world') {
   const heard = [];
   const waiting = [];
   ws.addEventListener('message', (e) => {
+    // Every app is told the notifications too; notices.test.js looks at those.
+    if (e.data.startsWith('{"t":"notices"')) return;
     if (waiting.length) waiting.shift()(e.data);
     else heard.push(e.data);
   });

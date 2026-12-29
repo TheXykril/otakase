@@ -129,7 +129,7 @@ async function accountByDiscord(env, discord) {
   return row || null;
 }
 
-export async function botRoutes(request, env, path) {
+export async function botRoutes(request, env, ctx, path) {
   requireBot(request, env);
   const url = new URL(request.url);
   if (path === '/bot/account' && request.method === 'GET') {
@@ -147,7 +147,7 @@ export async function botRoutes(request, env, path) {
     const r = await hub.fetch('https://hub/inbox', { method: 'POST', headers: { 'x-account': account.id }, body: JSON.stringify({ item: body.item }) });
     return json({ ...(await r.json()), account: true }, r.status);
   }
-  if (path === '/bot/notices') return botNotices(request, env, accountByDiscord);
+  if (path === '/bot/notices') return botNotices(request, env, ctx, accountByDiscord);
   if (path === '/bot/outbox' && request.method === 'GET') {
     const rows = await env.DB.prepare('SELECT id, method, path, discord, device, content_type, body, created FROM outbox ORDER BY id LIMIT 20').all();
     return json({ items: rows.results });

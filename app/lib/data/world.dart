@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../host.dart';
 import 'account.dart' show AccountSession, accountHosts;
 import 'app_log.dart';
 import 'festival.dart';
@@ -223,7 +224,9 @@ class World extends ChangeNotifier {
     this.hosts = accountHosts,
     this.cast,
     this.account,
-  });
+    this.onNews,
+    bool? whileHidden,
+  }) : whileHidden = whileHidden ?? !Host.smallDevice;
   final SharedPreferences preferences;
   final LiveConnect connect;
   final List<String> hosts;
@@ -234,6 +237,17 @@ class World extends ChangeNotifier {
   /// The Otakase account signed in here, so that one person with three
   /// devices has one vote.
   final String? Function()? account;
+
+  /// Whether to listen on while nobody sees the app: a computer can show a
+  /// pop-up all the same.
+  final bool whileHidden;
+
+  /// The notifications and versions that are out came along (notices.dart).
+  final void Function(Json news)? onNews;
+
+  /// Whether the connection that is open brings those by itself.
+  bool get bringsNews => _socket.connected && _broughtNews;
+  bool _broughtNews = false;
   static const _seenKey = 'World.seen',
       _summonKey = 'World.summon',
       _looksKey = 'World.looks',
@@ -247,7 +261,8 @@ class World extends ChangeNotifier {
   late final _socket = KeptSocket(
     open: _open,
     onText: hear,
-    onChanged: () {},
+    // A new connection has to show that it brings them.
+    onChanged: () => _broughtNews = false,
     longestWait: const Duration(minutes: 30),
   );
   AppLifecycleListener? _life;
@@ -463,13 +478,22 @@ class World extends ChangeNotifier {
     ]);
   }
 
-  /// Listens while the app is on screen.
+  /// The window of a computer is hidden. News still pops up then, and the rest
+  /// waits here until somebody sees it.
+  bool _away = false;
+  final _waiting = <String, String>{};
+
+  /// Listens while the app is on screen, and on a computer while it runs.
   void start() {
     if (_closed || _life != null) return;
     _life = AppLifecycleListener(
-      onHide: _socket.stop,
+      onHide: () => whileHidden ? _away = true : _socket.stop(),
       onShow: () {
+        _away = false;
         _socket.start();
+        final waited = [..._waiting.values];
+        _waiting.clear();
+        waited.forEach(hear);
         // A sleeping device doesn't keep time.
         notifyListeners();
         _awaitTurn();
@@ -496,6 +520,18 @@ class World extends ChangeNotifier {
     if (_closed) return;
     try {
       final said = jsonDecode(text);
+      if (said case {'t': 'notices'} && final Map news) {
+        _broughtNews = true;
+        onNews?.call(news.cast<String, dynamic>());
+        return;
+      }
+      if (_away) {
+        // Only the last of a kind counts, and lightning is over by then.
+        if (said case {'t': final String kind} when kind != 'strike') {
+          _waiting[kind] = text;
+        }
+        return;
+      }
       if (said case {'t': 'strike', 'at': final num at}) {
         struck.value = at.toInt();
       }

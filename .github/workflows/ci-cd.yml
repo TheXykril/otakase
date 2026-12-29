@@ -177,6 +177,12 @@ jobs:
             --prerelease \
             --latest=false
 
+      # The account server looks for the new version then, and tells the open
+      # apps and the closed phones of it. Without this they hear of it later.
+      - name: Tell the apps
+        continue-on-error: true
+        run: curl -fsS --max-time 20 --retry 2 -X POST https://account.otakase.com/v1/release
+
       # Announces the build in the Discord server's test-builds channel, sent by
       # the Otakase bot. Needs a DISCORD_BOT_TOKEN secret; without it this does
       # nothing. A header that fails to render leaves the post without one.
@@ -259,6 +265,12 @@ jobs:
             dist/otakase-samsung-tv.*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # The account server looks for the new version then, and tells the open
+      # apps and the closed phones of it. Without this they hear of it later.
+      - name: Tell the apps
+        continue-on-error: true
+        run: curl -fsS --max-time 20 --retry 2 -X POST https://account.otakase.com/v1/release
 
   # A release published with GITHUB_TOKEN doesn't trigger other workflows, so
   # Discord is called from here. winget is off for now (winget.yml is only

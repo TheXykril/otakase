@@ -310,6 +310,8 @@ class AppServices {
       () async =>
           Directory('${(await getApplicationSupportDirectory()).path}/notices'),
     ),
+    live: () => world.bringsNews,
+    owner: () => profiles?.accounts?.activeRun?.session.owner ?? false,
   );
 
   /// What the owner of Otakase does to every open app.
@@ -321,6 +323,7 @@ class AppServices {
       return answer;
     },
     account: () => profiles?.accounts?.activeRun?.session.id,
+    onNews: (news) => unawaited(notices.hear(news)),
   );
 
   /// The weather and the hour around this app.
