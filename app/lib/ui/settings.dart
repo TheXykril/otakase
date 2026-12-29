@@ -17,6 +17,7 @@ import '../data/picture_cache.dart';
 import '../data/store.dart';
 import 'community_extras_page.dart';
 import 'components.dart';
+import 'cover_wallpaper.dart';
 import 'top_line.dart';
 import 'downloads_page.dart' show fileSize;
 import 'app_updates.dart';
@@ -25,6 +26,7 @@ import 'genre_grid.dart';
 import 'silent_calls.dart';
 import 'sky_town.dart';
 import 'update_page.dart';
+import 'wallpaper_page.dart';
 import '../desktop/desktop_core.dart';
 import '../desktop/launcher_shortcut.dart';
 import '../player/lock_screen.dart' show LockScreen;
@@ -571,6 +573,26 @@ class _SettingsPageState extends State<SettingsPage> {
               SkyTownPage(services: widget.services, isTV: widget.isTV),
               isTV: widget.isTV,
             ),
+          ),
+        if (CoverWallpaper.offered)
+          row(
+            'Wallpaper',
+            tr('Your phone’s wallpaper, made of the shows you watch.'),
+            value:
+                CoverWallpaper.instance.isOn(
+                  store.preferences,
+                  widget.services.profileId,
+                )
+                ? tr('On')
+                : tr('Off'),
+            onTap: () async {
+              await openSubPage<void>(
+                context,
+                WallpaperPage(services: widget.services, isTV: widget.isTV),
+                isTV: widget.isTV,
+              );
+              if (mounted) setState(() {});
+            },
           ),
         if (Host.android)
           toggle(

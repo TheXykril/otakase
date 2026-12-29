@@ -72,6 +72,16 @@ class MainActivity : FlutterActivity() {
     private fun loginUri(intent: Intent?) = appUri(intent, "login", "account")
     // Shows and watch parties opened from the Discord.
     private fun linkUri(intent: Intent?) = appUri(intent, "play", "party", "friend")
+    /// Answers with what [work] gives, which may take a while.
+    private fun inBackground(result: MethodChannel.Result, work: () -> Any?) = workers.execute {
+        try {
+            val answer = work()
+            main.post { if (!detached) result.success(answer) }
+        } catch (e: Exception) {
+            main.post { if (!detached) result.error("failed", e.toString(), null) }
+        }
+    }
+
     // The interface this device is on at home, as {name, index}. Android 11
     // and later hide the interface list from the Go core, which needs it to
     // search for Chromecasts.
@@ -278,6 +288,12 @@ class MainActivity : FlutterActivity() {
         super.onPause()
     }
 
+    override fun onStop() {
+        super.onStop()
+        val context = applicationContext
+        if (!detached) workers.execute { CoverWallpaper.turn(context) }
+    }
+
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         smallWindow?.leaving()
@@ -356,6 +372,32 @@ class MainActivity : FlutterActivity() {
                 }
                 "widgets" -> {
                     HomeWidgets.update(applicationContext, call.arguments as Map<*, *>)
+                    result.success(null)
+                }
+                "wallpaperState" -> inBackground(result) { CoverWallpaper.state(applicationContext) }
+                "wallpaperPicture" -> inBackground(result) {
+                    CoverWallpaper.picture(
+                        applicationContext,
+                        call.argument<String>("name")!!,
+                        call.argument<Int>("width")!!,
+                        call.argument<Int>("height")!!,
+                        call.argument<ByteArray>("pixels")!!,
+                    )
+                    null
+                }
+                "wallpaperPlan" -> inBackground(result) {
+                    CoverWallpaper.plan(
+                        applicationContext,
+                        call.argument<List<Map<String, Any?>>>("turns")!!,
+                        now = call.argument<Boolean>("now") == true,
+                    )
+                }
+                "wallpaperStop" -> inBackground(result) { CoverWallpaper.stop(applicationContext); null }
+                "wallpaperPick" -> {
+                    try {
+                        startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), null))
+                    } catch (_: ActivityNotFoundException) {
+                    }
                     result.success(null)
                 }
                 "notices" -> {

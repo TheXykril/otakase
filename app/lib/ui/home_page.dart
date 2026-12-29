@@ -24,6 +24,7 @@ import '../services.dart';
 import '../desktop/desktop_core.dart';
 import '../desktop/desktop_home.dart';
 import 'components.dart';
+import 'cover_wallpaper.dart';
 import 'discovery_home.dart';
 import 'gold.dart';
 import 'home_market.dart';
@@ -530,6 +531,19 @@ class _HomePageState extends State<HomePage>
     return result;
   }
 
+  /// Anime watched to the end, the last one first.
+  List<Anime> lastFinished() {
+    final listed = [
+      for (final e in snapshots.values.expand((e) => e))
+        if (e.status == 'COMPLETED') e,
+    ];
+    if (listed.isEmpty) return widget.services.store.localList('COMPLETED');
+    int at(ListEntry e) => e.updatedAt?.millisecondsSinceEpoch ?? 0;
+    return [
+      for (final e in listed..sort((a, b) => at(b).compareTo(at(a)))) e.anime,
+    ];
+  }
+
   /// The new anime of the season, for somebody who went through it.
   List<SeasonShow>? newAnime;
   bool newAnimeAsked = false;
@@ -984,25 +998,42 @@ class _HomePageState extends State<HomePage>
       final all? => all.asks(all.active),
       _ => false,
     };
+    final ahead = [
+      if (!locked)
+        for (final e in continuing.take(12))
+          WidgetShow(
+            e,
+            title: titleProgress[e.anime.key]?.title,
+            detail: WidgetShow.line(
+              e,
+              code: switch (titleProgress[e.anime.key]) {
+                final t? when t.title.isShow && t.episode > 0 => t.code,
+                _ => null,
+              },
+            ),
+          ),
+    ];
     HomeWidgets.instance.offer(
       preferences: store.preferences,
       profile: s.profileId,
-      shows: [
-        if (!locked)
-          for (final e in continuing.take(4))
-            WidgetShow(
-              e,
-              title: titleProgress[e.anime.key]?.title,
-              detail: WidgetShow.line(
-                e,
-                code: switch (titleProgress[e.anime.key]) {
-                  final t? when t.title.isShow && t.episode > 0 => t.code,
-                  _ => null,
-                },
-              ),
-            ),
-      ],
+      shows: ahead,
       next: locked ? const [] : continuation.upNext,
+    );
+    CoverWallpaper.instance.offer(
+      preferences: store.preferences,
+      profile: s.profileId,
+      watching: ahead,
+      next: locked ? const [] : continuation.upNext,
+      ready:
+          locked ||
+          !anime ||
+          snapshots.isNotEmpty ||
+          !['AniList', 'MAL'].any(s.auth.signedIn),
+      finished: () => locked ? const [] : lastFinished(),
+      private: () => {
+        for (final e in snapshots.values.expand((e) => e))
+          if (e.isPrivate) e.anime.key,
+      },
     );
     // Long press, right click or the remote's Info key on a Continue
     // watching card offers to take it off the row.

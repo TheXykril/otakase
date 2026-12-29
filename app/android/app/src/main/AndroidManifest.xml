@@ -18,6 +18,8 @@
          the phone rings without a sound. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- The wallpaper of the shows being watched. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- News while the app is closed, on phones with Google's services. -->
     <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE" />
     <!-- Android Auto: the car screen draws video on a navigation surface
@@ -98,6 +100,10 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <service
+            android:name=".CoverWallpaper"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
             android:name=".NightPacking"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
@@ -131,13 +137,15 @@
                 <category android:name="androidx.car.app.category.NAVIGATION" />
             </intent-filter>
         </service>
+        <!-- assetsPaths: a new wallpaper gives the phone new colours, which would
+             otherwise start the app anew. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode|navigation|touchscreen|colorMode|fontWeightAdjustment|grammaticalGender"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode|navigation|touchscreen|colorMode|fontWeightAdjustment|grammaticalGender|assetsPaths"
             android:supportsPictureInPicture="true"
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize">

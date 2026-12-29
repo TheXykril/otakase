@@ -7,9 +7,17 @@ import '../words/dates.dart';
 import '../words/words.dart';
 
 class UpcomingEpisode {
-  const UpcomingEpisode(this.anime, this.episode, this.airingAt);
+  const UpcomingEpisode(
+    this.anime,
+    this.episode,
+    this.airingAt, {
+    this.updated = 0,
+  });
   final Anime anime;
   final int episode, airingAt;
+
+  /// When it was last watched, in milliseconds since 1970, or 0.
+  final int updated;
 
   DateTime get airsAt => DateTime.fromMillisecondsSinceEpoch(airingAt * 1000);
 
@@ -84,7 +92,12 @@ Continuation buildContinuation(
           anime.nextEpisode > 1 &&
           anime.nextAiringAt > now.millisecondsSinceEpoch ~/ 1000) {
         upNext.add(
-          UpcomingEpisode(anime, anime.nextEpisode, anime.nextAiringAt),
+          UpcomingEpisode(
+            anime,
+            anime.nextEpisode,
+            anime.nextAiringAt,
+            updated: updated,
+          ),
         );
       }
       return;

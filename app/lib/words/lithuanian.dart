@@ -195,6 +195,7 @@ const lithuanianWords = <String, String>{
   'Another copy': 'Kita kopija',
   'Another language, small above the first. Good for learning, or when two people read different ones.': 'Dar viena kalba, mažiau virš pirmos. Tinka mokytis arba kai dviese skaitote skirtingas.',
   'Another one': 'Kitas',
+  'Another show every day': 'Kasdien kitas serialas',
   'Another sign-in is still open. Close it and try again.':
       'Dar atidarytas kitas prisijungimas. Uždaryk jį ir bandyk dar kartą.',
   'Another town': 'Kitas miestas',
@@ -256,6 +257,7 @@ const lithuanianWords = <String, String>{
   'Blossom petals': 'Sakurų žiedlapiai',
   'Board': 'Lentelė',
   'Bolt': 'Žaibas',
+  'Book on shelf': 'Knyga lentynoje',
   'Book spines': 'Knygų nugarėlės',
   'Bounces': 'Šokinėja',
   'Breathing light': 'Kvėpuojanti šviesa',
@@ -296,6 +298,8 @@ const lithuanianWords = <String, String>{
   'Continue': 'Tęsti',
   'Copy': 'Kopijuoti',
   'Corners': 'Kampai',
+  'Could not set the wallpaper. Check your connection and try again.':
+      'Nepavyko nustatyti fono. Patikrink ryšį ir bandyk dar kartą.',
   'Count down': 'Atgalinis laikas',
   'Counts to': 'Skaičiuoja iki',
   'Cover': 'Viršelis',
@@ -1387,6 +1391,7 @@ const lithuanianWords = <String, String>{
       'Pradžios puslapyje jau laukia tai, kas tau patinka.',
   'Home is ready.': 'Pradžios puslapis paruoštas.',
   'Home is your night market': 'pradžia virto naktiniu turgumi',
+  'Home screen': 'Pagrindinis ekranas',
   'Horrible': 'Baisu',
   'Horror': 'Siaubas',
   'Host paused': 'Šeimininkas pristabdė',
@@ -1456,6 +1461,8 @@ const lithuanianWords = <String, String>{
   'It shows the same number. Press Allow there.':
       'Ten rodomas tas pats skaičius. Paspausk ten „Leisti“.',
   'It slipped away': 'Išsprūdo',
+  'It stays as it is now until you pick another one.':
+      'Jis liks toks, koks yra, kol pasirinksi kitą.',
   'It stays on every Home for': 'Visų pradžioje liks',
   'It stays on your book when the street is gone.':
       'Ji liks ant tavo knygos ir gatvei išnykus.',
@@ -1474,6 +1481,7 @@ const lithuanianWords = <String, String>{
   'Join early': 'Prisijungti anksčiau',
   'Join now': 'Prisijungti dabar',
   'Join this watch party?': 'Prisijungti prie bendro žiūrėjimo?',
+  'Joined with gold': 'Sujungta auksu',
   'Joined {show}. Waiting for the host…':
       'Prisijungta: {show}. Laukiama šeimininko…',
   'Joined. Your player opens when the host plays.':
@@ -1589,6 +1597,7 @@ const lithuanianWords = <String, String>{
   'Loading · {size} MB': 'Kraunama · {size} MB',
   'Local link removed. The bot was unreachable. Use /unlink-app in Discord to revoke it there.': 'Šiame įrenginyje atsieta. Boto pasiekti nepavyko. Kad atsietum ir ten, Discord rašyk /unlink-app.',
   'Lock': 'Užraktas',
+  'Lock screen': 'Užrakinimo ekranas',
   'Locked': 'Užrakinta',
   'locked': 'užrakintas',
   'Locked with a code': 'Užrakinta kodu',
@@ -1629,6 +1638,9 @@ const lithuanianWords = <String, String>{
       'Dingo ryšys su televizoriumi. Jungiamasi iš naujo…',
   'Lower': 'Mažiau',
   'Lowest': 'Žemiausia',
+  'Made of the shows you watch. It changes by itself, also while Otakase is closed.':
+      'Iš serialų, kuriuos žiūri. Keičiasi pats, net kai Otakase uždaryta.',
+  'Made of the shows you watch. Until you start one, it has our kanji in gold.': 'Iš serialų, kuriuos žiūri. Kol nieko nepradėjai, jame bus mūsų auksinis kandži ženklas.',
   'Magic': 'Magija',
   'Main course': 'Pagrindinis patiekalas',
   'Manga': 'Manga',
@@ -1915,6 +1927,7 @@ const lithuanianWords = <String, String>{
   'Notice when you fall asleep': 'Pastebėti, kai užmiegi',
   'Notifications': 'Pranešimai',
   'Notifications, {unread} new': 'Pranešimai, naujų: {unread}',
+  'On': 'Įjungta',
   'date|Nov': 'lapkričio',
   'short|Nov': 'Lap',
   'November': 'Lapkritis',
@@ -2069,6 +2082,7 @@ const lithuanianWords = <String, String>{
   'Packing, {here} of {left} ready. It goes on when you leave this page.':
       'Kraunama, paruošta {here} iš {left}. Tęsis ir išėjus iš šio puslapio.',
   'Page before': 'Ankstesnis puslapis',
+  'Painting…': 'Piešiama…',
   'Pair': 'Susieti',
   'Pair a TV or computer': 'Susieti televizorių ar kompiuterį',
   'Pair a TV with Otakase': 'Susieti televizorių su Otakase',
@@ -2116,9 +2130,11 @@ const lithuanianWords = <String, String>{
   'Pick a title together': 'Išsirinkite kartu',
   'Pick a weather or an hour first.': 'Pirma išrink orą arba paros metą.',
   'Pick another': 'Rinktis kitą',
+  'Pick another wallpaper in your phone’s settings and Otakase leaves that screen alone.': 'Pasirink kitą foną telefono nustatymuose, ir Otakase to ekrano nebelies.',
   'Pick any categories. Press one again to leave it out.':
       'Rinkis kategorijas. Paspaudus dar kartą, kategorija bus atmesta.',
   'Pick days that are still to come.': 'Išrink dienas, kurios dar ateis.',
+  'Pick one': 'Pasirinkti',
   'Pick together': 'Renkamės kartu',
   'Pick together was closed on the TV.':
       '„Renkamės kartu“ televizoriuje uždaryta.',
@@ -2489,6 +2505,7 @@ const lithuanianWords = <String, String>{
   'Set a new code here with the remote.': 'Čia pulteliu nustatyk naują kodą.',
   'Set code': 'Nustatyti kodą',
   'Set for everybody': 'Nustatyta visiems',
+  'Set wallpaper': 'Nustatyti foną',
   'set for everybody': 'nustatyta visiems',
   'Setting it…': 'Nustatoma…',
   'Setting them…': 'Nustatoma…',
@@ -3017,10 +3034,12 @@ const lithuanianWords = <String, String>{
   'This phone': 'Šis telefonas',
   'This phone is a TV remote': 'Šis telefonas yra televizoriaus pultelis',
   'This phone is not connected to your Otakase account right now, so {name} can only be reached on the same Wi-Fi. Check its internet connection.': 'Šis telefonas dabar neprisijungęs prie tavo Otakase paskyros, todėl {name} pasiekiamas tik tame pačiame Wi-Fi tinkle. Patikrink telefono internetą.',
+  'This profile has a code, so its shows stay off the wallpaper. It has our kanji in gold instead.': 'Šis profilis turi kodą, todėl jo serialų fone nebus. Vietoj jų bus mūsų auksinis kandži ženklas.',
   'This profile hides 18+ titles.': 'Šis profilis slepia 18+ kūrinius.',
   'This profile shows': 'Šis profilis rodo',
   'This removes the profile’s accounts, history and settings from this device.': 'Iš šio įrenginio bus pašalintos profilio paskyros, istorija ir nustatymai.',
   'This removes your synced profiles, settings and sealed logins from the server for every device. Profiles on this device stay as local profiles. It cannot be undone.': 'Iš serverio visiems įrenginiams bus ištrinti sinchronizuoti profiliai, nustatymai ir užrakinti prisijungimai. Šio įrenginio profiliai liks tik jame. Atšaukti nebus galima.',
+  'This replaces the wallpaper you have now. Android does not let Otakase keep it, so make sure you have the picture.': 'Tai pakeis dabartinį foną. Android neleidžia Otakase jo išsaugoti, tad įsitikink, kad turi tą paveikslėlį.',
   'This show has no MyAnimeList id, which AniSkip files times under, so times cannot be sent for it.': 'Šis serialas neturi MyAnimeList numerio, pagal kurį AniSkip saugo laikus, todėl jų siųsti negalima.',
   'This skip is right / wrong': 'Šis praleidimas tikslus / netikslus',
   'This source': 'Šis šaltinis',
@@ -3166,6 +3185,7 @@ const lithuanianWords = <String, String>{
   'TV special': 'TV specialioji',
   'TVs and computers to play on':
       'Televizoriai ir kompiuteriai, kuriuose žiūri',
+  'Turn off': 'Išjungti',
   'Two corks tonight.': 'Šįvakar turi du kamščius.',
   'Two courses': 'Du patiekalai',
   'Two more corks tonight.': 'Šįvakar liko dar du kamščiai.',
@@ -3326,6 +3346,7 @@ const lithuanianWords = <String, String>{
   'Waiting for the second phone': 'Laukiama antro telefono',
   'Waiting for Trakt…': 'Laukiama Trakt…',
   'Waiting for your logins': 'Laukia tavo prisijungimų',
+  'Wallpaper': 'Ekrano fonas',
   'Want to be friends': 'Nori draugauti',
   'Wants to be friends': 'Nori draugauti',
   'War': 'Karas',
@@ -3402,12 +3423,14 @@ const lithuanianWords = <String, String>{
   "Who's watching?": 'Kas žiūri?',
   'Whole app': 'Visa programa',
   'Whole blossoms': 'Ištisi žiedai',
+  'Whole poster': 'Visas plakatas',
   'Wide': 'Plati',
   'Width': 'Plotis',
   'Wind': 'Vėjas',
   'Wind chime': 'Vėjo varpelis',
   'Wind chimes': 'Vėjo varpeliai',
   'Window': 'Langas',
+  'Window in kanji': 'Langas kandži ženkle',
   'Winter': 'Žiema',
   'Wish slips': 'Norų lapeliai',
   'With their own login, their lists follow them everywhere.':
@@ -3526,11 +3549,14 @@ const lithuanianWords = <String, String>{
   'Your old settings backup moved to your Otakase account':
       'Sena nustatymų kopija perkelta į Otakase paskyrą',
   'Your Otakase account': 'Tavo Otakase paskyra',
+  'Your own': 'Tavo',
   'your Otakase account': 'tavo Otakase paskyrą',
   'Your own letters': 'Tavo raidės',
   'Your own line': 'Tavo tekstas',
   'Your phone is a remote': 'Telefonas yra pultelis',
   'Your phones control this device and your TVs from any network and pair without a code. Needs your Otakase account.': 'Tavo telefonai valdo šį įrenginį ir televizorius iš bet kurio tinklo ir susiejami be kodo. Reikia Otakase paskyros.',
+  'Your phone’s wallpaper, made of the shows you watch.':
+      'Telefono fonas iš serialų, kuriuos žiūri.',
   'your pick': 'tavo pasirinkimas',
   'Your player follows the host’s.': 'Tavo grotuvas seks šeimininko.',
   'Your profile': 'Tavo profilis',
@@ -3541,9 +3567,13 @@ const lithuanianWords = <String, String>{
   'Your show for {year}': 'Tavo {year} metų serialas',
   'Your show for {year} is {title}. The slip is yours until the street is gone.':
       'Tavo {year} metų serialas: {title}. Lapelis tavo, kol stovi gatvė.',
+  'Your shows take turns. Off, it is always the one you watched last.':
+      'Tavo serialai keičiasi. Išjungus visada rodomas paskutinis žiūrėtas.',
   'Your sky is on': 'Tavo dangus įjungtas',
   'Your street is still empty': 'Tavo gatvė dar tuščia',
   'Your town': 'Tavo miestas',
+  'Your wallpaper is up': 'Tavo fonas nustatytas',
+  'Your wallpaper is up.': 'Tavo fonas nustatytas.',
   'your TV': 'televizoriuje',
   'Your window': 'Tavo langas',
   'Your wish': 'Tavo noras',

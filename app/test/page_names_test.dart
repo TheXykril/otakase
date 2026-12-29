@@ -22,6 +22,7 @@ import 'package:otakase/ui/theme.dart';
 import 'package:otakase/ui/top_line.dart';
 import 'package:otakase/ui/screens_page.dart';
 import 'package:otakase/ui/tv_remote_page.dart';
+import 'package:otakase/ui/wallpaper_page.dart';
 import 'package:otakase/ui/watch_party_page.dart';
 
 import 'search_test.dart' show codePoints;
@@ -37,6 +38,7 @@ final pages = <String, Widget Function(AppServices, bool tv)>{
   'Report a problem': (s, tv) => ReportPage(services: s, isTV: tv),
   'Watch parties': (s, tv) => WatchPartiesPage(services: s, isTV: tv),
   'Your town': (s, tv) => SkyTownPage(services: s, isTV: tv),
+  'Wallpaper': (s, tv) => WallpaperPage(services: s, isTV: tv),
   for (final section in SettingsPage.sections.keys)
     section: (s, tv) => SettingsPage(services: s, isTV: tv, section: section),
 };

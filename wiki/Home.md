@@ -236,6 +236,32 @@ screen, choose **Widgets** and look for Otakase.
 They follow the profile you used last. One that asks for its PIN on this phone
 shows nothing there.
 
+## Your wallpaper
+
+An Android phone can have the shows you watch as its wallpaper: **More > Look &
+sound > Wallpaper**. Pick a look for the lock screen and one for the home screen,
+then press **Set wallpaper**.
+
+- **Whole poster** fills the screen. A gold line shows how far you are.
+- **Window in kanji** shows the poster inside the first kanji of the show's
+  Japanese name.
+- **Book on shelf** puts the show on a shelf, beside the last ones you finished.
+- **Joined with gold** has four of your shows, broken and mended with gold.
+- **Your own** leaves that screen as it is.
+
+It shows the one you watched last. With **Another show every day** your shows
+take turns. The lock screen also says which episode is next and when it comes
+out. Open Otakase at least once a week, so that it can paint the next days.
+
+Android does not let apps keep the wallpaper you had, so make sure you have that
+picture before you press the button. **Turn off** stops the changes, and the last
+picture stays until you pick another one. If you pick another wallpaper in your
+phone's settings, Otakase leaves that screen alone. Some phones may not let
+apps change the lock screen.
+
+18+ titles and those you keep private on AniList are never on it. Neither are the
+shows of a profile that asks for its PIN on this phone.
+
 ## Notifications
 
 On a phone, hold **More**: **News** slides up out of the tabs. Move your finger

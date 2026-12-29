@@ -246,6 +246,23 @@ abstract final class SetColors {
       power = Color(0xffd86a5a);
 }
 
+/// The phone's wallpaper: its night, words that lie on pictures, the shelf
+/// from its lit edge down, and the spine of the book on it.
+abstract final class WallColors {
+  static const night = Color(0xff0b0a09),
+      title = Color(0xfffff8ec),
+      words = Color(0xfff0e6d6),
+      time = Color(0xffffcf6b),
+      shade = Color(0xff080707),
+      room = Color(0xff1a1410),
+      roomDeep = Color(0xff0d0b0a),
+      shelf = [Color(0xff5b4030), Color(0xff39271c), Color(0xff2a1c14)],
+      spine = [Color(0xff060505), Color(0xff1c1714), Color(0xff0d0b0a)],
+      glow = Color(0xffff9a2e),
+      crack = Color(0xff1a0d06),
+      black = Color(0xff000000);
+}
+
 /// The bamboo people's wishes hang from.
 const bamboo = Color(0xff2f5527), bambooLeaf = Color(0xff44793a);
 

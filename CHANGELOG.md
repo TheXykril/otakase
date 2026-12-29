@@ -4,6 +4,13 @@
 
 ### Added
 
+- **A wallpaper of what you watch.** Android phones can have the show you are on
+  as their wallpaper, with the next episode and when it comes out. Four looks:
+  the whole poster, a window in the first kanji of its Japanese name, a book on
+  a shelf beside the last ones you finished, or four of your shows joined with
+  gold. The lock screen and the home screen each have their own. It changes by
+  itself, also while the app is closed. 18+ titles are never on it. More,
+  Look & sound, Wallpaper.
 - **The TV pauses when your phone rings.** Turn it on in Settings, Playback,
   on an Android phone: a TV it casts to or controls pauses during the call and
   plays on after it. A phone on silent pauses it once you answer. A second
