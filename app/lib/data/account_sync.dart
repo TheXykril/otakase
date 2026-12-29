@@ -106,10 +106,41 @@ int resumeStamp(Object? value, Object? known, int at) {
 /// without the time episodes were taken back, which is no change to send
 /// again, or the two would go on for ever.
 bool sameSynced(Object? sent, Object? value) {
+  sent = _watchedPart(sent);
+  value = _watchedPart(value);
   if (sent is Map && value is Map && !sent.containsKey('unwatched')) {
     value = {...value}..remove('unwatched');
   }
   return jsonEncode(sent) == jsonEncode(value);
+}
+
+/// A resume spot without its show's description and episode pictures. The
+/// server takes 64 KB for all spots together, and one long show's pictures are
+/// 7 KB. Both stay as empty fields, since an older app sends a spot that lacks
+/// them back as changed.
+Object? lightSpot(Object? spot) {
+  if (spot case {'anime': final Map anime}) {
+    return {
+      ...spot,
+      'anime': {...anime, 'description': '', 'streamingEpisodes': const []},
+    };
+  }
+  return spot;
+}
+
+/// A resume spot without its show, and its other episodes in one order. Two
+/// devices can know the same show a little differently, and would send that
+/// back and forth.
+Object? _watchedPart(Object? spot) {
+  if (spot is! Map || spot['anime'] is! Map) return spot;
+  final resumes = spot['resumes'];
+  return {
+    ...spot,
+    if (resumes is Map)
+      'resumes': {
+        for (final key in resumes.keys.toList()..sort()) key: resumes[key],
+      },
+  }..remove('anime');
 }
 
 /// How many resume spots travel: the most recent shows only.
@@ -130,6 +161,13 @@ class SyncSwitches {
     if (on(SyncPart.shows)) ...['shows', 'resume'],
   };
 }
+
+/// The server's answer when a document is over its size.
+const _tooBig = 413;
+
+/// What is remembered as exchanged once a document arrived: its profile and
+/// kind, then all its fields and their times.
+typedef _Pending = (String, String, Json, Json);
 
 /// Keeps one account's profiles on this device in step with the server.
 class AccountSync extends ChangeNotifier {
@@ -229,7 +267,8 @@ class AccountSync extends ChangeNotifier {
         final list = _history(p)
           ..sort((a, b) => b.updated.compareTo(a.updated));
         return {
-          for (final e in list.take(resumeShows)) e.anime.key: e.toJson(),
+          for (final e in list.take(resumeShows))
+            e.anime.key: lightSpot(e.toJson()),
         };
     }
     return {};
@@ -447,7 +486,7 @@ class AccountSync extends ChangeNotifier {
     final sendResume =
         _pushResume && now().difference(_resumeSent) >= resumeEvery;
     final docs = <Json>[];
-    final pending = <(String, String, Json, Json)>[];
+    final pending = <_Pending>[];
     final ids = {
       for (final p in profiles.boundTo(session.id)) p.syncId,
       ...profiles.deletedSynced(session.id),
@@ -484,27 +523,65 @@ class AccountSync extends ChangeNotifier {
       );
     }
     if (docs.isEmpty) return;
+    AccountFailure? refused;
     // The server takes up to 32 documents a call.
     for (var i = 0; i < docs.length; i += 32) {
-      final r = await session.request(
-        'POST',
-        '/sync',
-        body: {
-          'docs': docs.sublist(i, i + 32 > docs.length ? docs.length : i + 32),
-        },
-      );
-      final next = number(r['version']);
-      if (next == version + 1 && number(r['changed']) > 0) {
-        // Only our own push moved the version on: nothing new to pull.
-        await preferences.setInt('$_p.sync.version', next);
-      } else if (next != version) {
-        _again = true;
+      final end = min(i + 32, docs.length);
+      try {
+        await _send(docs.sublist(i, end), pending.sublist(i, end));
+      } on AccountFailure catch (e) {
+        if (e.status != _tooBig) rethrow;
+        // One document that is too big has the whole call refused.
+        for (var n = i; n < end; n++) {
+          try {
+            await _sendAlone(docs[n], pending[n]);
+          } on AccountFailure catch (e) {
+            if (e.status != _tooBig) rethrow;
+            refused = e;
+          }
+        }
       }
+    }
+    if (refused != null) throw refused;
+    await profiles.forgetDeleted(session.id);
+  }
+
+  Future<void> _send(List<Json> docs, List<_Pending> pending) async {
+    final r = await session.request('POST', '/sync', body: {'docs': docs});
+    final next = number(r['version']);
+    if (next == version + 1 && number(r['changed']) > 0) {
+      // Only our own push moved the version on: nothing new to pull.
+      await preferences.setInt('$_p.sync.version', next);
+    } else if (next != version) {
+      _again = true;
     }
     for (final (profile, kind, sent, times) in pending) {
       await _remember(profile, kind, sent, times);
     }
-    await profiles.forgetDeleted(session.id);
+  }
+
+  /// Sends one document. Resume spots go up whole when the changed ones do
+  /// not fit: heavy spots from an older app still fill the server's copy, and
+  /// only newer light ones take their place.
+  Future<void> _sendAlone(Json doc, _Pending pending) async {
+    try {
+      return await _send([doc], [pending]);
+    } on AccountFailure catch (e) {
+      if (e.status != _tooBig || pending.$2 != 'resume') rethrow;
+    }
+    final (profile, kind, sent, times) = pending;
+    final fields = {...doc['fields'] as Map}, stamps = {...doc['times'] as Map};
+    for (final MapEntry(:key, :value) in current(profile, kind).entries) {
+      if (fields.containsKey(key)) continue;
+      fields[key] = sent[key] = value;
+      stamps[key] = times[key] = resumeStamp(value, times[key], 0);
+    }
+    await _send(
+      [
+        {...doc, 'fields': fields, 'times': stamps},
+      ],
+      [pending],
+    );
   }
 
   /// First sign-in on a device: either this device's profiles join the

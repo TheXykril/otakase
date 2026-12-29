@@ -242,6 +242,138 @@ void main() {
       expect(spot(server)['position'], 500);
     });
 
+    /// A show as its page loads it, with [episodes] pictures.
+    Anime heavy(int id, {int episodes = 40}) => Anime.fromJson({
+      'id': id,
+      'title': {'romaji': 'Long show $id'},
+      'description': 'What it is about. ' * 30,
+      'streamingEpisodes': [
+        for (var i = 1; i <= episodes; i++)
+          {
+            'title': 'Episode $i - A name of usual length',
+            'thumbnail': 'https://img.example/${'a' * 60}/$id-$i.jpg',
+            'url': 'https://watch.example/${'b' * 60}/$i',
+            'site': 'Example',
+          },
+      ],
+    });
+
+    test('thirty long shows fit, and each device keeps its pictures', () async {
+      final server = FakeServer();
+      final (syncA, storeA) = await device(server, upload: true);
+      final (syncB, storeB) = await device(server, upload: false);
+      await storeB.progress(heavy(1), 1, 100, 1440);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      for (var id = 1; id <= resumeShows; id++) {
+        await storeA.progress(heavy(id), 2, 300, 1440);
+      }
+      await syncA.flush();
+      expect(syncA.lastError, isNull);
+      final sent = (server.docs['1|resume']!['fields'] as Map)['al:1'] as Map;
+      expect(sent['anime']['streamingEpisodes'], isEmpty);
+
+      await syncB.flush();
+      expect(syncB.lastError, isNull);
+      final b = storeB.entry(heavy(1))!;
+      expect(b.position, 300);
+      expect(b.anime.episodeArt, hasLength(40));
+      expect(b.anime.description, isNotEmpty);
+      expect(storeB.entry(heavy(2))!.position, 300);
+
+      // Pictures one side has and the other lacks are no change to send.
+      final version = server.version;
+      await syncA.flush();
+      await syncB.flush();
+      await syncA.flush();
+      expect(server.version, version);
+    });
+
+    test('spots of different episodes settle on both devices', () async {
+      final server = FakeServer();
+      final (syncA, storeA) = await device(server, upload: true);
+      final (syncB, storeB) = await device(server, upload: false);
+      await storeB.progress(show, 4, 100, 1440);
+      await storeB.progress(show, 1, 50, 1440);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      await storeA.progress(show, 3, 200, 1440);
+      await storeA.progress(show, 2, 300, 1440);
+      await syncA.flush();
+      await syncB.flush();
+      await syncA.flush();
+      await syncB.flush();
+      for (final store in [storeA, storeB]) {
+        expect(store.entry(show)!.resumes, {
+          '1': 50,
+          '2': 300,
+          '3': 200,
+          '4': 100,
+        });
+        expect(store.entry(show)!.episode, 2);
+      }
+      final version = server.version;
+      await syncA.flush();
+      await syncB.flush();
+      expect(server.version, version);
+    });
+
+    test('spots an older app left too big are replaced', () async {
+      final server = FakeServer();
+      final (sync, store) = await device(server, upload: true);
+      final old = <String, dynamic>{};
+      for (var id = 1; id <= 6; id++) {
+        final spot = WatchEntry(
+          anime: heavy(id),
+          episode: 1,
+          position: 100,
+          duration: 1440,
+          updated: 1000 + id,
+        );
+        old[spot.anime.key] = spot.toJson();
+      }
+      final before = jsonEncode(old).length;
+      server
+        ..docLimit = before + 300
+        ..version += 1
+        ..docs['1|resume'] = {
+          'fields': old,
+          'times': {
+            for (final MapEntry(:key, :value) in old.entries)
+              key: value['updated'],
+          },
+          'version': server.version,
+        };
+      await sync.flush();
+      expect(sync.lastError, isNull);
+
+      await store.progress(heavy(7), 4, 700, 1440);
+      await store.set('SubOrDub', 'dub');
+      await sync.flush();
+      expect(sync.lastError, isNull);
+      final fields = server.docs['1|resume']!['fields'] as Map;
+      expect(fields['al:7']['position'], 700);
+      expect(fields['al:1']['position'], 100);
+      expect(jsonEncode(fields).length, lessThan(before ~/ 4));
+      expect(server.docs['1|settings']!['fields']['SubOrDub'], 'dub');
+      final version = server.version;
+      await sync.flush();
+      expect(server.version, version);
+    });
+
+    test('a document that is too big holds up no other', () async {
+      final server = FakeServer();
+      final (sync, store) = await device(server, upload: true);
+      await store.set('WorkingSources', {'al:1': 'x' * server.docLimit});
+      await store.set('SubOrDub', 'dub');
+      await store.progress(show, 3, 500, 1440);
+      await sync.flush();
+      expect(sync.lastError, contains('too big'));
+      expect(server.docs['1|settings']!['fields']['SubOrDub'], 'dub');
+      expect(spot(server)['position'], 500);
+      final version = server.version;
+      await sync.flush();
+      expect(server.version, version);
+    });
+
     test('an older unsent spot never beats a newer one', () async {
       final server = FakeServer();
       final (syncA, storeA) = await device(server, upload: true);

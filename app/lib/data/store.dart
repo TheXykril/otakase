@@ -626,11 +626,15 @@ WatchEntry? incomingResume(WatchEntry? old, WatchEntry incoming) {
     ..._takenBack(old, back).watched,
     ..._takenBack(incoming, back).watched,
   };
-  if (watched.length == old.watched.length && back == old.unwatched) {
+  final resumes = _openSpots({
+    ..._takenBack(incoming, back).resumes,
+    ...old.resumes,
+  }, watched);
+  if (watched.length == old.watched.length &&
+      back == old.unwatched &&
+      resumes.keys.every(old.resumes.containsKey)) {
     return null;
   }
-  final resumes = {...old.resumes}
-    ..removeWhere((key, _) => watched.contains(int.tryParse(key)));
   return WatchEntry(
     anime: old.anime,
     episode: old.episode,
@@ -642,6 +646,12 @@ WatchEntry? incomingResume(WatchEntry? old, WatchEntry incoming) {
     unwatched: back,
   );
 }
+
+/// [spots] without those of episodes watched to the end.
+Map<String, int> _openSpots(Map<String, int> spots, Set<int> watched) => {
+  for (final MapEntry(:key, :value) in spots.entries)
+    if (!watched.contains(int.tryParse(key))) key: value,
+};
 
 /// The later of the times either device took episodes back.
 Unwatched? _laterBack(WatchEntry? a, WatchEntry b) {
@@ -676,19 +686,34 @@ WatchEntry _takenBack(WatchEntry e, Unwatched? back) {
   );
 }
 
+/// [newer] with the description and episode pictures [old] has, as spots
+/// travel without them.
+Anime _keepDetails(Anime? old, Anime newer) {
+  if (old == null) return newer;
+  final art = newer.episodeArt.isEmpty && old.episodeArt.isNotEmpty;
+  final text = newer.description.isEmpty && old.description.isNotEmpty;
+  if (!art && !text) return newer;
+  return Anime.fromJson({
+    ...newer.toJson(),
+    if (art) 'streamingEpisodes': old.episodeArt,
+    if (text) 'description': old.description,
+  });
+}
+
 /// A newer resume spot from another device, keeping what this device knew:
 /// watched episodes from both and spots of other episodes seen here.
 WatchEntry mergeResume(WatchEntry? old, WatchEntry newer) {
   final back = _laterBack(old, newer);
   final here = old == null ? null : _takenBack(old, back);
   final there = _takenBack(newer, back);
+  final watched = {...?here?.watched, ...there.watched};
   return WatchEntry(
-    anime: newer.anime,
+    anime: _keepDetails(old?.anime, newer.anime),
     episode: newer.episode,
     position: newer.position,
     duration: newer.duration,
-    watched: ({...?here?.watched, ...there.watched}.toList()..sort()),
-    resumes: {...?here?.resumes, ...there.resumes},
+    watched: watched.toList()..sort(),
+    resumes: _openSpots({...?here?.resumes, ...there.resumes}, watched),
     updated: newer.updated,
     unwatched: back,
   );

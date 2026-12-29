@@ -362,6 +362,10 @@
 
 ### Fixed
 
+- **Where you stopped reaches your other devices again.** With a few long shows
+  in Continue watching it could stop, and hold up your settings with it.
+  Two devices partway through different episodes of a show now both know every
+  spot.
 - **Closing the app closes it.** On a phone the second Back no longer asks you
   to close a goodbye message, and Otakase leaves the list of recent apps.
 - **The player's controls go away again.** On a TV with an app that watches

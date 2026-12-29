@@ -44,6 +44,9 @@ class FakeServer {
   bool stale = false;
   String? check;
 
+  /// How many letters one document may have, as on the real server.
+  int docLimit = 64 * 1024;
+
   /// Whose account a sign-in for a forgotten code shows.
   String proves = 'acc-1';
 
@@ -161,6 +164,23 @@ class FakeServer {
           ],
         });
       case 'POST /sync':
+        for (final d in body['docs'] as List) {
+          final stored = docs['${d['profile']}|${d['kind']}'];
+          final fields = {...?stored?['fields'] as Map?};
+          final times = {...?stored?['times'] as Map?};
+          for (final MapEntry(:key, :value) in (d['fields'] as Map).entries) {
+            if ((d['times'][key] as int) <= ((times[key] ?? -1) as int)) {
+              continue;
+            }
+            fields[key] = value;
+            times[key] = d['times'][key];
+          }
+          if (jsonEncode(fields).length + jsonEncode(times).length > docLimit) {
+            return ok({
+              'error': 'The ${d['kind']} data is too big to sync.',
+            }, 413);
+          }
+        }
         var changed = 0;
         final next = version + 1;
         for (final d in body['docs'] as List) {
