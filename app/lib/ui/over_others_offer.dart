@@ -93,3 +93,95 @@ class _OverOthersOfferState extends State<OverOthersOffer> {
     },
   );
 }
+
+/// The same permission as a switch in Settings. It is always there, and says
+/// so when this device cannot have it.
+class OverOthersSwitch extends StatefulWidget {
+  const OverOthersSwitch({
+    super.key,
+    required this.isTV,
+    this.padding = EdgeInsets.zero,
+    this.over,
+  });
+  final bool isTV;
+  final EdgeInsets padding;
+  final OverOthers? over;
+  @override
+  State<OverOthersSwitch> createState() => _OverOthersSwitchState();
+}
+
+class _OverOthersSwitchState extends State<OverOthersSwitch> {
+  late final over = widget.over ?? OverOthers.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(over.look());
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: over,
+    builder: (context, _) {
+      if (!over.known) return const SizedBox.shrink();
+      final on = over.draws == Allowed.yes;
+      final use = widget.isTV
+          ? tr(
+              'Otakase opens again after an update and when you press play on '
+              'your phone, and shows new episodes while something else is on.',
+            )
+          : tr('Otakase opens again by itself after an update.');
+      final useless = !on && !widget.isTV && over.opens == Allowed.yes;
+      if (useless || over.draws == Allowed.never) {
+        return Padding(
+          padding: widget.padding,
+          child: AppRow(
+            key: const Key('over-others'),
+            isTV: widget.isTV,
+            title: tr('Display over other apps'),
+            subtitle: useless
+                ? tr(
+                    'Not needed here: this Android lets Otakase open again '
+                    'after an update without it.',
+                  )
+                : over.noPage
+                ? tr(
+                    "Not possible here: this device's settings have no such switch.",
+                  )
+                : tr(
+                    'Not possible here: Android turns this off on devices with '
+                    'little memory.',
+                  ),
+          ),
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: widget.padding,
+            child: AppRow(
+              key: const Key('over-others'),
+              isTV: widget.isTV,
+              title: tr('Display over other apps'),
+              subtitle: on
+                  ? use
+                  : '$use ${tr("Opens Android's settings: find Otakase in the list and switch it on.")}',
+              toggle: on,
+              onTap: () => unawaited(over.allow()),
+            ),
+          ),
+          if (over.refused)
+            OverOthersOffer(
+              title: tr('Display over other apps'),
+              text: use,
+              isTV: widget.isTV,
+              card: true,
+              padding: widget.padding,
+              over: over,
+            ),
+        ],
+      );
+    },
+  );
+}

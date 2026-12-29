@@ -30,10 +30,19 @@ class OverOthers extends ChangeNotifier with WidgetsBindingObserver {
   /// The card over other apps.
   Allowed draws = Allowed.never;
 
+  /// Android has answered, so this is an Android device.
+  bool known = false;
+
+  /// Its settings have no page for the switch.
+  bool noPage = false;
+
   /// The viewer came back from Android's settings with the switch still off.
   bool refused = false;
 
   Completer<void>? _away;
+
+  /// It was on already, so turning it off is no refusal.
+  bool _wasOn = false;
 
   /// In Android's settings now. [back] ends with it.
   bool get away => _away != null;
@@ -43,11 +52,18 @@ class OverOthers extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final j = await _channel.invokeMapMethod<String, String>('overOthers');
       final names = Allowed.values.asNameMap();
-      final before = (opens, draws, refused);
+      final before = (known, opens, draws, refused);
+      known = true;
       opens = names[j?['opens']] ?? Allowed.never;
       draws = names[j?['draws']] ?? Allowed.never;
       if (draws != Allowed.ask) refused = false;
-      if (before != (opens, draws, refused)) notifyListeners();
+      if (noPage) _none();
+      if (before == (known, opens, draws, refused)) return;
+      appLog(
+        'app',
+        'over other apps: opens ${opens.name}, draws ${draws.name}',
+      );
+      notifyListeners();
     } on MissingPluginException {
       // Not on an Android device.
     } on PlatformException catch (e) {
@@ -64,6 +80,7 @@ class OverOthers extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _leave(String page) async {
     if (away) return;
     _away = Completer();
+    _wasOn = draws == Allowed.yes;
     WidgetsBinding.instance.addObserver(this);
     var opened = false;
     try {
@@ -73,10 +90,15 @@ class OverOthers extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (opened) return;
     // No such page here, so nobody is asked again.
-    opens = opens == Allowed.ask ? Allowed.never : opens;
-    draws = Allowed.never;
+    noPage = true;
+    _none();
     _return();
     notifyListeners();
+  }
+
+  void _none() {
+    if (opens == Allowed.ask) opens = Allowed.never;
+    if (draws == Allowed.ask) draws = Allowed.never;
   }
 
   void _return() {
@@ -92,7 +114,7 @@ class OverOthers extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _look() async {
     await look();
-    if (draws == Allowed.ask) {
+    if (draws == Allowed.ask && !_wasOn) {
       refused = true;
       notifyListeners();
     }

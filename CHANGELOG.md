@@ -17,10 +17,12 @@
   switch does it as soon as a silent call comes in; that one needs a
   permission, and the app first says what for.
 - **Back by itself after an update.** On Android, Otakase can open again when
-  its update is done. Press Allow once on the update page.
+  its update is done. Turn on Display over other apps once, in More,
+  About & updates.
 - **Play on a TV where Otakase is closed.** Press play on your phone and the
-  Android TV opens Otakase and starts it. Allow it once on the TV, in More,
-  Phone remote. The TV and the phone need the same Otakase account.
+  Android TV opens Otakase and starts it. Turn on Display over other
+  apps once on the TV, in More, About & updates. The TV and the phone need the
+  same Otakase account.
 - **New episodes while the TV shows something else.** With New episode alerts
   on, an Android TV can show a small card over other apps. It goes away by
   itself and leaves the remote alone.

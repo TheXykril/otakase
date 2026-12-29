@@ -121,9 +121,9 @@ The player's cast button has the same list and moves what you are watching to
 the TV at the same spot. Downloads play on the phone or go through casting.
 
 An Android TV can open Otakase by itself when you press play, even when it is
-closed there. Both need the same Otakase account. On the TV, open **More > Phone
-remote** and press **Allow** once under **Open for your phone**. If the TV asks
-who is watching, pick a profile there.
+closed there. Both need the same Otakase account. On the TV, open **More > About
+& updates** and turn on **Display over other apps** once. If the TV asks who is
+watching, pick a profile there.
 
 To put something behind what plays now, press **⋯** on an episode or film and
 pick **Add to queue**. **Queue** on the remote lists it, and the cross takes

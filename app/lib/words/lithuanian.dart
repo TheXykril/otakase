@@ -1820,6 +1820,19 @@ const lithuanianWords = <String, String>{
   'Installing the update… Otakase closes for a moment and opens again by itself.':
       'Diegiamas naujinys… Otakase trumpam užsidarys ir vėl atsidarys pati.',
   'Open again by itself': 'Atsidaryti pačiai',
+  'Display over other apps': 'Rodyti virš kitų programų',
+  'Not needed here: this Android lets Otakase open again after an update without it.':
+      'Čia nereikia: ši Android versija po naujinimo leidžia Otakase atsidaryti ir be to.',
+  "Not possible here: this device's settings have no such switch.":
+      'Čia negalima: šio įrenginio nustatymuose tokio jungiklio nėra.',
+  'Not possible here: Android turns this off on devices with little memory.':
+      'Čia negalima: įrenginiuose su maža atmintimi Android tai išjungia.',
+  'Otakase opens again by itself after an update.':
+      'Po naujinimo Otakase vėl atsidaro pati.',
+  'Otakase opens again after an update and when you press play on your phone, and shows new episodes while something else is on.':
+      'Otakase vėl atsidaro po naujinimo ir kai telefone paspaudi „Leisti“, o naujas serijas parodo ir kai žiūri ką nors kita.',
+  "Opens Android's settings: find Otakase in the list and switch it on.":
+      'Atsidarys Android nustatymai: sąraše rask Otakase ir įjunk.',
   'App info': 'Programos informacija',
   'Still off. If Android said the setting is restricted: press App info, then ⋮ at the top, then Allow restricted settings. Come back and press Allow again.': 'Vis dar išjungta. Jei Android parašė, kad nustatymas apribotas: spausk „Programos informacija“, viršuje ⋮ ir „Leisti apribotus nustatymus“. Tada grįžk ir vėl spausk „Leisti“.',
   'Android leaves Otakase closed after an update.':

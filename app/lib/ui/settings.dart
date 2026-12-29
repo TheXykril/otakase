@@ -1025,6 +1025,7 @@ class _SettingsPageState extends State<SettingsPage> {
           'CheckUpdates',
           tr('Look for a new version when the app starts.'),
         ),
+        OverOthersSwitch(isTV: widget.isTV, padding: rowPadding),
         if (Host.smallDevice || isDesktop)
           Padding(
             padding: rowPadding,

@@ -10,6 +10,7 @@ import 'package:otakase/data/tv_door.dart';
 import 'package:otakase/data/tv_remote.dart';
 import 'package:otakase/ui/components.dart';
 import 'package:otakase/ui/over_others_offer.dart';
+import 'package:otakase/ui/settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'widget_test.dart' as fixture;
@@ -173,6 +174,88 @@ void main() {
       });
     });
   }
+
+  group('the switch in Settings', () {
+    final row = find.byKey(const Key('over-others'));
+    bool? on(WidgetTester tester) => tester.widget<AppRow>(row).toggle;
+    Future<void> settings(WidgetTester tester, {required bool tv}) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        AppLayout(
+          isTV: tv,
+          child: MaterialApp(
+            theme: ThemeData.dark(),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: OverOthersSwitch(isTV: tv, over: OverOthers()),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    for (final tv in [false, true]) {
+      testWidgets('goes on and off in Android, tv: $tv', (tester) async {
+        await settings(tester, tv: tv);
+        expect(on(tester), isFalse);
+        await tester.tap(row);
+        android.back();
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('app-info')), findsOneWidget);
+        await tester.tap(row);
+        android.opens = android.draws = 'yes';
+        android.back();
+        await tester.pumpAndSettle();
+        expect(on(tester), isTrue);
+        expect(find.byKey(const Key('app-info')), findsNothing);
+        // Turned off on purpose, nobody needs the way around the lock.
+        await tester.tap(row);
+        android.opens = android.draws = 'ask';
+        android.back();
+        await tester.pumpAndSettle();
+        expect(on(tester), isFalse);
+        expect(find.byKey(const Key('app-info')), findsNothing);
+        expect(android.pages, everyElement('allowOverOthers'));
+      });
+    }
+
+    testWidgets('says why where it cannot be had', (tester) async {
+      android.opens = android.draws = 'never';
+      await settings(tester, tv: true);
+      expect(on(tester), isNull);
+      expect(find.textContaining('little memory'), findsOneWidget);
+      android
+        ..opens = 'yes'
+        ..draws = 'ask';
+      await settings(tester, tv: false);
+      expect(on(tester), isNull);
+      expect(find.textContaining('Not needed here'), findsOneWidget);
+      await settings(tester, tv: true);
+      expect(on(tester), isFalse);
+      android.hasPage = false;
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(on(tester), isNull);
+      expect(find.textContaining('no such switch'), findsOneWidget);
+    });
+
+    testWidgets('stands in About & updates', (tester) async {
+      final services = await fixture.services();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SettingsPage(
+            services: services,
+            isTV: false,
+            section: 'About & updates',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(row, findsOneWidget);
+    });
+  });
 
   testWidgets('the update waits until the viewer is back from the switch', (
     tester,

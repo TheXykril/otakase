@@ -122,7 +122,7 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
           heading(update),
           const SizedBox(height: KageSpace.s5),
           ...state(update),
-          if (update != null && updates.phase != UpdatePhase.installing)
+          if (updates.phase != UpdatePhase.installing)
             OverOthersOffer(
               title: tr('Open again by itself'),
               text: tr('Android leaves Otakase closed after an update.'),
