@@ -36,9 +36,6 @@
 - **Controls with a seal.** Toggles and sliders move Otakase's own 任 seal, with
   入 for on and 切 for off as on Japanese switches. Check marks are stamped, and
   the loading ring is drawn with a brush.
-- **See where Back goes.** On Android 14 and newer, swipe back slowly: the page
-  shrinks under your finger and shows the one below. Let go to go there, or
-  move back to stay.
 - **Your phone knows what the TV plays.** While Otakase plays on an Android TV,
   phones on the same Wi-Fi can show it in their media controls and in Google
   Home, with pause, skip and seek. How much they show depends on the TV. 18+
@@ -388,6 +385,8 @@
   in Continue watching it could stop, and hold up your settings with it.
   Two devices partway through different episodes of a show now both know every
   spot.
+- **One Otakase among the recent apps.** On Android, opening it from a
+  notification, a widget or after an update could leave two there.
 - **The TV keyboard waits for OK.** Moving over a text box with the remote no
   longer opens it, on any page.
 - **Back on a TV asks before it leaves a video.** The first Back hides the
