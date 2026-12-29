@@ -78,8 +78,12 @@ android {
     }
 }
 
-// mpv-android 2026-09-17 (F-Droid versionCode 48). Bump both values together.
-val fullMpvApk = "https://f-droid.org/repo/is.xyz.mpv_48.apk"
+// mpv-android 2026-09-17 (F-Droid versionCode 48). Bump addresses and checksum together.
+// The second address is a mirror, for when f-droid.org is down.
+val fullMpvApks = listOf(
+    "https://f-droid.org/repo/is.xyz.mpv_48.apk",
+    "https://mirror.cyberbits.eu/fdroid/repo/is.xyz.mpv_48.apk",
+)
 val fullMpvSha256 = "5cba2237b20ba34b79eaccfbd39bdb5b09d2a9a774bdccee09ca450eac4edd34"
 
 val fetchFullMpv by tasks.registering {
@@ -93,10 +97,23 @@ val fetchFullMpv by tasks.registering {
         if (!cache.exists() || digest(cache) != fullMpvSha256) {
             cache.parentFile.mkdirs()
             val part = File(cache.path + ".part")
-            URI(fullMpvApk).toURL().openStream().use { input ->
-                part.outputStream().use { input.copyTo(it) }
+            val loaded = fullMpvApks.any { address ->
+                try {
+                    val connection = URI(address).toURL().openConnection()
+                    connection.connectTimeout = 30_000
+                    connection.readTimeout = 60_000
+                    connection.getInputStream().use { input ->
+                        part.outputStream().use { input.copyTo(it) }
+                    }
+                    val right = digest(part) == fullMpvSha256
+                    if (!right) logger.warn("$address: mpv-android APK checksum mismatch")
+                    right
+                } catch (e: java.io.IOException) {
+                    logger.warn("$address: ${e.message}")
+                    false
+                }
             }
-            check(digest(part) == fullMpvSha256) { "mpv-android APK checksum mismatch" }
+            check(loaded) { "No address gave the right mpv-android APK" }
             part.renameTo(cache)
         }
         val dir = out.get().asFile
