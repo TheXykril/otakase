@@ -4,6 +4,14 @@
 
 ### Added
 
+- **Back by itself after an update.** On Android, Otakase can open again when
+  its update is done. Press Allow once on the update page.
+- **Play on a TV where Otakase is closed.** Press play on your phone and the
+  Android TV opens Otakase and starts it. Allow it once on the TV, in More,
+  Phone remote. The TV and the phone need the same Otakase account.
+- **New episodes while the TV shows something else.** With New episode alerts
+  on, an Android TV can show a small card over other apps. It goes away by
+  itself and leaves the remote alone.
 - **Sounds.** The app is no longer silent: koto notes, a singing bowl and a wood
   block when you press a button, tear a profile's seal, give a score, swipe
   through the notes or finish a show. They stay quiet, and each fits what you

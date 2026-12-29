@@ -29,7 +29,7 @@ class AppUpdates(private val activity: FlutterActivity, messenger: BinaryMesseng
     // Android 12 and later: updates install without the installer screen.
     private val installer: UpdateInstaller? =
         if (Build.VERSION.SDK_INT >= 31) UpdateInstaller(activity, ::onInstallStep) else null
-    private var installing: Pair<File, MethodChannel.Result>? = null
+    private var installing: Triple<File, String, MethodChannel.Result>? = null
 
     init {
         channel.setMethodCallHandler { call, result ->
@@ -39,6 +39,11 @@ class AppUpdates(private val activity: FlutterActivity, messenger: BinaryMesseng
                     result.success(mapOf("name" to info.versionName, "code" to code(info)))
                 }
                 "installationAllowed" -> result.success(installationAllowed())
+                "overOthers" -> result.success(
+                    mapOf("opens" to OverOthers.opens(activity).word, "draws" to OverOthers.draws(activity).word)
+                )
+                "allowOverOthers" -> result.success(OverOthers.ask(activity))
+                "appSettings" -> result.success(OverOthers.details(activity))
                 "createDownload" -> try {
                     directory.mkdirs()
                     // Keep recent files readable while a system installer owns their URI.
@@ -156,10 +161,11 @@ class AppUpdates(private val activity: FlutterActivity, messenger: BinaryMesseng
     private fun install(file: File, version: String?, result: MethodChannel.Result) {
         val direct = installer
         if (Build.VERSION.SDK_INT < 31 || direct == null || version == null || !installationAllowed()) {
+            if (version != null && installationAllowed()) UpdateDone.expect(activity, version)
             launchInstaller(file, result)
             return
         }
-        installing = file to result
+        installing = Triple(file, version, result)
         worker.execute {
             try {
                 direct.install(file, version)
@@ -172,10 +178,13 @@ class AppUpdates(private val activity: FlutterActivity, messenger: BinaryMesseng
     private fun onInstallStep(step: InstallStep) {
         if (closed || step == InstallStep.DONE) return
         // Nothing waits for an answer once Android's screen is open.
-        val (file, result) = installing ?: return
+        val (file, version, result) = installing ?: return
         installing = null
         when (step) {
-            InstallStep.SYSTEM_INSTALLER -> launchInstaller(file, result)
+            InstallStep.SYSTEM_INSTALLER -> {
+                UpdateDone.expect(activity, version)
+                launchInstaller(file, result)
+            }
             InstallStep.NO_SPACE ->
                 result.error("storage", "Not enough space to install the update. Free some space and try again.", null)
             InstallStep.STOPPED ->
@@ -207,6 +216,7 @@ class AppUpdates(private val activity: FlutterActivity, messenger: BinaryMesseng
     fun close() {
         closed = true
         channel.setMethodCallHandler(null)
+        OverOthers.stop(activity)
         if (Build.VERSION.SDK_INT >= 31) installer?.close()
         installing = null
         worker.shutdownNow()

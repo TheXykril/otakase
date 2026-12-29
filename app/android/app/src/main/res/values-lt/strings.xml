@@ -19,6 +19,8 @@
     <string name="episode_play_tv">Žiūrėti televizoriuje</string>
     <string name="episode_save">Išsaugoti</string>
     <string name="episode_new">Nauja serija</string>
+    <string name="episode_and_more">%1$s ir dar %2$d</string>
+    <string name="episode_open">Atidaryk Otakase ir žiūrėk</string>
     <string name="episodes_channel">Naujos serijos</string>
     <string name="episodes_channel_about">Išėjo nauja tavo žiūrimo serialo serija</string>
 

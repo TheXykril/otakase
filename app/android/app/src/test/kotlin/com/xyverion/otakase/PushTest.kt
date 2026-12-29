@@ -8,6 +8,11 @@ class PushTest {
         assertEquals("dEf_1:APA91b-x:y", Push.addressIn("0:news:dEf_1:APA91b-x:y"))
     }
 
+    @Test fun theDoorHasAnAddressOfItsOwn() {
+        assertEquals("dEf_1:APA91b", Push.addressIn("0:door:dEf_1:APA91b", Door.name))
+        assertNull(Push.addressIn("0:door:dEf_1:APA91b"))
+    }
+
     @Test fun otherAnswersHaveNoAddress() {
         assertNull(Push.addressIn("0:other:dEf_1:APA91b"))
         assertNull(Push.addressIn("0:news:"))

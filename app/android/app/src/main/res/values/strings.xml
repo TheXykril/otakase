@@ -20,6 +20,8 @@
     <string name="episode_play_tv">Play on TV</string>
     <string name="episode_save">Save</string>
     <string name="episode_new">New episode</string>
+    <string name="episode_and_more">%1$s and %2$d more</string>
+    <string name="episode_open">Open Otakase to watch</string>
     <string name="episodes_channel">New episodes</string>
     <string name="episodes_channel_about">A new episode of a show you watch is out</string>
 

@@ -204,8 +204,11 @@ class _EveningPageState extends State<EveningPage> {
     setState(() => serving = true);
     String? problem;
     try {
-      final link = services.controlTV(tv);
-      await link.ready();
+      final link = await services.reachTV(
+        tv,
+        opening: () =>
+            messenger.showSnackBar(TabNote(content: Text(openingTV(tv)))),
+      );
       await link.send('menu', args: menu!.toJson());
       final first = dishPlay(
         services,

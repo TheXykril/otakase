@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import 'app_log.dart';
+import 'over_others.dart';
 import '../words/words.dart';
 
 const androidApk = 'otakase-android.apk';
@@ -527,6 +528,8 @@ class AppUpdates extends ChangeNotifier {
   /// something else, waits for them instead of closing the app.
   Future<void> updateNow({required bool Function() here}) async {
     if (!downloaded) await download();
+    // Android's settings are no moment to close the app.
+    await OverOthers.instance.back;
     if (downloaded && phase == UpdatePhase.ready && !here()) return;
     await install();
   }

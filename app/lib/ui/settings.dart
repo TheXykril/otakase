@@ -11,6 +11,7 @@ import '../diagnostics.dart';
 import '../services.dart';
 import '../data/crash_reports.dart';
 import '../data/movies.dart';
+import '../data/over_others.dart';
 import '../data/outside.dart';
 import '../data/picture_cache.dart';
 import '../data/store.dart';
@@ -19,6 +20,7 @@ import 'components.dart';
 import 'top_line.dart';
 import 'downloads_page.dart' show fileSize;
 import 'app_updates.dart';
+import 'over_others_offer.dart';
 import 'genre_grid.dart';
 import 'sky_town.dart';
 import 'update_page.dart';
@@ -911,23 +913,42 @@ class _SettingsPageState extends State<SettingsPage> {
       ]),
       if (notificationSettingsShown)
         group('Notifications', [
-          toggle(
-            'EpisodeAlerts',
-            widget.isTV && !isDesktop
-                ? tr(
-                    'See a card in the corner when a new episode of a show you '
-                    'watch comes out, while Otakase is open.',
-                  )
-                : Host.android
-                ? tr(
-                    'Get a notification when a new episode of a show you watch '
-                    'comes out. Checked a few times a day.',
-                  )
-                : tr(
-                    'Get a pop-up when a new episode of a show you watch comes '
-                    'out, while Otakase is open.',
-                  ),
+          ListenableBuilder(
+            listenable: OverOthers.instance,
+            builder: (context, _) => toggle(
+              'EpisodeAlerts',
+              widget.isTV && !isDesktop
+                  ? OverOthers.instance.draws == Allowed.yes
+                        ? tr(
+                            'See a card in the corner when a new episode of a show you '
+                            'watch comes out, also over other apps.',
+                          )
+                        : tr(
+                            'See a card in the corner when a new episode of a show you '
+                            'watch comes out, while Otakase is open.',
+                          )
+                  : Host.android
+                  ? tr(
+                      'Get a notification when a new episode of a show you watch '
+                      'comes out. Checked a few times a day.',
+                    )
+                  : tr(
+                      'Get a pop-up when a new episode of a show you watch comes '
+                      'out, while Otakase is open.',
+                    ),
+            ),
           ),
+          if (Host.tv && store.flag('EpisodeAlerts'))
+            OverOthersOffer(
+              title: tr('While Otakase is closed'),
+              text: tr(
+                'The TV can show a small card over other apps when a new '
+                'episode is out. It goes away by itself.',
+              ),
+              isTV: widget.isTV,
+              card: true,
+              padding: rowPadding,
+            ),
           // A TV tells its news only behind the bell.
           if (isDesktop || !widget.isTV)
             Padding(

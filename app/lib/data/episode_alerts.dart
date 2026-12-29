@@ -198,9 +198,9 @@ class EpisodeAlerts extends ChangeNotifier {
       for (final u in upNext)
         if (u.anime.id > 0) u,
     ];
-    // A TV shows no notifications, so nothing has to look while it is closed.
+    // A TV that may not draw over other apps does nothing with it.
     if (Host.android) {
-      _handOver(shows, on: on && !Host.tv, tv: tv, stills: stills);
+      _handOver(shows, on: on, tv: tv, stills: stills);
       _shown();
     }
     _timer?.cancel();
@@ -310,7 +310,7 @@ class EpisodeAlerts extends ChangeNotifier {
   /// them once more after the app was closed. It does not count them while
   /// the app is in the background.
   void _shown() {
-    if (!Host.android || Host.tv) return;
+    if (!Host.android) return;
     final episodes = newest;
     if (episodes.isEmpty) return;
     unawaited(

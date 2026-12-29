@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core.dart';
 import 'app_log.dart';
+import '../host.dart';
 import '../services.dart';
 import 'account.dart';
 import 'account_live.dart';
@@ -17,6 +18,7 @@ import 'lit_windows.dart';
 import 'live_socket.dart';
 import 'models.dart';
 import 'profiles.dart';
+import 'tv_door.dart';
 import '../words/words.dart';
 
 // Ties the Otakase accounts on this device to its profiles: starts sync,
@@ -120,6 +122,7 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
       _start(s);
     }
     profiles.addListener(_profilesChanged);
+    door.over.addListener(_wireActive);
     _profilesChanged();
     if (observeLifecycle) WidgetsBinding.instance.addObserver(this);
   }
@@ -283,6 +286,7 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
     final run = activeRun;
     services.discord.bridge = run == null ? null : _Bridge(run);
     services.accountRoute = run == null ? null : () => HubRoute(run.live);
+    services.ringTV = run == null ? null : (tv) => ringTV(run.session, tv.id);
     services.accountSyncText = run == null ? null : () => accountSyncLine(run);
     final profile = profiles.profiles
         .where((p) => p.id == services.profileId)
@@ -357,6 +361,8 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  late final door = TVDoor(preferences);
+
   /// Every account on a TV or computer answers the account's phones.
   void _wire(AccountRun run) {
     final services = profiles.session;
@@ -373,9 +379,15 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
         unawaited(run.host?.close());
         run.host = HubRemoteHost(run.live, services.tvRemote);
       }
+      if (Host.android) unawaited(door.keep(run.session, remoteId));
     } else if (run.host != null) {
       unawaited(run.host!.close());
       run.host = null;
+    }
+    if (Host.android &&
+        services != null &&
+        !services.store.flag('RemoteAnywhere')) {
+      unawaited(door.drop(run.session));
     }
   }
 
@@ -434,6 +446,7 @@ class AccountCenter extends ChangeNotifier with WidgetsBindingObserver {
     closed = true;
     if (observeLifecycle) WidgetsBinding.instance.removeObserver(this);
     profiles.removeListener(_profilesChanged);
+    door.over.removeListener(_wireActive);
     _services?.store.removeListener(_storeChanged);
     _services?.hostsRemote.removeListener(_wireActive);
     if (ProfileTokens.written == _loginWritten) ProfileTokens.written = null;

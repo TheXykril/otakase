@@ -16,6 +16,7 @@ import 'components.dart';
 import 'other_screen.dart';
 import 'tv_page.dart';
 import 'tab_note.dart';
+import '../words/words.dart';
 
 /// The player on this screen for [what]. [onPage] when it opens over the page
 /// of the show or film itself.
@@ -107,6 +108,12 @@ Future<void> playHere(
   );
 }
 
+/// What a phone says while a closed TV opens for it.
+String openingTV(TVDevice tv) => tr(
+  'Opening Otakase on {name}. If it asks who is watching, pick a profile there.',
+  {'name': tv.name},
+);
+
 /// Starts [what] on [tv]. The page of a show or film turns into the controls
 /// by itself: from anywhere else, with [onPage] off, the TV's page opens.
 /// False when the TV did not take it.
@@ -120,8 +127,11 @@ Future<bool> playOnTV(
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   try {
-    final link = services.controlTV(tv);
-    await link.ready();
+    final link = await services.reachTV(
+      tv,
+      opening: () =>
+          messenger.showSnackBar(TabNote(content: Text(openingTV(tv)))),
+    );
     await link.send('start', args: what.forTV!);
     link.expect(what.name, what);
   } catch (e) {

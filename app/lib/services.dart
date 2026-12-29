@@ -285,6 +285,36 @@ class AppServices {
   /// Set by the account center while this profile's account is online.
   AwayRoute? Function()? accountRoute;
 
+  /// Opens Otakase on a TV of the account where it is closed. Set beside
+  /// [accountRoute]; false when that TV can't.
+  Future<bool> Function(TVDevice tv)? ringTV;
+
+  /// How long a TV may take to start and connect, with somebody picking a
+  /// profile there.
+  static const _tvStarts = Duration(seconds: 90);
+
+  /// Controls [tv] and waits until it answers. When it does not and Otakase is
+  /// closed there, it is opened, which [opening] is told.
+  Future<RemoteLink> reachTV(TVDevice tv, {void Function()? opening}) async {
+    final link = controlTV(tv);
+    final ring = store.flag('RemoteAnywhere') ? ringTV : null;
+    if (ring == null) {
+      await link.ready();
+      return link;
+    }
+    try {
+      await link.ready(timeout: const Duration(seconds: 4));
+    } on StateError {
+      if (!await ring(tv)) {
+        await link.ready();
+        return link;
+      }
+      opening?.call();
+      await link.ready(timeout: _tvStarts);
+    }
+    return link;
+  }
+
   /// How the profile's Otakase account sync stands, set by the account
   /// center while the profile belongs to one.
   String Function()? accountSyncText;

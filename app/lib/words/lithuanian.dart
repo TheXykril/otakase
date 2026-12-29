@@ -1794,6 +1794,20 @@ const lithuanianWords = <String, String>{
   'No title like that matches these filters.':
       'Tokio pavadinimo pagal šiuos filtrus nėra.',
   'No town by that name.': 'Tokio miesto nėra.',
+  'Installing the update… Otakase closes for a moment and opens again by itself.':
+      'Diegiamas naujinys… Otakase trumpam užsidarys ir vėl atsidarys pati.',
+  'Open again by itself': 'Atsidaryti pačiai',
+  'App info': 'Programos informacija',
+  'Still off. If Android said the setting is restricted: press App info, then ⋮ at the top, then Allow restricted settings. Come back and press Allow again.': 'Vis dar išjungta. Jei Android parašė, kad nustatymas apribotas: spausk „Programos informacija“, viršuje ⋮ ir „Leisti apribotus nustatymus“. Tada grįžk ir vėl spausk „Leisti“.',
+  'Android leaves Otakase closed after an update.':
+      'Po naujinimo Android palieka Otakase uždarytą.',
+  'Press Allow, find Otakase in the list and switch it on. Android calls this "Display over other apps" or "Appear on top".': 'Spausk „Leisti“, sąraše rask Otakase ir įjunk. Android tai vadina „Rodyti virš kitų programų“ arba „Rodyti viršuje“.',
+  'Opening Otakase on {name}. If it asks who is watching, pick a profile there.': 'Atidaroma Otakase įrenginyje „{name}“. Jei ten klaus, kas žiūri, pasirink profilį.',
+  'Open for your phone': 'Atsidaryti telefonui',
+  'Press play on your phone, and Otakase opens on this TV even when it is closed.': 'Paspausk „Leisti“ telefone, ir Otakase atsidarys šiame televizoriuje, net jei ji uždaryta.',
+  'While Otakase is closed': 'Kai Otakase uždaryta',
+  'The TV can show a small card over other apps when a new episode is out. It goes away by itself.': 'Televizorius gali parodyti mažą kortelę virš kitų programų, kai išeina nauja serija. Ji dingsta pati.',
+  'See a card in the corner when a new episode of a show you watch comes out, also over other apps.': 'Matyti kortelę kampe, kai išeina nauja tavo žiūrimo serialo serija, taip pat virš kitų programų.',
   'No TV found. Open Otakase on it, on the same Wi-Fi as this computer.': 'Televizorių nerasta. Atidaryk jame Otakase. Jis turi būti tame pačiame Wi-Fi tinkle kaip šis kompiuteris.',
   'No TV found. Open Otakase on it, on the same Wi-Fi as this phone.': 'Televizorių nerasta. Atidaryk jame Otakase. Jis turi būti tame pačiame Wi-Fi tinkle kaip šis telefonas.',
   'No TV found. Type the address shown under the code on the TV.':

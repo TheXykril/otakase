@@ -66,7 +66,15 @@ internal object Push {
         val key = JSONObject(answer.second).getString("key")
         if (prefs.getString("address", null) != null && prefs.getString("key", null) == key) return tell(context)
         prefs.edit().remove("address").remove("told").putString("key", key).apply()
-        val given = GoogleServices.ask(context, GoogleServices.register, Bundle().apply {
+        val given = ask(context, name, key)
+        val id = given.getString("registration_id") ?: return "Google gives no address: ${given.getString("error")}"
+        return answered(context, id)
+    }
+
+    /// Asks Google for an address for the server's [key]. Pushes to it come with
+    /// [name], so that each kind has its own.
+    fun ask(context: Context, name: String, key: String): Bundle =
+        GoogleServices.ask(context, GoogleServices.register, Bundle().apply {
             putString("scope", "GCM")
             putString("sender", key)
             putString("subscription", key)
@@ -75,9 +83,6 @@ internal object Push {
             putString("X-subtype", "wp:$name")
             putString("kid", "0:$name")
         })
-        val id = given.getString("registration_id") ?: return "Google gives no address: ${given.getString("error")}"
-        return answered(context, id)
-    }
 
     /// Google's answer is "0:news:<address>", and the address has colons too.
     fun answered(context: Context, answer: String): String? {
@@ -86,7 +91,7 @@ internal object Push {
         return tell(context)
     }
 
-    fun addressIn(answer: String): String? {
+    fun addressIn(answer: String, name: String = this.name): String? {
         val parts = answer.split(":", limit = 3)
         return parts.getOrNull(2)?.takeIf { parts[1] == name && it.isNotEmpty() }
     }
@@ -109,7 +114,7 @@ internal object Push {
         return if (answer.first == 200) null else "the server says ${answer.first} to the address"
     }
 
-    fun isOurs(intent: Intent): Boolean = intent.getStringExtra("subtype") == "wp:$name"
+    fun isFor(intent: Intent, name: String = this.name): Boolean = intent.getStringExtra("subtype") == "wp:$name"
 }
 
 /// Hears Google's service, and nobody else: the manifest asks for its
@@ -118,7 +123,8 @@ class PushReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             "com.google.android.c2dm.intent.RECEIVE" -> {
-                if (Push.isOurs(intent)) Notices.now(context)
+                if (Push.isFor(intent)) Notices.now(context)
+                if (Push.isFor(intent, Door.name)) Door.open(context)
                 val message = intent.extras ?: return
                 inBackground { GoogleServices.received(context.applicationContext, message) }
             }

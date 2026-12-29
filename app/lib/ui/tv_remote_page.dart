@@ -9,6 +9,7 @@ import '../data/tv_remote.dart';
 import '../services.dart';
 import 'add_tv_page.dart' show MatchNumber;
 import 'components.dart';
+import 'over_others_offer.dart';
 import 'top_line.dart';
 import '../host.dart';
 import '../words/words.dart';
@@ -212,6 +213,16 @@ class _PhoneRemotePageState extends State<PhoneRemotePage> {
                   style: uiStyle(context, color: muted),
                 ),
               ),
+              if (Host.tv && widget.services.accountRoute?.call() != null)
+                OverOthersOffer(
+                  title: tr('Open for your phone'),
+                  text: tr(
+                    'Press play on your phone, and Otakase opens on this TV '
+                    'even when it is closed.',
+                  ),
+                  isTV: true,
+                  padding: const EdgeInsets.only(bottom: KageSpace.s5),
+                ),
               AppButton(
                 label: code != null && left > 0
                     ? tr('New pairing code')

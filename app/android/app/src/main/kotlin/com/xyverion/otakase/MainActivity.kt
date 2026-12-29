@@ -367,6 +367,14 @@ class MainActivity : FlutterActivity() {
                         main.post { if (!detached) result.success(problem) }
                     }
                 }
+                "door" -> workers.execute {
+                    try {
+                        val door = Door.address(applicationContext)
+                        main.post { if (!detached) result.success(door) }
+                    } catch (e: Exception) {
+                        main.post { if (!detached) result.error("door", e.message ?: e.toString(), null) }
+                    }
+                }
                 "noticePermission" -> {
                     if (Build.VERSION.SDK_INT >= 33 &&
                         checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {

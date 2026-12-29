@@ -125,12 +125,18 @@ class EpisodeAlerts : JobService() {
         private fun check(context: Context) {
             val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
             if (!prefs.getBoolean("on", false)) return
+            val onTV = CoreChannel.isTV(context)
+            if (onTV && !OverOtherApps.ready(context)) return
             val ids = known(prefs.getString("shows", null)).keys
             val media = mutableMapOf<Int, JSONObject>()
             for (some in ids.chunked(pageSize)) media += ask(some) ?: return
             // The open app shows them itself. What it missed waits for the
             // next run.
-            if (MainActivity.inFront) return
+            if (MainActivity.inFront || onTV && !OverOtherApps.ready(context)) return
+            if (onTV) {
+                card(context, unannounced(prefs, media.mapValues { latest(it.value) }), media, prefs.getBoolean("stills", true))
+                return
+            }
             for ((show, episode) in unannounced(prefs, media.mapValues { latest(it.value) })) {
                 // What is for adults shows no picture where anyone can see it.
                 val picture = if (show.optBoolean("adult")) null
@@ -138,6 +144,25 @@ class EpisodeAlerts : JobService() {
                     .firstNotNullOfOrNull { NoteParts.picture(it, 960) }
                 notify(context, show.getInt("id"), show.optString("title"), episode, picture, prefs.getBoolean("tv", false))
             }
+        }
+
+        /// One card for all of them, so a TV is never full of cards.
+        private fun card(context: Context, new: List<Pair<JSONObject, Int>>, media: Map<Int, JSONObject>, stills: Boolean) {
+            val (show, episode) = new.firstOrNull() ?: return
+            val adult = new.any { it.first.optBoolean("adult") }
+            val title = show.optString("title")
+            val words = when {
+                adult || title.isEmpty() -> context.say(R.string.episode_new)
+                new.size == 1 -> title
+                else -> context.say(R.string.episode_and_more, title, new.size - 1)
+            }
+            val picture = if (adult) null
+            else pictures(media.getValue(show.getInt("id")), episode, stills).firstNotNullOfOrNull { NoteParts.picture(it, 480) }
+            OverOtherApps.show(
+                context, words,
+                if (new.size == 1 && !adult) context.say(R.string.episode_out, episode) else context.say(R.string.episode_open),
+                picture,
+            )
         }
 
         /// What AniList has about each show, or null when it did not answer.

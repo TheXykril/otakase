@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../data/app_updates.dart';
+import '../data/over_others.dart';
 import '../data/release_notes.dart';
 import '../desktop/desktop_updates.dart';
 import '../desktop/open_link.dart';
 import '../services.dart';
 import 'components.dart';
+import 'over_others_offer.dart';
 import 'top_line.dart';
 import 'seal.dart';
 import '../words/words.dart';
@@ -120,6 +122,13 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
           heading(update),
           const SizedBox(height: KageSpace.s5),
           ...state(update),
+          if (update != null && updates.phase != UpdatePhase.installing)
+            OverOthersOffer(
+              title: tr('Open again by itself'),
+              text: tr('Android leaves Otakase closed after an update.'),
+              isTV: isTV,
+              padding: const EdgeInsets.only(top: KageSpace.s6),
+            ),
           if (notes.isNotEmpty) ...[
             GroupHeading(
               tr("What's new"),
@@ -184,7 +193,14 @@ class _UpdateViewState extends State<UpdateView> with WidgetsBindingObserver {
       ),
       UpdatePhase.ready => platform.readyText,
       UpdatePhase.permission => permissionText,
-      UpdatePhase.installing => platform.installingText,
+      UpdatePhase.installing =>
+        platform is AndroidUpdatePlatform &&
+                OverOthers.instance.opens == Allowed.yes
+            ? tr(
+                'Installing the update… Otakase closes for a moment and opens '
+                'again by itself.',
+              )
+            : platform.installingText,
       UpdatePhase.installer => installerText,
       UpdatePhase.manual => updates.manualReason ?? '',
       UpdatePhase.failed => updates.error ?? tr('Update failed. Please retry.'),

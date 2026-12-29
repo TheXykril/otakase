@@ -2488,8 +2488,10 @@ class _PlayerPageState extends State<PlayerPage>
     final what = playing;
     flash.show(tr('Sending to {name}…', {'name': tv.name}));
     try {
-      final link = services.controlTV(tv);
-      await link.ready();
+      final link = await services.reachTV(
+        tv,
+        opening: () => flash.show(openingTV(tv)),
+      );
       await link.send('start', args: what.forTV!);
       link.expect(what.name, what);
     } catch (e) {
