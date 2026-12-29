@@ -362,11 +362,10 @@ class MainActivity : FlutterActivity() {
                     val dev = call.argument<Boolean>("dev") == true
                     val list = call.argument<String>("list") ?: "{}"
                     workers.execute {
-                        try { Notices.update(applicationContext, on, updates, dev, list) } catch (_: Exception) {
-                            // The background job or the next check tries again.
-                        }
+                        // The background job or the next check tries again.
+                        val problem = try { Notices.update(applicationContext, on, updates, dev, list) } catch (e: Exception) { e.toString() }
+                        main.post { if (!detached) result.success(problem) }
                     }
-                    result.success(null)
                 }
                 "noticePermission" -> {
                     if (Build.VERSION.SDK_INT >= 33 &&

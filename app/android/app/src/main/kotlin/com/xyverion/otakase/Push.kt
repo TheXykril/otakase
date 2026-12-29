@@ -1,10 +1,10 @@
 package com.xyverion.otakase
 
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import org.json.JSONObject
 
 /// Google's push service, which wakes this phone when there is news while the
@@ -15,12 +15,13 @@ import org.json.JSONObject
 /// Push one, for the key of our own server), so the app needs no Google
 /// library and no Firebase project. UnifiedPush's embedded distributor does it
 /// the same way: https://codeberg.org/UnifiedPush/android-embedded_fcm_distributor
+/// Its version 3.0 asked with a broadcast, which newer services leave without
+/// an answer. [GoogleServices] talks to them as version 3.1 does.
 internal object Push {
     private const val prefsName = "otakase_push"
-    private const val google = "com.google.android.gms"
     private const val name = "news"
-    private const val hour = 60 * 60 * 1000L
-    private const val week = 7 * 24 * hour
+    private const val minute = 60 * 1000L
+    private const val week = 7 * 24 * 60 * minute
 
     private fun prefs(context: Context) = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
 
@@ -28,81 +29,84 @@ internal object Push {
     fun works(context: Context): Boolean = prefs(context).getLong("told", 0) > 0
 
     /// Gives the server this phone's address, again every week and when a
-    /// switch changed, or takes it back. Needs a thread that may wait.
+    /// switch changed, or takes it back. Needs a thread that may wait. Says
+    /// what went wrong, for the app's log.
     @Synchronized
-    fun keep(context: Context, on: Boolean, updates: Boolean, dev: Boolean) {
+    fun keep(context: Context, on: Boolean, updates: Boolean, dev: Boolean): String? {
         val prefs = prefs(context)
         val now = System.currentTimeMillis()
         val address = prefs.getString("address", null)
         val allowed = context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
         if (!on || !allowed) {
-            if (address == null) return
+            if (address == null) return null
             val gone = AccountServer.ask("/v1/push", JSONObject().put("address", address).put("off", true))
             // Tried again at the next chance.
             if (gone?.first == 200) prefs.edit().clear().apply()
-            return
+            return null
         }
-        if (!hasGoogle(context)) return
+        if (!GoogleServices.here(context)) return null
         val wants = "$updates $dev"
         val told = prefs.getLong("told", 0)
-        if (told > 0 && prefs.getString("wants", null) == wants && now - told in 0 until week) return
+        if (told > 0 && prefs.getString("wants", null) == wants && now - told in 0 until week) return null
         prefs.edit().putBoolean("updates", updates).putBoolean("dev", dev).apply()
-        // Asked for and not answered yet.
-        if (address == null && now - prefs.getLong("asked", 0) in 0 until hour) return
-        val answer = AccountServer.ask("/v1/push") ?: return
-        if (answer.first != 200) return
-        val key = JSONObject(answer.second).optString("key")
-        if (key.isEmpty()) return
-        if (address != null && prefs.getString("key", null) == key) tell(context) else request(context, key)
+        if (now - prefs.getLong("failed", 0) in 0 until 10 * minute) return null
+        val problem = try {
+            register(context)
+        } catch (e: Exception) {
+            e.toString()
+        }
+        if (problem != null) prefs.edit().putLong("failed", now).apply()
+        return problem
     }
 
-    private fun hasGoogle(context: Context): Boolean = try {
-        context.packageManager.getApplicationInfo(google, 0).enabled
-    } catch (_: Exception) { false }
-
-    /// The answer comes to [PushReceiver].
-    private fun request(context: Context, key: String) {
-        prefs(context).edit().clear()
-            .putBoolean("updates", prefs(context).getBoolean("updates", false))
-            .putBoolean("dev", prefs(context).getBoolean("dev", false))
-            .putString("key", key).putLong("asked", System.currentTimeMillis()).apply()
-        context.sendBroadcast(
-            Intent("com.google.iid.TOKEN_REQUEST").setPackage(google)
-                .putExtra("scope", "GCM")
-                .putExtra("sender", key)
-                .putExtra("subscription", key)
-                .putExtra("X-subscription", key)
-                .putExtra("subtype", "wp:$name")
-                .putExtra("X-subtype", "wp:$name")
-                .putExtra("kid", "0:$name")
-                // Says which app asks.
-                .putExtra("app", PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE))
-        )
+    private fun register(context: Context): String? {
+        val prefs = prefs(context)
+        val answer = AccountServer.ask("/v1/push") ?: return "the server does not answer"
+        if (answer.first != 200) return "the server says ${answer.first} to the key"
+        val key = JSONObject(answer.second).getString("key")
+        if (prefs.getString("address", null) != null && prefs.getString("key", null) == key) return tell(context)
+        prefs.edit().remove("address").remove("told").putString("key", key).apply()
+        val given = GoogleServices.ask(context, GoogleServices.register, Bundle().apply {
+            putString("scope", "GCM")
+            putString("sender", key)
+            putString("subscription", key)
+            putString("X-subscription", key)
+            putString("subtype", "wp:$name")
+            putString("X-subtype", "wp:$name")
+            putString("kid", "0:$name")
+        })
+        val id = given.getString("registration_id") ?: return "Google gives no address: ${given.getString("error")}"
+        return answered(context, id)
     }
 
     /// Google's answer is "0:news:<address>", and the address has colons too.
-    fun answered(context: Context, answer: String) {
-        val parts = answer.split(":", limit = 3)
-        if (parts.size != 3 || parts[1] != name || parts[2].isEmpty()) return
-        prefs(context).edit().putString("address", parts[2]).remove("told").apply()
-        tell(context)
+    fun answered(context: Context, answer: String): String? {
+        val address = addressIn(answer) ?: return "Google's answer has no address"
+        prefs(context).edit().putString("address", address).remove("told").apply()
+        return tell(context)
     }
 
-    private fun tell(context: Context) {
+    fun addressIn(answer: String): String? {
+        val parts = answer.split(":", limit = 3)
+        return parts.getOrNull(2)?.takeIf { parts[1] == name && it.isNotEmpty() }
+    }
+
+    private fun tell(context: Context): String? {
         val prefs = prefs(context)
         val updates = prefs.getBoolean("updates", false)
         val dev = prefs.getBoolean("dev", false)
         val answer = AccountServer.ask(
             "/v1/push",
-            JSONObject().put("address", prefs.getString("address", null) ?: return)
-                .put("key", prefs.getString("key", null) ?: return)
+            JSONObject().put("address", prefs.getString("address", null) ?: return null)
+                .put("key", prefs.getString("key", null) ?: return null)
                 .put("updates", updates).put("dev", dev),
-        ) ?: return
+        ) ?: return "the server does not answer"
         when (answer.first) {
             200 -> prefs.edit().putLong("told", System.currentTimeMillis()).putString("wants", "$updates $dev").apply()
             // The server has another key by now: start anew.
             409 -> prefs.edit().clear().apply()
         }
+        return if (answer.first == 200) null else "the server says ${answer.first} to the address"
     }
 
     fun isOurs(intent: Intent): Boolean = intent.getStringExtra("subtype") == "wp:$name"
@@ -113,20 +117,29 @@ internal object Push {
 class PushReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            "com.google.android.c2dm.intent.RECEIVE" -> if (Push.isOurs(intent)) Notices.now(context)
+            "com.google.android.c2dm.intent.RECEIVE" -> {
+                if (Push.isOurs(intent)) Notices.now(context)
+                val message = intent.extras ?: return
+                inBackground { GoogleServices.received(context.applicationContext, message) }
+            }
             "com.google.android.c2dm.intent.REGISTRATION" -> {
                 val answer = intent.getStringExtra("registration_id") ?: return
-                val waiting = goAsync()
-                Thread {
-                    try {
-                        Push.answered(context.applicationContext, answer)
-                    } catch (_: Exception) {
-                        // The open app tells the server the next time.
-                    } finally {
-                        waiting.finish()
-                    }
-                }.start()
+                inBackground { Push.answered(context.applicationContext, answer) }
             }
         }
+    }
+
+    private fun inBackground(work: () -> Unit) {
+        val waiting = goAsync()
+        Thread {
+            try {
+                work()
+            } catch (_: Exception) {
+                // The news is on its way already, and the open app tells the
+                // server the address the next time.
+            } finally {
+                waiting.finish()
+            }
+        }.start()
     }
 }

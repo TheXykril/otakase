@@ -51,23 +51,20 @@ class Notices : JobService() {
         private const val freshAge = 24 * hour
         private const val atOnce = 3
 
-        /// The open app's settings and the list it got.
-        fun update(context: Context, on: Boolean, updates: Boolean, dev: Boolean, list: String) {
+        /// The open app's settings and the list it got. Says why pushes don't
+        /// work, if something went wrong.
+        fun update(context: Context, on: Boolean, updates: Boolean, dev: Boolean, list: String): String? {
             context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit()
                 .putBoolean("on", on).putBoolean("updates", updates).putBoolean("dev", dev).apply()
             show(context, JSONObject(list))
-            try {
-                Push.keep(context, on, updates, dev)
-            } catch (_: Exception) {
-                // The next list tries again.
-            }
-            val jobs = context.getSystemService(JobScheduler::class.java) ?: return
+            val problem = Push.keep(context, on, updates, dev)
+            val jobs = context.getSystemService(JobScheduler::class.java) ?: return problem
             if (!on) {
                 jobs.cancel(jobId)
-                return
+                return problem
             }
             val every = every(context)
-            if (jobs.getPendingJob(jobId)?.intervalMillis == every) return
+            if (jobs.getPendingJob(jobId)?.intervalMillis == every) return problem
             jobs.schedule(
                 JobInfo.Builder(jobId, ComponentName(context, Notices::class.java))
                     .setPeriodic(every)
@@ -75,6 +72,7 @@ class Notices : JobService() {
                     .setPersisted(true)
                     .build()
             )
+            return problem
         }
 
         /// A push came: asks as soon as there is a connection.

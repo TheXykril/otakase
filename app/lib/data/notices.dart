@@ -437,7 +437,8 @@ class Notices extends ChangeNotifier {
       await preferences.setStringList(_removedKey, _removed.toList());
       if (!_closed) notifyListeners();
       if (Host.android) {
-        if (!Host.tv) await _hand(list, at);
+        // Asking Google for an address can take a while.
+        if (!Host.tv) unawaited(_hand(list, at));
       } else if (isDesktop) {
         await popUp(at);
       }
@@ -451,14 +452,17 @@ class Notices extends ChangeNotifier {
   /// one memory of what was shown.
   Future<void> _hand(List list, int at) async {
     try {
-      await _device.invokeMethod<void>('notices', {
+      final problem = await _device.invokeMethod<String>('notices', {
         'on': store.flag('NoticePopups'),
         'updates': _wantsUpdates,
         'dev': store.flag('DevBuilds'),
         'list': jsonEncode({'now': at, 'notices': list}),
       });
+      if (problem != null) appLog('notices', 'No pushes: $problem');
     } on MissingPluginException {
       // No Android host is attached.
+    } catch (caught) {
+      logCaught('notices', caught);
     }
   }
 
