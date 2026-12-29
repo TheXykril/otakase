@@ -361,25 +361,31 @@ void main() {
   testWidgets('a service that only looks at the screen changes nothing', (
     tester,
   ) async {
-    final reader = StreamController<bool>();
-    ReadersOnly.debugReader = reader.stream;
-    addTearDown(() => ReadersOnly.debugReader = null);
+    late MockStreamHandlerEventSink reader;
+    const channel = EventChannel('otakase/screen_reader');
+    tester.binding.defaultBinaryMessenger.setMockStreamHandler(
+      channel,
+      MockStreamHandler.inline(
+        onListen: (_, sink) => (reader = sink).success(true),
+      ),
+    );
+    ReadersOnly.debugAndroid = true;
+    addTearDown(() => ReadersOnly.debugAndroid = false);
     final m = await show(tester, Device.tv);
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(accessibleNavigation: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    reader.add(false);
+    reader.success(false);
     await tester.pumpAndSettle();
     await tester.arrows('RR');
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('code-U')), findsNothing);
     expect(find.text('Mika'), findsWidgets);
-    reader.add(true);
+    reader.success(true);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('code-U')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
-    unawaited(reader.close());
     await m.close();
   });
 

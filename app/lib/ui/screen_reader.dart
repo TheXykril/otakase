@@ -15,7 +15,16 @@ class ReadersOnly extends StatefulWidget {
 
   /// Tests stand in for Android.
   @visibleForTesting
-  static Stream<bool>? debugReader;
+  static bool debugAndroid = false;
+
+  /// Shared, as the app's next page tree listens before the last one stops.
+  /// With a stream each, that stop took the channel away from both.
+  static final _told = const EventChannel('otakase/screen_reader')
+      .receiveBroadcastStream()
+      .cast<bool>();
+
+  /// Android's last answer.
+  static bool? _last;
 
   @override
   State<ReadersOnly> createState() => _ReadersOnlyState();
@@ -23,23 +32,19 @@ class ReadersOnly extends StatefulWidget {
 
 class _ReadersOnlyState extends State<ReadersOnly> {
   /// True until Android has answered.
-  bool reader = true;
+  bool reader = ReadersOnly._last ?? true;
   StreamSubscription<bool>? changes;
 
   @override
   void initState() {
     super.initState();
-    final told =
-        ReadersOnly.debugReader ??
-        (Host.android
-            ? const EventChannel('otakase/screen_reader')
-                  .receiveBroadcastStream()
-                  .cast<bool>()
-            : null);
-    changes = told?.listen((now) {
-      if (now == reader) return;
-      appLog('app', 'screen reader ${now ? 'on' : 'off'}');
-      setState(() => reader = now);
+    if (!Host.android && !ReadersOnly.debugAndroid) return;
+    changes = ReadersOnly._told.listen((now) {
+      if (now != ReadersOnly._last) {
+        appLog('app', 'screen reader ${now ? 'on' : 'off'}');
+      }
+      ReadersOnly._last = now;
+      if (now != reader) setState(() => reader = now);
     }, onError: (Object caught) => logCaught('screen_reader', caught));
   }
 

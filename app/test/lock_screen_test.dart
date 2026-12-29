@@ -99,6 +99,22 @@ void main() {
   });
   tearDown(() => LockScreen.debugPhone = null);
 
+  testWidgets('the next profile keeps the controls as the last one closes', (
+    tester,
+  ) async {
+    await open(tester);
+    link.says(frieren());
+    final last = screen;
+    screen = LockScreen(app);
+    await tester.pump();
+    last.dispose();
+    await tester.pump();
+    expect(now?['text'], 'Frieren');
+    await press(tester, 'close');
+    expect(now, isNull);
+    await end(tester);
+  });
+
   testWidgets('shows what the TV plays, and nothing while it plays nothing', (
     tester,
   ) async {

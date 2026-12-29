@@ -18,6 +18,8 @@ import 'phone_calls.dart';
 class LockScreen {
   LockScreen(this.services) {
     if (!phone) return;
+    _latest?.dispose();
+    _latest = this;
     _channel.setMethodCallHandler(_pressed);
     services.casting.addListener(_follow);
     services.remoteLink.addListener(_follow);
@@ -26,6 +28,10 @@ class LockScreen {
     _follow();
   }
   final AppServices services;
+
+  /// The next profile's opens before the last one's closes, which must not
+  /// take Android's buttons and calls from it.
+  static LockScreen? _latest;
 
   static const _channel = MethodChannel('otakase/playing');
 
@@ -165,7 +171,8 @@ class LockScreen {
   }
 
   void dispose() {
-    if (!phone) return;
+    if (!identical(_latest, this)) return;
+    _latest = null;
     _paused?.cancel();
     _lifecycle?.dispose();
     services.casting.removeListener(_follow);
